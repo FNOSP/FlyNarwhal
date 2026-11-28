@@ -257,7 +257,10 @@ final flyNarwhalSettingsProvider = Provider<FlyNarwhalSettings>((ref) {
 final Provider<FlyNarwhalRemoteDataSource> flyNarwhalRemoteDataSourceProvider =
     Provider<FlyNarwhalRemoteDataSource>((ref) {
   final prefsManager = ref.watch(preferencesManagerProvider);
-  final flyNarwhalSettings = ref.watch(flyNarwhalSettingsProvider);
+  // Watched so the data source is rebuilt when the connection settings (or the
+  // user scope they come from) change; the callbacks below read them live, so
+  // a request never signs with a scope that was swapped out in between.
+  ref.watch(flyNarwhalSettingsProvider);
   final runtimeConfiguration = ref.watch(runtimeConfigurationProvider);
   final clientVersionCache = ref.watch(_flyNarwhalClientVersionCacheProvider);
   DateTime? lastClientVersionToastAt;
@@ -266,9 +269,11 @@ final Provider<FlyNarwhalRemoteDataSource> flyNarwhalRemoteDataSourceProvider =
     getToken: () => prefsManager.getToken() ?? '',
     getCookie: () => prefsManager.getCookie() ?? '',
     getFnBaseUrl: () => prefsManager.getBaseUrl() ?? '',
-    getFlyNarwhalBaseUrl: () => flyNarwhalSettings.baseUrl ?? '',
-    getFlyNarwhalServerEnabled: () => flyNarwhalSettings.enabled,
-    getAuthCode: () => flyNarwhalSettings.authCode ?? '',
+    getFlyNarwhalBaseUrl: () =>
+        ref.read(flyNarwhalSettingsProvider).baseUrl ?? '',
+    getFlyNarwhalServerEnabled: () =>
+        ref.read(flyNarwhalSettingsProvider).enabled,
+    getAuthCode: () => ref.read(flyNarwhalSettingsProvider).authCode ?? '',
     getClientVersion: () => clientVersionCache.value,
     getInstanceId: () => _ensureInstanceId(prefsManager),
     onClientVersionTooLow: (message) {

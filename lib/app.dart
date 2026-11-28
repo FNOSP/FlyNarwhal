@@ -410,7 +410,7 @@ class _UpdateSchedulerHostState extends ConsumerState<_UpdateSchedulerHost>
       ref.read(flyNarwhalServerUpdateProvider);
       // Ask the server which version it runs at launch (when the server is
       // enabled and configured) so a newer release can be announced.
-      unawaited(_checkServerUpdateAtLaunch());
+      _maybeRunLaunchServerCheck();
       // Register the one-shot per-user settings migration listener before any
       // UI reads settings, so the first successful login migrates + clears the
       // global namespace exactly once.
@@ -423,8 +423,8 @@ class _UpdateSchedulerHostState extends ConsumerState<_UpdateSchedulerHost>
 
   /// Checks at launch whether the repository has a newer server release.
   ///
-  /// Skipped when settings aren't loaded yet — the settings page runs the same
-  /// check on entry, so a user whose session lands late is still told.
+  /// Called once the FlyNarwhal settings are readable; see
+  /// [_maybeRunLaunchServerCheck] for when that is.
   Future<void> _checkServerUpdateAtLaunch() async {
     final settings = ref.read(settingsProvider);
     if (!settings.isFlyNarwhalServerAvailable) return;
@@ -433,6 +433,11 @@ class _UpdateSchedulerHostState extends ConsumerState<_UpdateSchedulerHost>
     final l10n = lookupAppLocalizations(
       AppLanguage.localeFromValue(settings.language),
     );
+    // Invalidate before waiting: the providers that build the request
+    // (settings -> data source) are invalidated when the user guid arrives,
+    // and a cached probe would carry the previous (unscoped) authorization
+    // code — which the server rejects.
+    ref.invalidate(serverVersionProbeProvider);
     await ref.read(serverVersionProbeProvider.future);
     if (!mounted) return;
     showServerUpdateAvailableToast(
@@ -440,6 +445,27 @@ class _UpdateSchedulerHostState extends ConsumerState<_UpdateSchedulerHost>
       l10n,
       ref.read(flyNarwhalServerUpdateAvailableProvider),
     );
+  }
+
+  /// True once the launch server check has been started this session.
+  bool _launchServerCheckStarted = false;
+
+  /// Starts the launch server check as soon as the settings that apply to the
+  /// signed-in user are readable, and only once.
+  ///
+  /// The FlyNarwhal connection settings are stored per user guid, and the guid
+  /// only becomes known once the first user-info load returns. Sampling before
+  /// that reads the previous (global) namespace — usually empty — and would
+  /// skip the check for the whole session, so the check waits for the guid
+  /// whenever a saved session exists.
+  void _maybeRunLaunchServerCheck() {
+    if (_launchServerCheckStarted) return;
+    final hasSession =
+        (ref.read(preferencesManagerProvider).getToken() ?? '').isNotEmpty;
+    if (hasSession && ref.read(currentUserGuidProvider) == null) return;
+    if (!ref.read(settingsProvider).isFlyNarwhalServerAvailable) return;
+    _launchServerCheckStarted = true;
+    unawaited(_checkServerUpdateAtLaunch());
   }
 
   Future<void> _reportLaunch() async {
@@ -491,7 +517,29 @@ class _UpdateSchedulerHostState extends ConsumerState<_UpdateSchedulerHost>
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    // The FlyNarwhal settings are user-scoped, so on a restart with a saved
+    // session they only become readable once the first user-info load provides
+    // the guid. Pick the launch check up at that point instead of sampling
+    // once on the first frame.
+    ref.listen(currentUserGuidProvider, (previous, next) {
+      if (next == null || next == previous) return;
+      // Let the providers that rebuild from the guid (server settings, data
+      // source) settle first: running the check inline reads the previous
+      // scope, whose authorization code the server rejects.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _maybeRunLaunchServerCheck();
+      });
+    });
+    ref.listen(settingsProvider, (previous, next) {
+      if (previous?.isFlyNarwhalServerAvailable ==
+          next.isFlyNarwhalServerAvailable) {
+        return;
+      }
+      _maybeRunLaunchServerCheck();
+    });
+    return widget.child;
+  }
 }
 
 class MyApp extends ConsumerWidget {
