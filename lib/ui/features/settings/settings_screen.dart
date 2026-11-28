@@ -46,7 +46,8 @@ class SettingsScreen extends ConsumerStatefulWidget {
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+class _SettingsScreenState extends ConsumerState<SettingsScreen>
+    with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
   final FocusNode _flyNarwhalServerUrlFocusNode = FocusNode();
   final TextEditingController _flyNarwhalServerUrlController =
@@ -58,6 +59,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _danmuSourceConfigLoadRequested = false;
   bool _thumbnailScanConfigLoadRequested = false;
   bool _capabilitiesProbeRequested = false;
+  bool _clientCodeRefreshInFlight = false;
   String? _lastProbedFlyNarwhalServerUrl;
   bool _isFlyNarwhalAuthCodeVisible = false;
   List<String> _availableLogDates = const <String>[];
@@ -115,7 +117,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // Ask the server for its version on entry, so the cards that only exist on
     // 2.0.0-or-newer servers are drawn from a fresh answer rather than from
     // whatever the last probe (possibly a different server) left behind.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _probeCapabilities());
+    // The auth code's scope is refreshed on the same beat: an admin can flip
+    // it to read-only at any time, and only /me can tell us.
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _probeCapabilities();
+      unawaited(_refreshClientCodeInfo());
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _flyNarwhalAuthCodeController.dispose();
+    _updateProxyUrlController.dispose();
+    _flyNarwhalServerUrlController.dispose();
+    _flyNarwhalServerUrlFocusNode.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Coming back to the foreground is the one moment the page can learn that
+  /// the code changed while it sat there (e.g. the admin page in a browser).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshClientCodeInfo());
+    }
+  }
+
+  /// Re-reads the auth code's metadata; the page keeps drawing the previous
+  /// snapshot until the answer lands, so nothing flickers.
+  Future<ClientCodeRefreshOutcome> _refreshClientCodeInfo() async {
+    if (!mounted || _clientCodeRefreshInFlight) {
+      return ClientCodeRefreshOutcome.skipped;
+    }
+    _clientCodeRefreshInFlight = true;
+    try {
+      return await ref.refresh(clientCodeInfoProbeProvider.future);
+    } finally {
+      _clientCodeRefreshInFlight = false;
+    }
   }
 
   /// Requests the server version unless the server isn't fully configured.
@@ -389,16 +431,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ref.read(flyNarwhalClientCodeMetaProvider.notifier).state = null;
   }
 
-  Future<void> _reverifyFlyNarwhalAuthCode() async {
-    final l10n = AppLocalizations.of(context);
-    final error = await refreshFlyNarwhalClientCodeInfo(ref);
-    if (!mounted) return;
-    ref.read(toastManagerProvider.notifier).showToast(
-          error ?? l10n.authCodeActivateSuccess,
-          type: error == null ? ToastType.success : ToastType.failed,
-        );
-  }
-
   void _openSslWhitelistDialog() {
     showDialog<void>(
       context: context,
@@ -466,16 +498,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         });
       }
     }
-  }
-
-  @override
-  void dispose() {
-    _flyNarwhalAuthCodeController.dispose();
-    _updateProxyUrlController.dispose();
-    _flyNarwhalServerUrlController.dispose();
-    _flyNarwhalServerUrlFocusNode.dispose();
-    _scrollController.dispose();
-    super.dispose();
   }
 
   /// 「字体大小」行顶部相对滚动内容原点的偏移。
@@ -1164,33 +1186,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                       caption: Text(
                                         _authCodeCaption(l10n, settings),
                                       ),
-                                      trailing: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          if (ref.watch(
-                                                  flyNarwhalClientCodeMetaProvider) !=
-                                              null)
-                                            Padding(
-                                              padding: const EdgeInsets.only(
-                                                right: 8,
-                                              ),
-                                              child: AppButton(
-                                                key: const ValueKey(
-                                                  'settings-fly-narwhal-auth-code-reverify',
-                                                ),
-                                                onPressed:
-                                                    _reverifyFlyNarwhalAuthCode,
-                                                child: Text(
-                                                  l10n.settingsServerAuthCodeReverify,
-                                                ),
-                                              ),
-                                            ),
-                                          AppButton(
-                                            onPressed:
-                                                _openFlyNarwhalAuthCodeDialog,
-                                            child: Text(l10n.settingsServerAuthCodePlaceholder),
-                                          ),
-                                        ],
+                                      trailing: AppButton(
+                                        onPressed:
+                                            _openFlyNarwhalAuthCodeDialog,
+                                        child: Text(
+                                          l10n.settingsServerAuthCodePlaceholder,
+                                        ),
                                       ),
                                     ),
                                     // Servers below 2.0.0 analyze segments but

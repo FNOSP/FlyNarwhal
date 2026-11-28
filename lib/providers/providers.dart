@@ -4,7 +4,6 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import '../core/config/runtime_configuration.dart';
 import '../core/config/secret_bridge_selector.dart';
@@ -255,7 +254,7 @@ final flyNarwhalSettingsProvider = Provider<FlyNarwhalSettings>((ref) {
   return FlyNarwhalSettings(prefs, userGuid: userGuid);
 });
 
-final flyNarwhalRemoteDataSourceProvider =
+final Provider<FlyNarwhalRemoteDataSource> flyNarwhalRemoteDataSourceProvider =
     Provider<FlyNarwhalRemoteDataSource>((ref) {
   final prefsManager = ref.watch(preferencesManagerProvider);
   final flyNarwhalSettings = ref.watch(flyNarwhalSettingsProvider);
@@ -314,7 +313,7 @@ final flyNarwhalRemoteDataSourceProvider =
           );
       // A read-only rejection may mean the admin changed the scope: refresh.
       if (code == ResponseCodes.authCodeReadOnly) {
-        unawaited(_refreshClientCodeMeta(ref));
+        unawaited(ref.refresh(clientCodeInfoProbeProvider.future));
       }
     },
     onLegacyAuthMode: () {
@@ -339,22 +338,6 @@ String _ensureInstanceId(PreferencesManager prefsManager) {
   );
   unawaited(prefsManager.saveInstanceId(generated));
   return generated;
-}
-
-Future<void> _refreshClientCodeMeta(Ref ref) async {
-  try {
-    final result =
-        await ref.read(flyNarwhalRemoteDataSourceProvider).getClientCodeInfo();
-    final info = result.dataOrNull?.data;
-    if (info != null) {
-      await ref
-          .read(flyNarwhalSettingsProvider)
-          .setAuthCodeMeta(jsonEncode(info.toJson()));
-      ref.read(flyNarwhalClientCodeMetaProvider.notifier).state = info;
-    }
-  } catch (_) {
-    // Best-effort refresh; the next /me call retries.
-  }
 }
 
 final smartSkipConfigControllerProvider =

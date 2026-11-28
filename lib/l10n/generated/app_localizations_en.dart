@@ -226,9 +226,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsServerAuthCodeScopeReadWrite => 'Read/write';
 
   @override
-  String get settingsServerAuthCodeReverify => 'Re-verify';
-
-  @override
   String get settingsServerAuthCodeActivating =>
       'Activating authorization code…';
 

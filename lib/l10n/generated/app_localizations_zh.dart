@@ -206,9 +206,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsServerAuthCodeScopeReadWrite => '读写';
 
   @override
-  String get settingsServerAuthCodeReverify => '重新验证';
-
-  @override
   String get settingsServerAuthCodeActivating => '正在激活授权码…';
 
   @override
@@ -3581,9 +3578,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsServerAuthCodeScopeReadWrite => '讀寫';
-
-  @override
-  String get settingsServerAuthCodeReverify => '重新驗證';
 
   @override
   String get settingsServerAuthCodeActivating => '正在啟用授權碼…';

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants/app_constants.dart';
+import '../core/network/api_result.dart';
 import '../core/network/fly_narwhal_client_code.dart';
 import '../data/models/fly_narwhal/index.dart';
 import '../l10n/generated/app_localizations.dart';
@@ -113,29 +114,83 @@ Future<String?> activateFlyNarwhalClientCode(
   return null;
 }
 
-/// Refreshes the configured FNK2 code's metadata from /me; returns a localized
-/// error message on failure, null on success.
-Future<String?> refreshFlyNarwhalClientCodeInfo(WidgetRef ref) async {
-  final l10n = lookupAppLocalizations(
-    AppLanguage.localeFromValue(ref.read(settingsProvider).language),
-  );
-  final datasource = ref.read(flyNarwhalRemoteDataSourceProvider);
-  final result = await datasource.getClientCodeInfo();
+/// What one `/me` probe did to the local snapshot.
+enum ClientCodeRefreshOutcome {
+  /// The server answered: the snapshot (and every gated card) now matches it.
+  updated,
+
+  /// The server refused the code itself. Hard rejections also drop the local
+  /// snapshot; rate-limit/replay rejections leave it standing.
+  rejected,
+
+  /// No usable answer (network, old server, proxy page): the last snapshot
+  /// stands and the user is not interrupted.
+  failed,
+
+  /// Nothing to ask — no server configured, or a legacy FN1 code, which has
+  /// no `/me` endpoint and no scope at all.
+  skipped,
+}
+
+/// Re-reads the configured FNK2 code's metadata from `/me` on every refresh.
+///
+/// The scope (`READ_WRITE` / `READ_ONLY`) only ever travels in this response
+/// body — the server sets no header for it — so an admin flipping the code to
+/// read-only is invisible until someone asks. Entering settings, returning to
+/// the foreground, and a read-only rejection all refresh this provider; there
+/// is no polling and no background timer.
+final FutureProvider<ClientCodeRefreshOutcome> clientCodeInfoProbeProvider =
+    FutureProvider<ClientCodeRefreshOutcome>((ref) async {
+  final settings = ref.read(settingsProvider);
+  if (!settings.isFlyNarwhalServerAvailable) {
+    return ClientCodeRefreshOutcome.skipped;
+  }
+  final code = ref.read(settingsProvider.notifier).getFlyNarwhalAuthCode();
+  if (!FlyNarwhalClientCode.isFnk2(code)) {
+    return ClientCodeRefreshOutcome.skipped;
+  }
+  final ApiResult<SmartAnalysisResult<ClientCodeInfo>> result;
+  try {
+    result =
+        await ref.read(flyNarwhalRemoteDataSourceProvider).getClientCodeInfo();
+  } catch (_) {
+    // Best-effort, like every other refresh on this path: an unexpected
+    // throw must not turn into an unhandled async error.
+    return ClientCodeRefreshOutcome.failed;
+  }
   final failure = result.failureOrNull;
   if (failure != null) {
-    return _localizedAuthError(l10n, failure.code) ?? failure.displayMessage;
+    // The auth codes themselves already reached the user through
+    // onAuthCodeRejected; this only decides whether the snapshot can stand.
+    switch (failure.code) {
+      case ResponseCodes.authCodeInvalid:
+      case ResponseCodes.authCodeExpired:
+      case ResponseCodes.authCodeDisabled:
+      case ResponseCodes.authCodeDeviceMismatch:
+        // This device can no longer use the code: a stale name/expiry/scope
+        // would be actively misleading, so drop back to "code filled in".
+        await ref.read(flyNarwhalSettingsProvider).clearAuthCodeMeta();
+        ref.read(flyNarwhalClientCodeMetaProvider.notifier).state = null;
+        return ClientCodeRefreshOutcome.rejected;
+      case ResponseCodes.authCodeRateLimited:
+      case ResponseCodes.authCodeReplayed:
+        // Transient: the same snapshot is right again on the next probe.
+        return ClientCodeRefreshOutcome.rejected;
+      default:
+        return ClientCodeRefreshOutcome.failed;
+    }
   }
   final info = result.dataOrNull?.data;
   if (info == null) {
-    return l10n.authCodeActivateFailed;
+    return ClientCodeRefreshOutcome.failed;
   }
   await ref.read(flyNarwhalSettingsProvider).setAuthCodeMeta(
         jsonEncode(info.toJson()),
       );
   ref.read(flyNarwhalClientCodeMetaProvider.notifier).state = info;
   ref.read(flyNarwhalNewAuthSystemProvider.notifier).state = true;
-  return null;
-}
+  return ClientCodeRefreshOutcome.updated;
+});
 
 String? _localizedAuthError(AppLocalizations l10n, int? code) {
   return switch (code) {

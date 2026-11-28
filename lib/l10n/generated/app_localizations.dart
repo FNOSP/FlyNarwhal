@@ -489,12 +489,6 @@ abstract class AppLocalizations {
   /// **'读写'**
   String get settingsServerAuthCodeScopeReadWrite;
 
-  /// Button to refresh code metadata.
-  ///
-  /// In zh, this message translates to:
-  /// **'重新验证'**
-  String get settingsServerAuthCodeReverify;
-
   /// Progress text during activation.
   ///
   /// In zh, this message translates to:
