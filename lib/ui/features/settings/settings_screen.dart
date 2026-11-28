@@ -19,6 +19,7 @@ import '../update/update_dialog.dart';
 import '../update/update_state.dart';
 import '../../navigation/navigation_display_mode_mapper.dart';
 import '../../settings/app_language.dart';
+import '../../settings/settings_section.dart';
 import '../../settings/ui_font_scale.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
 import '../../shared/toast.dart';
@@ -40,7 +41,11 @@ import 'package:fly_narwhal/ui/shared/app_button.dart';
 import 'package:fly_narwhal/ui/shared/semi_icons.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.section});
+
+  /// When non-null the page scrolls to this section on first layout, so other
+  /// screens can deep-link with `/settings?section=<name>`.
+  final SettingsSection? section;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
@@ -49,6 +54,13 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen>
     with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
+
+  /// Anchors used by deep links (`/settings?section=…`); each one is attached
+  /// to the matching section header below.
+  final Map<SettingsSection, GlobalKey> _sectionKeys = {
+    for (final section in SettingsSection.values)
+      section: GlobalKey(debugLabel: 'settings-section-${section.name}'),
+  };
   final FocusNode _flyNarwhalServerUrlFocusNode = FocusNode();
   final TextEditingController _flyNarwhalServerUrlController =
       TextEditingController();
@@ -124,6 +136,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       _probeCapabilities();
       unawaited(_refreshClientCodeInfo());
     });
+
+    // Deep link (`/settings?section=…`): jump once the first layout exists, so
+    // the target section already has a render object. No animation — the page
+    // should open directly at the target.
+    final initialSection = widget.section;
+    if (initialSection != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final targetContext = _sectionKeys[initialSection]?.currentContext;
+        if (targetContext == null) return;
+        Scrollable.ensureVisible(targetContext, alignment: 0);
+      });
+    }
   }
 
   @override
@@ -715,16 +740,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 16, bottom: 8),
-                child: _HorizontalSpace(
-                  child: Text(
-                    l10n.settingsTitle,
-                    style: FluentTheme.of(context)
-                        .typography
-                        .subtitle
-                        ?.copyWith(color: Colors.grey[110]),
-                  ),
+              // Same page-title treatment as the home page; `padding: 0` keeps
+              // it aligned with the cards in the centred content column.
+              _HorizontalSpace(
+                child: PageHeader(
+                  padding: 0,
+                  title: Text(l10n.settingsTitle),
                 ),
               ),
               Expanded(
@@ -751,7 +772,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _Header(title: l10n.settingsSectionAccount),
+                              _Header(
+                                key: _sectionKeys[SettingsSection.account],
+                                title: l10n.settingsSectionAccount,
+                              ),
                               userInfoAsync.when(
                                 data: (user) {
                                   if (user == null) {
@@ -850,7 +874,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                 },
                               ),
                               const SizedBox(height: 4),
-                              _Header(title: l10n.settingsSectionAppearance),
+                              _Header(
+                                key: _sectionKeys[SettingsSection.appearance],
+                                title: l10n.settingsSectionAppearance,
+                              ),
                               CardExpanderItem(
                                 icon: const Icon(FluentIcons.color),
                                 heading: Text(l10n.settingsAppearanceThemeMode),
@@ -935,7 +962,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              _Header(title: l10n.settingsSectionGeneral),
+                              _Header(
+                                key: _sectionKeys[SettingsSection.general],
+                                title: l10n.settingsSectionGeneral,
+                              ),
                               CardExpanderItem(
                                 icon: const Icon(FluentIcons.locale_language),
                                 heading: Text(l10n.settingsLanguageTitle),
@@ -1019,7 +1049,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              _Header(title: l10n.settingsSectionServer),
+                              _Header(
+                                key: _sectionKeys[SettingsSection.server],
+                                title: l10n.settingsSectionServer,
+                              ),
                               CardExpanderItem(
                                 key: const ValueKey(
                                   'settings-fly-narwhal-enabled',
@@ -1044,28 +1077,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                 visible: settings.flyNarwhalServerEnabled,
                                 child: Column(
                                   children: [
-                                    // Legacy code on a new server: persistent
-                                    // banner urging a regenerated code.
-                                    if (ref.watch(legacyAuthDeprecationProvider))
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 8,
-                                        ),
-                                        child: InfoBar(
-                                          key: const ValueKey(
-                                            'settings-legacy-auth-banner',
-                                          ),
-                                          title: Text(
-                                            l10n.legacyAuthBannerTitle,
-                                          ),
-                                          content: Text(
-                                            l10n.legacyAuthBannerBody,
-                                          ),
-                                          severity: InfoBarSeverity.warning,
-                                          isLong: true,
-                                        ),
-                                      ),
                                     CardExpanderItem(
                                       key: const ValueKey(
                                         'settings-fly-narwhal-url',
@@ -1347,7 +1358,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              _Header(title: l10n.settingsSectionPrivacy),
+                              _Header(
+                                key: _sectionKeys[SettingsSection.privacy],
+                                title: l10n.settingsSectionPrivacy,
+                              ),
                               CardExpanderItem(
                                 key: const ValueKey('settings-ssl-whitelist'),
                                 // `currentColor` in an SVG does not read
@@ -1406,7 +1420,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                 },
                               ),
                               const SizedBox(height: 4),
-                              _Header(title: l10n.settingsSectionAbout),
+                              _Header(
+                                key: _sectionKeys[SettingsSection.about],
+                                title: l10n.settingsSectionAbout,
+                              ),
                               CardExpanderItem(
                                 key: const ValueKey('settings-check-update'),
                                 icon: const Icon(FluentIcons.info),
@@ -1776,7 +1793,7 @@ class _HorizontalSpace extends StatelessWidget {
 
 class _Header extends StatelessWidget {
   final String title;
-  const _Header({required this.title});
+  const _Header({super.key, required this.title});
 
   @override
   Widget build(BuildContext context) {

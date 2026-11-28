@@ -170,30 +170,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: CustomScrollView(
               controller: _scrollController,
               slivers: [
-                // Legacy FN1 code on a new-authorization server: persistent,
-                // non-dismissible warning urging a regenerated code. Hidden
-                // for unconfigured users, old servers, and FNK2 codes.
-                if (ref.watch(legacyAuthDeprecationProvider))
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                      child: InfoBar(
-                        key: const ValueKey('home-legacy-auth-banner'),
-                        title: Text(l10n.legacyAuthBannerTitle),
-                        content: Text(l10n.legacyAuthBannerBody),
-                        severity: InfoBarSeverity.warning,
-                        isLong: true,
-                        action: Button(
-                          key: const ValueKey('home-legacy-auth-go-settings'),
-                          onPressed: () => context.go('/settings'),
-                          child: Align(
-                            widthFactor: 1.0,
-                            child: Text(l10n.legacyAuthPromptGoSettings),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 mediaDbListAsync.when(
                   data: (data) => SliverToBoxAdapter(
                     child: MediaLibCardRow(
