@@ -225,7 +225,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           l10n.settingsServerVersionProbeFailed(
             failure == serverReturnedNoVersion
                 ? l10n.connectionTestNoVersion
-                : failure,
+                : localizedAuthError(l10n, result.failureCode) ?? failure,
           ),
           type: ToastType.failed,
           category: 'fly-narwhal-version',

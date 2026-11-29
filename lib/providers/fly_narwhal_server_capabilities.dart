@@ -105,6 +105,7 @@ final class FlyNarwhalServerProbeResult {
   const FlyNarwhalServerProbeResult({
     required this.capabilities,
     this.failure,
+    this.failureCode,
   });
 
   final FlyNarwhalServerCapabilities capabilities;
@@ -112,6 +113,10 @@ final class FlyNarwhalServerProbeResult {
   /// Why no version came back; null on success. A server that answers without
   /// a version counts too — the caller asked for a version and did not get one.
   final String? failure;
+
+  /// The server's business error code behind [failure], when it sent one, so
+  /// callers can show localized text instead of the server's message.
+  final int? failureCode;
 
   FlyNarwhalServerProbeResult toResult() {
     if (failure != null || capabilities.versionKnown) return this;
@@ -174,6 +179,7 @@ Future<FlyNarwhalServerProbeResult> _probeServerVersion(
     return FlyNarwhalServerProbeResult(
       capabilities: const FlyNarwhalServerCapabilities.unknown(),
       failure: message,
+      failureCode: failure.code,
     );
   }
   final version = result.dataOrNull?.data?.trim() ?? '';

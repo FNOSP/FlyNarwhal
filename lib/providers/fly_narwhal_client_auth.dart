@@ -151,7 +151,7 @@ Future<String?> activateFlyNarwhalClientCode(
   final failure = result.failureOrNull;
   if (failure != null) {
     await notifier.setFlyNarwhalAuthCode(previousCode);
-    return _localizedAuthError(l10n, failure.code) ?? failure.displayMessage;
+    return localizedAuthError(l10n, failure.code) ?? failure.displayMessage;
   }
   final info = result.dataOrNull?.data;
   if (info == null) {
@@ -244,7 +244,9 @@ final FutureProvider<ClientCodeRefreshOutcome> clientCodeInfoProbeProvider =
   return ClientCodeRefreshOutcome.updated;
 });
 
-String? _localizedAuthError(AppLocalizations l10n, int? code) {
+/// The localized text for an auth-code rejection, or null when [code] is not
+/// one of them. The single mapping shared by every surface that reports them.
+String? localizedAuthError(AppLocalizations l10n, int? code) {
   return switch (code) {
     ResponseCodes.authCodeInvalid => l10n.authCodeInvalid,
     ResponseCodes.authCodeExpired => l10n.authCodeExpired,

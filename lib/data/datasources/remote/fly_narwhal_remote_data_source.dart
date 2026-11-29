@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../core/config/runtime_configuration.dart';
 import '../../../core/config/wb_signer_bridge_ffi.dart';
@@ -653,8 +653,45 @@ class FlyNarwhalRemoteDataSource {
         displayMessage: _kServerUnreachable,
       );
     }
+    // The server reports business errors (4109 etc.) as a JSON envelope on a
+    // non-2xx status, so Dio throws before _decodeSmartResult ever runs. Keep
+    // the envelope's code and message instead of the English Dio wrapper.
+    if (error is DioException) {
+      final business = _businessErrorFromResponse(error.response?.data);
+      if (business != null) return business;
+    }
     if (error is Exception) return FailureInfo.fromMessage(error.toString());
     return FailureInfo.fromMessage(error?.toString() ?? 'Unknown error');
+  }
+
+  /// Exposes [FailureInfo] mapping for tests.
+  @visibleForTesting
+  FailureInfo debugWrapFailureInfo(Object? error) => _wrapFailureInfo(error);
+
+  /// [FailureInfo] mapping shared with tests that build their own responses.
+  @visibleForTesting
+  static FailureInfo debugParseBusinessFailure(Object? error) =>
+      _businessErrorFromResponse(
+        error is DioException ? error.response?.data : null,
+      ) ??
+      FailureInfo.fromMessage(error.toString());
+
+  /// Parses the server's `{"code": .., "msg": ..}` envelope from an error
+  /// response body; null when the body is not such an envelope.
+  static FailureInfo? _businessErrorFromResponse(Object? data) {
+    Object? decoded = data;
+    if (decoded is String) {
+      try {
+        decoded = jsonDecode(decoded);
+      } catch (_) {
+        return null;
+      }
+    }
+    if (decoded is! Map) return null;
+    final code = decoded['code'];
+    final msg = decoded['msg'];
+    if (code is! int || msg is! String) return null;
+    return FailureInfo.fromResponse(code: code, msg: msg);
   }
 
   /// Returns true when the error indicates the server cannot be reached at all
