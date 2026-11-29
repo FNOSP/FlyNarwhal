@@ -105,6 +105,25 @@ bool isFnConnectHost(String host) {
       value.endsWith('.fnos.net');
 }
 
+/// Returns the FN ID carried by a relay portal URL (`5ddd.com/<fnId>`,
+/// `fnos.net/<fnId>`, with or without a scheme), or null for any other input.
+/// These URLs resolve to the NAS in a browser, but the FN Connect proxy the
+/// app talks to serves it as `<fnId>.5ddd.com` instead, so they must not be
+/// used as a base URL.
+String? relayPortalFnId(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty || trimmed.contains(' ')) return null;
+  final withScheme =
+      RegExp(r'^https?://', caseSensitive: false).hasMatch(trimmed)
+          ? trimmed
+          : 'http://$trimmed';
+  final uri = Uri.tryParse(withScheme);
+  if (uri == null || !isFnConnectHost(uri.host)) return null;
+  final segments =
+      uri.pathSegments.where((segment) => segment.isNotEmpty).toList();
+  return segments.length == 1 ? segments.first : null;
+}
+
 /// Establishes a gateway session by calling `GET <base>/access_code_verify`
 /// with the Base64-encoded code, mirroring the Electron client.
 class AccessCodeSession {

@@ -71,6 +71,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   String _displayHost = '';
   int _displayPort = 0;
   String _baseUrl = '';
+  String _formOrigin = '';
   String _autoLoginUsername = '';
   String _autoLoginPassword = '';
   String _capturedUsername = '';
@@ -170,11 +171,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _onLogin() async {
-    final host = _hostController.text;
+    final host = _hostController.text.trim();
     final port = int.tryParse(_portController.text) ?? 5666;
     final username = _usernameController.text;
     final password = _passwordController.text;
     final fnId = _fnIdController.text;
+    // A typed URL starting with https:// means the connection will be secure
+    // (FN IDs and relay hosts always resolve to HTTPS); reflect that in the
+    // switch so the form matches what is contacted.
+    final typedUrl = _isNasLogin ? fnId.trim() : host;
+    if (typedUrl.startsWith('https://') && !_isHttps) {
+      setState(() => _isHttps = true);
+    }
     AppTalker.info(
       'Login',
       'start: isNasLogin=$_isNasLogin host="$host" port=$port fnId="$fnId" isHttps=$_isHttps',
@@ -205,6 +213,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final needsProbe = _needsProbe(host);
     AppTalker.info('Login', 'needsProbe=$needsProbe');
+    _formOrigin = '';
     if (needsProbe) {
       _displayHost = host.trim();
       _displayPort = port;
@@ -550,11 +559,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _isProbeMode = false;
     setState(() {
       _showFnConnectWebView = false;
+      _isHttps = scheme == 'https';
+      if (_isNasLogin) _isNasLogin = false;
     });
     _disposeWebView();
     _hostController.text = uri.host;
     _portController.text = (uri.hasPort ? uri.port : 0).toString();
-    _isHttps = scheme == 'https';
+    // The direct form is now what the app shows; remember the resolved origin
+    // so a successful login persists it as the saved endpoint.
+    _formOrigin = _originFromUrl(baseUrl);
     _finalizeLogin();
   }
 
@@ -1251,12 +1264,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   String _normalizeFnConnectUrl(String input, bool https) {
     final raw = input.trim();
     if (raw.isEmpty) return '';
-    final hasScheme = raw.startsWith('http://') || raw.startsWith('https://');
-    if (hasScheme) return raw;
-    final slashIndex = raw.indexOf('/');
-    final host = slashIndex == -1 ? raw : raw.substring(0, slashIndex);
-    final path = slashIndex == -1 ? '' : raw.substring(slashIndex);
-    final normalizedHost = host.contains('.') ? host : '5ddd.com/$host';
+    final portalUrl = RegExp(
+      r'^https?://([^/]+)(/\S*)?$',
+      caseSensitive: false,
+    ).firstMatch(raw);
+    final schemeFree = portalUrl != null &&
+            portalUrl.group(1)!.toLowerCase().contains('5ddd.com')
+        ? '${portalUrl.group(1)}${portalUrl.group(2) ?? ''}'
+        : raw.replaceFirst(RegExp(r'^https?://', caseSensitive: false), '');
+    final slashIndex = schemeFree.indexOf('/');
+    final host =
+        slashIndex == -1 ? schemeFree : schemeFree.substring(0, slashIndex);
+    final path = slashIndex == -1 ? '' : schemeFree.substring(slashIndex);
+    // URL forms of the relay portal (`https://5ddd.com/<fnId>`,
+    // `https://fnos.net/<fnId>`) resolve to the NAS itself in a browser, so
+    // map them to the relay host the FN Connect proxy expects.
+    final normalizedHost = _relayHostFromPortalUrl(host) ??
+        (host.contains('.') ? host : '5ddd.com/$host');
     // A bare token is an FN ID and maps to the 5ddd.com portal; the FN Connect
     // family always uses HTTPS.
     final isFnConnect = !host.contains('.') || isFnConnectHost(host);
@@ -1265,11 +1289,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return '$protocolPrefix$normalizedHost$path';
   }
 
+  /// Maps a relay portal URL (`5ddd.com/<fnId>`, optionally with a scheme) to
+  /// the relay host the FN Connect proxy expects. Returns null when the input
+  /// is not a portal URL.
+  String? _relayHostFromPortalUrl(String host) {
+    final token = relayPortalFnId(host);
+    return token == null ? null : '5ddd.com/$token';
+  }
+
   bool _needsProbe(String host) {
     final h = host.trim().toLowerCase();
     if (h.isEmpty) return false;
-    // A bare token is an FN ID; an FN Connect domain also needs the webview.
-    return !h.contains('.') || isFnConnectHost(h);
+    // A bare token is an FN ID; a relay portal URL or an FN Connect domain also
+    // needs the webview to resolve the NAS's real relay host.
+    final hostPart = h.replaceFirst(RegExp(r'^https?://'), '').split('/').first;
+    if (relayPortalFnId(h) != null) return true;
+    if (isFnConnectHost(hostPart)) return true;
+    return !hostPart.replaceFirst(RegExp(r'^\d+\.'), '').contains('.');
   }
 
   String _stripQuotes(String url) {
@@ -1307,6 +1343,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       // The FN ID / FN domain probe already ran in the webview: the access
       // code (if any) was entered there and captured into the gateway session,
       // so finish with a plain direct login using the form's credentials.
+      final resolvedOrigin = _formOrigin;
       await ref.read(loginViewModelProvider.notifier).login(
             host: host,
             port: port,
@@ -1318,6 +1355,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             fnIdEmptyMessage: AppLocalizations.of(context).loginFnIdEmpty,
             displayHost: displayHost ?? _displayHost,
             displayPort: displayPort ?? _displayPort,
+            explicitBaseUrl: resolvedOrigin.isEmpty ? null : resolvedOrigin,
           );
       AppTalker.info('Login', 'finalize login success, navigate');
       final prefs = ref.read(preferencesManagerProvider);
@@ -1337,8 +1375,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } catch (e) {
       AppTalker.warning('Login', 'finalize login error: $e');
       _handleLoginError(e);
-    } finally {
-      _isFinalizing = false;
+    } finally {      _isFinalizing = false;
     }
   }
 
@@ -1752,7 +1789,7 @@ class _NetworkMessageProcessor {
         username: username,
         password: storedPassword,
         passwordEncrypted: storedPassword != null,
-        isHttps: isHttps,
+        isHttps: isHttps || resolvedBaseUrl.startsWith('https://'),
         rememberPassword: shouldRemember,
         isNasLogin: true,
         fnConnectUrl: baseUrl,
