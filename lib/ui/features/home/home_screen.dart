@@ -18,6 +18,7 @@ import '../../shared/toast.dart';
 import '../../shared/dialogs/app_dialog.dart';
 import '../../shared/common/app_load_error_view.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
+import '../../settings/settings_section.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -73,22 +74,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   /// Once per app launch: when a legacy FN1 code is configured against a
-  /// new-authorization server, show a dismissible dialog pointing at Settings.
-  /// The flag is process-lifetime (not persisted), so every launch shows it
-  /// once while the condition holds; unconfigured users never see it.
+  /// server that reports its legacy-authorization status, show a dismissible
+  /// dialog pointing at Settings. Restricted servers get the "authorization
+  /// system updated" copy; servers that still allow legacy mode (>= 2.1.0) get
+  /// the deprecation-soon copy. The flag is process-lifetime (not persisted),
+  /// so every launch shows it once while the condition holds; unconfigured
+  /// users and old servers never see it.
   void _maybeShowLegacyAuthPrompt() {
-    if (!ref.read(legacyAuthDeprecationProvider)) return;
+    final notice = ref.read(legacyAuthNoticeProvider);
+    if (notice == LegacyAuthNotice.none) return;
     if (ref.read(legacyAuthPromptShownProvider)) return;
     ref.read(legacyAuthPromptShownProvider.notifier).state = true;
     final l10n = AppLocalizations.of(context);
+    final restricted = notice == LegacyAuthNotice.restricted;
     showAppDialog(
       context: context,
-      title: l10n.legacyAuthPromptTitle,
-      content: Text(l10n.legacyAuthPromptBody),
+      title: restricted
+          ? l10n.legacyAuthPromptTitle
+          : l10n.legacyAuthDeprecatingPromptTitle,
+      content: Text(
+        key: const ValueKey('app-legacy-auth-dialog'),
+        restricted
+            ? l10n.legacyAuthPromptBody
+            : l10n.legacyAuthDeprecatingPromptBody,
+      ),
       secondaryButtonText: l10n.legacyAuthPromptDismiss,
       primaryButtonText: l10n.legacyAuthPromptGoSettings,
       onPrimaryPressed: () async {
-        if (mounted) context.go('/settings');
+        if (mounted) {
+          context.go(
+            '/settings?section=${SettingsSection.server.name}',
+          );
+        }
       },
       autoDismiss: true,
     );
@@ -107,11 +124,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final playListAsync = ref.watch(playListNotifierProvider);
     final globalRefreshManager = ref.read(globalRefreshManagerProvider);
 
-    // The deprecation condition can flip true after the first frame (the
-    // legacy marker arrives with the first server response); the shown-flag
-    // keeps the dialog to once per launch.
-    ref.listen<bool>(legacyAuthDeprecationProvider, (previous, next) {
-      if (next && mounted) {
+    // The notice condition can flip after the first frame (the status arrives
+    // with the version probe's response header); the shown-flag keeps the
+    // dialog to once per launch.
+    ref.listen<LegacyAuthNotice>(legacyAuthNoticeProvider, (previous, next) {
+      if (next != LegacyAuthNotice.none && mounted) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _maybeShowLegacyAuthPrompt();
         });
