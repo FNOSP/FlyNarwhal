@@ -8,6 +8,7 @@ import '../home_view_model.dart';
 import '../../../../data/models/home_models.dart';
 import '../../../shared/movie_poster.dart';
 import '../../../shared/common/scroll_row.dart';
+import '../../../shared/common/app_load_error_view.dart';
 import '../../../shared/common/app_loading_progress_ring.dart';
 import '../../../../providers/providers.dart';
 
@@ -144,7 +145,7 @@ class MediaLibGallery extends ConsumerWidget {
           ),
           error: (err, stack) => SizedBox(
             height: rowHeight,
-            child: Center(child: Text('Error: $err')),
+            child: Center(child: Text(describeLoadError(err))),
           ),
         ),
       ],

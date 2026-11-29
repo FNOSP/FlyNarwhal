@@ -97,7 +97,7 @@ class _SearchResultDropdownState extends ConsumerState<SearchResultDropdown> {
   Widget build(BuildContext context) {
     final theme = FluentTheme.of(context);
     final genresAsync = ref.watch(searchGenresProvider);
-    final genresMap = genresAsync.valueOrNull ?? const <int, String>{};
+    final genresMap = genresAsync.valueOrNull ?? const <String, String>{};
 
     return Listener(
       behavior: HitTestBehavior.translucent,
@@ -166,7 +166,7 @@ class _SearchResultDropdownState extends ConsumerState<SearchResultDropdown> {
   Widget _buildContent(
     BuildContext context,
     FluentThemeData theme,
-    Map<int, String> genresMap,
+    Map<String, String> genresMap,
   ) {
     if (widget.isLoading && widget.items.isEmpty) {
       return const Center(child: AppLoadingProgressRing());
@@ -278,7 +278,7 @@ class _EmptyResult extends StatelessWidget {
 class _SearchResultItem extends StatefulWidget {
   final MediaItem item;
   final bool isSelected;
-  final Map<int, String> genresMap;
+  final Map<String, String> genresMap;
   final VoidCallback onPointerInteractionStart;
   final VoidCallback onPointerInteractionEnd;
   final VoidCallback onTap;
@@ -397,8 +397,8 @@ class _SearchResultItemState extends State<_SearchResultItem> {
     final voteAverage = formatVoteAverage(item.voteAverage);
     final showScore = voteAverage != '0.0';
     final genresText = item.genres
-        ?.map((id) => widget.genresMap[id])
-        .where((e) => e != null && e.isNotEmpty)
+        ?.map((genre) => widget.genresMap[genre] ?? genre)
+        .where((e) => e.isNotEmpty)
         .join(' / ');
     final year = item.releaseDate?.trim().isNotEmpty == true
         ? item.releaseDate!.substring(
