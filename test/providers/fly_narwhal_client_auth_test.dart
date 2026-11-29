@@ -77,6 +77,34 @@ void main() {
     expect(c.read(legacyAuthRestrictedProvider), isFalse);
   });
 
+  test(
+      'FN1 code on an old server that answers the version probe but sends no '
+      'status header never warns and never gates features', () async {
+    // This is the pre-X-Fn-Auth-Status server: it answers /api/config/version
+    // fine (so the version is known and modern-looking) but knows nothing
+    // about the legacy/disabled distinction — the client must not invent one.
+    final c = containerWith(
+        enabled: configured.enabled,
+        baseUrl: configured.baseUrl,
+        code: fn1,
+        status: LegacyAuthServerStatus.unknown,
+        capabilities: modern);
+    await c.read(flyNarwhalServerCapabilitiesProvider.future);
+    expect(c.read(legacyAuthNoticeProvider), LegacyAuthNotice.none);
+    expect(c.read(legacyAuthRestrictedProvider), isFalse);
+    expect(c.read(legacyAuthDeprecationSoonProvider), isFalse);
+  });
+
+  test('the old server also never warns for a pre-2.1.0 reported version', () {
+    final c = containerWith(
+        enabled: configured.enabled,
+        baseUrl: configured.baseUrl,
+        code: fn1,
+        status: LegacyAuthServerStatus.unknown,
+        capabilities: oldServer);
+    expect(c.read(legacyAuthNoticeProvider), LegacyAuthNotice.none);
+  });
+
   test('FN1 code with legacy disabled restricts and warns (case A)', () {
     final c = containerWith(
         enabled: configured.enabled,

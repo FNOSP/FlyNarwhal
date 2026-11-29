@@ -455,14 +455,14 @@ class _UpdateSchedulerHostState extends ConsumerState<_UpdateSchedulerHost>
   ///
   /// The FlyNarwhal connection settings are stored per user guid, and the guid
   /// only becomes known once the first user-info load returns. Sampling before
-  /// that reads the previous (global) namespace — usually empty — and would
-  /// skip the check for the whole session, so the check waits for the guid
-  /// whenever a saved session exists.
+  /// that reads the previous (global) namespace and the probe itself skips
+  /// while the guid is unknown, so the check always waits for the guid —
+  /// otherwise a leftover global configuration would consume the one-shot
+  /// flag on a probe that never runs, and the post-login home would miss the
+  /// legacy-authorization notice.
   void _maybeRunLaunchServerCheck() {
     if (_launchServerCheckStarted) return;
-    final hasSession =
-        (ref.read(preferencesManagerProvider).getToken() ?? '').isNotEmpty;
-    if (hasSession && ref.read(currentUserGuidProvider) == null) return;
+    if (ref.read(currentUserGuidProvider) == null) return;
     if (!ref.read(settingsProvider).isFlyNarwhalServerAvailable) return;
     _launchServerCheckStarted = true;
     unawaited(_checkServerUpdateAtLaunch());
