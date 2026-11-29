@@ -384,13 +384,13 @@ abstract class AppLocalizations {
   /// Hint under the auth code input.
   ///
   /// In zh, this message translates to:
-  /// **'请在飞鲸服务端页面点击“获取授权码”后粘贴到此处。'**
+  /// **'请点击飞鲸服务端页面的「授权码管理」，生成授权码后粘贴到此处。'**
   String get settingsServerAuthCodeHint;
 
   /// Long help text explaining how to obtain the auth code.
   ///
   /// In zh, this message translates to:
-  /// **'打开飞牛 OS 桌面中的「飞鲸影视」，点击「获取授权码」进入授权管理页，为这台客户端生成新授权码（只展示一次），复制后粘贴到此处。旧版授权码仍可连接，但弹幕、片头片尾与缩略图能力需换用新授权码。\\n新授权码需要服务端版本 >= 2.1.0；更低版本的服务端请继续使用旧版授权码。'**
+  /// **'打开飞牛 OS 桌面中的「飞鲸影视」，点击「授权码管理」进入授权管理页，为这台客户端生成新授权码（只展示一次），复制后粘贴到此处。旧版授权码仍可连接，但弹幕、片头片尾与缩略图能力需换用新授权码。\\n新授权码需要服务端版本 >= 2.1.0；更低版本的服务端请继续使用旧版授权码。'**
   String get settingsServerAuthCodeHelp;
 
   /// Error when the per-client code is invalid.

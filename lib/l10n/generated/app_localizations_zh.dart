@@ -151,11 +151,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsServerAuthCodeLabel => '请输入飞鲸服务端授权码：';
 
   @override
-  String get settingsServerAuthCodeHint => '请在飞鲸服务端页面点击“获取授权码”后粘贴到此处。';
+  String get settingsServerAuthCodeHint => '请点击飞鲸服务端页面的「授权码管理」，生成授权码后粘贴到此处。';
 
   @override
   String get settingsServerAuthCodeHelp =>
-      '打开飞牛 OS 桌面中的「飞鲸影视」，点击「获取授权码」进入授权管理页，为这台客户端生成新授权码（只展示一次），复制后粘贴到此处。旧版授权码仍可连接，但弹幕、片头片尾与缩略图能力需换用新授权码。\\n新授权码需要服务端版本 >= 2.1.0；更低版本的服务端请继续使用旧版授权码。';
+      '打开飞牛 OS 桌面中的「飞鲸影视」，点击「授权码管理」进入授权管理页，为这台客户端生成新授权码（只展示一次），复制后粘贴到此处。旧版授权码仍可连接，但弹幕、片头片尾与缩略图能力需换用新授权码。\\n新授权码需要服务端版本 >= 2.1.0；更低版本的服务端请继续使用旧版授权码。';
 
   @override
   String get authCodeInvalid => '授权码无效，请检查后重新输入';
@@ -3542,11 +3542,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsServerAuthCodeLabel => '請輸入飛鯨伺服器授權碼：';
 
   @override
-  String get settingsServerAuthCodeHint => '請在飛鯨伺服器頁面點擊「取得授權碼」後貼到這裡。';
+  String get settingsServerAuthCodeHint => '請點擊飛鯨伺服器頁面的「授權碼管理」，產生授權碼後貼到這裡。';
 
   @override
   String get settingsServerAuthCodeHelp =>
-      '開啟飛牛 OS 桌面中的「飛鯨影視」，點擊「取得授權碼」進入授權管理頁，為這台用戶端產生新授權碼（只顯示一次），複製後貼到此處。舊版授權碼仍可連線，但彈幕、片頭片尾與縮圖能力需換用新授權碼。\\n新授權碼需要伺服端版本 >= 2.1.0；更低版本的伺服端請繼續使用舊版授權碼。';
+      '開啟飛牛 OS 桌面中的「飛鯨影視」，點擊「授權碼管理」進入授權管理頁，為這台用戶端產生新授權碼（只顯示一次），複製後貼到此處。舊版授權碼仍可連線，但彈幕、片頭片尾與縮圖能力需換用新授權碼。\\n新授權碼需要伺服端版本 >= 2.1.0；更低版本的伺服端請繼續使用舊版授權碼。';
 
   @override
   String get authCodeInvalid => '授權碼無效，請檢查後重新輸入';

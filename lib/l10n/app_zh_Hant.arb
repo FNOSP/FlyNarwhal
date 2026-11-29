@@ -167,11 +167,11 @@
   "@settingsServerAuthCodeLabel": {
     "description": "Label above the auth code input."
   },
-  "settingsServerAuthCodeHint": "請在飛鯨伺服器頁面點擊「取得授權碼」後貼到這裡。",
+  "settingsServerAuthCodeHint": "請點擊飛鯨伺服器頁面的「授權碼管理」，產生授權碼後貼到這裡。",
   "@settingsServerAuthCodeHint": {
     "description": "Hint under the auth code input."
   },
-  "settingsServerAuthCodeHelp": "開啟飛牛 OS 桌面中的「飛鯨影視」，點擊「取得授權碼」進入授權管理頁，為這台用戶端產生新授權碼（只顯示一次），複製後貼到此處。舊版授權碼仍可連線，但彈幕、片頭片尾與縮圖能力需換用新授權碼。\\n新授權碼需要伺服端版本 >= 2.1.0；更低版本的伺服端請繼續使用舊版授權碼。",
+  "settingsServerAuthCodeHelp": "開啟飛牛 OS 桌面中的「飛鯨影視」，點擊「授權碼管理」進入授權管理頁，為這台用戶端產生新授權碼（只顯示一次），複製後貼到此處。舊版授權碼仍可連線，但彈幕、片頭片尾與縮圖能力需換用新授權碼。\\n新授權碼需要伺服端版本 >= 2.1.0；更低版本的伺服端請繼續使用舊版授權碼。",
   "@settingsServerAuthCodeHelp": {
     "description": "Long help text explaining how to obtain the auth code."
   },

@@ -164,11 +164,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsServerAuthCodeHint =>
-      'On the FlyNarwhal server page, click \"Get auth code\" and paste it here.';
+      'On the FlyNarwhal server page, click \"Manage auth codes\", generate a code and paste it here.';
 
   @override
   String get settingsServerAuthCodeHelp =>
-      'Open \"FlyNarwhal\" on the fnOS desktop, click \"Get authorization code\" to enter the admin page, and generate a new code for this client (shown only once); copy it and paste it here. Legacy codes still connect, but danmaku, intro/outro skip and thumbnails require a new code.\\nNew codes need server version >= 2.1.0; on older servers keep using the legacy code.';
+      'Open \"FlyNarwhal\" on the fnOS desktop, click \"Manage auth codes\" to enter the admin page, and generate a new code for this client (shown only once); copy it and paste it here. Legacy codes still connect, but danmaku, intro/outro skip and thumbnails require a new code.\\nNew codes need server version >= 2.1.0; on older servers keep using the legacy code.';
 
   @override
   String get authCodeInvalid =>

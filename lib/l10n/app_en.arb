@@ -167,11 +167,11 @@
   "@settingsServerAuthCodeLabel": {
     "description": "Label above the auth code input."
   },
-  "settingsServerAuthCodeHint": "On the FlyNarwhal server page, click \"Get auth code\" and paste it here.",
+  "settingsServerAuthCodeHint": "On the FlyNarwhal server page, click \"Manage auth codes\", generate a code and paste it here.",
   "@settingsServerAuthCodeHint": {
     "description": "Hint under the auth code input."
   },
-  "settingsServerAuthCodeHelp": "Open \"FlyNarwhal\" on the fnOS desktop, click \"Get authorization code\" to enter the admin page, and generate a new code for this client (shown only once); copy it and paste it here. Legacy codes still connect, but danmaku, intro/outro skip and thumbnails require a new code.\\nNew codes need server version >= 2.1.0; on older servers keep using the legacy code.",
+  "settingsServerAuthCodeHelp": "Open \"FlyNarwhal\" on the fnOS desktop, click \"Manage auth codes\" to enter the admin page, and generate a new code for this client (shown only once); copy it and paste it here. Legacy codes still connect, but danmaku, intro/outro skip and thumbnails require a new code.\\nNew codes need server version >= 2.1.0; on older servers keep using the legacy code.",
   "@settingsServerAuthCodeHelp": {
     "description": "Long help text explaining how to obtain the auth code."
   },
