@@ -3646,7 +3646,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       // but loses danmaku / smart-skip / thumbnail generation until the user
       // regenerates the code; gate the capability requests locally so the
       // server never sees them (released old clients are unaffected).
-      final legacyLimited = ref.read(legacyAuthDeprecationProvider);
+      final legacyLimited = ref.read(legacyAuthRestrictedProvider);
       final serverFullyConfigured =
           flyNarwhalSettings.isFlyNarwhalServerAvailable && !legacyLimited;
       if (serverFullyConfigured) {

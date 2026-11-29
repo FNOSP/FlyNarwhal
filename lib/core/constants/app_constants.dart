@@ -192,6 +192,10 @@ class ResponseCodes {
   static const int authCodeRateLimited = 4105;
   static const int authCodeReplayed = 4106;
   static const int authCodeReadOnly = 4107;
+
+  /// Legacy authorization disabled server-side (server ResultCodes 4109): the
+  /// old code no longer unlocks server features; a new per-client code is needed.
+  static const int authCodeLegacyDisabled = 4109;
 }
 
 /// Storage keys

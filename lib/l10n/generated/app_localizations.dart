@@ -531,6 +531,36 @@ abstract class AppLocalizations {
   /// **'去设置'**
   String get legacyAuthPromptGoSettings;
 
+  /// Title of the deprecation-soon banner shown when legacy authorization is still allowed (case B).
+  ///
+  /// In zh, this message translates to:
+  /// **'旧版授权方式即将停用'**
+  String get legacyAuthDeprecatingBannerTitle;
+
+  /// Body of the deprecation-soon banner shown when legacy authorization is still allowed (case B).
+  ///
+  /// In zh, this message translates to:
+  /// **'当前使用的旧版授权方式将在未来版本中停用。请尽快在服务端管理页生成新的授权码，并在设置中替换。'**
+  String get legacyAuthDeprecatingBannerBody;
+
+  /// Title of the once-per-launch deprecation-soon dialog (case B).
+  ///
+  /// In zh, this message translates to:
+  /// **'旧版授权方式即将停用'**
+  String get legacyAuthDeprecatingPromptTitle;
+
+  /// Body of the once-per-launch deprecation-soon dialog (case B).
+  ///
+  /// In zh, this message translates to:
+  /// **'当前使用的旧版授权方式将在未来版本中停用。请尽快在服务端管理页生成新的授权码，并在设置中替换。'**
+  String get legacyAuthDeprecatingPromptBody;
+
+  /// Toast when the server rejects a request because legacy authorization is disabled (4109).
+  ///
+  /// In zh, this message translates to:
+  /// **'旧版授权方式已停用，请在服务端管理页生成新的授权码并在设置中替换。'**
+  String get authCodeLegacyDisabled;
+
   /// Button that tests the server connection.
   ///
   /// In zh, this message translates to:

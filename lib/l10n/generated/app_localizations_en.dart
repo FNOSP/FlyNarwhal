@@ -250,6 +250,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get legacyAuthPromptGoSettings => 'Open Settings';
 
   @override
+  String get legacyAuthDeprecatingBannerTitle =>
+      'Legacy authorization will be discontinued';
+
+  @override
+  String get legacyAuthDeprecatingBannerBody =>
+      'The legacy authorization method you are using will be discontinued in a future version. Generate a new authorization code on the server admin page and replace it in settings as soon as possible.';
+
+  @override
+  String get legacyAuthDeprecatingPromptTitle =>
+      'Legacy authorization will be discontinued';
+
+  @override
+  String get legacyAuthDeprecatingPromptBody =>
+      'The legacy authorization method you are using will be discontinued in a future version. Generate a new authorization code on the server admin page and replace it in settings as soon as possible.';
+
+  @override
+  String get authCodeLegacyDisabled =>
+      'Legacy authorization is disabled. Generate a new authorization code on the server admin page and replace it in settings.';
+
+  @override
   String get settingsServerTest => 'Test';
 
   @override

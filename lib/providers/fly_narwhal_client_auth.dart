@@ -9,6 +9,8 @@ import '../core/network/fly_narwhal_client_code.dart';
 import '../data/models/fly_narwhal/index.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../ui/settings/app_language.dart';
+import 'fly_narwhal_server_capabilities.dart';
+import 'fly_narwhal_server_update_notifier.dart';
 import 'providers.dart';
 
 /// Whether the connected server runs the new per-client authorization system.
@@ -20,14 +22,24 @@ import 'providers.dart';
 /// observed; a server downgrade mid-session is picked up on the next probe.
 final flyNarwhalNewAuthSystemProvider = StateProvider<bool>((ref) => false);
 
+/// Legacy-authorization status as reported by the server's version probe via
+/// the `X-Fn-Auth-Status` response header (0 = allowed, 1 = disabled). Old
+/// servers never send the header, so this stays [unknown] and no legacy
+/// notice is shown for them.
+enum LegacyAuthServerStatus { unknown, allowed, disabled }
+
+final flyNarwhalLegacyAuthStatusProvider =
+    StateProvider<LegacyAuthServerStatus>((ref) => LegacyAuthServerStatus.unknown);
+
 /// Process-lifetime flag: the once-per-launch deprecation dialog was shown.
 final legacyAuthPromptShownProvider = StateProvider<bool>((ref) => false);
 
-/// True when the user configured the FlyNarwhal server with a legacy FN1 code
-/// AND the server runs the new authorization system. This is the only
-/// combination that shows the "regenerate your authorization code" warning;
-/// unconfigured users and old servers never see it.
-final legacyAuthDeprecationProvider = Provider<bool>((ref) {
+/// First server release whose version probe reports the legacy-authorization
+/// status; below it the deprecation notice must not fire (the server cannot
+/// confirm whether legacy mode is still honored).
+const String minServerVersionForLegacyDeprecationNotice = '2.1.0';
+
+bool _legacyNoticePrerequisites(Ref ref) {
   final settings = ref.watch(settingsProvider);
   if (!settings.flyNarwhalServerEnabled ||
       settings.flyNarwhalServerBaseUrl.isEmpty ||
@@ -35,10 +47,50 @@ final legacyAuthDeprecationProvider = Provider<bool>((ref) {
     return false;
   }
   final code = ref.read(settingsProvider.notifier).getFlyNarwhalAuthCode();
-  if (!FlyNarwhalClientCode.isLegacyFn1(code)) {
+  return FlyNarwhalClientCode.isLegacyFn1(code);
+}
+
+/// Case A: the user configured a legacy FN1 code and the server reported
+/// legacy authorization disabled. Server features must not be used; the
+/// "regenerate your authorization code" warning is shown.
+final legacyAuthRestrictedProvider = Provider<bool>((ref) {
+  if (!_legacyNoticePrerequisites(ref)) return false;
+  return ref.watch(flyNarwhalLegacyAuthStatusProvider) ==
+      LegacyAuthServerStatus.disabled;
+});
+
+/// Case B: legacy FN1 code on a server that still allows it (>= 2.1.0): all
+/// features work, but the old authorization way is deprecated and the user
+/// should obtain a new code soon.
+final legacyAuthDeprecationSoonProvider = Provider<bool>((ref) {
+  if (!_legacyNoticePrerequisites(ref)) return false;
+  if (ref.watch(flyNarwhalLegacyAuthStatusProvider) !=
+      LegacyAuthServerStatus.allowed) {
     return false;
   }
-  return ref.watch(flyNarwhalNewAuthSystemProvider);
+  final capabilities =
+      ref.watch(flyNarwhalServerCapabilitiesProvider).valueOrNull;
+  if (capabilities == null || !capabilities.versionKnown) return false;
+  return FlyNarwhalServerUpdateNotifier.compareVersions(
+        capabilities.rawVersion,
+        minServerVersionForLegacyDeprecationNotice,
+      ) >=
+      0;
+});
+
+/// Which legacy-authorization notice the UI should show, if any. Restricted
+/// wins: a server that disabled legacy mode must not be described as merely
+/// "deprecating soon".
+enum LegacyAuthNotice { none, restricted, deprecating }
+
+final legacyAuthNoticeProvider = Provider<LegacyAuthNotice>((ref) {
+  if (ref.watch(legacyAuthRestrictedProvider)) {
+    return LegacyAuthNotice.restricted;
+  }
+  if (ref.watch(legacyAuthDeprecationSoonProvider)) {
+    return LegacyAuthNotice.deprecating;
+  }
+  return LegacyAuthNotice.none;
 });
 
 /// Whether the configured code may edit server-side configuration. Legacy FN1
@@ -201,6 +253,7 @@ String? _localizedAuthError(AppLocalizations l10n, int? code) {
     ResponseCodes.authCodeRateLimited => l10n.authCodeRateLimited,
     ResponseCodes.authCodeReplayed => l10n.authCodeReplayed,
     ResponseCodes.authCodeReadOnly => l10n.authCodeReadOnly,
+    ResponseCodes.authCodeLegacyDisabled => l10n.authCodeLegacyDisabled,
     _ => null,
   };
 }

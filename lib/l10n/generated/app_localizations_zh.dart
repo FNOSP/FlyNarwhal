@@ -228,6 +228,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get legacyAuthPromptGoSettings => '去设置';
 
   @override
+  String get legacyAuthDeprecatingBannerTitle => '旧版授权方式即将停用';
+
+  @override
+  String get legacyAuthDeprecatingBannerBody =>
+      '当前使用的旧版授权方式将在未来版本中停用。请尽快在服务端管理页生成新的授权码，并在设置中替换。';
+
+  @override
+  String get legacyAuthDeprecatingPromptTitle => '旧版授权方式即将停用';
+
+  @override
+  String get legacyAuthDeprecatingPromptBody =>
+      '当前使用的旧版授权方式将在未来版本中停用。请尽快在服务端管理页生成新的授权码，并在设置中替换。';
+
+  @override
+  String get authCodeLegacyDisabled => '旧版授权方式已停用，请在服务端管理页生成新的授权码并在设置中替换。';
+
+  @override
   String get settingsServerTest => '测试';
 
   @override
@@ -3600,6 +3617,23 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get legacyAuthPromptGoSettings => '去設定';
+
+  @override
+  String get legacyAuthDeprecatingBannerTitle => '舊版授權方式即將停用';
+
+  @override
+  String get legacyAuthDeprecatingBannerBody =>
+      '當前使用的舊版授權方式將在未來版本中停用。請盡快在服務端管理頁生成新的授權碼，並在設定中替換。';
+
+  @override
+  String get legacyAuthDeprecatingPromptTitle => '舊版授權方式即將停用';
+
+  @override
+  String get legacyAuthDeprecatingPromptBody =>
+      '當前使用的舊版授權方式將在未來版本中停用。請盡快在服務端管理頁生成新的授權碼，並在設定中替換。';
+
+  @override
+  String get authCodeLegacyDisabled => '舊版授權方式已停用，請在服務端管理頁生成新的授權碼並在設定中替換。';
 
   @override
   String get settingsServerTest => '測試';

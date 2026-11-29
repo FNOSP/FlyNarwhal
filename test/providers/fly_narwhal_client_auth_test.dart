@@ -3,11 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fly_narwhal/data/storage/fly_narwhal_settings.dart';
 import 'package:fly_narwhal/providers/fly_narwhal_client_auth.dart';
+import 'package:fly_narwhal/providers/fly_narwhal_server_capabilities.dart';
 import 'package:fly_narwhal/providers/providers.dart';
 
-/// The deprecation warning must fire only for "legacy FN1 code configured
-/// against a new-authorization server" — never for unconfigured users, old
-/// servers, or FNK2 codes.
+/// The legacy-authorization notices must follow the server-reported status:
+/// disabled servers restrict features and show the "regenerate your code"
+/// warning (case A); still-allowed servers >= 2.1.0 show the deprecation-soon
+/// warning without restricting anything (case B). Unconfigured users, old
+/// servers (no status header), and FNK2 codes never see either.
 void main() {
   late SharedPreferences prefs;
 
@@ -20,7 +23,9 @@ void main() {
     required bool enabled,
     required String baseUrl,
     required String code,
-    required bool newAuthSystem,
+    LegacyAuthServerStatus status = LegacyAuthServerStatus.unknown,
+    FlyNarwhalServerCapabilities capabilities =
+        const FlyNarwhalServerCapabilities.unknown(),
   }) {
     final settings = FlyNarwhalSettings(prefs);
     settings.setEnabled(enabled);
@@ -29,59 +34,111 @@ void main() {
     final container = ProviderContainer(overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       flyNarwhalSettingsProvider.overrideWithValue(settings),
+      flyNarwhalLegacyAuthStatusProvider.overrideWith((ref) => status),
+      flyNarwhalServerCapabilitiesProvider.overrideWith((ref) async => capabilities),
     ]);
-    container.read(flyNarwhalNewAuthSystemProvider.notifier).state =
-        newAuthSystem;
     // Force the settings state to reload from the overridden storage.
     container.read(settingsProvider);
     return container;
   }
 
+  const configured = (enabled: true, baseUrl: 'http://nas:5365');
+  const fn1 = 'FN1_abc';
+  const fnk2 = 'FNK2_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8';
+  final modern = FlyNarwhalServerCapabilities.fromVersion('2.1.0-fnapp');
+  final oldServer = FlyNarwhalServerCapabilities.fromVersion('1.9.0');
+
   test('unconfigured server never warns', () {
     final c = containerWith(
-        enabled: false, baseUrl: '', code: '', newAuthSystem: true);
-    expect(c.read(legacyAuthDeprecationProvider), isFalse);
+        enabled: false,
+        baseUrl: '',
+        code: '',
+        status: LegacyAuthServerStatus.disabled);
+    expect(c.read(legacyAuthNoticeProvider), LegacyAuthNotice.none);
   });
 
   test('enabled but empty url/code never warns', () {
     final c = containerWith(
-        enabled: true, baseUrl: '', code: '', newAuthSystem: true);
-    expect(c.read(legacyAuthDeprecationProvider), isFalse);
+        enabled: true,
+        baseUrl: '',
+        code: '',
+        status: LegacyAuthServerStatus.disabled);
+    expect(c.read(legacyAuthNoticeProvider), LegacyAuthNotice.none);
   });
 
-  test('FN1 code on an old server does not warn', () {
+  test('FN1 code on an old server without status header does not warn', () {
     final c = containerWith(
-        enabled: true,
-        baseUrl: 'http://nas:5367',
-        code: 'FN1_abc',
-        newAuthSystem: false);
-    expect(c.read(legacyAuthDeprecationProvider), isFalse);
+        enabled: configured.enabled,
+        baseUrl: configured.baseUrl,
+        code: fn1,
+        status: LegacyAuthServerStatus.unknown,
+        capabilities: modern);
+    expect(c.read(legacyAuthNoticeProvider), LegacyAuthNotice.none);
+    expect(c.read(legacyAuthRestrictedProvider), isFalse);
   });
 
-  test('FN1 code on a new-authorization server warns', () {
+  test('FN1 code with legacy disabled restricts and warns (case A)', () {
     final c = containerWith(
-        enabled: true,
-        baseUrl: 'http://nas:5367',
-        code: 'FN1_abc',
-        newAuthSystem: true);
-    expect(c.read(legacyAuthDeprecationProvider), isTrue);
+        enabled: configured.enabled,
+        baseUrl: configured.baseUrl,
+        code: fn1,
+        status: LegacyAuthServerStatus.disabled,
+        capabilities: modern);
+    expect(c.read(legacyAuthRestrictedProvider), isTrue);
+    expect(c.read(legacyAuthNoticeProvider), LegacyAuthNotice.restricted);
+    expect(c.read(legacyAuthDeprecationSoonProvider), isFalse);
   });
 
-  test('FNK2 code never warns even on a new server', () {
+  test('FN1 code allowed on a modern server only deprecates (case B)', () async {
     final c = containerWith(
-        enabled: true,
-        baseUrl: 'http://nas:5367',
-        code: 'FNK2_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8',
-        newAuthSystem: true);
-    expect(c.read(legacyAuthDeprecationProvider), isFalse);
+        enabled: configured.enabled,
+        baseUrl: configured.baseUrl,
+        code: fn1,
+        status: LegacyAuthServerStatus.allowed,
+        capabilities: modern);
+    await c.read(flyNarwhalServerCapabilitiesProvider.future);
+    expect(c.read(legacyAuthRestrictedProvider), isFalse);
+    expect(c.read(legacyAuthDeprecationSoonProvider), isTrue);
+    expect(c.read(legacyAuthNoticeProvider), LegacyAuthNotice.deprecating);
+  });
+
+  test('FN1 code allowed on a pre-2.1.0 server does not warn', () async {
+    final c = containerWith(
+        enabled: configured.enabled,
+        baseUrl: configured.baseUrl,
+        code: fn1,
+        status: LegacyAuthServerStatus.allowed,
+        capabilities: oldServer);
+    await c.read(flyNarwhalServerCapabilitiesProvider.future);
+    expect(c.read(legacyAuthNoticeProvider), LegacyAuthNotice.none);
+  });
+
+  test('FN1 code allowed while the version is still unknown does not warn', () {
+    final c = containerWith(
+        enabled: configured.enabled,
+        baseUrl: configured.baseUrl,
+        code: fn1,
+        status: LegacyAuthServerStatus.allowed);
+    expect(c.read(legacyAuthNoticeProvider), LegacyAuthNotice.none);
+  });
+
+  test('FNK2 code never warns even when legacy is disabled', () {
+    final c = containerWith(
+        enabled: configured.enabled,
+        baseUrl: configured.baseUrl,
+        code: fnk2,
+        status: LegacyAuthServerStatus.disabled,
+        capabilities: modern);
+    expect(c.read(legacyAuthNoticeProvider), LegacyAuthNotice.none);
   });
 
   test('legacy FN1 codes keep write access to server config', () {
     final c = containerWith(
-        enabled: true,
-        baseUrl: 'http://nas:5367',
-        code: 'FN1_abc',
-        newAuthSystem: true);
+        enabled: configured.enabled,
+        baseUrl: configured.baseUrl,
+        code: fn1,
+        status: LegacyAuthServerStatus.allowed,
+        capabilities: modern);
     expect(c.read(flyNarwhalCanWriteServerConfigProvider), isTrue);
   });
 }

@@ -309,6 +309,7 @@ final Provider<FlyNarwhalRemoteDataSource> flyNarwhalRemoteDataSourceProvider =
         ResponseCodes.authCodeRateLimited => l10n.authCodeRateLimited,
         ResponseCodes.authCodeReplayed => l10n.authCodeReplayed,
         ResponseCodes.authCodeReadOnly => l10n.authCodeReadOnly,
+        ResponseCodes.authCodeLegacyDisabled => l10n.authCodeLegacyDisabled,
         _ => message,
       };
       ref.read(toastManagerProvider.notifier).showToast(
@@ -323,6 +324,12 @@ final Provider<FlyNarwhalRemoteDataSource> flyNarwhalRemoteDataSourceProvider =
     },
     onLegacyAuthMode: () {
       ref.read(flyNarwhalNewAuthSystemProvider.notifier).state = true;
+    },
+    onLegacyAuthStatus: (status) {
+      if (status == null) return;
+      ref.read(flyNarwhalLegacyAuthStatusProvider.notifier).state = status == 1
+          ? LegacyAuthServerStatus.disabled
+          : LegacyAuthServerStatus.allowed;
     },
     runtimeConfiguration: runtimeConfiguration,
   );
@@ -421,7 +428,7 @@ final smartAnalysisControllerProvider = StateNotifierProvider<
     // media/stream probe identifies the client like the player does (md5 of
     // the login token) when detecting netdisk/STRM media.
     resolveToken: () => ref.read(preferencesManagerProvider).getToken(),
-    isLegacyLimited: () => ref.read(legacyAuthDeprecationProvider),
+    isLegacyLimited: () => ref.read(legacyAuthRestrictedProvider),
   );
 });
 
@@ -486,7 +493,7 @@ final thumbnailMenuControllerProvider = StateNotifierProvider.family<
     ref.watch(flyNarwhalRemoteDataSourceProvider),
     ref.watch(flyNarwhalSettingsProvider),
     guid,
-    isLegacyLimited: () => ref.read(legacyAuthDeprecationProvider),
+    isLegacyLimited: () => ref.read(legacyAuthRestrictedProvider),
   );
 });
 

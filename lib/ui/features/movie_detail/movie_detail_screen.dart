@@ -386,7 +386,7 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
         _resolveCurrentFilePath().isNotEmpty &&
         // Legacy code on a new-authorization server: generation is off until
         // the user regenerates the code (existing sprites still display).
-        !ref.read(legacyAuthDeprecationProvider);
+        !ref.read(legacyAuthRestrictedProvider);
 
     _moreFlyoutController.showFlyout<void>(
       placementMode: FlyoutPlacementMode.bottomRight,

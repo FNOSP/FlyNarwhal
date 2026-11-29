@@ -178,7 +178,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
     final settings = ref.watch(settingsProvider);
     final currentPath = widget.state.uri.toString();
     final currentRoutePath = widget.state.uri.path;
-    final showLegacyAuthBanner = ref.watch(legacyAuthDeprecationProvider);
+    final legacyAuthNotice = ref.watch(legacyAuthNoticeProvider);
     final globalRefreshManager = ref.read(globalRefreshManagerProvider);
     final titleBarRefreshVisibility =
         ref.watch(titleBarRefreshVisibilityProvider);
@@ -749,14 +749,20 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
               paneBodyBuilder: (item, body) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Global notice: the legacy-code deprecation warning shows
-                  // on every page inside the shell. The player/live routes are
-                  // declared outside the ShellRoute, so they never render it.
-                  if (showLegacyAuthBanner)
+                  // Global notice: the legacy-authorization warning shows on
+                  // every page inside the shell — restricted servers get the
+                  // "system updated" copy, still-allowed servers (>= 2.1.0) the
+                  // deprecation-soon copy. The player/live routes are declared
+                  // outside the ShellRoute, so they never render it.
+                  if (legacyAuthNotice != LegacyAuthNotice.none)
                     CompactWarningBanner(
                       key: const ValueKey('app-legacy-auth-banner'),
-                      title: l10n.legacyAuthBannerTitle,
-                      message: l10n.legacyAuthBannerBody,
+                      title: legacyAuthNotice == LegacyAuthNotice.restricted
+                          ? l10n.legacyAuthBannerTitle
+                          : l10n.legacyAuthDeprecatingBannerTitle,
+                      message: legacyAuthNotice == LegacyAuthNotice.restricted
+                          ? l10n.legacyAuthBannerBody
+                          : l10n.legacyAuthDeprecatingBannerBody,
                       // On the settings page the link would lead nowhere new.
                       action: currentRoutePath == '/settings'
                           ? null

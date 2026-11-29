@@ -221,6 +221,16 @@
   "@legacyAuthPromptDismiss": { "description": "Dismiss button of the deprecation dialog." },
   "legacyAuthPromptGoSettings": "Open Settings",
   "@legacyAuthPromptGoSettings": { "description": "Go-to-settings button of the deprecation dialog." },
+  "legacyAuthDeprecatingBannerTitle": "Legacy authorization will be discontinued",
+  "@legacyAuthDeprecatingBannerTitle": { "description": "Title of the deprecation-soon banner shown when legacy authorization is still allowed (case B)." },
+  "legacyAuthDeprecatingBannerBody": "The legacy authorization method you are using will be discontinued in a future version. Generate a new authorization code on the server admin page and replace it in settings as soon as possible.",
+  "@legacyAuthDeprecatingBannerBody": { "description": "Body of the deprecation-soon banner shown when legacy authorization is still allowed (case B)." },
+  "legacyAuthDeprecatingPromptTitle": "Legacy authorization will be discontinued",
+  "@legacyAuthDeprecatingPromptTitle": { "description": "Title of the once-per-launch deprecation-soon dialog (case B)." },
+  "legacyAuthDeprecatingPromptBody": "The legacy authorization method you are using will be discontinued in a future version. Generate a new authorization code on the server admin page and replace it in settings as soon as possible.",
+  "@legacyAuthDeprecatingPromptBody": { "description": "Body of the once-per-launch deprecation-soon dialog (case B)." },
+  "authCodeLegacyDisabled": "Legacy authorization is disabled. Generate a new authorization code on the server admin page and replace it in settings.",
+  "@authCodeLegacyDisabled": { "description": "Toast when the server rejects a request because legacy authorization is disabled (4109)." },
   "settingsServerTest": "Test",
   "@settingsServerTest": {
     "description": "Button that tests the server connection."

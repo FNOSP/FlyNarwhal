@@ -242,6 +242,16 @@
   "@legacyAuthPromptDismiss": { "description": "Dismiss button of the deprecation dialog." },
   "legacyAuthPromptGoSettings": "去设置",
   "@legacyAuthPromptGoSettings": { "description": "Go-to-settings button of the deprecation dialog." },
+  "legacyAuthDeprecatingBannerTitle": "旧版授权方式即将停用",
+  "@legacyAuthDeprecatingBannerTitle": { "description": "Title of the deprecation-soon banner shown when legacy authorization is still allowed (case B)." },
+  "legacyAuthDeprecatingBannerBody": "当前使用的旧版授权方式将在未来版本中停用。请尽快在服务端管理页生成新的授权码，并在设置中替换。",
+  "@legacyAuthDeprecatingBannerBody": { "description": "Body of the deprecation-soon banner shown when legacy authorization is still allowed (case B)." },
+  "legacyAuthDeprecatingPromptTitle": "旧版授权方式即将停用",
+  "@legacyAuthDeprecatingPromptTitle": { "description": "Title of the once-per-launch deprecation-soon dialog (case B)." },
+  "legacyAuthDeprecatingPromptBody": "当前使用的旧版授权方式将在未来版本中停用。请尽快在服务端管理页生成新的授权码，并在设置中替换。",
+  "@legacyAuthDeprecatingPromptBody": { "description": "Body of the once-per-launch deprecation-soon dialog (case B)." },
+  "authCodeLegacyDisabled": "旧版授权方式已停用，请在服务端管理页生成新的授权码并在设置中替换。",
+  "@authCodeLegacyDisabled": { "description": "Toast when the server rejects a request because legacy authorization is disabled (4109)." },
   "settingsServerTest": "测试",
   "@settingsServerTest": {
     "description": "Button that tests the server connection."

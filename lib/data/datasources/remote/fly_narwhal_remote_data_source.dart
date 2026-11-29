@@ -45,6 +45,12 @@ class FlyNarwhalRemoteDataSource {
   /// Called when a response carries X-Fn-Auth-Mode: legacy — the combination
   /// "old FN1 code on a new server" that triggers the deprecation warning.
   final void Function()? onLegacyAuthMode;
+
+  /// Called with the parsed X-Fn-Auth-Status header when a response carries
+  /// one (the version probe does): 0 = legacy authorization fully available,
+  /// 1 = disabled server-side. An absent header makes no call, so old servers
+  /// leave the provider's state untouched.
+  final void Function(int? status)? onLegacyAuthStatus;
   final RuntimeConfiguration? _runtimeConfiguration;
   final WbSigner? _wbSigner;
   final FlyNarwhalResponseCrypto _crypto;
@@ -70,6 +76,7 @@ class FlyNarwhalRemoteDataSource {
     this.onClientVersionTooLow,
     this.onAuthCodeRejected,
     this.onLegacyAuthMode,
+    this.onLegacyAuthStatus,
     RuntimeConfiguration? runtimeConfiguration,
     WbSigner? wbSigner,
     Dio? dio,
@@ -833,6 +840,10 @@ class FlyNarwhalRemoteDataSource {
     if (mode == 'legacy') {
       onLegacyAuthMode?.call();
     }
+    final status = headers.value('X-Fn-Auth-Status');
+    if (status != null) {
+      onLegacyAuthStatus?.call(int.tryParse(status));
+    }
   }
 
   Future<SmartAnalysisResult<T>> _decodeSmartResult<T>(
@@ -851,8 +862,9 @@ class FlyNarwhalRemoteDataSource {
         // (the category keeps fast polling loops from stacking duplicates).
         onClientVersionTooLow?.call(result.msg);
       }
-      if (result.code >= ResponseCodes.authCodeInvalid &&
-          result.code <= ResponseCodes.authCodeReadOnly) {
+      if ((result.code >= ResponseCodes.authCodeInvalid &&
+              result.code <= ResponseCodes.authCodeReadOnly) ||
+          result.code == ResponseCodes.authCodeLegacyDisabled) {
         onAuthCodeRejected?.call(result.code, result.msg);
       }
       throw FailureInfo(
