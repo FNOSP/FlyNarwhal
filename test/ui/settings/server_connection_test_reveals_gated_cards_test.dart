@@ -7,6 +7,7 @@ import 'package:fly_narwhal/data/datasources/remote/fly_narwhal_remote_data_sour
 import 'package:fly_narwhal/data/datasources/remote/fly_narwhal_server_release_data_source.dart';
 import 'package:fly_narwhal/data/models/fly_narwhal/index.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
+import 'package:fly_narwhal/providers/fly_narwhal_server_capabilities.dart';
 import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fly_narwhal/providers/update_providers.dart';
 import 'package:fly_narwhal/ui/features/settings/settings_screen.dart';
@@ -40,20 +41,28 @@ class _FakeServer extends FlyNarwhalRemoteDataSource {
   }
 }
 
+/// The signed-in user. The version probe only runs after login, when the
+/// user-scoped server settings and the request authorization are readable.
+const String _guid = 'e1c5e2b7-8a7d-4d4c-9a52-6f3c2a1b0d9e';
+final _signedInUserGuidProvider = StateProvider<String?>((ref) => _guid);
+
 void main() {
   late SharedPreferences prefs;
   late ProviderContainer container;
 
   Future<void> seedConfiguredServer(String baseUrl) async {
-    await prefs.setBool('fly_narwhal_server_enabled', true);
-    await prefs.setString('fly_narwhal_server_base_url', baseUrl);
-    await prefs.setString('fly_narwhal_server_auth_code', 'FN1_TEST');
+    // The server settings are scoped by the signed-in guid.
+    await prefs.setBool('$_guid::fly_narwhal_server_enabled', true);
+    await prefs.setString('$_guid::fly_narwhal_server_base_url', baseUrl);
+    await prefs.setString('$_guid::fly_narwhal_server_auth_code', 'FN1_TEST');
   }
 
   Future<void> pumpSettings(WidgetTester tester, _FakeServer server) async {
     container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        currentUserGuidProvider
+            .overrideWith((ref) => ref.watch(_signedInUserGuidProvider)),
         flyNarwhalRemoteDataSourceProvider.overrideWithValue(server),
         flyNarwhalServerReleaseDataSourceProvider.overrideWithValue(
           FlyNarwhalServerReleaseDataSource(dio: Dio(), userAgent: 'test'),
@@ -116,4 +125,26 @@ void main() {
       expect(find.text('视频缩略图生成'), findsOneWidget);
     },
   );
+
+  test('Version probe does not run before login', () async {
+    // Signed out, the app reads the global namespace; the configured server
+    // must still not be probed — there is no guid to scope the request with.
+    await prefs.setBool('fly_narwhal_server_enabled', true);
+    await prefs.setString(
+        'fly_narwhal_server_base_url', 'http://192.168.31.73:5367');
+    await prefs.setString('fly_narwhal_server_auth_code', 'FN1_TEST');
+    final server = _FakeServer(version: '2.1.0');
+    container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        currentUserGuidProvider.overrideWith((ref) => null),
+        flyNarwhalRemoteDataSourceProvider.overrideWithValue(server),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(serverVersionProbeProvider.future);
+
+    expect(server.versionCalls, 0);
+  });
 }

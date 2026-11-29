@@ -164,6 +164,16 @@ Future<FlyNarwhalServerProbeResult> _probeServerVersion(
 ) async {
   final settings = container.read(settingsProvider);
   if (!settings.isFlyNarwhalServerAvailable) {
+    // Not a failure: the test button reports "configure the server first".
+    return const FlyNarwhalServerProbeResult(
+      capabilities: FlyNarwhalServerCapabilities.unknown(),
+    );
+  }
+  // The user-scoped server settings (and the request authorization) are only
+  // readable once the guid is known; before login the probe would sign with
+  // the global namespace and the server rejects it ("Invalid Signature"). No
+  // request is made, so this is not reported as a probe failure either.
+  if (container.read(currentUserGuidProvider) == null) {
     return const FlyNarwhalServerProbeResult(
       capabilities: FlyNarwhalServerCapabilities.unknown(),
     );
@@ -187,6 +197,7 @@ Future<FlyNarwhalServerProbeResult> _probeServerVersion(
     AppTalker.warning('FlyNarwhalCapabilities', '服务端未返回版本号，按旧版处理');
     return const FlyNarwhalServerProbeResult(
       capabilities: FlyNarwhalServerCapabilities.unknown(),
+      failure: serverReturnedNoVersion,
     );
   }
   final capabilities = FlyNarwhalServerCapabilities.fromVersion(version);
