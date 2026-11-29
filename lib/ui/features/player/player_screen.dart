@@ -1479,6 +1479,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         }
         if (previous?.smartSegments == next.smartSegments &&
             previous?.errorMessage == next.errorMessage &&
+            previous?.isPolling == next.isPolling &&
+            previous?.status == next.status &&
+            previous?.episodeGuid == next.episodeGuid &&
             !analysisFailed) {
           return;
         }
@@ -1526,14 +1529,32 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _resolveAndDispatchSkipSegments() {
     final cache = _playingInfoCache;
     final playConfig = cache?.playConfig;
-    final smartSegments = _effectiveSmartSkipEnabled()
-        ? ref.read(episodeAnalysisControllerProvider).smartSegments
-        : null;
+    final smartSkipEnabled = _effectiveSmartSkipEnabled();
+    final analysisState = ref.read(episodeAnalysisControllerProvider);
+    final smartSegments =
+        smartSkipEnabled ? analysisState.smartSegments : null;
+    // While the server's intro analysis is still expected to report for this
+    // episode, hold back the manual intro fallback. The manual intro starts
+    // at 0, so the controller skips it as soon as playback advances inside it
+    // — firing it before the analysis lands could carry the playhead past the
+    // real (usually shorter) intro. Once the analysis settles (segments
+    // arrive, it fails, or there is nothing to analyze), this re-resolves and
+    // the manual fallback becomes eligible again.
+    final isEpisode = cache?.isEpisode == true ||
+        MediaType.tryParse(cache?.item?.type) == MediaType.episode;
+    final smartIntroPending = isEpisode &&
+        smartSkipEnabled &&
+        analysisState.smartSegments == null &&
+        analysisState.errorMessage == null &&
+        (analysisState.isPolling ||
+            (analysisState.episodeGuid != null &&
+                analysisState.status == null));
     final switches = ref.read(skipSwitchesControllerProvider);
     _resolvedSkipSegments = _skipSegmentResolver.resolve(
       episodeGuid: cache?.itemGuid ?? _currentItemGuid,
       smartSegments: smartSegments,
-      manualSkipOpeningSeconds: playConfig?.skipOpening ?? 0,
+      manualSkipOpeningSeconds:
+          smartIntroPending ? 0 : (playConfig?.skipOpening ?? 0),
       manualSkipEndingSeconds: playConfig?.skipEnding ?? 0,
       durationMilliseconds: _duration > 0 ? _duration : null,
       switches: SkipSwitches(

@@ -62,6 +62,7 @@ class IntroSkipController extends StateNotifier<IntroSkipState> {
       case UserSeekCompleted():
         state = state.copyWith(
           isUserSeeking: false,
+          hasUserSeekedThisSession: true,
           shouldResetPositionBaseline: true,
         );
       case SegmentsChanged():
@@ -291,6 +292,17 @@ class IntroSkipController extends StateNotifier<IntroSkipState> {
       if (state.effectiveStartPositionMilliseconds >=
           segment.endMilliseconds) {
         continue;
+      }
+      // A segment whose start is at or before the session's start position is
+      // entered without a boundary crossing: the playhead sits inside it from
+      // the very first report (an intro starting at 0), so `prev <= start`
+      // below can never hold. Treat natural forward progress inside it as the
+      // crossing instead — but only until the user's first manual seek, so a
+      // seek back into the intro to rewatch it does not re-trigger the skip.
+      if (!state.hasUserSeekedThisSession &&
+          state.effectiveStartPositionMilliseconds <=
+              segment.startMilliseconds) {
+        return segment;
       }
       if (previousPosition == null) {
         // The session's very first position report is treated as a crossing so

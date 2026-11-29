@@ -17,6 +17,7 @@ class IntroSkipState {
     required this.durationMilliseconds,
     required this.isPlaying,
     required this.isUserSeeking,
+    required this.hasUserSeekedThisSession,
     required this.shouldResetPositionBaseline,
     required this.segments,
     required this.pendingIntroSegment,
@@ -45,6 +46,7 @@ class IntroSkipState {
       durationMilliseconds: null,
       isPlaying: false,
       isUserSeeking: false,
+      hasUserSeekedThisSession: false,
       shouldResetPositionBaseline: false,
       segments: ResolvedSkipSegments.empty(),
       pendingIntroSegment: null,
@@ -72,6 +74,12 @@ class IntroSkipState {
   final int? durationMilliseconds;
   final bool isPlaying;
   final bool isUserSeeking;
+
+  /// Whether the user has completed any manual seek this session. Gates the
+  /// "entered from the session start" intro detection: a seek back into an
+  /// intro that starts at the session's start position must not re-trigger
+  /// the auto-skip.
+  final bool hasUserSeekedThisSession;
   final bool shouldResetPositionBaseline;
   final ResolvedSkipSegments segments;
   final ResolvedSkipSegment? pendingIntroSegment;
@@ -101,6 +109,7 @@ class IntroSkipState {
     Object? durationMilliseconds = _unset,
     bool? isPlaying,
     bool? isUserSeeking,
+    bool? hasUserSeekedThisSession,
     bool? shouldResetPositionBaseline,
     ResolvedSkipSegments? segments,
     Object? pendingIntroSegment = _unset,
@@ -137,6 +146,8 @@ class IntroSkipState {
           : durationMilliseconds as int?,
       isPlaying: isPlaying ?? this.isPlaying,
       isUserSeeking: isUserSeeking ?? this.isUserSeeking,
+      hasUserSeekedThisSession:
+          hasUserSeekedThisSession ?? this.hasUserSeekedThisSession,
       shouldResetPositionBaseline:
           shouldResetPositionBaseline ?? this.shouldResetPositionBaseline,
       segments: segments ?? this.segments,
