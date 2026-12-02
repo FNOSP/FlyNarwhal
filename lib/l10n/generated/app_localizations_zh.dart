@@ -2675,10 +2675,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartSkipAnimeMode => '动漫模式';
 
   @override
+  String get smartSkipAnimeModeHelp =>
+      '将媒体库按动漫处理：调整分析器顺序，让音频指纹比对先于黑帧分析运行，更贴合动画 OP/ED 音频固定、黑帧较少的特点。普通剧集请保持关闭。';
+
+  @override
   String get smartSkipPreferChromaprint => '优先指纹匹配';
 
   @override
+  String get smartSkipPreferChromaprintHelp =>
+      '开启后只采信音频指纹（Chromaprint）的比对结果，不再运行章节与黑帧分析。同一部剧有多个文件、片头片尾音频固定重复时识别最准确；单片电影或只有一集时可能找不到结果。';
+
+  @override
   String get smartSkipAlternativeBlackFrame => '备用黑帧分析器';
+
+  @override
+  String get smartSkipAlternativeBlackFrameHelp =>
+      '改用备用的黑帧检测算法识别片尾，替代默认的片尾黑帧分析器。默认算法找不到片尾（例如滚动字幕边界不清晰）时可以尝试；同一时间只会运行其中一种分析器。';
 
   @override
   String get smartSkipDetectIntro => '检测片头';
@@ -6066,10 +6078,22 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get smartSkipAnimeMode => '動漫模式';
 
   @override
+  String get smartSkipAnimeModeHelp =>
+      '將媒體庫按動漫處理：調整分析器順序，讓音訊指紋比對先於黑畫面分析執行，更貼合動畫 OP/ED 音訊固定、黑畫面較少的特點。一般劇集請保持關閉。';
+
+  @override
   String get smartSkipPreferChromaprint => '優先指紋比對';
 
   @override
+  String get smartSkipPreferChromaprintHelp =>
+      '開啟後只採信音訊指紋（Chromaprint）的比對結果，不再執行章節與黑畫面分析。同一部劇有多個檔案、片頭片尾音訊固定重複時辨識最準確；單片電影或只有一集時可能找不到結果。';
+
+  @override
   String get smartSkipAlternativeBlackFrame => '備用黑畫面分析器';
+
+  @override
+  String get smartSkipAlternativeBlackFrameHelp =>
+      '改用備用的黑畫面偵測演算法辨識片尾，取代預設的片尾黑畫面分析器。預設演算法找不到片尾（例如捲動字幕邊界不清晰）時可以嘗試；同一時間只會執行其中一種分析器。';
 
   @override
   String get smartSkipDetectIntro => '偵測片頭';

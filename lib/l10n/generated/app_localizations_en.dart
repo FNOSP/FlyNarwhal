@@ -2777,11 +2777,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smartSkipAnimeMode => 'Anime mode';
 
   @override
+  String get smartSkipAnimeModeHelp =>
+      'Treat the library as anime: reorders detectors so audio-fingerprint matching runs before black-frame analysis, which suits anime OP/EDs with fixed audio and few black frames. Keep this off for regular shows.';
+
+  @override
   String get smartSkipPreferChromaprint => 'Prefer fingerprint matching';
+
+  @override
+  String get smartSkipPreferChromaprintHelp =>
+      'Only trust audio-fingerprint (Chromaprint) matches and skip chapter and black-frame analysis. Works best when a show has multiple files with recurring intro/credits audio; single movies or a lone episode may find nothing.';
 
   @override
   String get smartSkipAlternativeBlackFrame =>
       'Alternative black-frame analyzer';
+
+  @override
+  String get smartSkipAlternativeBlackFrameHelp =>
+      'Use the alternative black-frame algorithm to find credits instead of the default credits analyzer. Try it when the default analyzer misses the credits, such as unclear rolling-credit boundaries; only one analyzer runs at a time.';
 
   @override
   String get smartSkipDetectIntro => 'Detect intros';

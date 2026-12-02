@@ -3778,13 +3778,25 @@
   "@smartSkipAnimeMode": {
     "description": "Detection-mode option."
   },
+  "smartSkipAnimeModeHelp": "将媒体库按动漫处理：调整分析器顺序，让音频指纹比对先于黑帧分析运行，更贴合动画 OP/ED 音频固定、黑帧较少的特点。普通剧集请保持关闭。",
+  "@smartSkipAnimeModeHelp": {
+    "description": "Hover tip explaining what anime mode changes."
+  },
   "smartSkipPreferChromaprint": "优先指纹匹配",
   "@smartSkipPreferChromaprint": {
     "description": "Detection-mode option."
   },
+  "smartSkipPreferChromaprintHelp": "开启后只采信音频指纹（Chromaprint）的比对结果，不再运行章节与黑帧分析。同一部剧有多个文件、片头片尾音频固定重复时识别最准确；单片电影或只有一集时可能找不到结果。",
+  "@smartSkipPreferChromaprintHelp": {
+    "description": "Hover tip explaining fingerprint-first matching."
+  },
   "smartSkipAlternativeBlackFrame": "备用黑帧分析器",
   "@smartSkipAlternativeBlackFrame": {
     "description": "Detection-mode option."
+  },
+  "smartSkipAlternativeBlackFrameHelp": "改用备用的黑帧检测算法识别片尾，替代默认的片尾黑帧分析器。默认算法找不到片尾（例如滚动字幕边界不清晰）时可以尝试；同一时间只会运行其中一种分析器。",
+  "@smartSkipAlternativeBlackFrameHelp": {
+    "description": "Hover tip explaining the alternative black-frame analyzer."
   },
   "smartSkipDetectIntro": "检测片头",
   "@smartSkipDetectIntro": {

@@ -4941,17 +4941,35 @@ abstract class AppLocalizations {
   /// **'动漫模式'**
   String get smartSkipAnimeMode;
 
+  /// Hover tip explaining what anime mode changes.
+  ///
+  /// In zh, this message translates to:
+  /// **'将媒体库按动漫处理：调整分析器顺序，让音频指纹比对先于黑帧分析运行，更贴合动画 OP/ED 音频固定、黑帧较少的特点。普通剧集请保持关闭。'**
+  String get smartSkipAnimeModeHelp;
+
   /// Detection-mode option.
   ///
   /// In zh, this message translates to:
   /// **'优先指纹匹配'**
   String get smartSkipPreferChromaprint;
 
+  /// Hover tip explaining fingerprint-first matching.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后只采信音频指纹（Chromaprint）的比对结果，不再运行章节与黑帧分析。同一部剧有多个文件、片头片尾音频固定重复时识别最准确；单片电影或只有一集时可能找不到结果。'**
+  String get smartSkipPreferChromaprintHelp;
+
   /// Detection-mode option.
   ///
   /// In zh, this message translates to:
   /// **'备用黑帧分析器'**
   String get smartSkipAlternativeBlackFrame;
+
+  /// Hover tip explaining the alternative black-frame analyzer.
+  ///
+  /// In zh, this message translates to:
+  /// **'改用备用的黑帧检测算法识别片尾，替代默认的片尾黑帧分析器。默认算法找不到片尾（例如滚动字幕边界不清晰）时可以尝试；同一时间只会运行其中一种分析器。'**
+  String get smartSkipAlternativeBlackFrameHelp;
 
   /// Detection toggle.
   ///
