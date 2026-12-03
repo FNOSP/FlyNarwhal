@@ -395,6 +395,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       // AppDialog waits for this and then closes itself using its own context.
       onPrimaryPressed: _saveFlyNarwhalAuthCode,
       autoDismiss: true,
+      // 授权码约 48 字符，默认 460 宽度放不下；按实测留出约 5 字符余量。
+      constraints: const BoxConstraints(
+        minWidth: 480,
+        maxWidth: 500,
+        maxHeight: 720,
+      ),
     );
   }
 
