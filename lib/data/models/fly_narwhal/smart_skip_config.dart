@@ -46,6 +46,16 @@ class SmartSkipConfig {
 
   final bool animeDetection;
 
+  /// Preferred GPU for hardware decode: `auto` (best GPU, discrete preferred)
+  /// or a detected device id such as `gpu0`.
+  final String hwAccel;
+
+  /// Whether analysis scans use GPU decode at all.
+  final bool hwAccelEnabled;
+
+  /// Whether a scan falls back to CPU decode when the GPU cannot decode the file.
+  final bool hwAccelCpuFallback;
+
   const SmartSkipConfig({
     this.scanIntroduction = true,
     this.scanCredits = true,
@@ -73,10 +83,11 @@ class SmartSkipConfig {
     this.introStartOffset = 0,
     this.creditsEndOffset = 0,
     this.chapterAnalyzerIntroductionPattern =
-        r'^(Intro|Introduction|OP|Opening)(?!\sEnd)(\s|$)',
+        r'(^[\s0-9.♪-]*|/\s*)((Intro|Introduction)(\s+Start)?:?$|(OP[0-9]*|Opening|Abertura|オープニング|(Main\s+)?Titles?)(\s+(Theme|Song|Music|Credits|Titles?|Sequences?|Start))?(?![\s:]+End)\s*($|[-–—/:(]))',
     this.chapterAnalyzerEndCreditsPattern =
-        r'^(Credits?|ED|Ending|Outro)(?!\sEnd)(\s|$)',
-    this.chapterAnalyzerRecapPattern = r'^(Recap|Summary|Previously)(\s|$)',
+        r'(^[0-9.\s♪]*|[+,;:]\s*)((The\s+)?Credits?|(Mixed\s+)?(ED[0-9]*(v[0-9]+)?|Ending)|Outro|Closing|Cast\s+List|Abspann|Encerramento|エンディング)(\s+(Theme|Song|Music|Start))?(?![\s:]+End)\s*($|:|[-–—]\s)|(^|[^a-z])(End|Ending|Closing|Early|Final)\s+(Credits?|Titles?)(?![a-z])(?![\s:]+End)',
+    this.chapterAnalyzerRecapPattern =
+        r'(^|[-–—|:.()\[\]])\s*(Recap(?![a-z])(?![\s:]+End)|(Last(\s+(time|week|episode|season))?|Catch[ -]?up),?\s+on(?![a-z])|(Summary|Previously|Previous\s+episode|Earlier|Last\s+(time|week|episode|season)|Catch[ -]?up|(The\s+)?(Story|Road)\s+so\s+far)(?![\s:]+End)\s*($|[-–—|:.()\[\]…]))|(^|\s)Previously,?\s+(on|in)(?![a-z])',
     this.chapterAnalyzerPreviewPattern =
         r'^(Preview|PV|Sneak Peek|Coming Soon)(\s|$)',
     this.chapterAnalyzerCommercialPattern =
@@ -88,6 +99,9 @@ class SmartSkipConfig {
     this.blackFrameMinimumPercentage = 85,
     this.blackFrameThreshold = 28,
     this.animeDetection = false,
+    this.hwAccel = 'auto',
+    this.hwAccelEnabled = true,
+    this.hwAccelCpuFallback = true,
   });
 
   factory SmartSkipConfig.fromJson(Map<String, dynamic> json) {
@@ -126,13 +140,13 @@ class SmartSkipConfig {
       creditsEndOffset: _readInt(json['creditsEndOffset'], 0),
       chapterAnalyzerIntroductionPattern:
           json['chapterAnalyzerIntroductionPattern']?.toString() ??
-              r'^(Intro|Introduction|OP|Opening)(?!\sEnd)(\s|$)',
+              r'(^[\s0-9.♪-]*|/\s*)((Intro|Introduction)(\s+Start)?:?$|(OP[0-9]*|Opening|Abertura|オープニング|(Main\s+)?Titles?)(\s+(Theme|Song|Music|Credits|Titles?|Sequences?|Start))?(?![\s:]+End)\s*($|[-–—/:(]))',
       chapterAnalyzerEndCreditsPattern:
           json['chapterAnalyzerEndCreditsPattern']?.toString() ??
-              r'^(Credits?|ED|Ending|Outro)(?!\sEnd)(\s|$)',
+              r'(^[0-9.\s♪]*|[+,;:]\s*)((The\s+)?Credits?|(Mixed\s+)?(ED[0-9]*(v[0-9]+)?|Ending)|Outro|Closing|Cast\s+List|Abspann|Encerramento|エンディング)(\s+(Theme|Song|Music|Start))?(?![\s:]+End)\s*($|:|[-–—]\s)|(^|[^a-z])(End|Ending|Closing|Early|Final)\s+(Credits?|Titles?)(?![a-z])(?![\s:]+End)',
       chapterAnalyzerRecapPattern:
           json['chapterAnalyzerRecapPattern']?.toString() ??
-              r'^(Recap|Summary|Previously)(\s|$)',
+              r'(^|[-–—|:.()\[\]])\s*(Recap(?![a-z])(?![\s:]+End)|(Last(\s+(time|week|episode|season))?|Catch[ -]?up),?\s+on(?![a-z])|(Summary|Previously|Previous\s+episode|Earlier|Last\s+(time|week|episode|season)|Catch[ -]?up|(The\s+)?(Story|Road)\s+so\s+far)(?![\s:]+End)\s*($|[-–—|:.()\[\]…]))|(^|\s)Previously,?\s+(on|in)(?![a-z])',
       chapterAnalyzerPreviewPattern:
           json['chapterAnalyzerPreviewPattern']?.toString() ??
               r'^(Preview|PV|Sneak Peek|Coming Soon)(\s|$)',
@@ -149,6 +163,9 @@ class SmartSkipConfig {
           _readInt(json['blackFrameMinimumPercentage'], 85),
       blackFrameThreshold: _readInt(json['blackFrameThreshold'], 28),
       animeDetection: json['animeDetection'] as bool? ?? false,
+      hwAccel: json['hwAccel']?.toString() ?? 'auto',
+      hwAccelEnabled: json['hwAccelEnabled'] as bool? ?? true,
+      hwAccelCpuFallback: json['hwAccelCpuFallback'] as bool? ?? true,
     );
   }
 
@@ -192,6 +209,9 @@ class SmartSkipConfig {
       'blackFrameMinimumPercentage': blackFrameMinimumPercentage,
       'blackFrameThreshold': blackFrameThreshold,
       'animeDetection': animeDetection,
+      'hwAccel': hwAccel,
+      'hwAccelEnabled': hwAccelEnabled,
+      'hwAccelCpuFallback': hwAccelCpuFallback,
     };
   }
 
@@ -233,6 +253,9 @@ class SmartSkipConfig {
     int? blackFrameMinimumPercentage,
     int? blackFrameThreshold,
     bool? animeDetection,
+    String? hwAccel,
+    bool? hwAccelEnabled,
+    bool? hwAccelCpuFallback,
   }) {
     return SmartSkipConfig(
       scanIntroduction: scanIntroduction ?? this.scanIntroduction,
@@ -291,6 +314,9 @@ class SmartSkipConfig {
           blackFrameMinimumPercentage ?? this.blackFrameMinimumPercentage,
       blackFrameThreshold: blackFrameThreshold ?? this.blackFrameThreshold,
       animeDetection: animeDetection ?? this.animeDetection,
+      hwAccel: hwAccel ?? this.hwAccel,
+      hwAccelEnabled: hwAccelEnabled ?? this.hwAccelEnabled,
+      hwAccelCpuFallback: hwAccelCpuFallback ?? this.hwAccelCpuFallback,
     );
   }
 

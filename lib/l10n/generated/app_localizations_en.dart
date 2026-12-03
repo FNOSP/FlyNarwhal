@@ -2781,6 +2781,97 @@ class AppLocalizationsEn extends AppLocalizations {
       'Treat the library as anime: reorders detectors so audio-fingerprint matching runs before black-frame analysis, which suits anime OP/EDs with fixed audio and few black frames. Keep this off for regular shows.';
 
   @override
+  String get smartSkipGpuAcceleration => 'Enable GPU-accelerated analysis';
+
+  @override
+  String get smartSkipPreferredGpu => 'Preferred GPU';
+
+  @override
+  String get smartSkipGpuCpuFallback =>
+      'Switch to CPU analysis when the GPU does not support the video format';
+
+  @override
+  String get smartSkipGpuCpuFallbackHelp =>
+      'Recommended, especially on low-end GPUs; otherwise analysis can fail.';
+
+  @override
+  String get smartSkipGpuAuto => 'Auto (prefer discrete GPU)';
+
+  @override
+  String get smartSkipGpuNoneDetected =>
+      'No usable GPU was found; analysis uses the CPU.';
+
+  @override
+  String smartSkipGpuAutoResolved(String device) {
+    return 'Auto currently uses: $device';
+  }
+
+  @override
+  String get smartSkipGpuUnavailableSuffix => ' (unavailable)';
+
+  @override
+  String get smartSkipGpuUnavailableSelected =>
+      'This GPU is currently unavailable; analysis uses the CPU.';
+
+  @override
+  String get smartSkipHardwareAcceleration => 'Hardware acceleration';
+
+  @override
+  String get smartSkipHardwareAccelerationHelp =>
+      'Accelerate analysis scans with the server\'s GPU. Auto prefers a discrete GPU and uses the CPU when no usable device is found. This only affects background analysis, never playback.';
+
+  @override
+  String get smartSkipHardwareAuto => 'Auto (prefer discrete GPU)';
+
+  @override
+  String get smartSkipHardwareNone => 'Off (CPU analysis)';
+
+  @override
+  String get smartSkipHardwareCuda => 'NVIDIA CUDA';
+
+  @override
+  String get smartSkipHardwareVaapi => 'VAAPI';
+
+  @override
+  String get smartSkipHardwareQsv => 'Intel Quick Sync';
+
+  @override
+  String get smartSkipHardwareVideotoolbox => 'Apple VideoToolbox';
+
+  @override
+  String get smartSkipHardwareD3d11va => 'Direct3D 11';
+
+  @override
+  String get smartSkipHardwareRkmpp => 'Rockchip MPP';
+
+  @override
+  String get smartSkipHardwareDetecting => 'Detecting the server\'s GPU…';
+
+  @override
+  String get smartSkipHardwareUnavailable =>
+      'Could not read the server\'s GPU information; analysis uses the CPU.';
+
+  @override
+  String get smartSkipHardwareNoDevice =>
+      'No usable hardware accelerator was found; analysis uses the CPU.';
+
+  @override
+  String smartSkipHardwareResolved(String device) {
+    return 'Auto currently uses: $device';
+  }
+
+  @override
+  String smartSkipHardwareDetectedDevices(String devices) {
+    return 'Detected: $devices';
+  }
+
+  @override
+  String get smartSkipHardwareDiscrete => 'discrete GPU';
+
+  @override
+  String get smartSkipHardwareIntegrated => 'integrated GPU';
+
+  @override
   String get smartSkipPreferChromaprint => 'Prefer fingerprint matching';
 
   @override

@@ -2679,6 +2679,91 @@ class AppLocalizationsZh extends AppLocalizations {
       '将媒体库按动漫处理：调整分析器顺序，让音频指纹比对先于黑帧分析运行，更贴合动画 OP/ED 音频固定、黑帧较少的特点。普通剧集请保持关闭。';
 
   @override
+  String get smartSkipGpuAcceleration => '启用 GPU 加速分析';
+
+  @override
+  String get smartSkipPreferredGpu => '首选 GPU';
+
+  @override
+  String get smartSkipGpuCpuFallback => 'GPU 不支持该影片格式时，自动切换为 CPU 分析';
+
+  @override
+  String get smartSkipGpuCpuFallbackHelp => '建议开启，尤其是低配 GPU，否则容易导致分析失败。';
+
+  @override
+  String get smartSkipGpuAuto => '自动（优先独立显卡）';
+
+  @override
+  String get smartSkipGpuNoneDetected => '未检测到可用的 GPU，分析将使用 CPU。';
+
+  @override
+  String smartSkipGpuAutoResolved(String device) {
+    return '自动模式当前使用：$device';
+  }
+
+  @override
+  String get smartSkipGpuUnavailableSuffix => '（不可用）';
+
+  @override
+  String get smartSkipGpuUnavailableSelected => '该 GPU 当前不可用，分析将使用 CPU。';
+
+  @override
+  String get smartSkipHardwareAcceleration => '硬件加速';
+
+  @override
+  String get smartSkipHardwareAccelerationHelp =>
+      '使用服务器 GPU 加速分析扫描。自动模式优先使用独立显卡，没有可用设备时由 CPU 分析。只影响后台分析，不影响播放。';
+
+  @override
+  String get smartSkipHardwareAuto => '自动（优先独立显卡）';
+
+  @override
+  String get smartSkipHardwareNone => '关闭（CPU 分析）';
+
+  @override
+  String get smartSkipHardwareCuda => 'NVIDIA CUDA';
+
+  @override
+  String get smartSkipHardwareVaapi => 'VAAPI';
+
+  @override
+  String get smartSkipHardwareQsv => 'Intel Quick Sync';
+
+  @override
+  String get smartSkipHardwareVideotoolbox => 'Apple VideoToolbox';
+
+  @override
+  String get smartSkipHardwareD3d11va => 'Direct3D 11';
+
+  @override
+  String get smartSkipHardwareRkmpp => 'Rockchip MPP';
+
+  @override
+  String get smartSkipHardwareDetecting => '正在检测服务器 GPU…';
+
+  @override
+  String get smartSkipHardwareUnavailable => '无法读取服务器 GPU 信息，分析将使用 CPU。';
+
+  @override
+  String get smartSkipHardwareNoDevice => '未检测到可用的硬件加速器，分析将使用 CPU。';
+
+  @override
+  String smartSkipHardwareResolved(String device) {
+    return '自动模式当前使用：$device';
+  }
+
+  @override
+  String smartSkipHardwareDetectedDevices(String devices) {
+    return '已检测到：$devices';
+  }
+
+  @override
+  String get smartSkipHardwareDiscrete => '独立显卡';
+
+  @override
+  String get smartSkipHardwareIntegrated => '集成显卡';
+
+  @override
   String get smartSkipPreferChromaprint => '优先指纹匹配';
 
   @override
@@ -6080,6 +6165,91 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get smartSkipAnimeModeHelp =>
       '將媒體庫按動漫處理：調整分析器順序，讓音訊指紋比對先於黑畫面分析執行，更貼合動畫 OP/ED 音訊固定、黑畫面較少的特點。一般劇集請保持關閉。';
+
+  @override
+  String get smartSkipGpuAcceleration => '啟用 GPU 加速分析';
+
+  @override
+  String get smartSkipPreferredGpu => '首選 GPU';
+
+  @override
+  String get smartSkipGpuCpuFallback => 'GPU 不支援該影片格式時，自動切換為 CPU 分析';
+
+  @override
+  String get smartSkipGpuCpuFallbackHelp => '建議開啟，尤其是低規格 GPU，否則容易導致分析失敗。';
+
+  @override
+  String get smartSkipGpuAuto => '自動（優先獨立顯示卡）';
+
+  @override
+  String get smartSkipGpuNoneDetected => '未偵測到可用的 GPU，分析將使用 CPU。';
+
+  @override
+  String smartSkipGpuAutoResolved(String device) {
+    return '自動模式目前使用：$device';
+  }
+
+  @override
+  String get smartSkipGpuUnavailableSuffix => '（不可用）';
+
+  @override
+  String get smartSkipGpuUnavailableSelected => '該 GPU 目前不可用，分析將使用 CPU。';
+
+  @override
+  String get smartSkipHardwareAcceleration => '硬體加速';
+
+  @override
+  String get smartSkipHardwareAccelerationHelp =>
+      '使用伺服器 GPU 加速分析掃描。自動模式優先使用獨立顯示卡，沒有可用裝置時由 CPU 分析。只影響背景分析，不影響播放。';
+
+  @override
+  String get smartSkipHardwareAuto => '自動（優先獨立顯示卡）';
+
+  @override
+  String get smartSkipHardwareNone => '關閉（CPU 分析）';
+
+  @override
+  String get smartSkipHardwareCuda => 'NVIDIA CUDA';
+
+  @override
+  String get smartSkipHardwareVaapi => 'VAAPI';
+
+  @override
+  String get smartSkipHardwareQsv => 'Intel Quick Sync';
+
+  @override
+  String get smartSkipHardwareVideotoolbox => 'Apple VideoToolbox';
+
+  @override
+  String get smartSkipHardwareD3d11va => 'Direct3D 11';
+
+  @override
+  String get smartSkipHardwareRkmpp => 'Rockchip MPP';
+
+  @override
+  String get smartSkipHardwareDetecting => '正在偵測伺服器 GPU…';
+
+  @override
+  String get smartSkipHardwareUnavailable => '無法讀取伺服器 GPU 資訊，分析將使用 CPU。';
+
+  @override
+  String get smartSkipHardwareNoDevice => '未偵測到可用的硬體加速器，分析將使用 CPU。';
+
+  @override
+  String smartSkipHardwareResolved(String device) {
+    return '自動模式目前使用：$device';
+  }
+
+  @override
+  String smartSkipHardwareDetectedDevices(String devices) {
+    return '已偵測到：$devices';
+  }
+
+  @override
+  String get smartSkipHardwareDiscrete => '獨立顯示卡';
+
+  @override
+  String get smartSkipHardwareIntegrated => '整合顯示卡';
 
   @override
   String get smartSkipPreferChromaprint => '優先指紋比對';

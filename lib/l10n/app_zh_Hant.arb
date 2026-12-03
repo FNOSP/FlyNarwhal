@@ -3611,6 +3611,53 @@
   "@smartSkipAnimeModeHelp": {
     "description": "Hover tip explaining what anime mode changes."
   },
+  "smartSkipGpuAcceleration": "啟用 GPU 加速分析",
+  "smartSkipPreferredGpu": "首選 GPU",
+  "smartSkipGpuCpuFallback": "GPU 不支援該影片格式時，自動切換為 CPU 分析",
+  "smartSkipGpuCpuFallbackHelp": "建議開啟，尤其是低規格 GPU，否則容易導致分析失敗。",
+  "smartSkipGpuAuto": "自動（優先獨立顯示卡）",
+  "smartSkipGpuNoneDetected": "未偵測到可用的 GPU，分析將使用 CPU。",
+  "smartSkipGpuAutoResolved": "自動模式目前使用：{device}",
+  "@smartSkipGpuAutoResolved": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "smartSkipGpuUnavailableSuffix": "（不可用）",
+  "smartSkipGpuUnavailableSelected": "該 GPU 目前不可用，分析將使用 CPU。",
+  "smartSkipHardwareAcceleration": "硬體加速",
+  "smartSkipHardwareAccelerationHelp": "使用伺服器 GPU 加速分析掃描。自動模式優先使用獨立顯示卡，沒有可用裝置時由 CPU 分析。只影響背景分析，不影響播放。",
+  "smartSkipHardwareAuto": "自動（優先獨立顯示卡）",
+  "smartSkipHardwareNone": "關閉（CPU 分析）",
+  "smartSkipHardwareCuda": "NVIDIA CUDA",
+  "smartSkipHardwareVaapi": "VAAPI",
+  "smartSkipHardwareQsv": "Intel Quick Sync",
+  "smartSkipHardwareVideotoolbox": "Apple VideoToolbox",
+  "smartSkipHardwareD3d11va": "Direct3D 11",
+  "smartSkipHardwareRkmpp": "Rockchip MPP",
+  "smartSkipHardwareDetecting": "正在偵測伺服器 GPU…",
+  "smartSkipHardwareUnavailable": "無法讀取伺服器 GPU 資訊，分析將使用 CPU。",
+  "smartSkipHardwareNoDevice": "未偵測到可用的硬體加速器，分析將使用 CPU。",
+  "smartSkipHardwareResolved": "自動模式目前使用：{device}",
+  "@smartSkipHardwareResolved": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "smartSkipHardwareDetectedDevices": "已偵測到：{devices}",
+  "@smartSkipHardwareDetectedDevices": {
+    "placeholders": {
+      "devices": {
+        "type": "String"
+      }
+    }
+  },
+  "smartSkipHardwareDiscrete": "獨立顯示卡",
+  "smartSkipHardwareIntegrated": "整合顯示卡",
   "smartSkipPreferChromaprint": "優先指紋比對",
   "@smartSkipPreferChromaprint": {
     "description": "Detection-mode option."

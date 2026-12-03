@@ -211,6 +211,13 @@ class FlyNarwhalRemoteDataSource {
             SmartSkipConfig.fromJson(Map<String, dynamic>.from(json as Map)));
   }
 
+  Future<ApiResult<SmartAnalysisResult<HardwareAccelerationInfo>>>
+      getHardwareAcceleration() {
+    return _get(ApiEndpoints.flyNarwhalHardwareAcceleration,
+        fromJsonT: (json) => HardwareAccelerationInfo.fromJson(
+            Map<String, dynamic>.from(json as Map)));
+  }
+
   Future<ApiResult<SmartAnalysisResult<ThumbnailMetadata>>> generateThumbnails(
       ThumbnailGenerateRequest request) {
     return _post(ApiEndpoints.flyNarwhalThumbnailGenerate,

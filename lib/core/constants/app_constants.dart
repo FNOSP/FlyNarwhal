@@ -89,6 +89,8 @@ class ApiEndpoints {
   static const String flyNarwhalSegments = '/api/analysis/segments';
   static const String flyNarwhalSmartSkipConfig =
       '/api/analysis/smart-skip-config';
+  static const String flyNarwhalHardwareAcceleration =
+      '/api/analysis/hardware-acceleration';
   static const String flyNarwhalThumbnailGenerate =
       '/api/analysis/thumbnails/generate';
   static const String flyNarwhalThumbnailStatus =

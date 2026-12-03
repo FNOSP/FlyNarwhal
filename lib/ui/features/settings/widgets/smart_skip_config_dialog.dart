@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../data/models/fly_narwhal/index.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../providers/providers.dart';
+import '../../../../providers/smart_skip_config_controller.dart';
 import '../../../shared/dialogs/app_dialog.dart';
 import '../../../shared/hover_tip.dart';
 import '../../../shared/toast.dart';
@@ -35,7 +36,9 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
   void _loadIfNeeded() {
     final userGuid = ref.read(currentUserGuidProvider);
     if (userGuid == null || userGuid.isEmpty) return;
-    ref.read(smartSkipConfigControllerProvider.notifier).load(userGuid);
+    final notifier = ref.read(smartSkipConfigControllerProvider.notifier);
+    notifier.load(userGuid);
+    notifier.loadHardwareAcceleration();
   }
 
   void _update(SmartSkipConfig config) {
@@ -242,6 +245,15 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
                   onChanged: (value) =>
                       _update(config.copyWith(animeDetection: value)),
                 ),
+                const SizedBox(height: 8),
+                const Divider(),
+                const SizedBox(height: 8),
+                _gpuAccelerationSection(
+                  config: config,
+                  editable: editable,
+                  state: state,
+                  l10n: l10n,
+                ),
                 if (state.saveError != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -259,6 +271,144 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
         ],
       ),
     );
+  }
+
+  Widget _gpuAccelerationSection({
+    required SmartSkipConfig config,
+    required bool editable,
+    required SmartSkipConfigState state,
+    required AppLocalizations l10n,
+  }) {
+    final theme = FluentTheme.of(context);
+    final asyncInfo = state.hardwareAcceleration;
+    final info = asyncInfo.valueOrNull;
+    final devices = info?.devices ?? const <HardwareAccelerationDevice>[];
+    final ids = devices.map((device) => device.id).toList();
+    final preferred = ids.contains(config.hwAccel)
+        ? config.hwAccel
+        : (ids.contains(info?.resolvedGpu) ? info!.resolvedGpu : null);
+    final selected = preferred ?? (ids.isEmpty ? '' : ids.first);
+    final selectedDevice = _deviceById(info, selected);
+    final secondary = theme.typography.caption?.copyWith(
+      color: theme.resources.textFillColorSecondary,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            children: [
+              Expanded(child: Text(l10n.smartSkipGpuAcceleration)),
+              ToggleSwitch(
+                checked: config.hwAccelEnabled,
+                onChanged: editable
+                    ? (value) => _update(config.copyWith(hwAccelEnabled: value))
+                    : null,
+              ),
+            ],
+          ),
+        ),
+        if (config.hwAccelEnabled && devices.isNotEmpty) ...[
+          Container(
+            margin: const EdgeInsets.only(top: 2, bottom: 6),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(
+              color: theme.resources.cardBackgroundFillColorDefault,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: theme.resources.cardStrokeColorDefault),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.smartSkipPreferredGpu,
+                    style: theme.typography.bodyStrong),
+                const SizedBox(height: 6),
+                IgnorePointer(
+                  ignoring: !editable,
+                  child: Opacity(
+                    opacity: editable ? 1 : 0.6,
+                    child: ComboBox<String>(
+                      value: selected,
+                      isExpanded: true,
+                      items: [
+                        for (final id in ids)
+                          ComboBoxItem(
+                            value: id,
+                            child: Text(_gpuLabel(l10n, info, id)),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          _update(config.copyWith(hwAccel: value));
+                        }
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n.smartSkipGpuCpuFallback,
+                        style: theme.typography.body,
+                      ),
+                    ),
+                    ToggleSwitch(
+                      checked: config.hwAccelCpuFallback,
+                      onChanged: editable
+                          ? (value) => _update(
+                              config.copyWith(hwAccelCpuFallback: value))
+                          : null,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(l10n.smartSkipGpuCpuFallbackHelp, style: secondary),
+              ],
+            ),
+          ),
+          if (asyncInfo.isLoading)
+            Text(l10n.smartSkipHardwareDetecting, style: secondary)
+          else if (asyncInfo.hasError || info == null)
+            Text(l10n.smartSkipHardwareUnavailable, style: secondary)
+          else if (devices.isEmpty)
+            Text(l10n.smartSkipGpuNoneDetected, style: secondary)
+          else if (selectedDevice != null && !selectedDevice.available) ...[
+            Text(l10n.smartSkipGpuUnavailableSelected, style: secondary),
+            if (selectedDevice.reason.isNotEmpty)
+              Text(selectedDevice.reason, style: secondary),
+          ] else if (devices.every((device) => !device.available))
+            Text(l10n.smartSkipGpuNoneDetected, style: secondary),
+        ],
+      ],
+    );
+  }
+
+  String _gpuLabel(
+      AppLocalizations l10n, HardwareAccelerationInfo? info, String id) {
+    final devices = info?.devices ?? const <HardwareAccelerationDevice>[];
+    for (var index = 0; index < devices.length; index++) {
+      final device = devices[index];
+      if (device.id == id) {
+        final suffix =
+            device.available ? '' : l10n.smartSkipGpuUnavailableSuffix;
+        return 'GPU${index + 1} ${device.name}$suffix';
+      }
+    }
+    return id;
+  }
+
+  HardwareAccelerationDevice? _deviceById(
+      HardwareAccelerationInfo? info, String id) {
+    for (final device in info?.devices ?? const <HardwareAccelerationDevice>[]) {
+      if (device.id == id) {
+        return device;
+      }
+    }
+    return null;
   }
 
   Widget _sectionLabel(String text) {
