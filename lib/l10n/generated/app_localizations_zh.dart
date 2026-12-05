@@ -155,7 +155,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsServerAuthCodeHelp =>
-      '打开飞牛 OS 桌面中的「飞鲸影视」，点击「授权码管理」进入授权管理页，为这台客户端生成新授权码（只展示一次），复制后粘贴到此处。旧版授权码仍可连接，但弹幕、片头片尾与缩略图能力需换用新授权码。\\n新授权码需要服务端版本 >= 2.1.0；更低版本的服务端请继续使用旧版授权码。';
+      '打开飞牛 OS 桌面中的「飞鲸影视」，点击「授权码管理」进入授权管理页，为这台客户端生成新授权码（只展示一次），复制后粘贴到此处。旧版授权码仍可连接，但弹幕、片头片尾与预览图能力需换用新授权码。\\n新授权码需要服务端版本 >= 2.1.0；更低版本的服务端请继续使用旧版授权码。';
 
   @override
   String get authCodeInvalid => '授权码无效，请检查后重新输入';
@@ -212,14 +212,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get legacyAuthBannerTitle => '授权系统已更新';
 
   @override
-  String get legacyAuthBannerBody => '请从服务端重新生成新的授权码才可正常使用服务端能力（弹幕、片头片尾、缩略图）。';
+  String get legacyAuthBannerBody => '请从服务端重新生成新的授权码才可正常使用服务端能力（弹幕、片头片尾、预览图）。';
 
   @override
   String get legacyAuthPromptTitle => '授权系统已更新';
 
   @override
   String get legacyAuthPromptBody =>
-      '当前使用的旧版授权码已受限：弹幕、片头片尾识别与缩略图能力已关闭。请在服务端管理页生成新的授权码，并在设置中替换，即可恢复全部能力。';
+      '当前使用的旧版授权码已受限：弹幕、片头片尾识别与预览图能力已关闭。请在服务端管理页生成新的授权码，并在设置中替换，即可恢复全部能力。';
 
   @override
   String get legacyAuthPromptDismiss => '稍后处理';
@@ -2934,7 +2934,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get danmuDandanNoneEnabled => '未启用任何弹弹play来源';
 
   @override
-  String get movieDetailGenerateThumbnails => '生成缩略图';
+  String get movieDetailGenerateThumbnails => '生成预览图';
 
   @override
   String get movieDetailThumbnailQueued => '排队中';
@@ -2943,29 +2943,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get movieDetailThumbnailGenerating => '生成中';
 
   @override
-  String get movieDetailThumbnailRegenerate => '重新生成缩略图';
+  String get movieDetailThumbnailRegenerate => '重新生成预览图';
 
   @override
   String get movieDetailThumbnailNoFile => '无法获取视频文件路径';
 
   @override
   String movieDetailThumbnailStatus(String status) {
-    return '缩略图预览：$status';
+    return '预览图：$status';
   }
 
   @override
-  String get movieDetailThumbnailQueuedToast => '缩略图生成任务已加入队列';
+  String get movieDetailThumbnailQueuedToast => '预览图生成任务已加入队列';
 
   @override
-  String get movieDetailThumbnailCompletedToast => '缩略图生成完成，播放时悬浮进度条即可预览';
+  String get movieDetailThumbnailCompletedToast => '预览图生成完成，播放时悬浮进度条即可预览';
 
   @override
   String movieDetailThumbnailFailed(String error) {
-    return '缩略图生成失败：$error';
+    return '预览图生成失败：$error';
   }
 
   @override
-  String get movieDetailThumbnailFailedGeneric => '缩略图生成失败';
+  String get movieDetailThumbnailFailedGeneric => '预览图生成失败';
 
   @override
   String get movieDetailThumbnailCompletedShort => '已生成';
@@ -2977,20 +2977,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get movieDetailThumbnailFailedShort => '生成失败';
 
   @override
-  String get movieDetailThumbnailFailureDialogTitle => '缩略图生成失败';
+  String get movieDetailThumbnailFailureDialogTitle => '预览图生成失败';
 
   @override
   String get settingsGpuDecodeTitle => 'GPU 硬件加速';
 
   @override
-  String get settingsGpuDecodeCaption => '使用服务器 GPU 加速智能跳过分析与影片缩略图生成';
+  String get settingsGpuDecodeCaption => '使用服务器 GPU 加速智能跳过分析与影片预览图生成';
 
   @override
   String get settingsGpuDecodeEnable => '启用 GPU 硬件加速';
 
   @override
   String get settingsGpuDecodeHelp =>
-      '作用于服务端所有使用 ffmpeg 的功能，包括智能跳过分析扫描与影片缩略图生成。新安装默认选择独立显卡（没有时选择可用的集成显卡），未列出设备时由 CPU 处理。';
+      '作用于服务端所有使用 ffmpeg 的功能，包括智能跳过分析扫描与影片预览图生成。新安装默认选择独立显卡（没有时选择可用的集成显卡），未列出设备时由 CPU 处理。';
 
   @override
   String get settingsGpuDecodePreferred => '首选 GPU';
@@ -3000,7 +3000,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsGpuDecodeCpuFallbackHelp =>
-      '建议开启，尤其是低配 GPU，否则容易导致分析或缩略图生成失败。';
+      '建议开启，尤其是低配 GPU，否则容易导致分析或预览图生成失败。';
 
   @override
   String get settingsGpuDecodeNone => '不使用 GPU（仅 CPU）';
@@ -3044,10 +3044,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsGpuDecodeSaved => 'GPU 设置已保存';
 
   @override
-  String get settingsThumbnailScanTitle => '视频缩略图生成';
+  String get settingsThumbnailScanTitle => '视频预览图生成';
 
   @override
-  String get settingsThumbnailScanCaption => '按计划扫描 NAS 目录，自动为缺少缩略图的视频生成进度条预览图';
+  String get settingsThumbnailScanCaption => '按计划扫描 NAS 目录，自动为缺少预览图的视频生成进度条预览图';
 
   @override
   String get settingsThumbnailScanConfigure => '配置';
@@ -3069,14 +3069,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsThumbnailScanCaptionScanning => '扫描中';
 
   @override
-  String get thumbnailScanDialogTitle => '视频缩略图生成';
+  String get thumbnailScanDialogTitle => '视频预览图生成';
 
   @override
   String get thumbnailScanDialogEnable => '启用定时扫描';
 
   @override
   String get thumbnailScanDialogEnableCaption =>
-      '开启后按下方周期自动扫描所选目录，为缺少缩略图的视频生成预览图';
+      '开启后按下方周期自动扫描所选目录，为缺少预览图的视频生成预览图';
 
   @override
   String get thumbnailScanDialogCronLabel => '执行周期（cron 表达式）';
@@ -3138,16 +3138,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String thumbnailScanDialogStatusGenerating(int done, int total) {
-    return '生成缩略图中：已完成 $done/$total';
+    return '生成预览图中：已完成 $done/$total';
   }
 
   @override
-  String get thumbnailScanDialogStatusGeneratingIdle => '生成缩略图中：正在等待生成队列';
+  String get thumbnailScanDialogStatusGeneratingIdle => '生成预览图中：正在等待生成队列';
 
   @override
   String thumbnailScanDialogStatusGeneratingFailed(
       int done, int total, int failed) {
-    return '生成缩略图中：已完成 $done/$total（失败 $failed）';
+    return '生成预览图中：已完成 $done/$total（失败 $failed）';
   }
 
   @override
@@ -3193,14 +3193,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String settingsThumbnailScanFailureBadgeTip(int count) {
-    return '上次扫描有 $count 个视频缩略图生成失败，点击配置查看原因';
+    return '上次扫描有 $count 个视频预览图生成失败，点击配置查看原因';
   }
 
   @override
   String get thumbnailScanDialogFailureReasonLink => '失败原因';
 
   @override
-  String get thumbnailScanFailuresDialogTitle => '缩略图生成失败原因';
+  String get thumbnailScanFailuresDialogTitle => '预览图生成失败原因';
 
   @override
   String get thumbnailScanFailuresEmpty => '暂无本次扫描的失败详情';
@@ -3216,7 +3216,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get thumbnailScanFailureReasonFfmpegUnavailable =>
-      '服务器未安装或找不到 ffmpeg，无法生成缩略图，请联系管理员检查服务端环境。';
+      '服务器未安装或找不到 ffmpeg，无法生成预览图，请联系管理员检查服务端环境。';
 
   @override
   String get thumbnailScanFailureReasonDurationUnreadable =>
@@ -3260,22 +3260,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String thumbnailScanRunFinished(int scanned, int queued, int generated) {
-    return '缩略图扫描完成：发现 $scanned 个视频，$queued 个已加入生成队列 · 成功 $generated 个';
+    return '预览图扫描完成：发现 $scanned 个视频，$queued 个已加入生成队列 · 成功 $generated 个';
   }
 
   @override
   String thumbnailScanRunFinishedFailed(
       int scanned, int queued, int generated, int failed) {
-    return '缩略图扫描完成：发现 $scanned 个视频，$queued 个已加入生成队列 · 成功 $generated 个 · 失败 $failed 个';
+    return '预览图扫描完成：发现 $scanned 个视频，$queued 个已加入生成队列 · 成功 $generated 个 · 失败 $failed 个';
   }
 
   @override
   String thumbnailScanRunFailed(String error) {
-    return '缩略图扫描失败：$error';
+    return '预览图扫描失败：$error';
   }
 
   @override
-  String get thumbnailScanRunFailedGeneric => '缩略图扫描失败';
+  String get thumbnailScanRunFailedGeneric => '预览图扫描失败';
 
   @override
   String get thumbnailScanDialogUnsavedDirsTitle => '发现尚未保存的扫描目录修改';
@@ -3457,7 +3457,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String settingsThumbnailScanPermHint(String script) {
-    return '需要在飞牛 -> 系统设置 -> 应用 -> 飞鲸影视中添加所要扫描的目录的访问权限，否则无法获取视频缩略图。如已配置目录访问权限仍然出现无法访问的情况，请连接 NAS SSH，切换到 root 用户下，执行此$script进行修复';
+    return '需要在飞牛 -> 系统设置 -> 应用 -> 飞鲸影视中添加所要扫描的目录的访问权限，否则无法获取视频预览图。如已配置目录访问权限仍然出现无法访问的情况，请连接 NAS SSH，切换到 root 用户下，执行此$script进行修复';
   }
 
   @override
@@ -3625,7 +3625,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsServerAuthCodeHelp =>
-      '開啟飛牛 OS 桌面中的「飛鯨影視」，點擊「授權碼管理」進入授權管理頁，為這台用戶端產生新授權碼（只顯示一次），複製後貼到此處。舊版授權碼仍可連線，但彈幕、片頭片尾與縮圖能力需換用新授權碼。\\n新授權碼需要伺服端版本 >= 2.1.0；更低版本的伺服端請繼續使用舊版授權碼。';
+      '開啟飛牛 OS 桌面中的「飛鯨影視」，點擊「授權碼管理」進入授權管理頁，為這台用戶端產生新授權碼（只顯示一次），複製後貼到此處。舊版授權碼仍可連線，但彈幕、片頭片尾與預覽圖能力需換用新授權碼。\\n新授權碼需要伺服端版本 >= 2.1.0；更低版本的伺服端請繼續使用舊版授權碼。';
 
   @override
   String get authCodeInvalid => '授權碼無效，請檢查後重新輸入';
@@ -3682,14 +3682,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get legacyAuthBannerTitle => '授權系統已更新';
 
   @override
-  String get legacyAuthBannerBody => '請從伺服端重新產生新的授權碼才可正常使用伺服端能力（彈幕、片頭片尾、縮圖）。';
+  String get legacyAuthBannerBody => '請從伺服端重新產生新的授權碼才可正常使用伺服端能力（彈幕、片頭片尾、預覽圖）。';
 
   @override
   String get legacyAuthPromptTitle => '授權系統已更新';
 
   @override
   String get legacyAuthPromptBody =>
-      '目前使用的舊版授權碼已受限：彈幕、片頭片尾辨識與縮圖能力已關閉。請在伺服端管理頁產生新的授權碼，並在設定中替換，即可恢復全部能力。';
+      '目前使用的舊版授權碼已受限：彈幕、片頭片尾辨識與預覽圖能力已關閉。請在伺服端管理頁產生新的授權碼，並在設定中替換，即可恢復全部能力。';
 
   @override
   String get legacyAuthPromptDismiss => '稍後處理';
@@ -6404,7 +6404,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get danmuDandanNoneEnabled => '未啟用任何彈彈play來源';
 
   @override
-  String get movieDetailGenerateThumbnails => '生成縮圖';
+  String get movieDetailGenerateThumbnails => '生成預覽圖';
 
   @override
   String get movieDetailThumbnailQueued => '排隊中';
@@ -6413,29 +6413,29 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get movieDetailThumbnailGenerating => '生成中';
 
   @override
-  String get movieDetailThumbnailRegenerate => '重新生成縮圖';
+  String get movieDetailThumbnailRegenerate => '重新生成預覽圖';
 
   @override
   String get movieDetailThumbnailNoFile => '無法取得影片檔案路徑';
 
   @override
   String movieDetailThumbnailStatus(String status) {
-    return '縮圖預覽：$status';
+    return '預覽圖：$status';
   }
 
   @override
-  String get movieDetailThumbnailQueuedToast => '縮圖生成任務已加入佇列';
+  String get movieDetailThumbnailQueuedToast => '預覽圖生成任務已加入佇列';
 
   @override
-  String get movieDetailThumbnailCompletedToast => '縮圖生成完成，播放時懸浮進度條即可預覽';
+  String get movieDetailThumbnailCompletedToast => '預覽圖生成完成，播放時懸浮進度條即可預覽';
 
   @override
   String movieDetailThumbnailFailed(String error) {
-    return '縮圖生成失敗：$error';
+    return '預覽圖生成失敗：$error';
   }
 
   @override
-  String get movieDetailThumbnailFailedGeneric => '縮圖生成失敗';
+  String get movieDetailThumbnailFailedGeneric => '預覽圖生成失敗';
 
   @override
   String get movieDetailThumbnailCompletedShort => '已生成';
@@ -6447,20 +6447,20 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get movieDetailThumbnailFailedShort => '生成失敗';
 
   @override
-  String get movieDetailThumbnailFailureDialogTitle => '縮圖產生失敗';
+  String get movieDetailThumbnailFailureDialogTitle => '預覽圖產生失敗';
 
   @override
   String get settingsGpuDecodeTitle => 'GPU 硬體加速';
 
   @override
-  String get settingsGpuDecodeCaption => '使用伺服器 GPU 加速智慧跳過分析與影片縮圖生成';
+  String get settingsGpuDecodeCaption => '使用伺服器 GPU 加速智慧跳過分析與影片預覽圖生成';
 
   @override
   String get settingsGpuDecodeEnable => '啟用 GPU 硬體加速';
 
   @override
   String get settingsGpuDecodeHelp =>
-      '作用於伺服端所有使用 ffmpeg 的功能，包括智慧跳過分析掃描與影片縮圖生成。新安裝預設選擇獨立顯示卡（沒有時選擇可用的整合顯示卡），未列出裝置時由 CPU 處理。';
+      '作用於伺服端所有使用 ffmpeg 的功能，包括智慧跳過分析掃描與影片預覽圖生成。新安裝預設選擇獨立顯示卡（沒有時選擇可用的整合顯示卡），未列出裝置時由 CPU 處理。';
 
   @override
   String get settingsGpuDecodePreferred => '首選 GPU';
@@ -6470,7 +6470,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsGpuDecodeCpuFallbackHelp =>
-      '建議開啟，尤其是低規格 GPU，否則容易導致分析或縮圖生成失敗。';
+      '建議開啟，尤其是低規格 GPU，否則容易導致分析或預覽圖生成失敗。';
 
   @override
   String get settingsGpuDecodeNone => '不使用 GPU（僅 CPU）';
@@ -6514,10 +6514,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsGpuDecodeSaved => 'GPU 設定已儲存';
 
   @override
-  String get settingsThumbnailScanTitle => '影片縮圖生成';
+  String get settingsThumbnailScanTitle => '影片預覽圖生成';
 
   @override
-  String get settingsThumbnailScanCaption => '依排程掃描 NAS 目錄，自動為缺少縮圖的影片產生進度列預覽圖';
+  String get settingsThumbnailScanCaption => '依排程掃描 NAS 目錄，自動為缺少預覽圖的影片產生進度列預覽圖';
 
   @override
   String get settingsThumbnailScanConfigure => '設定';
@@ -6539,14 +6539,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsThumbnailScanCaptionScanning => '掃描中';
 
   @override
-  String get thumbnailScanDialogTitle => '影片縮圖生成';
+  String get thumbnailScanDialogTitle => '影片預覽圖生成';
 
   @override
   String get thumbnailScanDialogEnable => '啟用排程掃描';
 
   @override
   String get thumbnailScanDialogEnableCaption =>
-      '開啟後依下方週期自動掃描所選目錄，為缺少縮圖的影片產生預覽圖';
+      '開啟後依下方週期自動掃描所選目錄，為缺少預覽圖的影片產生預覽圖';
 
   @override
   String get thumbnailScanDialogCronLabel => '執行週期（cron 運算式）';
@@ -6608,16 +6608,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String thumbnailScanDialogStatusGenerating(int done, int total) {
-    return '產生縮圖中：已完成 $done/$total';
+    return '產生預覽圖中：已完成 $done/$total';
   }
 
   @override
-  String get thumbnailScanDialogStatusGeneratingIdle => '產生縮圖中：正在等待產生佇列';
+  String get thumbnailScanDialogStatusGeneratingIdle => '產生預覽圖中：正在等待產生佇列';
 
   @override
   String thumbnailScanDialogStatusGeneratingFailed(
       int done, int total, int failed) {
-    return '產生縮圖中：已完成 $done/$total（失敗 $failed）';
+    return '產生預覽圖中：已完成 $done/$total（失敗 $failed）';
   }
 
   @override
@@ -6663,14 +6663,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String settingsThumbnailScanFailureBadgeTip(int count) {
-    return '上次掃描有 $count 個影片縮圖產生失敗，點擊設定查看原因';
+    return '上次掃描有 $count 個影片預覽圖產生失敗，點擊設定查看原因';
   }
 
   @override
   String get thumbnailScanDialogFailureReasonLink => '失敗原因';
 
   @override
-  String get thumbnailScanFailuresDialogTitle => '縮圖產生失敗原因';
+  String get thumbnailScanFailuresDialogTitle => '預覽圖產生失敗原因';
 
   @override
   String get thumbnailScanFailuresEmpty => '暫無本次掃描的失敗詳情';
@@ -6686,7 +6686,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get thumbnailScanFailureReasonFfmpegUnavailable =>
-      '伺服器未安裝或找不到 ffmpeg，無法產生縮圖，請聯絡管理員檢查伺服器環境。';
+      '伺服器未安裝或找不到 ffmpeg，無法產生預覽圖，請聯絡管理員檢查伺服器環境。';
 
   @override
   String get thumbnailScanFailureReasonDurationUnreadable =>
@@ -6729,22 +6729,22 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String thumbnailScanRunFinished(int scanned, int queued, int generated) {
-    return '縮圖掃描完成：發現 $scanned 部影片，$queued 部已加入產生佇列 · 成功 $generated 部';
+    return '預覽圖掃描完成：發現 $scanned 部影片，$queued 部已加入產生佇列 · 成功 $generated 部';
   }
 
   @override
   String thumbnailScanRunFinishedFailed(
       int scanned, int queued, int generated, int failed) {
-    return '縮圖掃描完成：發現 $scanned 部影片，$queued 部已加入產生佇列 · 成功 $generated 部 · 失敗 $failed 部';
+    return '預覽圖掃描完成：發現 $scanned 部影片，$queued 部已加入產生佇列 · 成功 $generated 部 · 失敗 $failed 部';
   }
 
   @override
   String thumbnailScanRunFailed(String error) {
-    return '縮圖掃描失敗：$error';
+    return '預覽圖掃描失敗：$error';
   }
 
   @override
-  String get thumbnailScanRunFailedGeneric => '縮圖掃描失敗';
+  String get thumbnailScanRunFailedGeneric => '預覽圖掃描失敗';
 
   @override
   String get thumbnailScanDialogUnsavedDirsTitle => '發現尚未儲存的掃描目錄修改';
@@ -6926,7 +6926,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String settingsThumbnailScanPermHint(String script) {
-    return '需要在飛牛 -> 系統設置 -> 應用 -> 飛鯨影視中添加所要掃描的目錄的訪問權限，否則無法獲取視頻縮略圖。如已配置目錄訪問權限仍然出現無法訪問的情況，請連接 NAS SSH，切換到 root 用戶下，執行此$script進行修復';
+    return '需要在飛牛 -> 系統設置 -> 應用 -> 飛鯨影視中添加所要掃描的目錄的訪問權限，否則無法獲取視頻預覽圖。如已配置目錄訪問權限仍然出現無法訪問的情況，請連接 NAS SSH，切換到 root 用戶下，執行此$script進行修復';
   }
 
   @override

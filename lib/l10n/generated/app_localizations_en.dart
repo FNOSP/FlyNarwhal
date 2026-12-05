@@ -168,7 +168,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsServerAuthCodeHelp =>
-      'Open \"FlyNarwhal\" on the fnOS desktop, click \"Manage auth codes\" to enter the admin page, and generate a new code for this client (shown only once); copy it and paste it here. Legacy codes still connect, but danmaku, intro/outro skip and thumbnails require a new code.\\nNew codes need server version >= 2.1.0; on older servers keep using the legacy code.';
+      'Open \"FlyNarwhal\" on the fnOS desktop, click \"Manage auth codes\" to enter the admin page, and generate a new code for this client (shown only once); copy it and paste it here. Legacy codes still connect, but danmaku, intro/outro skip and previews require a new code.\\nNew codes need server version >= 2.1.0; on older servers keep using the legacy code.';
 
   @override
   String get authCodeInvalid =>
@@ -234,14 +234,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get legacyAuthBannerBody =>
-      'Generate a new authorization code on the server to restore full server features (danmaku, intro/outro skip, thumbnails).';
+      'Generate a new authorization code on the server to restore full server features (danmaku, intro/outro skip, previews).';
 
   @override
   String get legacyAuthPromptTitle => 'Authorization system updated';
 
   @override
   String get legacyAuthPromptBody =>
-      'The legacy authorization code in use is now limited: danmaku, intro/outro detection and thumbnails are turned off. Generate a new code in the server admin page and replace it in Settings to restore all features.';
+      'The legacy authorization code in use is now limited: danmaku, intro/outro detection and previews are turned off. Generate a new code in the server admin page and replace it in Settings to restore all features.';
 
   @override
   String get legacyAuthPromptDismiss => 'Later';
@@ -3044,7 +3044,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get danmuDandanNoneEnabled => 'No dandanplay source is enabled';
 
   @override
-  String get movieDetailGenerateThumbnails => 'Generate thumbnails';
+  String get movieDetailGenerateThumbnails => 'Generate previews';
 
   @override
   String get movieDetailThumbnailQueued => 'Queued';
@@ -3053,31 +3053,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get movieDetailThumbnailGenerating => 'Generating';
 
   @override
-  String get movieDetailThumbnailRegenerate => 'Regenerate thumbnails';
+  String get movieDetailThumbnailRegenerate => 'Regenerate previews';
 
   @override
   String get movieDetailThumbnailNoFile => 'Video file path is unavailable';
 
   @override
   String movieDetailThumbnailStatus(String status) {
-    return 'Thumbnail preview: $status';
+    return 'Preview: $status';
   }
 
   @override
   String get movieDetailThumbnailQueuedToast =>
-      'Thumbnail generation task added to queue';
+      'Preview generation task added to queue';
 
   @override
   String get movieDetailThumbnailCompletedToast =>
-      'Thumbnails generated — hover the progress bar during playback to preview';
+      'Previews generated — hover the progress bar during playback to preview';
 
   @override
   String movieDetailThumbnailFailed(String error) {
-    return 'Thumbnail generation failed: $error';
+    return 'Preview generation failed: $error';
   }
 
   @override
-  String get movieDetailThumbnailFailedGeneric => 'Thumbnail generation failed';
+  String get movieDetailThumbnailFailedGeneric => 'Preview generation failed';
 
   @override
   String get movieDetailThumbnailCompletedShort => 'Generated';
@@ -3091,21 +3091,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get movieDetailThumbnailFailureDialogTitle =>
-      'Thumbnail generation failed';
+      'Preview generation failed';
 
   @override
   String get settingsGpuDecodeTitle => 'GPU hardware acceleration';
 
   @override
   String get settingsGpuDecodeCaption =>
-      'Use the server\'s GPU to accelerate smart skip analysis and video thumbnail generation';
+      'Use the server\'s GPU to accelerate smart skip analysis and video preview generation';
 
   @override
   String get settingsGpuDecodeEnable => 'Enable GPU hardware acceleration';
 
   @override
   String get settingsGpuDecodeHelp =>
-      'Applies to every server feature that uses ffmpeg, including smart skip analysis scans and video thumbnail generation. A fresh install selects a discrete GPU (or an available integrated one), and the CPU is used when no device is listed.';
+      'Applies to every server feature that uses ffmpeg, including smart skip analysis scans and video preview generation. A fresh install selects a discrete GPU (or an available integrated one), and the CPU is used when no device is listed.';
 
   @override
   String get settingsGpuDecodePreferred => 'Preferred GPU';
@@ -3116,7 +3116,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsGpuDecodeCpuFallbackHelp =>
-      'Recommended, especially on low-end GPUs; otherwise analysis or thumbnail generation can fail.';
+      'Recommended, especially on low-end GPUs; otherwise analysis or preview generation can fail.';
 
   @override
   String get settingsGpuDecodeNone => 'CPU only (no GPU)';
@@ -3165,7 +3165,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGpuDecodeSaved => 'GPU setting saved';
 
   @override
-  String get settingsThumbnailScanTitle => 'Video thumbnails';
+  String get settingsThumbnailScanTitle => 'Video previews';
 
   @override
   String get settingsThumbnailScanCaption =>
@@ -3191,14 +3191,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsThumbnailScanCaptionScanning => 'scanning';
 
   @override
-  String get thumbnailScanDialogTitle => 'Video thumbnails';
+  String get thumbnailScanDialogTitle => 'Video previews';
 
   @override
   String get thumbnailScanDialogEnable => 'Enable scheduled scan';
 
   @override
   String get thumbnailScanDialogEnableCaption =>
-      'When on, the server scans the selected folders on the schedule below and generates thumbnails for videos missing them';
+      'When on, the server scans the selected folders on the schedule below and generates previews for videos missing them';
 
   @override
   String get thumbnailScanDialogCronLabel => 'Schedule (cron expression)';
@@ -3261,17 +3261,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String thumbnailScanDialogStatusGenerating(int done, int total) {
-    return 'Generating thumbnails: $done/$total done';
+    return 'Generating previews: $done/$total done';
   }
 
   @override
   String get thumbnailScanDialogStatusGeneratingIdle =>
-      'Generating thumbnails: waiting for the generation queue';
+      'Generating previews: waiting for the generation queue';
 
   @override
   String thumbnailScanDialogStatusGeneratingFailed(
       int done, int total, int failed) {
-    return 'Generating thumbnails: $done/$total done ($failed failed)';
+    return 'Generating previews: $done/$total done ($failed failed)';
   }
 
   @override
@@ -3319,7 +3319,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String settingsThumbnailScanFailureBadgeTip(int count) {
-    return '$count video(s) failed to generate thumbnails in the last scan. Open the configuration to see why.';
+    return '$count video(s) failed to generate previews in the last scan. Open the configuration to see why.';
   }
 
   @override
@@ -3327,7 +3327,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get thumbnailScanFailuresDialogTitle =>
-      'Thumbnail generation failure reasons';
+      'Preview generation failure reasons';
 
   @override
   String get thumbnailScanFailuresEmpty =>
@@ -3344,7 +3344,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get thumbnailScanFailureReasonFfmpegUnavailable =>
-      'ffmpeg is not installed or could not be found on the server, so thumbnails cannot be generated. Ask the administrator to check the server environment.';
+      'ffmpeg is not installed or could not be found on the server, so previews cannot be generated. Ask the administrator to check the server environment.';
 
   @override
   String get thumbnailScanFailureReasonDurationUnreadable =>
@@ -3401,11 +3401,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String thumbnailScanRunFailed(String error) {
-    return 'Thumbnail scan failed: $error';
+    return 'Preview scan failed: $error';
   }
 
   @override
-  String get thumbnailScanRunFailedGeneric => 'Thumbnail scan failed';
+  String get thumbnailScanRunFailedGeneric => 'Preview scan failed';
 
   @override
   String get thumbnailScanDialogUnsavedDirsTitle =>
@@ -3590,7 +3590,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String settingsThumbnailScanPermHint(String script) {
-    return 'Access permission for the directories to be scanned must be added in fnOS -> System Settings -> Apps -> FlyNarwhal; otherwise video thumbnails cannot be generated. If access still fails after granting directory permissions, connect to the NAS over SSH, switch to the root user, and run this $script to fix it';
+    return 'Access permission for the directories to be scanned must be added in fnOS -> System Settings -> Apps -> FlyNarwhal; otherwise video previews cannot be generated. If access still fails after granting directory permissions, connect to the NAS over SSH, switch to the root user, and run this $script to fix it';
   }
 
   @override

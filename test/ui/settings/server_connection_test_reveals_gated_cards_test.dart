@@ -122,7 +122,7 @@ void main() {
       );
       expect(find.text('智能跳过配置'), findsOneWidget);
       expect(find.text('弹弹play 弹幕源'), findsOneWidget);
-      expect(find.text('视频缩略图生成'), findsOneWidget);
+      expect(find.text('视频预览图生成'), findsOneWidget);
     },
   );
 

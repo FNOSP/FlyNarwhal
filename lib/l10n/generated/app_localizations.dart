@@ -390,7 +390,7 @@ abstract class AppLocalizations {
   /// Long help text explaining how to obtain the auth code.
   ///
   /// In zh, this message translates to:
-  /// **'打开飞牛 OS 桌面中的「飞鲸影视」，点击「授权码管理」进入授权管理页，为这台客户端生成新授权码（只展示一次），复制后粘贴到此处。旧版授权码仍可连接，但弹幕、片头片尾与缩略图能力需换用新授权码。\\n新授权码需要服务端版本 >= 2.1.0；更低版本的服务端请继续使用旧版授权码。'**
+  /// **'打开飞牛 OS 桌面中的「飞鲸影视」，点击「授权码管理」进入授权管理页，为这台客户端生成新授权码（只展示一次），复制后粘贴到此处。旧版授权码仍可连接，但弹幕、片头片尾与预览图能力需换用新授权码。\\n新授权码需要服务端版本 >= 2.1.0；更低版本的服务端请继续使用旧版授权码。'**
   String get settingsServerAuthCodeHelp;
 
   /// Error when the per-client code is invalid.
@@ -504,7 +504,7 @@ abstract class AppLocalizations {
   /// Body of the legacy-code deprecation banner.
   ///
   /// In zh, this message translates to:
-  /// **'请从服务端重新生成新的授权码才可正常使用服务端能力（弹幕、片头片尾、缩略图）。'**
+  /// **'请从服务端重新生成新的授权码才可正常使用服务端能力（弹幕、片头片尾、预览图）。'**
   String get legacyAuthBannerBody;
 
   /// Title of the once-per-launch deprecation dialog.
@@ -516,7 +516,7 @@ abstract class AppLocalizations {
   /// Body of the once-per-launch deprecation dialog.
   ///
   /// In zh, this message translates to:
-  /// **'当前使用的旧版授权码已受限：弹幕、片头片尾识别与缩略图能力已关闭。请在服务端管理页生成新的授权码，并在设置中替换，即可恢复全部能力。'**
+  /// **'当前使用的旧版授权码已受限：弹幕、片头片尾识别与预览图能力已关闭。请在服务端管理页生成新的授权码，并在设置中替换，即可恢复全部能力。'**
   String get legacyAuthPromptBody;
 
   /// Dismiss button of the deprecation dialog.
@@ -5442,7 +5442,7 @@ abstract class AppLocalizations {
   /// Movie detail more-menu action to pre-generate progress-bar preview sprites.
   ///
   /// In zh, this message translates to:
-  /// **'生成缩略图'**
+  /// **'生成预览图'**
   String get movieDetailGenerateThumbnails;
 
   /// Movie detail more-menu state while the sprite task waits in the server queue.
@@ -5460,7 +5460,7 @@ abstract class AppLocalizations {
   /// Movie detail more-menu action shown when sprites already exist or the source file changed.
   ///
   /// In zh, this message translates to:
-  /// **'重新生成缩略图'**
+  /// **'重新生成预览图'**
   String get movieDetailThumbnailRegenerate;
 
   /// Toast shown when the movie has no resolvable file path for sprite generation.
@@ -5472,31 +5472,31 @@ abstract class AppLocalizations {
   /// Persistent sprite-task status line on the movie detail page.
   ///
   /// In zh, this message translates to:
-  /// **'缩略图预览：{status}'**
+  /// **'预览图：{status}'**
   String movieDetailThumbnailStatus(String status);
 
   /// Immediate feedback toast after triggering sprite generation.
   ///
   /// In zh, this message translates to:
-  /// **'缩略图生成任务已加入队列'**
+  /// **'预览图生成任务已加入队列'**
   String get movieDetailThumbnailQueuedToast;
 
   /// Success toast when sprite generation finishes.
   ///
   /// In zh, this message translates to:
-  /// **'缩略图生成完成，播放时悬浮进度条即可预览'**
+  /// **'预览图生成完成，播放时悬浮进度条即可预览'**
   String get movieDetailThumbnailCompletedToast;
 
   /// Failure toast with the server-provided reason.
   ///
   /// In zh, this message translates to:
-  /// **'缩略图生成失败：{error}'**
+  /// **'预览图生成失败：{error}'**
   String movieDetailThumbnailFailed(String error);
 
   /// Failure toast when the server gave no reason.
   ///
   /// In zh, this message translates to:
-  /// **'缩略图生成失败'**
+  /// **'预览图生成失败'**
   String get movieDetailThumbnailFailedGeneric;
 
   /// Short status value for the sprite status line when generation is done.
@@ -5517,10 +5517,10 @@ abstract class AppLocalizations {
   /// **'生成失败'**
   String get movieDetailThumbnailFailedShort;
 
-  /// 详情页点击缩略图状态行后弹出的失败详情标题。
+  /// 详情页点击预览图状态行后弹出的失败详情标题。
   ///
   /// In zh, this message translates to:
-  /// **'缩略图生成失败'**
+  /// **'预览图生成失败'**
   String get movieDetailThumbnailFailureDialogTitle;
 
   /// Settings card title of the server-wide GPU decode setting.
@@ -5532,7 +5532,7 @@ abstract class AppLocalizations {
   /// Settings card caption of the server-wide GPU decode setting.
   ///
   /// In zh, this message translates to:
-  /// **'使用服务器 GPU 加速智能跳过分析与影片缩略图生成'**
+  /// **'使用服务器 GPU 加速智能跳过分析与影片预览图生成'**
   String get settingsGpuDecodeCaption;
 
   /// Switch enabling hardware decode for every server ffmpeg use.
@@ -5544,7 +5544,7 @@ abstract class AppLocalizations {
   /// Hover tip explaining the scope of the GPU setting.
   ///
   /// In zh, this message translates to:
-  /// **'作用于服务端所有使用 ffmpeg 的功能，包括智能跳过分析扫描与影片缩略图生成。新安装默认选择独立显卡（没有时选择可用的集成显卡），未列出设备时由 CPU 处理。'**
+  /// **'作用于服务端所有使用 ffmpeg 的功能，包括智能跳过分析扫描与影片预览图生成。新安装默认选择独立显卡（没有时选择可用的集成显卡），未列出设备时由 CPU 处理。'**
   String get settingsGpuDecodeHelp;
 
   /// Label above the GPU selector.
@@ -5562,7 +5562,7 @@ abstract class AppLocalizations {
   /// Caption under the CPU fallback switch.
   ///
   /// In zh, this message translates to:
-  /// **'建议开启，尤其是低配 GPU，否则容易导致分析或缩略图生成失败。'**
+  /// **'建议开启，尤其是低配 GPU，否则容易导致分析或预览图生成失败。'**
   String get settingsGpuDecodeCpuFallbackHelp;
 
   /// Explicit CPU-only option in the GPU selector.
@@ -5646,13 +5646,13 @@ abstract class AppLocalizations {
   /// Settings card title of the scheduled thumbnail scan.
   ///
   /// In zh, this message translates to:
-  /// **'视频缩略图生成'**
+  /// **'视频预览图生成'**
   String get settingsThumbnailScanTitle;
 
   /// Settings card caption shown before the config loads.
   ///
   /// In zh, this message translates to:
-  /// **'按计划扫描 NAS 目录，自动为缺少缩略图的视频生成进度条预览图'**
+  /// **'按计划扫描 NAS 目录，自动为缺少预览图的视频生成进度条预览图'**
   String get settingsThumbnailScanCaption;
 
   /// Button opening the scan configuration dialog.
@@ -5688,7 +5688,7 @@ abstract class AppLocalizations {
   /// Title of the scan configuration dialog.
   ///
   /// In zh, this message translates to:
-  /// **'视频缩略图生成'**
+  /// **'视频预览图生成'**
   String get thumbnailScanDialogTitle;
 
   /// Enable switch label.
@@ -5700,7 +5700,7 @@ abstract class AppLocalizations {
   /// Enable switch explanation.
   ///
   /// In zh, this message translates to:
-  /// **'开启后按下方周期自动扫描所选目录，为缺少缩略图的视频生成预览图'**
+  /// **'开启后按下方周期自动扫描所选目录，为缺少预览图的视频生成预览图'**
   String get thumbnailScanDialogEnableCaption;
 
   /// Label above the cron input.
@@ -5802,19 +5802,19 @@ abstract class AppLocalizations {
   /// Generation phase of a run: this run's finished sprites out of those it queued.
   ///
   /// In zh, this message translates to:
-  /// **'生成缩略图中：已完成 {done}/{total}'**
+  /// **'生成预览图中：已完成 {done}/{total}'**
   String thumbnailScanDialogStatusGenerating(int done, int total);
 
   /// Generation phase before the first sprite of this run finished.
   ///
   /// In zh, this message translates to:
-  /// **'生成缩略图中：正在等待生成队列'**
+  /// **'生成预览图中：正在等待生成队列'**
   String get thumbnailScanDialogStatusGeneratingIdle;
 
   /// Generation phase when some videos failed.
   ///
   /// In zh, this message translates to:
-  /// **'生成缩略图中：已完成 {done}/{total}（失败 {failed}）'**
+  /// **'生成预览图中：已完成 {done}/{total}（失败 {failed}）'**
   String thumbnailScanDialogStatusGeneratingFailed(
       int done, int total, int failed);
 
@@ -5889,7 +5889,7 @@ abstract class AppLocalizations {
   /// Hover tip on the red badge next to the thumbnail-scan settings row.
   ///
   /// In zh, this message translates to:
-  /// **'上次扫描有 {count} 个视频缩略图生成失败，点击配置查看原因'**
+  /// **'上次扫描有 {count} 个视频预览图生成失败，点击配置查看原因'**
   String settingsThumbnailScanFailureBadgeTip(int count);
 
   /// Clickable text appended after the last-run status line when a run had failures.
@@ -5901,7 +5901,7 @@ abstract class AppLocalizations {
   /// Title of the dialog listing why each file/directory failed in the last scan.
   ///
   /// In zh, this message translates to:
-  /// **'缩略图生成失败原因'**
+  /// **'预览图生成失败原因'**
   String get thumbnailScanFailuresDialogTitle;
 
   /// Shown when the failure-detail request returns nothing (e.g. an older server without the endpoint).
@@ -5925,7 +5925,7 @@ abstract class AppLocalizations {
   /// Humanized reason for 'ffmpeg is not available on the server'.
   ///
   /// In zh, this message translates to:
-  /// **'服务器未安装或找不到 ffmpeg，无法生成缩略图，请联系管理员检查服务端环境。'**
+  /// **'服务器未安装或找不到 ffmpeg，无法生成预览图，请联系管理员检查服务端环境。'**
   String get thumbnailScanFailureReasonFfmpegUnavailable;
 
   /// Humanized reason for 'cannot read media duration'.
@@ -5991,26 +5991,26 @@ abstract class AppLocalizations {
   /// Toast after a manually triggered scan finished successfully.
   ///
   /// In zh, this message translates to:
-  /// **'缩略图扫描完成：发现 {scanned} 个视频，{queued} 个已加入生成队列 · 成功 {generated} 个'**
+  /// **'预览图扫描完成：发现 {scanned} 个视频，{queued} 个已加入生成队列 · 成功 {generated} 个'**
   String thumbnailScanRunFinished(int scanned, int queued, int generated);
 
   /// Toast after a scan finished with some generations failed.
   ///
   /// In zh, this message translates to:
-  /// **'缩略图扫描完成：发现 {scanned} 个视频，{queued} 个已加入生成队列 · 成功 {generated} 个 · 失败 {failed} 个'**
+  /// **'预览图扫描完成：发现 {scanned} 个视频，{queued} 个已加入生成队列 · 成功 {generated} 个 · 失败 {failed} 个'**
   String thumbnailScanRunFinishedFailed(
       int scanned, int queued, int generated, int failed);
 
   /// Toast after a manually triggered scan failed, with the server's reason.
   ///
   /// In zh, this message translates to:
-  /// **'缩略图扫描失败：{error}'**
+  /// **'预览图扫描失败：{error}'**
   String thumbnailScanRunFailed(String error);
 
   /// Toast after a manually triggered scan failed without a server reason.
   ///
   /// In zh, this message translates to:
-  /// **'缩略图扫描失败'**
+  /// **'预览图扫描失败'**
   String get thumbnailScanRunFailedGeneric;
 
   /// No description provided for @thumbnailScanDialogUnsavedDirsTitle.
@@ -6334,7 +6334,7 @@ abstract class AppLocalizations {
   /// Hover tip next to the scan-directories label. {script} is rendered as a clickable link that saves the repair script.
   ///
   /// In zh, this message translates to:
-  /// **'需要在飞牛 -> 系统设置 -> 应用 -> 飞鲸影视中添加所要扫描的目录的访问权限，否则无法获取视频缩略图。如已配置目录访问权限仍然出现无法访问的情况，请连接 NAS SSH，切换到 root 用户下，执行此{script}进行修复'**
+  /// **'需要在飞牛 -> 系统设置 -> 应用 -> 飞鲸影视中添加所要扫描的目录的访问权限，否则无法获取视频预览图。如已配置目录访问权限仍然出现无法访问的情况，请连接 NAS SSH，切换到 root 用户下，执行此{script}进行修复'**
   String settingsThumbnailScanPermHint(String script);
 
   /// Clickable word inside settingsThumbnailScanPermHint; tapping saves the bundled repair script.

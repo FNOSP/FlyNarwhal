@@ -64,7 +64,7 @@ void main() {
     await tester.pumpWidget(_host(status: '生成失败', onTap: () => tapped++));
     await tester.pumpAndSettle();
 
-    final label = find.textContaining('缩略图预览');
+    final label = find.textContaining('预览图');
     expect(label, findsOneWidget);
 
     await tester.tap(label);
@@ -80,8 +80,8 @@ void main() {
     await tester.pumpWidget(_host(status: '已生成'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('缩略图预览'), findsOneWidget);
-    final rich = tester.widget<Text>(find.textContaining('缩略图预览'));
+    expect(find.textContaining('预览图'), findsOneWidget);
+    final rich = tester.widget<Text>(find.textContaining('预览图'));
     expect(rich.textSpan, isNull, reason: 'no link without a reason to open');
   });
 
@@ -93,6 +93,6 @@ void main() {
     await tester.pumpWidget(_host());
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('缩略图预览'), findsNothing);
+    expect(find.textContaining('预览图'), findsNothing);
   });
 }
