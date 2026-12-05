@@ -116,16 +116,20 @@ void main() {
       () {
         expect(
           buildInstanceId(
-              os: 'macos', arch: 'arm64', randomHex: '0123456789abcdef'),
+              os: 'macos',
+              platformSegment: 'arm64',
+              randomHex: '0123456789abcdef'),
           equals('macos-arm64-fn-0123456789abcdef'),
         );
         expect(
           buildInstanceId(
-              os: 'win', arch: 'x86_64', randomHex: 'aa'.padRight(16, '0')),
+              os: 'win',
+              platformSegment: 'x86_64',
+              randomHex: 'aa'.padRight(16, '0')),
           equals('win-x8664-fn-aa00000000000000'),
         );
         expect(
-          buildInstanceId(os: '', arch: '--', randomHex: '0'),
+          buildInstanceId(os: '', platformSegment: '--', randomHex: '0'),
           equals('unknown-unknown-fn-0'),
         );
       },
@@ -138,12 +142,12 @@ void main() {
           toInstanceIdFormat(
             'flutter_3f9a2b7c-14d8-e6a0-0000-000000000000',
             os: 'windows',
-            arch: 'x64',
+            platformSegment: 'x64',
           ),
           equals('windows-x64-fn-3f9a2b7c14d8e6a00000000000000000'),
         );
         expect(
-          toInstanceIdFormat('jvm_', os: 'linux', arch: 'arm64'),
+          toInstanceIdFormat('jvm_', os: 'linux', platformSegment: 'arm64'),
           matches(RegExp(r'^linux-arm64-fn-[0-9a-f]{16}$')),
         );
       },

@@ -194,12 +194,12 @@ class PlayerInstanceContextService {
     final randomHex = generateInstanceIdRandomHex(_random);
     final generatedId = buildInstanceId(
       os: environment.os,
-      arch: environment.arch,
+      platformSegment: environment.platformSegment,
       randomHex: randomHex,
     );
     final generatedReportDeviceId = buildInstanceId(
       os: environment.os,
-      arch: environment.arch,
+      platformSegment: environment.arch,
       randomHex: randomHex,
       client: legacyReportClientTag,
     );

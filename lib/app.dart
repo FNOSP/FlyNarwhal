@@ -245,6 +245,7 @@ Future<void> bootstrapApp() async {
     if (!kIsWeb && Platform.isWindows) {
       await _runKmpMigration(prefs);
     }
+    await _repairInstanceIdSegment(prefs);
     await UpdateSettingsStore(prefs).initialize();
 
     // Start the widget tree after all startup services are prepared.
@@ -269,6 +270,24 @@ Future<void> bootstrapApp() async {
       stackTrace: stackTrace,
     );
   });
+}
+
+/// Repairs the platform segment of a persisted instance id: earlier builds
+/// wrote the Dart SDK version (`macos-3122-fn-...`) or the CPU architecture
+/// (`macos-arm64-fn-...`) instead of the chip model. Runs on every launch and
+/// is a no-op once the stored id is already in shape.
+Future<void> _repairInstanceIdSegment(SharedPreferences preferences) async {
+  const instanceKey = 'instance_id';
+  final stored = preferences.getString(instanceKey);
+  if (stored == null || stored.isEmpty) return;
+  final environment = resolveInstanceIdEnvironment();
+  final repaired = repairInstanceIdSegment(
+    stored,
+    platformSegment: environment.platformSegment,
+  );
+  if (repaired == stored) return;
+  await preferences.setString(instanceKey, repaired);
+  AppTalker.info('Migration', 'Repaired instance id: $stored -> $repaired');
 }
 
 /// Migrates KMP preferences without allowing a legacy-data issue to block UI.
@@ -342,8 +361,11 @@ void _syncMigratedInstanceId(
   if (preferences.getString(instanceKey) == null) {
     final instanceId = previousDeviceId != null
         ? toInstanceIdFormat(previousDeviceId,
-            os: environment.os, arch: environment.arch)
-        : generateInstanceId(os: environment.os, arch: environment.arch);
+            os: environment.os,
+            platformSegment: environment.platformSegment)
+        : generateInstanceId(
+            os: environment.os,
+            platformSegment: environment.platformSegment);
     preferences.setString(instanceKey, instanceId);
     AppTalker.info(
         'Migration', 'Instance id seeded into PreferencesManager key');
@@ -353,7 +375,7 @@ void _syncMigratedInstanceId(
     final reportDeviceId = previousDeviceId ??
         generateInstanceId(
           os: environment.os,
-          arch: environment.arch,
+          platformSegment: environment.arch,
           client: legacyReportClientTag,
         );
     preferences.setString(reportDeviceKey, reportDeviceId);
