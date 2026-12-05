@@ -41,6 +41,13 @@ const String minServerVersionForLegacyDeprecationNotice = '2.1.0';
 
 bool _legacyNoticePrerequisites(Ref ref) {
   final settings = ref.watch(settingsProvider);
+  // The server connection settings are user-scoped; until the guid is known
+  // the settings provider falls back to the global namespace, which may still
+  // hold an authorization code from before the per-user split. A legacy
+  // notice derived from that stale value would latch the once-per-launch
+  // dialog for a user who has since switched to an FNK2 code, so the notice
+  // waits for the user scope like the launch server check does.
+  if (ref.watch(currentUserGuidProvider) == null) return false;
   if (!settings.flyNarwhalServerEnabled ||
       settings.flyNarwhalServerBaseUrl.isEmpty ||
       !settings.hasFlyNarwhalAuthCode) {

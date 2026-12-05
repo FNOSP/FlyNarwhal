@@ -26,6 +26,7 @@ void main() {
     LegacyAuthServerStatus status = LegacyAuthServerStatus.unknown,
     FlyNarwhalServerCapabilities capabilities =
         const FlyNarwhalServerCapabilities.unknown(),
+    String? userGuid = 'test-user-guid',
   }) {
     final settings = FlyNarwhalSettings(prefs);
     settings.setEnabled(enabled);
@@ -34,6 +35,7 @@ void main() {
     final container = ProviderContainer(overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
       flyNarwhalSettingsProvider.overrideWithValue(settings),
+      currentUserGuidProvider.overrideWithValue(userGuid),
       flyNarwhalLegacyAuthStatusProvider.overrideWith((ref) => status),
       flyNarwhalServerCapabilitiesProvider.overrideWith((ref) async => capabilities),
     ]);
@@ -158,6 +160,32 @@ void main() {
         status: LegacyAuthServerStatus.disabled,
         capabilities: modern);
     expect(c.read(legacyAuthNoticeProvider), LegacyAuthNotice.none);
+  });
+
+  test('legacy notice waits for the user scope (no guid, no notice)', () {
+    // Before the first user-info load the settings provider falls back to the
+    // global namespace, which may still hold an FN1 code from before the
+    // per-user split. Neither notice may fire from that stale value: doing so
+    // latches the once-per-launch dialog for users already on an FNK2 code.
+    final deprecated = containerWith(
+        enabled: configured.enabled,
+        baseUrl: configured.baseUrl,
+        code: fn1,
+        status: LegacyAuthServerStatus.allowed,
+        capabilities: modern,
+        userGuid: null);
+    expect(deprecated.read(legacyAuthNoticeProvider), LegacyAuthNotice.none);
+    expect(deprecated.read(legacyAuthDeprecationSoonProvider), isFalse);
+
+    final restricted = containerWith(
+        enabled: configured.enabled,
+        baseUrl: configured.baseUrl,
+        code: fn1,
+        status: LegacyAuthServerStatus.disabled,
+        capabilities: modern,
+        userGuid: null);
+    expect(restricted.read(legacyAuthNoticeProvider), LegacyAuthNotice.none);
+    expect(restricted.read(legacyAuthRestrictedProvider), isFalse);
   });
 
   test('legacy FN1 codes keep write access to server config', () {
