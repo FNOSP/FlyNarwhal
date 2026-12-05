@@ -125,7 +125,7 @@ void main() {
       expect(environment.platformSegment, 'x64');
     });
 
-    test('other systems keep the OS name and arch', () {
+    test('uses the distribution id and machine id on Linux', () {
       final environment = resolveInstanceIdEnvironment(
         os: 'linux',
         version:
@@ -133,10 +133,39 @@ void main() {
         chipBrand: 'Apple M4 Pro',
         localHostname: 'VA6J500',
         modelIdentifier: 'Mac16,8',
+        distribution: 'Ubuntu',
+        machineId: 'A1B2C3D4E5F6A7B8C9D0E1F2A3B4C5D6',
+      );
+
+      expect(environment.deviceSegment, 'ubuntu');
+      expect(environment.platformSegment, 'arm64');
+      expect(environment.machineSegment, 'a1b2c3d4');
+    });
+
+    test('non-Linux systems have no machine segment', () {
+      final environment = resolveInstanceIdEnvironment(
+        os: 'macos',
+        version: version,
+        chipBrand: 'Apple M4 Pro',
+        modelIdentifier: 'Mac16,8',
+        machineId: 'a1b2c3d4e5f6',
+      );
+
+      expect(environment.machineSegment, isNull);
+    });
+
+    test('Linux falls back to the OS name without a distribution', () {
+      final environment = resolveInstanceIdEnvironment(
+        os: 'linux',
+        version:
+            '3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on "linux_x64"',
+        distribution: '   ',
+        machineId: '',
       );
 
       expect(environment.deviceSegment, 'linux');
-      expect(environment.platformSegment, 'arm64');
+      expect(environment.platformSegment, 'x64');
+      expect(environment.machineSegment, isNull);
     });
   });
 
@@ -158,6 +187,20 @@ void main() {
       );
     });
 
+    test('uses the Linux distribution id', () {
+      expect(
+        resolveInstanceIdDeviceSegment(os: 'linux', distribution: 'Ubuntu'),
+        'ubuntu',
+      );
+      expect(
+        resolveInstanceIdDeviceSegment(
+          os: 'linux',
+          distribution: 'opensuse-tumbleweed',
+        ),
+        'opensusetumbleweed',
+      );
+    });
+
     test('falls back to the OS name', () {
       expect(
         resolveInstanceIdDeviceSegment(os: 'macos', modelIdentifier: null),
@@ -166,6 +209,14 @@ void main() {
       expect(
         resolveInstanceIdDeviceSegment(os: 'windows', modelIdentifier: 'Mac16,8'),
         'windows',
+      );
+      expect(
+        resolveInstanceIdDeviceSegment(os: 'linux', distribution: null),
+        'linux',
+      );
+      expect(
+        resolveInstanceIdDeviceSegment(os: 'linux', distribution: '   '),
+        'linux',
       );
     });
   });
@@ -209,6 +260,66 @@ void main() {
           platformSegment: 'va6j500',
         ),
         'windows-va6j500-fn-f883ab',
+      );
+    });
+
+    test('replaces the OS name with the distribution id on Linux', () {
+      expect(
+        repairInstanceIdSegments(
+          'linux-x64-fn-f883abafbb15f84a',
+          deviceSegment: 'ubuntu',
+          platformSegment: 'x64',
+        ),
+        'ubuntu-x64-fn-f883ab',
+      );
+    });
+
+    test('keeps a specific device segment when Linux resolves only linux', () {
+      const id = 'ubuntu-x64-fn-3f9a2b';
+      expect(
+        repairInstanceIdSegments(
+          id,
+          deviceSegment: 'linux',
+          platformSegment: 'x64',
+        ),
+        id,
+      );
+    });
+
+    test('adds the machine segment to a four-segment Linux id', () {
+      expect(
+        repairInstanceIdSegments(
+          'ubuntu-x64-fn-f883ab',
+          deviceSegment: 'ubuntu',
+          platformSegment: 'x64',
+          machineSegment: '1a2b3c4d',
+        ),
+        'ubuntu-x64-1a2b3c4d-fn-f883ab',
+      );
+    });
+
+    test('updates a different stored machine segment', () {
+      expect(
+        repairInstanceIdSegments(
+          'ubuntu-x64-ffffffff-fn-f883ab',
+          deviceSegment: 'ubuntu',
+          platformSegment: 'x64',
+          machineSegment: '1a2b3c4d',
+        ),
+        'ubuntu-x64-1a2b3c4d-fn-f883ab',
+      );
+    });
+
+    test('keeps the stored machine segment when the current one is missing',
+        () {
+      const id = 'ubuntu-x64-1a2b3c4d-fn-f883ab';
+      expect(
+        repairInstanceIdSegments(
+          id,
+          deviceSegment: 'ubuntu',
+          platformSegment: 'x64',
+        ),
+        id,
       );
     });
 
@@ -267,7 +378,22 @@ void main() {
     });
   });
 
-  test('generated ids carry the device and platform segments', () {
+  test('generated ids carry the device, platform and machine segments', () {
+    final id = buildInstanceId(
+      deviceSegment: 'ubuntu',
+      platformSegment: 'x64',
+      machineSegment: '1a2b3c4d',
+      randomHex: 'f883ab',
+    );
+
+    expect(id, 'ubuntu-x64-1a2b3c4d-fn-f883ab');
+    expect(
+      id,
+      matches(RegExp(r'^ubuntu-x64-[a-z0-9]+-fn-[0-9a-f]{6}$')),
+    );
+  });
+
+  test('generated ids omit the machine segment when it is null', () {
     final id = buildInstanceId(
       deviceSegment: 'mac',
       platformSegment: 'm4pro',
@@ -275,7 +401,6 @@ void main() {
     );
 
     expect(id, 'mac-m4pro-fn-f883ab');
-    expect(id, matches(RegExp(r'^mac-m4pro-fn-[0-9a-f]{6}$')));
   });
 
   test('generateInstanceId produces 6 lowercase hex characters', () {

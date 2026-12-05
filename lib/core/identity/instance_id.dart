@@ -1,17 +1,19 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'linux_distribution.dart';
+import 'linux_machine_id.dart';
 import 'mac_hardware.dart';
 
-/// Format: `<device>-<platform>-<client>-<6 hex>` — e.g.
-/// `mac-m4pro-fn-3f9a2b` on macOS,
-/// `windows-va6j500-fn-3f9a2b` on Windows and
-/// `linux-x64-fn-3f9a2b` on Linux. The device segment is the
-/// hardware model on macOS and the OS name elsewhere; the platform segment is
-/// the normalized chip model on macOS, the normalized device name on Windows
-/// and the CPU architecture on the other systems. The first three segments
-/// describe how the instance was born and never change; the random tail is
-/// what makes it unique per install.
+/// Format: `<device>-<platform>[-<machine>]-<client>-<6 hex>` — e.g.
+/// `mac-m4pro-fn-3f9a2b` on macOS, `windows-va6j500-fn-3f9a2b` on Windows and
+/// `ubuntu-x64-1a2b3c4d-fn-3f9a2b` on Linux, where the machine segment is the
+/// short `/etc/machine-id` and is omitted when unavailable. The device segment
+/// is the hardware model on macOS, the distribution id on Linux and the OS
+/// name on Windows; the platform segment is the normalized chip model on
+/// macOS, the normalized device name on Windows and the CPU architecture on
+/// the other systems. The descriptive segments describe how the instance was
+/// born and never change; the random tail is what makes it unique per install.
 const String instanceIdClient = 'fn';
 
 /// Client tag of the id the launch-report sends as `deviceId`; it is not an
@@ -34,31 +36,32 @@ const Set<String> _legacyDeviceSegments = {
   'unknown',
 };
 
-/// Model-like device segments written by earlier builds: the OS name (`macos`)
-/// and model identifiers with their numbers (`mac168`, `mac16`). Repaired to
-/// the current base model (`mac`, `macbookpro`).
-final RegExp _modelDeviceSegment = RegExp(r'^mac[a-z0-9]*$');
-
 String buildInstanceId({
   required String deviceSegment,
   required String platformSegment,
+  String? machineSegment,
   required String randomHex,
   String client = instanceIdClient,
 }) {
+  final machine = machineSegment == null || machineSegment.trim().isEmpty
+      ? ''
+      : '${normalizeInstanceIdSegment(machineSegment)}-';
   return '${normalizeInstanceIdSegment(deviceSegment)}-'
       '${normalizeInstanceIdSegment(platformSegment)}-'
-      '$client-$randomHex';
+      '$machine$client-$randomHex';
 }
 
 String generateInstanceId({
   required String deviceSegment,
   required String platformSegment,
+  String? machineSegment,
   Random? random,
   String client = instanceIdClient,
 }) {
   return buildInstanceId(
     deviceSegment: deviceSegment,
     platformSegment: platformSegment,
+    machineSegment: machineSegment,
     randomHex: generateInstanceIdRandomHex(random),
     client: client,
   );
@@ -79,6 +82,7 @@ String toInstanceIdFormat(
   String legacyId, {
   required String deviceSegment,
   required String platformSegment,
+  String? machineSegment,
 }) {
   final randomHex = legacyId
       .toLowerCase()
@@ -87,6 +91,7 @@ String toInstanceIdFormat(
   return buildInstanceId(
     deviceSegment: deviceSegment,
     platformSegment: platformSegment,
+    machineSegment: machineSegment,
     randomHex: randomHex.isEmpty
         ? generateInstanceIdRandomHex()
         : randomHex.substring(
@@ -108,26 +113,33 @@ String normalizeInstanceIdSegment(String value) {
 /// (`macos-arm64-fn-...`), the OS name in place of the hardware model
 /// (`macos-m4pro-fn-...`) and a model that still carried its variant digits
 /// (`mac16-m4pro-fn-...`) are rewritten to [deviceSegment] /
-/// [platformSegment]. A random tail longer than [instanceIdRandomHexLength] is
+/// [platformSegment]. A Linux id gains or updates its machine segment from
+/// [machineSegment]; a random tail longer than [instanceIdRandomHexLength] is
 /// truncated to its first characters.
 ///
-/// Only a four-segment `fn` id is rewritten; the random tail is preserved and
-/// every other shape is returned unchanged, so ids migrated from KMP or
-/// already in shape are never touched.
+/// Only a four- or five-segment `fn` id is rewritten; the random tail is
+/// preserved and every other shape is returned unchanged, so ids migrated from
+/// KMP or already in shape are never touched.
 String repairInstanceIdSegments(
   String id, {
   required String deviceSegment,
   required String platformSegment,
+  String? machineSegment,
 }) {
   final parts = id.split('-');
-  if (parts.length != 4 || parts[2] != instanceIdClient) return id;
+  if (parts.length != 4 && parts.length != 5) return id;
+  final clientIndex = parts.length - 2;
+  if (parts[clientIndex] != instanceIdClient) return id;
   var changed = false;
   final device = normalizeInstanceIdSegment(deviceSegment);
   final storedDevice = parts[0];
-  final canReplaceModel = !_legacyDeviceSegments.contains(device);
-  final repairableDevice = _legacyDeviceSegments.contains(storedDevice) ||
-      (canReplaceModel && _modelDeviceSegment.hasMatch(storedDevice));
-  if (repairableDevice && storedDevice != device) {
+  // A specific device segment (model, distro, ...) wins over whatever was
+  // stored; when the current one could not be resolved, only legacy OS names
+  // are replaced so a known value is never downgraded to `linux`/`macos`.
+  final deviceIsSpecific = !_legacyDeviceSegments.contains(device);
+  final repairableDevice = storedDevice != device &&
+      (deviceIsSpecific || _legacyDeviceSegments.contains(storedDevice));
+  if (repairableDevice) {
     parts[0] = device;
     changed = true;
   }
@@ -138,37 +150,61 @@ String repairInstanceIdSegments(
       changed = true;
     }
   }
+  if (machineSegment != null && machineSegment.trim().isNotEmpty) {
+    final machine = normalizeInstanceIdSegment(machineSegment);
+    if (parts.length == 4) {
+      // Insert the machine segment before the client tag. A stored machine
+      // segment is kept when the current one cannot be resolved.
+      parts.insert(2, machine);
+      changed = true;
+    } else if (parts[2] != machine) {
+      parts[2] = machine;
+      changed = true;
+    }
+  }
   // Earlier builds used a longer random tail; truncating it keeps the id
   // stable from the next launch on instead of rolling a new identity.
-  if (parts[3].length > instanceIdRandomHexLength) {
-    parts[3] = parts[3].substring(0, instanceIdRandomHexLength);
+  final tailIndex = parts.length - 1;
+  if (parts[tailIndex].length > instanceIdRandomHexLength) {
+    parts[tailIndex] =
+        parts[tailIndex].substring(0, instanceIdRandomHexLength);
     changed = true;
   }
   return changed ? parts.join('-') : id;
 }
 
-/// Derives the device and platform segments from the current process.
+/// Derives the device, platform and machine segments from the current process.
 ///
-/// The device segment is the hardware model family on macOS (`Mac16,8` -> `mac`)
-/// and [Platform.operatingSystem] (`windows`, `linux`) elsewhere. The platform
-/// segment is the normalized chip model on macOS (`Apple M4 Pro` -> `m4pro`),
-/// the normalized device name on Windows (`VA6J500` -> `va6j500`), and the CPU
-/// architecture on the other systems. Both fall back to the architecture or
-/// the OS name when unavailable; the architecture itself comes from the
-/// trailing `on "<os>_<arch>"` part of [Platform.version] (e.g.
+/// The device segment is the hardware model family on macOS (`Mac16,8` ->
+/// `mac`), the distribution id on Linux (`ubuntu`, `arch`) and
+/// [Platform.operatingSystem] on Windows. The platform segment is the
+/// normalized chip model on macOS (`Apple M4 Pro` -> `m4pro`), the normalized
+/// device name on Windows (`VA6J500` -> `va6j500`), and the CPU architecture on
+/// the other systems. The machine segment exists only on Linux and carries the
+/// short `/etc/machine-id`; it is null when unavailable. The architecture comes
+/// from the trailing `on "<os>_<arch>"` part of [Platform.version] (e.g.
 /// `3.14.2 (stable) ... on "macos_arm64"`), whose first token is the Dart SDK
 /// version.
-({String os, String arch, String deviceSegment, String platformSegment})
+({
+  String os,
+  String arch,
+  String deviceSegment,
+  String platformSegment,
+  String? machineSegment,
+})
 resolveInstanceIdEnvironment({
   String? os,
   String? version,
   String? chipBrand,
   String? localHostname,
   String? modelIdentifier,
+  String? distribution,
+  String? machineId,
 }) {
   final operatingSystem = os ?? Platform.operatingSystem;
   final arch = resolveInstanceIdArch(version ?? Platform.version);
   final isMac = operatingSystem == 'macos';
+  final isLinux = operatingSystem == 'linux';
   return (
     os: operatingSystem,
     arch: arch,
@@ -177,6 +213,9 @@ resolveInstanceIdEnvironment({
       modelIdentifier: isMac
           ? (modelIdentifier ?? readMacModelIdentifier())
           : modelIdentifier,
+      distribution: isLinux
+          ? (distribution ?? readLinuxDistributionId())
+          : distribution,
     ),
     platformSegment: resolveInstanceIdPlatformSegment(
       os: operatingSystem,
@@ -184,18 +223,26 @@ resolveInstanceIdEnvironment({
       chipBrand: isMac ? (chipBrand ?? readMacChipBrandString()) : chipBrand,
       hostName: localHostname ?? Platform.localHostname,
     ),
+    machineSegment: isLinux
+        ? shortMachineId(machineId ?? readLinuxMachineId())
+        : null,
   );
 }
 
-/// Picks the first segment: the hardware model on macOS, the OS name elsewhere
-/// or when the model cannot be read.
+/// Picks the first segment: the hardware model family on macOS, the
+/// distribution id on Linux, the OS name elsewhere or when unavailable.
 ///
-/// Only the model family is kept: Apple's comma variant and the model number
-/// are dropped (`MacBookPro18,3` -> `macbookpro`, `Mac16,8` -> `mac`).
+/// On macOS only the model family is kept: Apple's comma variant and the model
+/// number are dropped (`MacBookPro18,3` -> `macbookpro`, `Mac16,8` -> `mac`).
 String resolveInstanceIdDeviceSegment({
   required String os,
   String? modelIdentifier,
+  String? distribution,
 }) {
+  if (os == 'linux') {
+    final id = distribution?.trim();
+    return id == null || id.isEmpty ? os : normalizeInstanceIdSegment(id);
+  }
   if (os != 'macos') return os;
   final model = modelIdentifier?.trim();
   if (model == null || model.isEmpty) return os;

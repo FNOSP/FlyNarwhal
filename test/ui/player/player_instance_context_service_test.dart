@@ -85,7 +85,7 @@ void main() {
         // Then
         expect(
           firstContext.instanceId,
-          matches(RegExp(r'^[a-z0-9]+-[a-z0-9]+-fn-[0-9a-f]{6}$')),
+          matches(RegExp(r'^[a-z0-9]+-[a-z0-9]+(-[a-z0-9]+)?-fn-[0-9a-f]{6}$')),
         );
         expect(secondContext.instanceId, equals(firstContext.instanceId));
         expect(

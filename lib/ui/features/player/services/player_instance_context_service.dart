@@ -195,6 +195,7 @@ class PlayerInstanceContextService {
     final generatedId = buildInstanceId(
       deviceSegment: environment.deviceSegment,
       platformSegment: environment.platformSegment,
+      machineSegment: environment.machineSegment,
       randomHex: randomHex,
     );
     final generatedReportDeviceId = buildInstanceId(

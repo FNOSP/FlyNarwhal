@@ -286,6 +286,7 @@ Future<void> _repairInstanceIdSegments(SharedPreferences preferences) async {
     stored,
     deviceSegment: environment.deviceSegment,
     platformSegment: environment.platformSegment,
+    machineSegment: environment.machineSegment,
   );
   if (repaired == stored) return;
   await preferences.setString(instanceKey, repaired);
@@ -364,10 +365,12 @@ void _syncMigratedInstanceId(
     final instanceId = previousDeviceId != null
         ? toInstanceIdFormat(previousDeviceId,
             deviceSegment: environment.deviceSegment,
-            platformSegment: environment.platformSegment)
+            platformSegment: environment.platformSegment,
+            machineSegment: environment.machineSegment)
         : generateInstanceId(
             deviceSegment: environment.deviceSegment,
-            platformSegment: environment.platformSegment);
+            platformSegment: environment.platformSegment,
+            machineSegment: environment.machineSegment);
     preferences.setString(instanceKey, instanceId);
     AppTalker.info(
         'Migration', 'Instance id seeded into PreferencesManager key');
