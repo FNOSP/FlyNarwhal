@@ -1341,7 +1341,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                         key: const ValueKey(
                                           'settings-fly-narwhal-fallback-servers',
                                         ),
-                                        icon: const Icon(FluentIcons.database),
+                                        icon: Builder(
+                                          builder: (context) {
+                                            final iconColor =
+                                                IconTheme.of(context).color;
+                                            return Transform.scale(
+                                              scale: 1.25,
+                                              child: SvgPicture.asset(
+                                                'assets/icons/fluent/danmaku_line.svg',
+                                                width: 16,
+                                                height: 16,
+                                                colorFilter: iconColor == null
+                                                    ? null
+                                                    : ColorFilter.mode(
+                                                        iconColor,
+                                                        BlendMode.srcIn,
+                                                      ),
+                                              ),
+                                            );
+                                          },
+                                        ),
                                         heading: Row(
                                           children: [
                                             Text(
@@ -1383,8 +1402,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                         key: const ValueKey(
                                           'settings-fly-narwhal-thumbnail-scan',
                                         ),
-                                        icon: const Icon(
-                                          FluentIcons.calendar_week,
+                                        icon: Builder(
+                                          builder: (context) {
+                                            final iconColor =
+                                                IconTheme.of(context).color;
+                                            // Fluent SVG has more internal
+                                            // padding than the font glyphs
+                                            // used by sibling icons, so scale
+                                            // it up while keeping layout size.
+                                            return Transform.scale(
+                                              scale: 1.25,
+                                              child: SvgPicture.asset(
+                                                'assets/icons/fluent/image_search.svg',
+                                                width: 16,
+                                                height: 16,
+                                                colorFilter: iconColor == null
+                                                    ? null
+                                                    : ColorFilter.mode(
+                                                        iconColor,
+                                                        BlendMode.srcIn,
+                                                      ),
+                                              ),
+                                            );
+                                          },
                                         ),
                                         heading: Row(
                                           mainAxisSize: MainAxisSize.min,
@@ -1424,8 +1464,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                         key: const ValueKey(
                                           'settings-fly-narwhal-gpu-decode',
                                         ),
-                                        icon: const Icon(
-                                          FluentIcons.hard_drive,
+                                        icon: Builder(
+                                          builder: (context) {
+                                            final iconColor =
+                                                IconTheme.of(context).color;
+                                            return SvgPicture.asset(
+                                              'assets/icons/fluent/gpu.svg',
+                                              width: 16,
+                                              height: 16,
+                                              colorFilter: iconColor == null
+                                                  ? null
+                                                  : ColorFilter.mode(
+                                                      iconColor,
+                                                      BlendMode.srcIn,
+                                                    ),
+                                            );
+                                          },
                                         ),
                                         heading: Row(
                                           mainAxisSize: MainAxisSize.min,
