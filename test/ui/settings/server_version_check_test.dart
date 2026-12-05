@@ -74,17 +74,21 @@ class _FakeGitHub implements Interceptor {
       handler.next(err);
 }
 
+/// The signed-in user. The version probe only runs after login, when the
+/// user-scoped server settings and the request authorization are readable.
+const String _guid = 'e1c5e2b7-8a7d-4d4c-9a52-6f3c2a1b0d9e';
+
 void main() {
   late SharedPreferences prefs;
   late ProviderContainer container;
 
   Future<void> seedConfiguredServer() async {
-    await prefs.setBool('fly_narwhal_server_enabled', true);
+    await prefs.setBool('$_guid::fly_narwhal_server_enabled', true);
     await prefs.setString(
-      'fly_narwhal_server_base_url',
+      '$_guid::fly_narwhal_server_base_url',
       'http://192.168.1.1:5365',
     );
-    await prefs.setString('fly_narwhal_server_auth_code', 'FN1_TEST');
+    await prefs.setString('$_guid::fly_narwhal_server_auth_code', 'FN1_TEST');
   }
 
   Future<void> pumpSettings(
@@ -95,6 +99,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        currentUserGuidProvider.overrideWithValue(_guid),
         flyNarwhalRemoteDataSourceProvider.overrideWithValue(server),
         flyNarwhalServerReleaseDataSourceProvider.overrideWithValue(
           FlyNarwhalServerReleaseDataSource(

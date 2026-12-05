@@ -50,6 +50,10 @@ class _RejectingServer extends FlyNarwhalRemoteDataSource {
   }
 }
 
+/// The signed-in user. Server settings are stored under this guid, and the
+/// version probe only runs after login.
+const String _guid = 'e1c5e2b7-8a7d-4d4c-9a52-6f3c2a1b0d9e';
+
 void main() {
   late SharedPreferences prefs;
 
@@ -60,6 +64,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        currentUserGuidProvider.overrideWithValue(_guid),
         flyNarwhalRemoteDataSourceProvider.overrideWithValue(server),
         flyNarwhalServerReleaseDataSourceProvider.overrideWithValue(
           FlyNarwhalServerReleaseDataSource(dio: Dio(), userAgent: 'test'),
@@ -87,12 +92,12 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('fly_narwhal_server_enabled', true);
+    await prefs.setBool('$_guid::fly_narwhal_server_enabled', true);
     await prefs.setString(
-      'fly_narwhal_server_base_url',
+      '$_guid::fly_narwhal_server_base_url',
       'http://192.168.31.73:5367',
     );
-    await prefs.setString('fly_narwhal_server_auth_code', 'FN1_TEST');
+    await prefs.setString('$_guid::fly_narwhal_server_auth_code', 'FN1_TEST');
   });
 
   testWidgets(

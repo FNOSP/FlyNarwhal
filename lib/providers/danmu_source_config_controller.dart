@@ -14,7 +14,10 @@ class DanmuSourceConfigState {
   final String? actionError;
 
   const DanmuSourceConfigState({
-    this.config = const AsyncData(DanmuSourceConfig()),
+    // Start loading, not with an empty AsyncData: consumers use "value is not
+    // null" to mean the server answered, and a placeholder would be mistaken
+    // for a real (empty) config.
+    this.config = const AsyncLoading<DanmuSourceConfig>(),
     this.isSaving = false,
     this.loadError,
     this.actionError,

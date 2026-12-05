@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +32,10 @@ class _FakeDataSource extends FlyNarwhalRemoteDataSource {
   /// Records every relay save so a test can assert what the switch sent.
   final List<DanmuDandanConfig> relaySaves = [];
 
+  /// When set, a relay save waits on it, so a test can assert the UI while the
+  /// request is still in flight.
+  Completer<void>? relaySaveGate;
+
   @override
   Future<ApiResult<SmartAnalysisResult<DanmuSourceConfig>>>
       getDanmuSourceConfig() async {
@@ -47,6 +53,8 @@ class _FakeDataSource extends FlyNarwhalRemoteDataSource {
     required DanmuDandanConfig dandan,
   }) async {
     relaySaves.add(dandan);
+    final gate = relaySaveGate;
+    if (gate != null) await gate.future;
     return const Success(SmartAnalysisResult(
       code: 200, msg: 'Success', data: '', success: true));
   }
@@ -190,11 +198,19 @@ void main() {
     // toggling one flickered all four. The switches must stay interactive; a
     // re-entrancy guard in the dialog handles double taps instead.
     final ds = await _pump(tester, _bothOn, prefs);
+    ds.relaySaveGate = Completer<void>();
 
     _toggled(tester, 'settings-danmu-relay-enable')!(false);
     await tester.pump();
+    expect(ds.relaySaves, isEmpty,
+        reason: 'switch edits stay in the local draft until Confirm');
 
-    // Mid-save (the fake data source lags), every switch must still be enabled.
+    await tester.tap(find.byKey(const ValueKey('app-dialog-primary')).first);
+    await tester.pump();
+
+    // Mid-save (the fake data source waits on the gate), every switch must
+    // still be enabled.
+    expect(ds.relaySaves, hasLength(1));
     for (final key in const [
       'settings-danmu-official-enable',
       'settings-danmu-relay-enable',
@@ -202,13 +218,14 @@ void main() {
       expect(_toggled(tester, key), isNotNull,
           reason: '$key must stay interactive while a save is in flight');
     }
-    expect(ds.relaySaves, hasLength(1));
 
+    ds.relaySaveGate!.complete();
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle();
   });
 
-  testWidgets('turning the relay off keeps its stored address', (tester) async {    final ds = await _pump(tester, _bothOn, prefs);
+  testWidgets('turning the relay off keeps its stored address', (tester) async {
+    final ds = await _pump(tester, _bothOn, prefs);
 
     // Invoke the switch's callback directly: the dialog scrolls inside a fixed
     // height, so tapping the row would depend on the test surface size.
@@ -216,6 +233,10 @@ void main() {
     expect(cb, isNotNull, reason: 'relay enable switch must be tappable');
     cb!(false);
     await tester.pump();
+    expect(ds.relaySaves, isEmpty,
+        reason: 'the edit only reaches the server when Confirm is pressed');
+
+    await tester.tap(find.byKey(const ValueKey('app-dialog-primary')).first);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle();
 

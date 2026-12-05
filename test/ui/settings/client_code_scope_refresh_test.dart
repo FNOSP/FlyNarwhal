@@ -20,6 +20,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// probe gate, but a well-formed code keeps the rest of the page honest.
 const String _fnk2Code = 'FNK2_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 
+/// The signed-in user. Server settings and the code snapshot are stored under
+/// this guid, and the version probe only runs after login.
+const String _guid = 'e1c5e2b7-8a7d-4d4c-9a52-6f3c2a1b0d9e';
+
 /// The FlyNarwhal server, mocked at the data-source boundary. `info` is
 /// mutable so a test can flip the code's scope mid-flight and come back to
 /// the app, which is exactly how an admin change reaches a running client.
@@ -112,14 +116,15 @@ void main() {
   late SharedPreferences prefs;
 
   Future<void> seedConfiguredServer({String code = _fnk2Code}) async {
-    await prefs.setBool('fly_narwhal_server_enabled', true);
-    await prefs.setString('fly_narwhal_server_base_url', 'http://192.168.1.1:5365');
-    await prefs.setString('fly_narwhal_server_auth_code', code);
+    await prefs.setBool('$_guid::fly_narwhal_server_enabled', true);
+    await prefs.setString(
+        '$_guid::fly_narwhal_server_base_url', 'http://192.168.1.1:5365');
+    await prefs.setString('$_guid::fly_narwhal_server_auth_code', code);
   }
 
   Future<void> seedSnapshot(ClientCodeInfo info) async {
     await prefs.setString(
-      'fly_narwhal_server_auth_code_meta',
+      '$_guid::fly_narwhal_server_auth_code_meta',
       jsonEncode(info.toJson()),
     );
   }
@@ -137,6 +142,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        currentUserGuidProvider.overrideWithValue(_guid),
         flyNarwhalRemoteDataSourceProvider.overrideWithValue(server),
         flyNarwhalServerReleaseDataSourceProvider.overrideWithValue(
           FlyNarwhalServerReleaseDataSource(
@@ -223,7 +229,7 @@ void main() {
     await pumpSettings(tester, server);
 
     expect(
-      prefs.getString('fly_narwhal_server_auth_code_meta'),
+      prefs.getString('$_guid::fly_narwhal_server_auth_code_meta'),
       isNull,
       reason: 'a rejected code must not keep advertising its old scope',
     );
