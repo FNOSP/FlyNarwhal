@@ -3425,20 +3425,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get thumbnailScanRunFailedGeneric => 'Preview scan failed';
 
   @override
-  String get thumbnailScanDialogUnsavedDirsTitle =>
-      'Unsaved scan folder changes';
-
-  @override
-  String get thumbnailScanDialogUnsavedDirsMessage =>
-      'Save the changes and scan the modified folders?';
-
-  @override
-  String get thumbnailScanDialogUnsavedDirsSave => 'Save';
-
-  @override
-  String get thumbnailScanDialogUnsavedDirsDiscard => 'Discard changes';
-
-  @override
   String get cronGeneratorTitle => 'Cron expression generator';
 
   @override

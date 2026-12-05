@@ -176,9 +176,9 @@ class _ThumbnailScanConfigDialogState
 
   /// Guard in front of the manual trigger: AppDialog buttons cannot render a
   /// disabled state, so the preconditions (an idle worker, at least one
-  /// directory) are checked here and explained with a toast. Folder edits the
-  /// user has not saved yet are put to them first, because the scan would
-  /// otherwise silently use the saved list instead of the one on screen.
+  /// directory) are checked here and explained with a toast. A manual scan
+  /// uses the folders currently shown in the dialog; it does not save or
+  /// validate the scheduled-scan draft.
   Future<void> _triggerScanGuarded() async {
     final l10n = AppLocalizations.of(context);
     final state = ref.read(thumbnailScanConfigControllerProvider);
@@ -192,17 +192,11 @@ class _ThumbnailScanConfigDialogState
           );
       return;
     }
-    final savedDirs = state.config.valueOrNull?.dirs;
-    final scanDirs = savedDirs != null && !_sameDirs(_dirs, savedDirs)
-        ? await _resolveUnsavedDirs(savedDirs)
-        : (_dirs.isEmpty ? null : _dirs);
-    if (!mounted) return;
-    if (scanDirs == null) return;
-    if (scanDirs.isEmpty) {
+    if (_dirs.isEmpty) {
       _toastDirsRequired();
       return;
     }
-    await _triggerScan(scanDirs);
+    await _triggerScan(List<String>.of(_dirs));
   }
 
   /// An enabled schedule needs at least one folder; the server rejects it too,
@@ -216,53 +210,6 @@ class _ThumbnailScanConfigDialogState
           type: ToastType.warning,
           category: 'thumbnail-scan-dirs',
         );
-  }
-
-  /// Asks how to resolve unsaved folder edits before scanning: save them, scan
-  /// the saved list instead (the dialog goes back to it), or cancel the scan.
-  /// Null when the user cancelled; an empty list when the saved config has no
-  /// folders to scan.
-  Future<List<String>?> _resolveUnsavedDirs(List<String> savedDirs) async {
-    final l10n = AppLocalizations.of(context);
-    final save = await showAppDialog<bool>(
-      context: context,
-      title: l10n.thumbnailScanDialogUnsavedDirsTitle,
-      content: Text(l10n.thumbnailScanDialogUnsavedDirsMessage),
-      primaryButtonText: l10n.thumbnailScanDialogUnsavedDirsSave,
-      secondaryButtonText: l10n.commonCancel,
-      tertiaryButtonText: l10n.thumbnailScanDialogUnsavedDirsDiscard,
-      tertiaryButtonType: AppDialogButtonType.danger,
-      primaryResult: true,
-      tertiaryResult: false,
-      constraints: const BoxConstraints(minWidth: 420, maxWidth: 460),
-    );
-    if (save == null || !mounted) return null;
-    if (save) {
-      // _save already explained why it refused; cancel rather than hand an
-      // empty list to the trigger, which would try to scan nothing.
-      if (!await _save() || !mounted) return null;
-      return List<String>.of(_dirs);
-    }
-    // Discard: accept the server as the truth and show it again, then scan it.
-    final latest =
-        ref.read(thumbnailScanConfigControllerProvider).config.valueOrNull;
-    if (latest != null) {
-      setState(() {
-        _dirty = false;
-        _syncDraft(latest);
-      });
-    }
-    return List<String>.of(latest?.dirs ?? savedDirs);
-  }
-
-  static bool _sameDirs(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    final left = [...a]..sort();
-    final right = [...b]..sort();
-    for (var i = 0; i < left.length; i++) {
-      if (left[i] != right[i]) return false;
-    }
-    return true;
   }
 
   Future<void> _triggerScan(List<String> scanDirs) async {

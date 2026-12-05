@@ -295,9 +295,10 @@ class FlyNarwhalRemoteDataSource {
             GpuDecodeConfig.fromJson(Map<String, dynamic>.from(json as Map)));
   }
 
-  /// Queues a scan now. Idempotent server-side: a scan already queued or  /// running answers with its current state instead of starting a second one.
-  /// [dirs] are the folders the dialog is showing: only the saved subset is
-  /// accepted, so unsaved edits are never scanned.
+  /// Queues a scan now. Idempotent server-side: a scan already queued or
+  /// running answers with its current state instead of starting a second one.
+  /// [dirs] are the folders currently shown in the dialog and apply only to
+  /// this manual run; they do not need to be part of the saved schedule.
   Future<ApiResult<SmartAnalysisResult<ThumbnailScanConfig>>>
       triggerThumbnailScan({List<String> dirs = const []}) {
     return _post(ApiEndpoints.flyNarwhalThumbnailScanTrigger,
