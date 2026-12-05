@@ -94,4 +94,28 @@ void main() {
       );
     });
   });
+
+  group('supportsGlobalGpuDecode', () {
+    test('2.1.0 and newer expose the server-wide GPU setting', () {
+      for (final version in <String>['2.1.0', '2.1.0-fnapp', '2.2.0']) {
+        expect(
+          FlyNarwhalServerCapabilities.fromVersion(version)
+              .supportsGlobalGpuDecode,
+          isTrue,
+          reason: 'version="$version"',
+        );
+      }
+    });
+
+    test('older or unknown servers do not', () {
+      for (final version in <String>['2.0.9', '1.9.9', '', '0.0.0']) {
+        expect(
+          FlyNarwhalServerCapabilities.fromVersion(version)
+              .supportsGlobalGpuDecode,
+          isFalse,
+          reason: 'version="$version"',
+        );
+      }
+    });
+  });
 }

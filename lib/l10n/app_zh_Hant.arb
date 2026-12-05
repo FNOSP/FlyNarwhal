@@ -3611,53 +3611,7 @@
   "@smartSkipAnimeModeHelp": {
     "description": "Hover tip explaining what anime mode changes."
   },
-  "smartSkipGpuAcceleration": "啟用 GPU 加速分析",
-  "smartSkipPreferredGpu": "首選 GPU",
-  "smartSkipGpuCpuFallback": "GPU 不支援該影片格式時，自動切換為 CPU 分析",
-  "smartSkipGpuCpuFallbackHelp": "建議開啟，尤其是低規格 GPU，否則容易導致分析失敗。",
-  "smartSkipGpuAuto": "自動（優先獨立顯示卡）",
-  "smartSkipGpuNoneDetected": "未偵測到可用的 GPU，分析將使用 CPU。",
-  "smartSkipGpuAutoResolved": "自動模式目前使用：{device}",
-  "@smartSkipGpuAutoResolved": {
-    "placeholders": {
-      "device": {
-        "type": "String"
-      }
-    }
-  },
-  "smartSkipGpuUnavailableSuffix": "（不可用）",
-  "smartSkipGpuUnavailableSelected": "該 GPU 目前不可用，分析將使用 CPU。",
-  "smartSkipHardwareAcceleration": "硬體加速",
-  "smartSkipHardwareAccelerationHelp": "使用伺服器 GPU 加速分析掃描。自動模式優先使用獨立顯示卡，沒有可用裝置時由 CPU 分析。只影響背景分析，不影響播放。",
-  "smartSkipHardwareAuto": "自動（優先獨立顯示卡）",
-  "smartSkipHardwareNone": "關閉（CPU 分析）",
-  "smartSkipHardwareCuda": "NVIDIA CUDA",
-  "smartSkipHardwareVaapi": "VAAPI",
-  "smartSkipHardwareQsv": "Intel Quick Sync",
-  "smartSkipHardwareVideotoolbox": "Apple VideoToolbox",
   "smartSkipHardwareD3d11va": "Direct3D 11",
-  "smartSkipHardwareRkmpp": "Rockchip MPP",
-  "smartSkipHardwareDetecting": "正在偵測伺服器 GPU…",
-  "smartSkipHardwareUnavailable": "無法讀取伺服器 GPU 資訊，分析將使用 CPU。",
-  "smartSkipHardwareNoDevice": "未偵測到可用的硬體加速器，分析將使用 CPU。",
-  "smartSkipHardwareResolved": "自動模式目前使用：{device}",
-  "@smartSkipHardwareResolved": {
-    "placeholders": {
-      "device": {
-        "type": "String"
-      }
-    }
-  },
-  "smartSkipHardwareDetectedDevices": "已偵測到：{devices}",
-  "@smartSkipHardwareDetectedDevices": {
-    "placeholders": {
-      "devices": {
-        "type": "String"
-      }
-    }
-  },
-  "smartSkipHardwareDiscrete": "獨立顯示卡",
-  "smartSkipHardwareIntegrated": "整合顯示卡",
   "smartSkipPreferChromaprint": "優先指紋比對",
   "@smartSkipPreferChromaprint": {
     "description": "Detection-mode option."
@@ -3902,6 +3856,26 @@
   "@movieDetailThumbnailFailedShort": { "description": "Short status value for the sprite status line when generation failed." },
   "movieDetailThumbnailFailureDialogTitle": "縮圖產生失敗",
   "@movieDetailThumbnailFailureDialogTitle": { "description": "詳情頁點擊縮圖狀態列後彈出的失敗詳情標題。" },
+  "settingsGpuDecodeTitle": "GPU 硬體加速",
+  "settingsGpuDecodeCaption": "使用伺服器 GPU 加速智慧跳過分析與影片縮圖生成",
+  "settingsGpuDecodeEnable": "啟用 GPU 硬體加速",
+  "settingsGpuDecodeHelp": "作用於伺服端所有使用 ffmpeg 的功能，包括智慧跳過分析掃描與影片縮圖生成。新安裝預設選擇獨立顯示卡（沒有時選擇可用的整合顯示卡），未列出裝置時由 CPU 處理。",
+  "settingsGpuDecodePreferred": "首選 GPU",
+  "settingsGpuDecodeCpuFallback": "GPU 不支援該影片格式時，自動切換為 CPU",
+  "settingsGpuDecodeCpuFallbackHelp": "建議開啟，尤其是低規格 GPU，否則容易導致分析或縮圖生成失敗。",
+  "settingsGpuDecodeNone": "不使用 GPU（僅 CPU）",
+  "settingsGpuDecodeNoneDetected": "未偵測到可用的 GPU，將使用 CPU 處理。",
+  "settingsGpuDecodeDetecting": "正在偵測伺服器 GPU…",
+  "settingsGpuDecodeUnavailable": "無法讀取伺服器 GPU 資訊，將使用 CPU 處理。",
+  "settingsGpuDecodeUnavailableSuffix": "（不可用）",
+  "settingsGpuDecodeSelectedUnavailable": "該 GPU 目前不可用，將使用 CPU 處理。",
+  "settingsGpuDecodeDiscrete": "獨立顯示卡",
+  "settingsGpuDecodeIntegrated": "內建顯示卡",
+  "settingsGpuDecodeCaptionOff": "已關閉 · 使用 CPU 處理",
+  "settingsGpuDecodeCaptionOn": "已開啟 · {gpu}",
+  "settingsGpuDecodeCaptionCpuFallback": "GPU 不支援時自動切換為 CPU",
+  "settingsGpuDecodeSaveFailed": "儲存 GPU 設定失敗，請稍後重試。",
+  "settingsGpuDecodeSaved": "GPU 設定已儲存",
   "settingsThumbnailScanTitle": "影片縮圖生成",
   "settingsThumbnailScanCaption": "依排程掃描 NAS 目錄，自動為缺少縮圖的影片產生進度列預覽圖",
   "settingsThumbnailScanConfigure": "設定",

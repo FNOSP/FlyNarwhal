@@ -46,16 +46,6 @@ class SmartSkipConfig {
 
   final bool animeDetection;
 
-  /// Preferred GPU for hardware decode: `auto` (best GPU, discrete preferred)
-  /// or a detected device id such as `gpu0`.
-  final String hwAccel;
-
-  /// Whether analysis scans use GPU decode at all.
-  final bool hwAccelEnabled;
-
-  /// Whether a scan falls back to CPU decode when the GPU cannot decode the file.
-  final bool hwAccelCpuFallback;
-
   const SmartSkipConfig({
     this.scanIntroduction = true,
     this.scanCredits = true,
@@ -99,9 +89,6 @@ class SmartSkipConfig {
     this.blackFrameMinimumPercentage = 85,
     this.blackFrameThreshold = 28,
     this.animeDetection = false,
-    this.hwAccel = 'auto',
-    this.hwAccelEnabled = true,
-    this.hwAccelCpuFallback = true,
   });
 
   factory SmartSkipConfig.fromJson(Map<String, dynamic> json) {
@@ -163,9 +150,6 @@ class SmartSkipConfig {
           _readInt(json['blackFrameMinimumPercentage'], 85),
       blackFrameThreshold: _readInt(json['blackFrameThreshold'], 28),
       animeDetection: json['animeDetection'] as bool? ?? false,
-      hwAccel: json['hwAccel']?.toString() ?? 'auto',
-      hwAccelEnabled: json['hwAccelEnabled'] as bool? ?? true,
-      hwAccelCpuFallback: json['hwAccelCpuFallback'] as bool? ?? true,
     );
   }
 
@@ -209,9 +193,6 @@ class SmartSkipConfig {
       'blackFrameMinimumPercentage': blackFrameMinimumPercentage,
       'blackFrameThreshold': blackFrameThreshold,
       'animeDetection': animeDetection,
-      'hwAccel': hwAccel,
-      'hwAccelEnabled': hwAccelEnabled,
-      'hwAccelCpuFallback': hwAccelCpuFallback,
     };
   }
 
@@ -253,9 +234,6 @@ class SmartSkipConfig {
     int? blackFrameMinimumPercentage,
     int? blackFrameThreshold,
     bool? animeDetection,
-    String? hwAccel,
-    bool? hwAccelEnabled,
-    bool? hwAccelCpuFallback,
   }) {
     return SmartSkipConfig(
       scanIntroduction: scanIntroduction ?? this.scanIntroduction,
@@ -314,9 +292,6 @@ class SmartSkipConfig {
           blackFrameMinimumPercentage ?? this.blackFrameMinimumPercentage,
       blackFrameThreshold: blackFrameThreshold ?? this.blackFrameThreshold,
       animeDetection: animeDetection ?? this.animeDetection,
-      hwAccel: hwAccel ?? this.hwAccel,
-      hwAccelEnabled: hwAccelEnabled ?? this.hwAccelEnabled,
-      hwAccelCpuFallback: hwAccelCpuFallback ?? this.hwAccelCpuFallback,
     );
   }
 

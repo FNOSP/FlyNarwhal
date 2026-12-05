@@ -270,8 +270,33 @@ class FlyNarwhalRemoteDataSource {
             Map<String, dynamic>.from(json as Map)));
   }
 
-  /// Queues a scan now. Idempotent server-side: a scan already queued or
-  /// running answers with its current state instead of starting a second one.
+  /// Server-wide GPU decode setting (server >= 2.1.0). It governs every
+  /// server ffmpeg use: analysis scans and thumbnail generation.
+  Future<ApiResult<SmartAnalysisResult<GpuDecodeConfig>>>
+      getGpuDecodeConfig() {
+    return _get(ApiEndpoints.flyNarwhalGpuDecodeConfig,
+        fromJsonT: (json) =>
+            GpuDecodeConfig.fromJson(Map<String, dynamic>.from(json as Map)));
+  }
+
+  /// Saves the server-wide GPU decode setting. An unknown device id is
+  /// rejected by the server with a user-presentable message.
+  Future<ApiResult<SmartAnalysisResult<GpuDecodeConfig>>> saveGpuDecodeConfig({
+    required String hwAccel,
+    required bool hwAccelEnabled,
+    required bool hwAccelCpuFallback,
+  }) {
+    return _post(ApiEndpoints.flyNarwhalGpuDecodeConfig,
+        data: <String, dynamic>{
+          'hw_accel': hwAccel,
+          'hw_accel_enabled': hwAccelEnabled,
+          'hw_accel_cpu_fallback': hwAccelCpuFallback,
+        },
+        fromJsonT: (json) =>
+            GpuDecodeConfig.fromJson(Map<String, dynamic>.from(json as Map)));
+  }
+
+  /// Queues a scan now. Idempotent server-side: a scan already queued or  /// running answers with its current state instead of starting a second one.
   /// [dirs] are the folders the dialog is showing: only the saved subset is
   /// accepted, so unsaved edits are never scanned.
   Future<ApiResult<SmartAnalysisResult<ThumbnailScanConfig>>>

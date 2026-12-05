@@ -64,7 +64,6 @@ class SmartSkipConfigController extends StateNotifier<SmartSkipConfigState> {
             config: AsyncData(smart.data ?? const SmartSkipConfig()),
             clearLoadError: true,
           );
-          _normalizeGpuSelection();
         },
         failure: (failure) {
           // Degrade to defaults so the screen stays usable offline; saving
@@ -88,24 +87,6 @@ class SmartSkipConfigController extends StateNotifier<SmartSkipConfigState> {
     state = state.copyWith(config: AsyncData(config), clearSaveError: true);
   }
 
-  /// Replace the legacy "auto" selection (and a GPU that is no longer present)
-  /// with the concrete GPU the server resolved as the best default, which puts
-  /// the discrete card first. The dropdown only lists real device names.
-  void _normalizeGpuSelection() {
-    final info = state.hardwareAcceleration.valueOrNull;
-    final config = state.config.valueOrNull;
-    if (info == null || config == null) return;
-    final ids = info.devices.map((device) => device.id).toSet();
-    final resolved = info.resolvedGpu;
-    final needsPick =
-        config.hwAccel == 'auto' || !ids.contains(config.hwAccel);
-    if (needsPick && resolved != 'none' && ids.contains(resolved)) {
-      state = state.copyWith(
-        config: AsyncData(config.copyWith(hwAccel: resolved)),
-      );
-    }
-  }
-
   /// Fetch the server's hardware capabilities for the acceleration picker.
   Future<void> loadHardwareAcceleration() async {
     state = state.copyWith(hardwareAcceleration: const AsyncLoading());
@@ -117,7 +98,6 @@ class SmartSkipConfigController extends StateNotifier<SmartSkipConfigState> {
             hardwareAcceleration:
                 AsyncData(info.data ?? const HardwareAccelerationInfo()),
           );
-          _normalizeGpuSelection();
         },
         failure: (failure) {
           state = state.copyWith(
@@ -133,7 +113,6 @@ class SmartSkipConfigController extends StateNotifier<SmartSkipConfigState> {
   }
 
   Future<bool> save(String userGuid) async {
-    _normalizeGpuSelection();
     final current = state.config.valueOrNull;
     if (current == null) return false;
     state = state.copyWith(isSaving: true, clearSaveError: true);

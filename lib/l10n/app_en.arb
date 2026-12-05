@@ -3611,124 +3611,9 @@
   "@smartSkipAnimeModeHelp": {
     "description": "Hover tip explaining what anime mode changes."
   },
-  "smartSkipGpuAcceleration": "Enable GPU-accelerated analysis",
-  "@smartSkipGpuAcceleration": {
-    "description": "Master switch for hardware-accelerated analysis."
-  },
-  "smartSkipPreferredGpu": "Preferred GPU",
-  "@smartSkipPreferredGpu": {
-    "description": "Label above the GPU selector."
-  },
-  "smartSkipGpuCpuFallback": "Switch to CPU analysis when the GPU does not support the video format",
-  "@smartSkipGpuCpuFallback": {
-    "description": "Fallback toggle."
-  },
-  "smartSkipGpuCpuFallbackHelp": "Recommended, especially on low-end GPUs; otherwise analysis can fail.",
-  "@smartSkipGpuCpuFallbackHelp": {
-    "description": "Explanation under the fallback toggle."
-  },
-  "smartSkipGpuAuto": "Auto (prefer discrete GPU)",
-  "@smartSkipGpuAuto": {
-    "description": "Default GPU selection."
-  },
-  "smartSkipGpuNoneDetected": "No usable GPU was found; analysis uses the CPU.",
-  "@smartSkipGpuNoneDetected": {
-    "description": "Status when no GPU can be offered."
-  },
-  "smartSkipGpuAutoResolved": "Auto currently uses: {device}",
-  "@smartSkipGpuAutoResolved": {
-    "description": "Shows which GPU auto resolves to.",
-    "placeholders": {
-      "device": {
-        "type": "String"
-      }
-    }
-  },
-  "smartSkipGpuUnavailableSuffix": " (unavailable)",
-  "@smartSkipGpuUnavailableSuffix": {
-    "description": "Appended to a GPU that cannot be opened by the server."
-  },
-  "smartSkipGpuUnavailableSelected": "This GPU is currently unavailable; analysis uses the CPU.",
-  "@smartSkipGpuUnavailableSelected": {
-    "description": "Status when the selected GPU cannot be used."
-  },
-  "smartSkipHardwareAcceleration": "Hardware acceleration",
-  "@smartSkipHardwareAcceleration": {
-    "description": "Section label for the hardware-decode picker."
-  },
-  "smartSkipHardwareAccelerationHelp": "Accelerate analysis scans with the server's GPU. Auto prefers a discrete GPU and uses the CPU when no usable device is found. This only affects background analysis, never playback.",
-  "@smartSkipHardwareAccelerationHelp": {
-    "description": "Hover tip explaining hardware-accelerated analysis."
-  },
-  "smartSkipHardwareAuto": "Auto (prefer discrete GPU)",
-  "@smartSkipHardwareAuto": {
-    "description": "Hardware acceleration option."
-  },
-  "smartSkipHardwareNone": "Off (CPU analysis)",
-  "@smartSkipHardwareNone": {
-    "description": "Hardware acceleration option."
-  },
-  "smartSkipHardwareCuda": "NVIDIA CUDA",
-  "@smartSkipHardwareCuda": {
-    "description": "Hardware acceleration option."
-  },
-  "smartSkipHardwareVaapi": "VAAPI",
-  "@smartSkipHardwareVaapi": {
-    "description": "Hardware acceleration option."
-  },
-  "smartSkipHardwareQsv": "Intel Quick Sync",
-  "@smartSkipHardwareQsv": {
-    "description": "Hardware acceleration option."
-  },
-  "smartSkipHardwareVideotoolbox": "Apple VideoToolbox",
-  "@smartSkipHardwareVideotoolbox": {
-    "description": "Hardware acceleration option."
-  },
   "smartSkipHardwareD3d11va": "Direct3D 11",
   "@smartSkipHardwareD3d11va": {
     "description": "Hardware acceleration option."
-  },
-  "smartSkipHardwareRkmpp": "Rockchip MPP",
-  "@smartSkipHardwareRkmpp": {
-    "description": "Hardware acceleration option."
-  },
-  "smartSkipHardwareDetecting": "Detecting the server's GPU…",
-  "@smartSkipHardwareDetecting": {
-    "description": "Status while the hardware probe runs."
-  },
-  "smartSkipHardwareUnavailable": "Could not read the server's GPU information; analysis uses the CPU.",
-  "@smartSkipHardwareUnavailable": {
-    "description": "Status when the hardware probe fails."
-  },
-  "smartSkipHardwareNoDevice": "No usable hardware accelerator was found; analysis uses the CPU.",
-  "@smartSkipHardwareNoDevice": {
-    "description": "Status when the server has no usable GPU decoder."
-  },
-  "smartSkipHardwareResolved": "Auto currently uses: {device}",
-  "@smartSkipHardwareResolved": {
-    "description": "Shows what the auto setting resolves to.",
-    "placeholders": {
-      "device": {
-        "type": "String"
-      }
-    }
-  },
-  "smartSkipHardwareDetectedDevices": "Detected: {devices}",
-  "@smartSkipHardwareDetectedDevices": {
-    "description": "Lists the server's GPUs.",
-    "placeholders": {
-      "devices": {
-        "type": "String"
-      }
-    }
-  },
-  "smartSkipHardwareDiscrete": "discrete GPU",
-  "@smartSkipHardwareDiscrete": {
-    "description": "GPU kind suffix."
-  },
-  "smartSkipHardwareIntegrated": "integrated GPU",
-  "@smartSkipHardwareIntegrated": {
-    "description": "GPU kind suffix."
   },
   "smartSkipPreferChromaprint": "Prefer fingerprint matching",
   "@smartSkipPreferChromaprint": {
@@ -3974,6 +3859,46 @@
   "@movieDetailThumbnailFailedShort": { "description": "Short status value for the sprite status line when generation failed." },
   "movieDetailThumbnailFailureDialogTitle": "Thumbnail generation failed",
   "@movieDetailThumbnailFailureDialogTitle": { "description": "Title of the failure detail dialog opened from the movie detail sprite status line." },
+  "settingsGpuDecodeTitle": "GPU hardware acceleration",
+  "@settingsGpuDecodeTitle": { "description": "Settings card title of the server-wide GPU decode setting." },
+  "settingsGpuDecodeCaption": "Use the server's GPU to accelerate smart skip analysis and video thumbnail generation",
+  "@settingsGpuDecodeCaption": { "description": "Settings card caption of the server-wide GPU decode setting." },
+  "settingsGpuDecodeEnable": "Enable GPU hardware acceleration",
+  "@settingsGpuDecodeEnable": { "description": "Switch enabling hardware decode for every server ffmpeg use." },
+  "settingsGpuDecodeHelp": "Applies to every server feature that uses ffmpeg, including smart skip analysis scans and video thumbnail generation. A fresh install selects a discrete GPU (or an available integrated one), and the CPU is used when no device is listed.",
+  "@settingsGpuDecodeHelp": { "description": "Hover tip explaining the scope of the GPU setting." },
+  "settingsGpuDecodePreferred": "Preferred GPU",
+  "@settingsGpuDecodePreferred": { "description": "Label above the GPU selector." },
+  "settingsGpuDecodeCpuFallback": "Switch to CPU when the GPU does not support the video format",
+  "@settingsGpuDecodeCpuFallback": { "description": "Switch for automatic software fallback." },
+  "settingsGpuDecodeCpuFallbackHelp": "Recommended, especially on low-end GPUs; otherwise analysis or thumbnail generation can fail.",
+  "@settingsGpuDecodeCpuFallbackHelp": { "description": "Caption under the CPU fallback switch." },
+  "settingsGpuDecodeNone": "CPU only (no GPU)",
+  "@settingsGpuDecodeNone": { "description": "Explicit CPU-only option in the GPU selector." },
+  "settingsGpuDecodeNoneDetected": "No usable GPU was found; processing uses the CPU.",
+  "@settingsGpuDecodeNoneDetected": { "description": "Status when the server has no usable GPU decoder." },
+  "settingsGpuDecodeDetecting": "Detecting the server's GPU…",
+  "@settingsGpuDecodeDetecting": { "description": "Status while GPU detection runs." },
+  "settingsGpuDecodeUnavailable": "Could not read the server's GPU information; processing uses the CPU.",
+  "@settingsGpuDecodeUnavailable": { "description": "Status when GPU information cannot be read." },
+  "settingsGpuDecodeUnavailableSuffix": " (unavailable)",
+  "@settingsGpuDecodeUnavailableSuffix": { "description": "Appended to a GPU that cannot be opened by the server." },
+  "settingsGpuDecodeSelectedUnavailable": "This GPU is currently unavailable; processing uses the CPU.",
+  "@settingsGpuDecodeSelectedUnavailable": { "description": "Status when the selected GPU cannot be used." },
+  "settingsGpuDecodeDiscrete": "discrete GPU",
+  "@settingsGpuDecodeDiscrete": { "description": "GPU kind suffix." },
+  "settingsGpuDecodeIntegrated": "integrated GPU",
+  "@settingsGpuDecodeIntegrated": { "description": "GPU kind suffix." },
+  "settingsGpuDecodeCaptionOff": "Off · using the CPU",
+  "@settingsGpuDecodeCaptionOff": { "description": "Settings card caption when hardware decode is off." },
+  "settingsGpuDecodeCaptionOn": "On · {gpu}",
+  "@settingsGpuDecodeCaptionOn": { "description": "Settings card caption when hardware decode is on.", "placeholders": { "gpu": { "type": "String" } } },
+  "settingsGpuDecodeCaptionCpuFallback": "fallback to the CPU when unsupported",
+  "@settingsGpuDecodeCaptionCpuFallback": { "description": "Settings card caption suffix when CPU fallback is on." },
+  "settingsGpuDecodeSaveFailed": "Could not save the GPU setting; please try again.",
+  "@settingsGpuDecodeSaveFailed": { "description": "Toast shown when saving the GPU setting fails." },
+  "settingsGpuDecodeSaved": "GPU setting saved",
+  "@settingsGpuDecodeSaved": { "description": "Toast shown after saving the GPU setting." },
   "settingsThumbnailScanTitle": "Video thumbnails",
   "settingsThumbnailScanCaption": "Scan NAS folders on a schedule and generate progress-bar previews for videos that have none",
   "settingsThumbnailScanConfigure": "Configure",

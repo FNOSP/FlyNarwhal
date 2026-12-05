@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fly_narwhal/data/models/fly_narwhal/gpu_decode_config.dart';
 import 'package:fly_narwhal/data/models/fly_narwhal/hardware_acceleration_info.dart';
 import 'package:fly_narwhal/data/models/fly_narwhal/smart_skip_config.dart';
 
@@ -44,28 +45,24 @@ void main() {
     expect(info.devices[2].reason, contains('renderD129'));
   });
 
-  test('smart skip config defaults to GPU decode with CPU fallback', () {
-    const defaults = SmartSkipConfig();
-    expect(defaults.hwAccel, 'auto');
-    expect(defaults.hwAccelEnabled, isTrue);
-    expect(defaults.hwAccelCpuFallback, isTrue);
+  test('gpu decode config defaults to none', () {
+    const defaults = GpuDecodeConfig();
+    expect(defaults.hwAccel, 'none');
 
-    final decoded = SmartSkipConfig.fromJson(<String, dynamic>{
+    final decoded = GpuDecodeConfig.fromJson(<String, dynamic>{
       'hwAccel': 'gpu1',
       'hwAccelEnabled': false,
       'hwAccelCpuFallback': false,
+      'resolvedGpu': 'gpu0',
     });
     expect(decoded.hwAccel, 'gpu1');
     expect(decoded.hwAccelEnabled, isFalse);
     expect(decoded.hwAccelCpuFallback, isFalse);
-    expect(decoded.toJson()['hwAccel'], 'gpu1');
-    expect(decoded.toJson()['hwAccelEnabled'], isFalse);
-    expect(decoded.toJson()['hwAccelCpuFallback'], isFalse);
-    expect(decoded.copyWith(hwAccelEnabled: true).hwAccelEnabled, isTrue);
+    expect(decoded.resolvedGpu, 'gpu0');
 
-    final legacy = SmartSkipConfig.fromJson(<String, dynamic>{});
-    expect(legacy.hwAccel, 'auto');
-    expect(legacy.hwAccelEnabled, isTrue);
+    final legacy = GpuDecodeConfig.fromJson(<String, dynamic>{});
+    expect(legacy.hwAccel, 'none');
+    expect(legacy.resolvedGpu, 'none');
   });
 
   test('chapter defaults match the delimited upstream expressions', () {

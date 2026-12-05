@@ -4947,161 +4947,11 @@ abstract class AppLocalizations {
   /// **'将媒体库按动漫处理：调整分析器顺序，让音频指纹比对先于黑帧分析运行，更贴合动画 OP/ED 音频固定、黑帧较少的特点。普通剧集请保持关闭。'**
   String get smartSkipAnimeModeHelp;
 
-  /// No description provided for @smartSkipGpuAcceleration.
-  ///
-  /// In zh, this message translates to:
-  /// **'启用 GPU 加速分析'**
-  String get smartSkipGpuAcceleration;
-
-  /// No description provided for @smartSkipPreferredGpu.
-  ///
-  /// In zh, this message translates to:
-  /// **'首选 GPU'**
-  String get smartSkipPreferredGpu;
-
-  /// No description provided for @smartSkipGpuCpuFallback.
-  ///
-  /// In zh, this message translates to:
-  /// **'GPU 不支持该影片格式时，自动切换为 CPU 分析'**
-  String get smartSkipGpuCpuFallback;
-
-  /// No description provided for @smartSkipGpuCpuFallbackHelp.
-  ///
-  /// In zh, this message translates to:
-  /// **'建议开启，尤其是低配 GPU，否则容易导致分析失败。'**
-  String get smartSkipGpuCpuFallbackHelp;
-
-  /// No description provided for @smartSkipGpuAuto.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动（优先独立显卡）'**
-  String get smartSkipGpuAuto;
-
-  /// No description provided for @smartSkipGpuNoneDetected.
-  ///
-  /// In zh, this message translates to:
-  /// **'未检测到可用的 GPU，分析将使用 CPU。'**
-  String get smartSkipGpuNoneDetected;
-
-  /// No description provided for @smartSkipGpuAutoResolved.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动模式当前使用：{device}'**
-  String smartSkipGpuAutoResolved(String device);
-
-  /// No description provided for @smartSkipGpuUnavailableSuffix.
-  ///
-  /// In zh, this message translates to:
-  /// **'（不可用）'**
-  String get smartSkipGpuUnavailableSuffix;
-
-  /// No description provided for @smartSkipGpuUnavailableSelected.
-  ///
-  /// In zh, this message translates to:
-  /// **'该 GPU 当前不可用，分析将使用 CPU。'**
-  String get smartSkipGpuUnavailableSelected;
-
-  /// No description provided for @smartSkipHardwareAcceleration.
-  ///
-  /// In zh, this message translates to:
-  /// **'硬件加速'**
-  String get smartSkipHardwareAcceleration;
-
-  /// No description provided for @smartSkipHardwareAccelerationHelp.
-  ///
-  /// In zh, this message translates to:
-  /// **'使用服务器 GPU 加速分析扫描。自动模式优先使用独立显卡，没有可用设备时由 CPU 分析。只影响后台分析，不影响播放。'**
-  String get smartSkipHardwareAccelerationHelp;
-
-  /// No description provided for @smartSkipHardwareAuto.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动（优先独立显卡）'**
-  String get smartSkipHardwareAuto;
-
-  /// No description provided for @smartSkipHardwareNone.
-  ///
-  /// In zh, this message translates to:
-  /// **'关闭（CPU 分析）'**
-  String get smartSkipHardwareNone;
-
-  /// No description provided for @smartSkipHardwareCuda.
-  ///
-  /// In zh, this message translates to:
-  /// **'NVIDIA CUDA'**
-  String get smartSkipHardwareCuda;
-
-  /// No description provided for @smartSkipHardwareVaapi.
-  ///
-  /// In zh, this message translates to:
-  /// **'VAAPI'**
-  String get smartSkipHardwareVaapi;
-
-  /// No description provided for @smartSkipHardwareQsv.
-  ///
-  /// In zh, this message translates to:
-  /// **'Intel Quick Sync'**
-  String get smartSkipHardwareQsv;
-
-  /// No description provided for @smartSkipHardwareVideotoolbox.
-  ///
-  /// In zh, this message translates to:
-  /// **'Apple VideoToolbox'**
-  String get smartSkipHardwareVideotoolbox;
-
   /// No description provided for @smartSkipHardwareD3d11va.
   ///
   /// In zh, this message translates to:
   /// **'Direct3D 11'**
   String get smartSkipHardwareD3d11va;
-
-  /// No description provided for @smartSkipHardwareRkmpp.
-  ///
-  /// In zh, this message translates to:
-  /// **'Rockchip MPP'**
-  String get smartSkipHardwareRkmpp;
-
-  /// No description provided for @smartSkipHardwareDetecting.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在检测服务器 GPU…'**
-  String get smartSkipHardwareDetecting;
-
-  /// No description provided for @smartSkipHardwareUnavailable.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法读取服务器 GPU 信息，分析将使用 CPU。'**
-  String get smartSkipHardwareUnavailable;
-
-  /// No description provided for @smartSkipHardwareNoDevice.
-  ///
-  /// In zh, this message translates to:
-  /// **'未检测到可用的硬件加速器，分析将使用 CPU。'**
-  String get smartSkipHardwareNoDevice;
-
-  /// No description provided for @smartSkipHardwareResolved.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动模式当前使用：{device}'**
-  String smartSkipHardwareResolved(String device);
-
-  /// No description provided for @smartSkipHardwareDetectedDevices.
-  ///
-  /// In zh, this message translates to:
-  /// **'已检测到：{devices}'**
-  String smartSkipHardwareDetectedDevices(String devices);
-
-  /// No description provided for @smartSkipHardwareDiscrete.
-  ///
-  /// In zh, this message translates to:
-  /// **'独立显卡'**
-  String get smartSkipHardwareDiscrete;
-
-  /// No description provided for @smartSkipHardwareIntegrated.
-  ///
-  /// In zh, this message translates to:
-  /// **'集成显卡'**
-  String get smartSkipHardwareIntegrated;
 
   /// Detection-mode option.
   ///
@@ -5672,6 +5522,126 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'缩略图生成失败'**
   String get movieDetailThumbnailFailureDialogTitle;
+
+  /// Settings card title of the server-wide GPU decode setting.
+  ///
+  /// In zh, this message translates to:
+  /// **'GPU 硬件加速'**
+  String get settingsGpuDecodeTitle;
+
+  /// Settings card caption of the server-wide GPU decode setting.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用服务器 GPU 加速智能跳过分析与影片缩略图生成'**
+  String get settingsGpuDecodeCaption;
+
+  /// Switch enabling hardware decode for every server ffmpeg use.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用 GPU 硬件加速'**
+  String get settingsGpuDecodeEnable;
+
+  /// Hover tip explaining the scope of the GPU setting.
+  ///
+  /// In zh, this message translates to:
+  /// **'作用于服务端所有使用 ffmpeg 的功能，包括智能跳过分析扫描与影片缩略图生成。新安装默认选择独立显卡（没有时选择可用的集成显卡），未列出设备时由 CPU 处理。'**
+  String get settingsGpuDecodeHelp;
+
+  /// Label above the GPU selector.
+  ///
+  /// In zh, this message translates to:
+  /// **'首选 GPU'**
+  String get settingsGpuDecodePreferred;
+
+  /// Switch for automatic software fallback.
+  ///
+  /// In zh, this message translates to:
+  /// **'GPU 不支持该影片格式时，自动切换为 CPU'**
+  String get settingsGpuDecodeCpuFallback;
+
+  /// Caption under the CPU fallback switch.
+  ///
+  /// In zh, this message translates to:
+  /// **'建议开启，尤其是低配 GPU，否则容易导致分析或缩略图生成失败。'**
+  String get settingsGpuDecodeCpuFallbackHelp;
+
+  /// Explicit CPU-only option in the GPU selector.
+  ///
+  /// In zh, this message translates to:
+  /// **'不使用 GPU（仅 CPU）'**
+  String get settingsGpuDecodeNone;
+
+  /// Status when the server has no usable GPU decoder.
+  ///
+  /// In zh, this message translates to:
+  /// **'未检测到可用的 GPU，将使用 CPU 处理。'**
+  String get settingsGpuDecodeNoneDetected;
+
+  /// Status while GPU detection runs.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在检测服务器 GPU…'**
+  String get settingsGpuDecodeDetecting;
+
+  /// Status when GPU information cannot be read.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取服务器 GPU 信息，将使用 CPU 处理。'**
+  String get settingsGpuDecodeUnavailable;
+
+  /// Appended to a GPU that cannot be opened by the server.
+  ///
+  /// In zh, this message translates to:
+  /// **'（不可用）'**
+  String get settingsGpuDecodeUnavailableSuffix;
+
+  /// Status when the selected GPU cannot be used.
+  ///
+  /// In zh, this message translates to:
+  /// **'该 GPU 当前不可用，将使用 CPU 处理。'**
+  String get settingsGpuDecodeSelectedUnavailable;
+
+  /// GPU kind suffix.
+  ///
+  /// In zh, this message translates to:
+  /// **'独立显卡'**
+  String get settingsGpuDecodeDiscrete;
+
+  /// GPU kind suffix.
+  ///
+  /// In zh, this message translates to:
+  /// **'集成显卡'**
+  String get settingsGpuDecodeIntegrated;
+
+  /// Settings card caption when hardware decode is off.
+  ///
+  /// In zh, this message translates to:
+  /// **'已关闭 · 使用 CPU 处理'**
+  String get settingsGpuDecodeCaptionOff;
+
+  /// Settings card caption when hardware decode is on.
+  ///
+  /// In zh, this message translates to:
+  /// **'已开启 · {gpu}'**
+  String settingsGpuDecodeCaptionOn(String gpu);
+
+  /// Settings card caption suffix when CPU fallback is on.
+  ///
+  /// In zh, this message translates to:
+  /// **'GPU 不支持时自动切换为 CPU'**
+  String get settingsGpuDecodeCaptionCpuFallback;
+
+  /// Toast shown when saving the GPU setting fails.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存 GPU 设置失败，请稍后重试。'**
+  String get settingsGpuDecodeSaveFailed;
+
+  /// Toast shown after saving the GPU setting.
+  ///
+  /// In zh, this message translates to:
+  /// **'GPU 设置已保存'**
+  String get settingsGpuDecodeSaved;
 
   /// Settings card title of the scheduled thumbnail scan.
   ///

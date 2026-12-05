@@ -99,6 +99,8 @@ class ApiEndpoints {
       '/api/analysis/thumbnails/sprite';
   static const String flyNarwhalThumbnailScanConfig =
       '/api/analysis/thumbnails/scan/config';
+  /// Server-wide GPU decode setting (server >= 2.1.0).
+  static const String flyNarwhalGpuDecodeConfig = '/api/analysis/gpu-config';
   /// Status of one scan run, polled by id after a trigger.
   static String flyNarwhalThumbnailScanRun(int id) =>
       '/api/analysis/thumbnails/scan/runs/$id';

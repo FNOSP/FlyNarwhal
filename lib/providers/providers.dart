@@ -44,6 +44,7 @@ import 'fly_narwhal_client_auth.dart';
 import 'fly_narwhal_connection_test_notifier.dart';
 import 'smart_analysis_controller.dart';
 import 'smart_analysis_status_controller.dart';
+import 'gpu_decode_config_controller.dart';
 import 'smart_skip_config_controller.dart';
 import 'smart_skip_settings_controller.dart';
 import 'skip_switches_controller.dart';
@@ -361,6 +362,12 @@ final smartSkipConfigControllerProvider =
       AppLanguage.localeFromValue(ref.read(settingsProvider).language),
     ),
   );
+});
+
+final gpuDecodeConfigControllerProvider =
+    StateNotifierProvider<GpuDecodeConfigController, GpuDecodeConfigState>(
+        (ref) {
+  return GpuDecodeConfigController(ref.watch(flyNarwhalRemoteDataSourceProvider));
 });
 
 final danmuSourceConfigControllerProvider =

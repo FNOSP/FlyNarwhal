@@ -30,6 +30,7 @@ import 'widgets/card_expander_item.dart';
 import 'widgets/changelog_dialog.dart';
 import 'widgets/danmu_dandan_source_dialog.dart';
 import 'widgets/danmu_fallback_servers_dialog.dart';
+import 'widgets/gpu_decode_config_dialog.dart';
 import 'widgets/segmented_slider.dart';
 import 'widgets/shortcut_settings_dialog.dart';
 import 'widgets/smart_skip_config_dialog.dart';
@@ -70,6 +71,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       TextEditingController();
   bool _danmuSourceConfigLoadRequested = false;
   bool _thumbnailScanConfigLoadRequested = false;
+
+  /// The GPU decode card's summary needs both the GPU list and the global
+  /// setting; fetched once per screen life.
+  bool _gpuDecodeConfigLoadRequested = false;
   bool _capabilitiesProbeRequested = false;
   bool _clientCodeRefreshInFlight = false;
   String? _lastProbedFlyNarwhalServerUrl;
@@ -285,6 +290,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             schedule, config.dirs.length);
     return config.isBusy
         ? '$base · ${l10n.settingsThumbnailScanCaptionScanning}'
+        : base;
+  }
+
+  /// One-line state of the server-wide GPU decode setting, e.g.
+  /// "已开启 · Intel UHD Graphics" or "已关闭 · 使用 CPU 处理".
+  String _gpuDecodeCaption(AppLocalizations l10n) {
+    final state = ref.watch(gpuDecodeConfigControllerProvider);
+    final config = state.config.valueOrNull;
+    final info = ref
+        .watch(smartSkipConfigControllerProvider)
+        .hardwareAcceleration
+        .valueOrNull;
+    // Nothing trustworthy to describe: still loading, or the read failed.
+    if (state.loadError != null) return l10n.settingsGpuDecodeUnavailable;
+    if (config == null) return l10n.settingsGpuDecodeCaption;
+    if (!config.hwAccelEnabled) return l10n.settingsGpuDecodeCaptionOff;
+    var id = config.hwAccel;
+    if (id == 'none' || id.isEmpty) return l10n.settingsGpuDecodeCaptionOff;
+    // A stored selection that is gone shows the GPU it falls back to.
+    if (id == 'auto') {
+      final resolved = config.resolvedGpu;
+      if (resolved == 'none' || resolved.isEmpty) {
+        return l10n.settingsGpuDecodeCaptionOff;
+      }
+      id = resolved;
+    }
+    var deviceName = id;
+    for (final HardwareAccelerationDevice device
+        in info?.devices ?? const <HardwareAccelerationDevice>[]) {
+      if (device.id == id) deviceName = device.name;
+    }
+    final base = l10n.settingsGpuDecodeCaptionOn(deviceName);
+    return config.hwAccelCpuFallback
+        ? '$base · ${l10n.settingsGpuDecodeCaptionCpuFallback}'
         : base;
   }
 
@@ -670,6 +709,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         if (mounted) {
           ref.read(thumbnailScanConfigControllerProvider.notifier).load();
         }
+      });
+    }
+    // Server-wide GPU decode card (server >= 2.1.0).
+    final supportsGlobalGpuDecode = (ref
+                .watch(flyNarwhalServerCapabilitiesProvider)
+                .valueOrNull
+                ?.supportsGlobalGpuDecode ??
+            false) &&
+        canWriteServerConfig;
+    if (supportsGlobalGpuDecode && !_gpuDecodeConfigLoadRequested) {
+      // Only latch once the load really starts: an early build can see the
+      // capability as still probing, and a latch set then would never reload.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _gpuDecodeConfigLoadRequested) return;
+        _gpuDecodeConfigLoadRequested = true;
+        ref.read(gpuDecodeConfigControllerProvider.notifier).load();
+        ref.read(smartSkipConfigControllerProvider.notifier)
+            .loadHardwareAcceleration();
       });
     }
     final updateState = ref.watch(updateControllerProvider);
@@ -1357,6 +1414,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                           },
                                           child: Text(
                                             l10n.settingsThumbnailScanConfigure,
+                                          ),
+                                        ),
+                                      ),
+                                    // Global GPU decode: one switch for every
+                                    // server ffmpeg use (analysis + thumbnails).
+                                    if (supportsGlobalGpuDecode)
+                                      CardExpanderItem(
+                                        key: const ValueKey(
+                                          'settings-fly-narwhal-gpu-decode',
+                                        ),
+                                        icon: const Icon(
+                                          FluentIcons.hard_drive,
+                                        ),
+                                        heading: Text(
+                                          l10n.settingsGpuDecodeTitle,
+                                        ),
+                                        caption: Text(
+                                          _gpuDecodeCaption(l10n),
+                                        ),
+                                        trailing: AppButton(
+                                          key: const ValueKey(
+                                            'settings-gpu-decode-open',
+                                          ),
+                                          onPressed: () {
+                                            showDialog(
+                                              context: context,
+                                              builder: (context) =>
+                                                  const GpuDecodeConfigDialog(),
+                                            );
+                                          },
+                                          child: Text(
+                                            l10n.smartSkipConfigConfigure,
                                           ),
                                         ),
                                       ),

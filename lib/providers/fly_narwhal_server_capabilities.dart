@@ -15,6 +15,10 @@ const String minServerVersionForModernContract = '2.0.0';
 /// that lets playback pick up scan-generated sprites.
 const String minServerVersionForThumbnailScheduling = '2.1.0';
 
+/// First server release with the server-wide GPU decode setting
+/// (`/api/analysis/gpu-config`) that governs analysis and thumbnails.
+const String minServerVersionForGlobalGpuDecode = '2.1.0';
+
 /// What the connected FlyNarwhal server is known to support.
 ///
 /// An old server and an unreachable one are deliberately indistinguishable from
@@ -26,6 +30,7 @@ final class FlyNarwhalServerCapabilities {
     required this.versionKnown,
     required this.supportsModernContract,
     this.supportsThumbnailScheduling = false,
+    this.supportsGlobalGpuDecode = false,
   });
 
   /// Unknown — the probe failed, timed out, or the server reported nothing.
@@ -33,7 +38,8 @@ final class FlyNarwhalServerCapabilities {
       : rawVersion = '',
         versionKnown = false,
         supportsModernContract = false,
-        supportsThumbnailScheduling = false;
+        supportsThumbnailScheduling = false,
+        supportsGlobalGpuDecode = false;
 
   /// Version exactly as the server reported it, or `''` when unknown.
   final String rawVersion;
@@ -50,6 +56,10 @@ final class FlyNarwhalServerCapabilities {
   /// configuration endpoints (`/api/analysis/thumbnails/scan/**`).
   final bool supportsThumbnailScheduling;
 
+  /// Server is 2.1.0 or newer: GPU hardware decode is a server-wide setting
+  /// (the settings page's GPU card) rather than a per-user smart skip field.
+  final bool supportsGlobalGpuDecode;
+
   static FlyNarwhalServerCapabilities fromVersion(String version) {
     final trimmed = version.trim();
     if (trimmed.isEmpty || trimmed == '0.0.0') {
@@ -65,11 +75,17 @@ final class FlyNarwhalServerCapabilities {
           minServerVersionForThumbnailScheduling,
         ) >=
         0;
+    final supportsGpu = FlyNarwhalServerUpdateNotifier.compareVersions(
+          trimmed,
+          minServerVersionForGlobalGpuDecode,
+        ) >=
+        0;
     return FlyNarwhalServerCapabilities(
       rawVersion: trimmed,
       versionKnown: true,
       supportsModernContract: isModern,
       supportsThumbnailScheduling: supportsScheduling,
+      supportsGlobalGpuDecode: supportsGpu,
     );
   }
 }

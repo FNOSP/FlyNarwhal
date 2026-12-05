@@ -3782,53 +3782,7 @@
   "@smartSkipAnimeModeHelp": {
     "description": "Hover tip explaining what anime mode changes."
   },
-  "smartSkipGpuAcceleration": "启用 GPU 加速分析",
-  "smartSkipPreferredGpu": "首选 GPU",
-  "smartSkipGpuCpuFallback": "GPU 不支持该影片格式时，自动切换为 CPU 分析",
-  "smartSkipGpuCpuFallbackHelp": "建议开启，尤其是低配 GPU，否则容易导致分析失败。",
-  "smartSkipGpuAuto": "自动（优先独立显卡）",
-  "smartSkipGpuNoneDetected": "未检测到可用的 GPU，分析将使用 CPU。",
-  "smartSkipGpuAutoResolved": "自动模式当前使用：{device}",
-  "@smartSkipGpuAutoResolved": {
-    "placeholders": {
-      "device": {
-        "type": "String"
-      }
-    }
-  },
-  "smartSkipGpuUnavailableSuffix": "（不可用）",
-  "smartSkipGpuUnavailableSelected": "该 GPU 当前不可用，分析将使用 CPU。",
-  "smartSkipHardwareAcceleration": "硬件加速",
-  "smartSkipHardwareAccelerationHelp": "使用服务器 GPU 加速分析扫描。自动模式优先使用独立显卡，没有可用设备时由 CPU 分析。只影响后台分析，不影响播放。",
-  "smartSkipHardwareAuto": "自动（优先独立显卡）",
-  "smartSkipHardwareNone": "关闭（CPU 分析）",
-  "smartSkipHardwareCuda": "NVIDIA CUDA",
-  "smartSkipHardwareVaapi": "VAAPI",
-  "smartSkipHardwareQsv": "Intel Quick Sync",
-  "smartSkipHardwareVideotoolbox": "Apple VideoToolbox",
   "smartSkipHardwareD3d11va": "Direct3D 11",
-  "smartSkipHardwareRkmpp": "Rockchip MPP",
-  "smartSkipHardwareDetecting": "正在检测服务器 GPU…",
-  "smartSkipHardwareUnavailable": "无法读取服务器 GPU 信息，分析将使用 CPU。",
-  "smartSkipHardwareNoDevice": "未检测到可用的硬件加速器，分析将使用 CPU。",
-  "smartSkipHardwareResolved": "自动模式当前使用：{device}",
-  "@smartSkipHardwareResolved": {
-    "placeholders": {
-      "device": {
-        "type": "String"
-      }
-    }
-  },
-  "smartSkipHardwareDetectedDevices": "已检测到：{devices}",
-  "@smartSkipHardwareDetectedDevices": {
-    "placeholders": {
-      "devices": {
-        "type": "String"
-      }
-    }
-  },
-  "smartSkipHardwareDiscrete": "独立显卡",
-  "smartSkipHardwareIntegrated": "集成显卡",
   "smartSkipPreferChromaprint": "优先指纹匹配",
   "@smartSkipPreferChromaprint": {
     "description": "Detection-mode option."
@@ -4073,6 +4027,46 @@
   "@movieDetailThumbnailFailedShort": { "description": "Short status value for the sprite status line when generation failed." },
   "movieDetailThumbnailFailureDialogTitle": "缩略图生成失败",
   "@movieDetailThumbnailFailureDialogTitle": { "description": "详情页点击缩略图状态行后弹出的失败详情标题。" },
+  "settingsGpuDecodeTitle": "GPU 硬件加速",
+  "@settingsGpuDecodeTitle": { "description": "Settings card title of the server-wide GPU decode setting." },
+  "settingsGpuDecodeCaption": "使用服务器 GPU 加速智能跳过分析与影片缩略图生成",
+  "@settingsGpuDecodeCaption": { "description": "Settings card caption of the server-wide GPU decode setting." },
+  "settingsGpuDecodeEnable": "启用 GPU 硬件加速",
+  "@settingsGpuDecodeEnable": { "description": "Switch enabling hardware decode for every server ffmpeg use." },
+  "settingsGpuDecodeHelp": "作用于服务端所有使用 ffmpeg 的功能，包括智能跳过分析扫描与影片缩略图生成。新安装默认选择独立显卡（没有时选择可用的集成显卡），未列出设备时由 CPU 处理。",
+  "@settingsGpuDecodeHelp": { "description": "Hover tip explaining the scope of the GPU setting." },
+  "settingsGpuDecodePreferred": "首选 GPU",
+  "@settingsGpuDecodePreferred": { "description": "Label above the GPU selector." },
+  "settingsGpuDecodeCpuFallback": "GPU 不支持该影片格式时，自动切换为 CPU",
+  "@settingsGpuDecodeCpuFallback": { "description": "Switch for automatic software fallback." },
+  "settingsGpuDecodeCpuFallbackHelp": "建议开启，尤其是低配 GPU，否则容易导致分析或缩略图生成失败。",
+  "@settingsGpuDecodeCpuFallbackHelp": { "description": "Caption under the CPU fallback switch." },
+  "settingsGpuDecodeNone": "不使用 GPU（仅 CPU）",
+  "@settingsGpuDecodeNone": { "description": "Explicit CPU-only option in the GPU selector." },
+  "settingsGpuDecodeNoneDetected": "未检测到可用的 GPU，将使用 CPU 处理。",
+  "@settingsGpuDecodeNoneDetected": { "description": "Status when the server has no usable GPU decoder." },
+  "settingsGpuDecodeDetecting": "正在检测服务器 GPU…",
+  "@settingsGpuDecodeDetecting": { "description": "Status while GPU detection runs." },
+  "settingsGpuDecodeUnavailable": "无法读取服务器 GPU 信息，将使用 CPU 处理。",
+  "@settingsGpuDecodeUnavailable": { "description": "Status when GPU information cannot be read." },
+  "settingsGpuDecodeUnavailableSuffix": "（不可用）",
+  "@settingsGpuDecodeUnavailableSuffix": { "description": "Appended to a GPU that cannot be opened by the server." },
+  "settingsGpuDecodeSelectedUnavailable": "该 GPU 当前不可用，将使用 CPU 处理。",
+  "@settingsGpuDecodeSelectedUnavailable": { "description": "Status when the selected GPU cannot be used." },
+  "settingsGpuDecodeDiscrete": "独立显卡",
+  "@settingsGpuDecodeDiscrete": { "description": "GPU kind suffix." },
+  "settingsGpuDecodeIntegrated": "集成显卡",
+  "@settingsGpuDecodeIntegrated": { "description": "GPU kind suffix." },
+  "settingsGpuDecodeCaptionOff": "已关闭 · 使用 CPU 处理",
+  "@settingsGpuDecodeCaptionOff": { "description": "Settings card caption when hardware decode is off." },
+  "settingsGpuDecodeCaptionOn": "已开启 · {gpu}",
+  "@settingsGpuDecodeCaptionOn": { "description": "Settings card caption when hardware decode is on.", "placeholders": { "gpu": { "type": "String" } } },
+  "settingsGpuDecodeCaptionCpuFallback": "GPU 不支持时自动切换为 CPU",
+  "@settingsGpuDecodeCaptionCpuFallback": { "description": "Settings card caption suffix when CPU fallback is on." },
+  "settingsGpuDecodeSaveFailed": "保存 GPU 设置失败，请稍后重试。",
+  "@settingsGpuDecodeSaveFailed": { "description": "Toast shown when saving the GPU setting fails." },
+  "settingsGpuDecodeSaved": "GPU 设置已保存",
+  "@settingsGpuDecodeSaved": { "description": "Toast shown after saving the GPU setting." },
   "settingsThumbnailScanTitle": "视频缩略图生成",
   "@settingsThumbnailScanTitle": { "description": "Settings card title of the scheduled thumbnail scan." },
   "settingsThumbnailScanCaption": "按计划扫描 NAS 目录，自动为缺少缩略图的视频生成进度条预览图",
