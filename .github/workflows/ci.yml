@@ -1,0 +1,240 @@
+name: CI (manual)
+
+# Pure verification workflow. It is manual-only on purpose: the release
+# pipeline in build-desktop.yml is triggered separately by workflow_dispatch
+# or v* tags, and this workflow must never publish anything.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manual-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    name: Analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        shell: bash
+        run: |
+          # The client has 23 pre-existing warnings/infos from before the
+          # Flutter 3.50 / Dart 3.14 upgrade. Let those stay non-fatal, while
+          # analyzer errors keep failing this job.
+          set +e
+          set -o pipefail
+          flutter --no-color analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.log
+          status=$?
+          set +o pipefail
+          set -e
+
+          errors=$(grep -cE " error •" analyze.log || true)
+          warnings=$(grep -cE "warning •" analyze.log || true)
+          infos=$(grep -cE " info •" analyze.log || true)
+
+          {
+            echo "### Flutter analyze"
+            echo ""
+            echo "| severity | count |"
+            echo "| --- | --- |"
+            echo "| error | ${errors} |"
+            echo "| warning | ${warnings} |"
+            echo "| info | ${infos} |"
+            echo ""
+            echo "The 23 warnings/infos present on 2026-12-05 are pre-existing and non-fatal here; analyzer errors always fail this job."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$status" -ne 0 ] || [ "$errors" -gt 0 ]; then
+            echo "::error::flutter analyze reported errors."
+            exit 1
+          fi
+
+  test:
+    name: Tests (live excluded)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run tests
+        run: flutter test --exclude-tags live --reporter expanded
+
+      - name: Summarize test result
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### Flutter test"
+            echo ""
+            echo "Command: \`flutter test --exclude-tags live\`"
+            echo ""
+            echo "Known baseline (2026-12-05): 14 pre-existing widget-test failures."
+            echo "This job intentionally stays red while those failures are shown in full."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Build ${{ matrix.platform }} ${{ matrix.architecture }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            platform: macos
+            architecture: arm64
+          - runner: macos-15-intel
+            platform: macos
+            architecture: x64
+          - runner: windows-latest
+            platform: windows
+            architecture: x64
+          - runner: windows-11-arm
+            platform: windows
+            architecture: arm64
+          - runner: ubuntu-24.04
+            platform: linux
+            architecture: x64
+          - runner: ubuntu-24.04-arm
+            platform: linux
+            architecture: arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      # Mirrors build-desktop.yml: the linux-arm64 runner uses a pinned Flutter
+      # checkout because subosito/flutter-action cannot resolve an arm64 host
+      # SDK, and downloads the fontconfig-enabled official engine at build time
+      # instead of storing it in git.
+      - name: Set up Flutter (Linux ARM64, pinned checkout)
+        if: matrix.platform == 'linux' && matrix.architecture == 'arm64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter_pin_version='3.50.2'
+          git clone --depth 1 --branch "$flutter_pin_version" \
+            https://github.com/flutter/flutter.git "$HOME/flutter-pinned"
+          echo "$HOME/flutter-pinned/bin" >> "$GITHUB_PATH"
+          echo "FLUTTER_ROOT=$HOME/flutter-pinned" >> "$GITHUB_ENV"
+          "$HOME/flutter-pinned/bin/flutter" --version
+          "$HOME/flutter-pinned/bin/dart" --version
+          "$HOME/flutter-pinned/bin/flutter" pub get
+
+          engine_version=$(cat "$HOME/flutter-pinned/bin/internal/engine.version")
+          engine_dir="scripts/linux/patched-engine/linux-arm64-$flutter_pin_version"
+          mkdir -p "$engine_dir"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/flutter_linux_gtk.zip" \
+            "https://storage.googleapis.com/flutter_infra_release/flutter/${engine_version}/linux-arm64-release/linux-arm64-flutter-gtk.zip"
+          unzip -j -o "$RUNNER_TEMP/flutter_linux_gtk.zip" libflutter_linux_gtk.so \
+            -d "$engine_dir"
+
+      # Mirrors build-desktop.yml: Flutter has no prebuilt windows-arm64 host
+      # SDK, so install the framework from git and seed the cache with the
+      # matching arm64 Dart SDK.
+      - name: Set up Flutter (Windows ARM64, pinned checkout + arm64 Dart)
+        if: matrix.platform == 'windows' && matrix.architecture == 'arm64'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $flutterPinVersion = '3.50.2'
+          $dartPinVersion = '3.14.2'
+          $flutterRoot = Join-Path $env:USERPROFILE 'flutter-pinned'
+          $dartSdkDir = Join-Path $flutterRoot 'bin/cache/dart-sdk'
+          $dartExtractDir = Join-Path $env:RUNNER_TEMP 'dart-sdk-extract'
+
+          git clone --depth 1 --branch $flutterPinVersion `
+            https://github.com/flutter/flutter.git $flutterRoot
+
+          New-Item -ItemType Directory -Force -Path $dartSdkDir | Out-Null
+          $dartZip = Join-Path $env:RUNNER_TEMP 'dartsdk-windows-arm64-release.zip'
+          Invoke-WebRequest -Uri "https://storage.googleapis.com/dart-archive/channels/stable/release/$dartPinVersion/sdk/dartsdk-windows-arm64-release.zip" -OutFile $dartZip
+          if (Test-Path $dartExtractDir) { Remove-Item -Recurse -Force $dartExtractDir }
+          Expand-Archive -Path $dartZip -DestinationPath $dartExtractDir -Force
+          Get-ChildItem -Path (Join-Path $dartExtractDir 'dart-sdk') | Move-Item -Destination $dartSdkDir -Force
+
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $flutterRoot 'bin')
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $dartSdkDir 'bin')
+          Add-Content -Path $env:GITHUB_ENV -Value "FLUTTER_ROOT=$flutterRoot"
+
+          & (Join-Path $flutterRoot 'bin/flutter.bat') --version
+          & (Join-Path $dartSdkDir 'bin/dart.exe') --version
+          & (Join-Path $flutterRoot 'bin/flutter.bat') config --enable-windows-desktop
+          & (Join-Path $flutterRoot 'bin/flutter.bat') pub get
+
+      - uses: subosito/flutter-action@v2
+        if: ${{ !(matrix.platform == 'linux' && matrix.architecture == 'arm64') && !(matrix.platform == 'windows' && matrix.architecture == 'arm64') }}
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Linux dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev \
+            gcc mpv libmpv-dev
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build (macOS/Linux)
+        if: matrix.platform != 'windows'
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
+          flutter build "${{ matrix.platform }}" --release --obfuscate \
+            --split-debug-info="build/symbols/${{ matrix.platform }}-${{ matrix.architecture }}" \
+            --dart-define="APP_FULL_VERSION=$version"
+
+      - name: Build (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^+]+)').Matches[0].Groups[1].Value
+          flutter build windows --release --obfuscate `
+            --split-debug-info="build/symbols/windows-${{ matrix.architecture }}" `
+            --dart-define="APP_FULL_VERSION=$version"
+
+      - name: Apply downloaded ARM64 engine
+        if: matrix.platform == 'linux' && matrix.architecture == 'arm64'
+        shell: bash
+        run: |
+          engine="scripts/linux/patched-engine/linux-arm64-3.50.2/libflutter_linux_gtk.so"
+          test -f "$engine"
+          cp "$engine" "build/linux/arm64/release/bundle/lib/libflutter_linux_gtk.so"
+
+      # Build outputs are kept for inspection only. These are not release
+      # artifacts and are never attached to a GitHub Release.
+      - name: Upload CI build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-${{ matrix.platform }}-${{ matrix.architecture }}
+          path: |
+            build/macos/Build/Products/Release/FlyNarwhal.app
+            build/windows/${{ matrix.architecture }}/runner/Release/
+            build/linux/${{ matrix.architecture }}/release/bundle/
+          if-no-files-found: error
+          retention-days: 3
