@@ -71,22 +71,15 @@ final class IoReportingPlatformInfo implements ReportingPlatformInfo {
 
 final class ReportingService {
   ReportingService({
-    required RuntimeConfiguration runtimeConfiguration,
-    required ReportingRemoteDataSource remoteDataSource,
-    required PlayerInstanceContextService instanceContextService,
-    required AppVersionService versionService,
-    required ReportingPlatformInfo platformInfo,
-    required Future<String?> Function(String key) readSetting,
-    required Future<bool> Function(String key, String value) writeSetting,
+    required this._runtimeConfiguration,
+    required this._remoteDataSource,
+    required this._instanceContextService,
+    required this._versionService,
+    required this._platformInfo,
+    required this._readSetting,
+    required this._writeSetting,
     DateTime Function()? now,
-  })  : _runtimeConfiguration = runtimeConfiguration,
-        _remoteDataSource = remoteDataSource,
-        _instanceContextService = instanceContextService,
-        _versionService = versionService,
-        _platformInfo = platformInfo,
-        _readSetting = readSetting,
-        _writeSetting = writeSetting,
-        _now = now ?? DateTime.now;
+  })  : _now = now ?? DateTime.now;
 
   static const lastReportInfoKey = 'last_report_info';
 

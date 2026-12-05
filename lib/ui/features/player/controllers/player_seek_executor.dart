@@ -15,20 +15,14 @@ class CallbackPlayerSeekAdapter implements PlayerSeekAdapter {
 
 class PlayerSeekExecutor {
   const PlayerSeekExecutor({
-    required PlayerSeekAdapter playerAdapter,
-    required int Function() authoritativeDurationMilliseconds,
-    required void Function() resetDanmaku,
-    required void Function(int targetMilliseconds) updateDanmakuPosition,
-    required void Function(int targetMilliseconds) updatePlayRecord,
-    required void Function() notifyUserSeekStarted,
-    required void Function() notifyUserSeekCompleted,
-  })  : _playerAdapter = playerAdapter,
-        _authoritativeDurationMilliseconds = authoritativeDurationMilliseconds,
-        _resetDanmaku = resetDanmaku,
-        _updateDanmakuPosition = updateDanmakuPosition,
-        _updatePlayRecord = updatePlayRecord,
-        _notifyUserSeekStarted = notifyUserSeekStarted,
-        _notifyUserSeekCompleted = notifyUserSeekCompleted;
+    required this._playerAdapter,
+    required this._authoritativeDurationMilliseconds,
+    required this._resetDanmaku,
+    required this._updateDanmakuPosition,
+    required this._updatePlayRecord,
+    required this._notifyUserSeekStarted,
+    required this._notifyUserSeekCompleted,
+  });
 
   final PlayerSeekAdapter _playerAdapter;
   final int Function() _authoritativeDurationMilliseconds;

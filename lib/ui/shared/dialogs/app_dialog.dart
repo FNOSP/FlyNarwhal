@@ -276,12 +276,12 @@ class AppDialog<T> extends StatelessWidget {
           ? [
               Row(
                 children: [
-                  if (tertiary != null) tertiary,
+                  ?tertiary,
                   const Spacer(),
-                  if (secondary != null) secondary,
+                  ?secondary,
                   if (secondary != null && primary != null)
                     const SizedBox(width: 12),
-                  if (primary != null) primary,
+                  ?primary,
                 ],
               ),
             ]

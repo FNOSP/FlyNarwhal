@@ -46,9 +46,8 @@ class DanmuSourceConfigController
   final AppLocalizations Function() _getL10n;
 
   DanmuSourceConfigController(this._dataSource,
-      {required AppLocalizations Function() getL10n})
-      : _getL10n = getL10n,
-        super(const DanmuSourceConfigState());
+      {required this._getL10n})
+      : super(const DanmuSourceConfigState());
 
   Future<void> load() async {
     // Keep the values we already have as the loading state's data. A reload runs

@@ -40,10 +40,9 @@ enum WindowsPortableEndpointRegistrationResult {
 /// bundle may downgrade the endpoint version; this is accepted for now.
 final class WindowsPortableEndpointRegistrar {
   WindowsPortableEndpointRegistrar({
-    required WindowsUpdateTransactionStore transactionStore,
+    required this._transactionStore,
     AppVersionService? appVersionService,
-  })  : _transactionStore = transactionStore,
-        _appVersionService = appVersionService ?? AppVersionService();
+  })  : _appVersionService = appVersionService ?? AppVersionService();
 
   static const String _protectedHelperExecutable =
       'FlyNarwhalProtectedHelper.exe';

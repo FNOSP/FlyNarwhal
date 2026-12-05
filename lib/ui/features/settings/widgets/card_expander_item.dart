@@ -58,7 +58,7 @@ class CardExpanderItem extends StatelessWidget {
         : resolvedPadding.add(_cardPadding.resolve(Directionality.of(context)));
 
     final trailingWidgets = <Widget>[
-      if (trailing != null) trailing!,
+      ?trailing,
       if (dropdown != null) ...[
         const SizedBox(width: 6),
         dropdown!,

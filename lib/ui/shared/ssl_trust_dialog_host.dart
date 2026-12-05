@@ -141,7 +141,7 @@ class _SslTrustDialogHostState extends ConsumerState<SslTrustDialogHost> {
         key: _navigatorKey,
         onGenerateRoute: (settings) => PageRouteBuilder<void>(
           settings: settings,
-          pageBuilder: (_, __, ___) => const SizedBox.shrink(),
+          pageBuilder: (_, _, _) => const SizedBox.shrink(),
         ),
       ),
     );

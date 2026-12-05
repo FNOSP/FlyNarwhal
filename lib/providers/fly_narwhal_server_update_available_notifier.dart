@@ -14,12 +14,10 @@ import 'fly_narwhal_server_update_notifier.dart';
 final class FlyNarwhalServerUpdateAvailableNotifier
     extends StateNotifier<String?> {
   FlyNarwhalServerUpdateAvailableNotifier({
-    required Future<FlyNarwhalServerRelease?> Function() fetchLatestRelease,
-    required bool Function() isEnabled,
+    required this._fetchLatestRelease,
+    required this._isEnabled,
     DateTime Function()? now,
-  })  : _fetchLatestRelease = fetchLatestRelease,
-        _isEnabled = isEnabled,
-        _latestReleaseLimiter = SlidingWindowRateLimiter(
+  })  : _latestReleaseLimiter = SlidingWindowRateLimiter(
           maxCalls: maxLatestReleaseFetchesPerHour,
           window: latestReleaseFetchWindow,
           now: now,

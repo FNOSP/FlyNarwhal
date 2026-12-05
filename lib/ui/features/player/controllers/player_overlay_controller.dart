@@ -70,10 +70,9 @@ class PlayerOverlayState {
 
 class PlayerOverlayController extends StateNotifier<PlayerOverlayState> {
   PlayerOverlayController({
-    Duration autoHideDuration = const Duration(seconds: 3),
+    this._autoHideDuration = const Duration(seconds: 3),
     bool initialAutoPlayEnabled = true,
-  })  : _autoHideDuration = autoHideDuration,
-        super(PlayerOverlayState(isAutoPlayEnabled: initialAutoPlayEnabled));
+  })  : super(PlayerOverlayState(isAutoPlayEnabled: initialAutoPlayEnabled));
 
   final Duration _autoHideDuration;
   Timer? _hideUiTimer;

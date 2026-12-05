@@ -24,10 +24,9 @@ class HlsPlaylistResolver {
   final Map<String, String> _headers;
 
   const HlsPlaylistResolver({
-    required Dio dio,
-    required Map<String, String> headers,
-  })  : _dio = dio,
-        _headers = headers;
+    required this._dio,
+    required this._headers,
+  });
 
   Future<HlsResolvedMedia> resolve(
     String playUrl, {

@@ -120,10 +120,9 @@ class PlayerInstanceContextService {
   PlayerInstanceContextService(
     this._preferencesManager, {
     ProcessRunner? processRunner,
-    Random? random,
+    this._random,
     FileExists? fileExists,
   })  : _processRunner = processRunner ?? Process.run,
-        _random = random,
         _fileExists = fileExists ?? ((path) => File(path).existsSync());
 
   final PreferencesManager _preferencesManager;

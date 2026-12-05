@@ -53,10 +53,10 @@ class CdnRangeDiagnostics {
         'event': 'chunk_retry',
         'attempt': attempt,
         'retryDelayMs': delay.inMilliseconds,
-        if (acceptedBytes != null) 'acceptedBytes': acceptedBytes,
-        if (deliveredBytes != null) 'deliveredBytes': deliveredBytes,
-        if (remainingBytes != null) 'remainingBytes': remainingBytes,
-        if (windowLimit != null) 'windowLimit': windowLimit,
+        'acceptedBytes': ?acceptedBytes,
+        'deliveredBytes': ?deliveredBytes,
+        'remainingBytes': ?remainingBytes,
+        'windowLimit': ?windowLimit,
         'chunk': trace.snapshot('retrying'),
       });
 

@@ -143,8 +143,7 @@ final class ThumbnailDecodedSheetCache {
       LinkedHashMap<String, ui.Image>();
 
   ThumbnailDecodedSheetCache(
-      {int maxEntries = ThumbnailSpriteCache._maxDecodedSheets})
-      : _maxEntries = maxEntries;
+      {this._maxEntries = ThumbnailSpriteCache._maxDecodedSheets});
 
   ui.Image? get(String guid, int generation, int index) {
     final key = '$guid#$generation#$index';

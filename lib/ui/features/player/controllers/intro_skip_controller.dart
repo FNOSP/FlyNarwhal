@@ -14,9 +14,8 @@ typedef SkipTimerFactory = Timer Function(
 
 class IntroSkipController extends StateNotifier<IntroSkipState> {
   IntroSkipController({
-    SkipTimerFactory timerFactory = _defaultTimerFactory,
-  })  : _timerFactory = timerFactory,
-        super(IntroSkipState.initial());
+    this._timerFactory = _defaultTimerFactory,
+  })  : super(IntroSkipState.initial());
 
   static const Duration introUndoDuration = Duration(seconds: 5);
   static const Duration outroCountdownDuration = Duration(seconds: 5);

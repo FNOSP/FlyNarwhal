@@ -89,10 +89,10 @@ class TagRemoteDataSource {
     final result = await _dioClient.get<TagListResponse>(
       ApiEndpoints.tagList,
       queryParameters: {
-        if (ancestorGuid != null) 'ancestor_guid': ancestorGuid,
-        if (parentGuid != null) 'parent_guid': parentGuid,
+        'ancestor_guid': ?ancestorGuid,
+        'parent_guid': ?parentGuid,
         'is_favorite': isFavorite,
-        if (type != null) 'type': type,
+        'type': ?type,
       },
       converter: (data) => _parseTagListResponse(data),
     );

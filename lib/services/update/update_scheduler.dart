@@ -53,19 +53,14 @@ enum UpdateSchedulerLifecycleState { foreground, background }
 /// Schedules desktop automatic checks independently from UI lifecycles.
 final class UpdateScheduler {
   UpdateScheduler({
-    required Future<void> Function() checkForUpdates,
-    required Duration startupDelay,
-    required Duration interval,
-    UpdateSchedulerClock clock = const SystemUpdateSchedulerClock(),
-    UpdateSchedulerTimerFactory timerFactory =
+    required this._checkForUpdates,
+    required this._startupDelay,
+    required this._interval,
+    this._clock = const SystemUpdateSchedulerClock(),
+    this._timerFactory =
         const SystemUpdateSchedulerTimerFactory(),
-    bool isSupportedPlatform = true,
-  })  : _checkForUpdates = checkForUpdates,
-        _startupDelay = startupDelay,
-        _interval = interval,
-        _clock = clock,
-        _timerFactory = timerFactory,
-        _isSupportedPlatform = isSupportedPlatform;
+    this._isSupportedPlatform = true,
+  });
 
   final Future<void> Function() _checkForUpdates;
   final Duration _startupDelay;

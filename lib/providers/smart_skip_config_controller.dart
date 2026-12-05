@@ -49,9 +49,8 @@ class SmartSkipConfigController extends StateNotifier<SmartSkipConfigState> {
   final AppLocalizations Function() _getL10n;
 
   SmartSkipConfigController(this._dataSource,
-      {required AppLocalizations Function() getL10n})
-      : _getL10n = getL10n,
-        super(const SmartSkipConfigState());
+      {required this._getL10n})
+      : super(const SmartSkipConfigState());
 
   Future<void> load(String userGuid) async {
     state = state.copyWith(config: const AsyncLoading(), clearLoadError: true);

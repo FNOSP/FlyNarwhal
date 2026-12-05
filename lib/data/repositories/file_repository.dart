@@ -12,10 +12,9 @@ class FileRepository {
   final SubtitleRemoteDataSource _subtitleDataSource;
 
   FileRepository({
-    required FileRemoteDataSource fileDataSource,
-    required SubtitleRemoteDataSource subtitleDataSource,
-  })  : _fileDataSource = fileDataSource,
-        _subtitleDataSource = subtitleDataSource;
+    required this._fileDataSource,
+    required this._subtitleDataSource,
+  });
 
   Future<List<AuthDir>> getAuthorizedDirs() async {
     return (await _fileDataSource.getAuthorizedDirs()).getOrThrow();

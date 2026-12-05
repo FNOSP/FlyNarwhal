@@ -50,7 +50,7 @@ class CompactWarningBanner extends StatelessWidget {
                   children: [
                     Text(title, style: theme.typography.bodyStrong),
                     Text(message, style: theme.typography.body),
-                    if (action != null) action!,
+                    ?action,
                   ],
                 ),
               ),

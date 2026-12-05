@@ -20,8 +20,8 @@ class PlaybackSourceLease {
   PlaybackSourceLease._({
     required this.playUri,
     required this.playerHeaders,
-    required _SourceLifetime lifetime,
-  }) : _lifetime = lifetime;
+    required this._lifetime,
+  });
 
   bool get isCurrent => _lifetime.isCurrent;
 
@@ -106,12 +106,10 @@ class _SourceLifetime {
 /// Owns routing snapshots, proxy resources and serialized source transitions.
 class PlaybackSourceController {
   PlaybackSourceController({
-    required PlaybackProxyFactory createProxy,
-    void Function()? onInvalidate,
-    Future<void> Function()? releaseConsumers,
-  })  : _createProxy = createProxy,
-        _onInvalidate = onInvalidate,
-        _releaseConsumers = releaseConsumers;
+    required this._createProxy,
+    this._onInvalidate,
+    this._releaseConsumers,
+  });
 
   final PlaybackProxyFactory _createProxy;
   final void Function()? _onInvalidate;
@@ -126,7 +124,7 @@ class PlaybackSourceController {
   Future<T> _enqueue<T>(Future<T> Function() operation) {
     final result = _transitions.then((_) => operation());
     _transitions =
-        result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+        result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return result;
   }
 
@@ -167,7 +165,7 @@ class PlaybackSourceController {
     return _enqueue(() async {
       // Cleanup of an old source must not reject a valid new selection.
       await _release(closing)
-          .then<void>((_) {}, onError: (Object _, StackTrace __) {});
+          .then<void>((_) {}, onError: (Object _, StackTrace _) {});
       lifetime.ensureCurrent();
       if (source.sourceError case final message?) {
         throw PlaybackSourceRejected(message);
@@ -193,7 +191,7 @@ class PlaybackSourceController {
           // Cleanup errors cannot hide the opening error or cancellation.
           await lifetime
               .closeProxy()
-              .then<void>((_) {}, onError: (Object _, StackTrace __) {});
+              .then<void>((_) {}, onError: (Object _, StackTrace _) {});
           lifetime.ensureCurrent();
           rethrow;
         }

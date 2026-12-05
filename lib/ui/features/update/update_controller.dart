@@ -34,26 +34,23 @@ typedef UpdateClock = DateTime Function();
 /// Coordinates update work without coupling background tasks to presentation.
 final class UpdateController extends StateNotifier<UpdateState> {
   UpdateController({
-    required UpdateRepository repository,
-    required UpdatePolicy policy,
+    required this._repository,
+    required this._policy,
     required UpdateSettingsStore settingsStore,
     required AppVersionService appVersionService,
-    required UpdateDownloaderContract downloader,
+    required this._downloader,
     UpdateFileStoreContract? fileStore,
     UpdateDownloadRecordStore? downloadRecordStore,
     UpdatePackageVerifier? verifier,
-    PlatformUpdateInstaller installer =
+    this._installer =
         const UnsupportedPlatformUpdateInstaller(),
-    UpdateRetryScheduler retryScheduler = const TimerUpdateRetryScheduler(),
+    this._retryScheduler = const TimerUpdateRetryScheduler(),
     CurrentVersionLoader? currentVersionLoader,
     UpdatePlatformLoader? platformLoader,
     UpdateExitRequester? exitRequester,
     UpdateInstallFailureRecovery? installFailureRecovery,
     UpdateClock? clock,
-  })  : _repository = repository,
-        _policy = policy,
-        _settingsStore = settingsStore,
-        _downloader = downloader,
+  })  : _settingsStore = settingsStore,
         _verifier = verifier ?? const Sha256Verifier(),
         _fileStore = fileStore ??
             UpdateFileStore(
@@ -64,8 +61,6 @@ final class UpdateController extends StateNotifier<UpdateState> {
             ),
         _downloadRecordStore =
             downloadRecordStore ?? JsonUpdateDownloadRecordStore(),
-        _installer = installer,
-        _retryScheduler = retryScheduler,
         _currentVersionLoader =
             currentVersionLoader ?? appVersionService.getCurrentVersion,
         _platformLoader =

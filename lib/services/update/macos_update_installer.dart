@@ -269,15 +269,12 @@ typedef MacOSInstallInputFactory = Future<MacOSUpdateInstallInput> Function(
 
 final class MacOSUpdateInstaller implements PlatformUpdateInstaller {
   MacOSUpdateInstaller({
-    required MacOSInstallInputFactory inputFactory,
-    MacOSInstallerFileSystem fileSystem = const IoMacOSInstallerFileSystem(),
-    MacOSInstallerProcessLauncher processLauncher =
+    required this._inputFactory,
+    this._fileSystem = const IoMacOSInstallerFileSystem(),
+    this._processLauncher =
         const IoMacOSInstallerProcessLauncher(),
     DateTime Function()? now,
-  })  : _inputFactory = inputFactory,
-        _fileSystem = fileSystem,
-        _processLauncher = processLauncher,
-        _now = now ?? DateTime.now;
+  })  : _now = now ?? DateTime.now;
 
   static const String scriptFileName = 'install-update.sh';
   static const String privateDmgFileName = 'verified-update.dmg';

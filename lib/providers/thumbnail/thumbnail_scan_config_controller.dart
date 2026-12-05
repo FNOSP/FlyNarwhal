@@ -60,9 +60,8 @@ class ThumbnailScanConfigController
   final AppLocalizations Function() _getL10n;
 
   ThumbnailScanConfigController(this._dataSource,
-      {required AppLocalizations Function() getL10n})
-      : _getL10n = getL10n,
-        super(const ThumbnailScanConfigState());
+      {required this._getL10n})
+      : super(const ThumbnailScanConfigState());
 
   /// Server rejection prefix of a manual trigger naming folders that are not saved.
   static const String scanDirsNotSavedPrefix = 'scan directories are not saved: ';

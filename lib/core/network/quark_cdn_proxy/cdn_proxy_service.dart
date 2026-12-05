@@ -14,13 +14,12 @@ import 'cdn_range_session.dart';
 /// old player URL after a quality/episode switch.
 class CdnProxyService implements CdnProxy {
   CdnProxyService(
-      {required CdnRangeSource source,
+      {required this._source,
       this.onError,
       this.diagnostics,
       this.retryJitter,
       this.socketFlush,
-      this.socketDetach})
-      : _source = source;
+      this.socketDetach});
 
   final CdnRangeSource _source;
   final void Function(Object)? onError;
@@ -201,14 +200,14 @@ class CdnProxyService implements CdnProxy {
     final closingSession = _session?.close();
     final closingServer = _server?.close(force: true);
     final closingSource = _session == null
-        ? Future<void>.sync(_source.close).onError((_, __) {
+        ? Future<void>.sync(_source.close).onError((_, _) {
             throw const CdnRangeFailure('CDN 代理资源清理失败');
           })
         : null;
     await Future.wait<void>([
-      if (stopRequests != null) stopRequests,
-      if (closingSession != null) closingSession,
-      if (closingSource != null) closingSource,
+      ?stopRequests,
+      ?closingSession,
+      ?closingSource,
       if (closingServer != null) closingServer.then((_) {}),
       for (final writer in writers) writer.done.future,
     ]);

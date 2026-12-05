@@ -613,7 +613,7 @@ class MyApp extends ConsumerWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (child != null) child,
+                  ?child,
                   const ToastHost(),
                   const SslTrustDialogHost(),
                   const CelebrationOverlayHost(),

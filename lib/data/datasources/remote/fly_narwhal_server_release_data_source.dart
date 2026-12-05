@@ -34,12 +34,10 @@ final class FlyNarwhalServerRelease {
 /// release from `FNOSP/fly-narwhal-server` with its raw jar assets.
 final class FlyNarwhalServerReleaseDataSource {
   FlyNarwhalServerReleaseDataSource({
-    required Dio dio,
-    required String userAgent,
-    String apiBaseUrl = defaultApiBaseUrl,
-  })  : _dio = dio,
-        _userAgent = userAgent,
-        _apiBaseUrl = apiBaseUrl;
+    required this._dio,
+    required this._userAgent,
+    this._apiBaseUrl = defaultApiBaseUrl,
+  });
 
   static const String defaultApiBaseUrl = 'https://api.github.com';
 

@@ -275,7 +275,7 @@ void main() {
                   Navigator.of(context).push<void>(
                     PageRouteBuilder<void>(
                       settings: const RouteSettings(name: '/player/:guid'),
-                      pageBuilder: (_, __, ___) => const SizedBox.expand(
+                      pageBuilder: (_, _, _) => const SizedBox.expand(
                         child: Text('player'),
                       ),
                     ),
@@ -339,7 +339,7 @@ void main() {
                   Navigator.of(context).push<void>(
                     PageRouteBuilder<void>(
                       settings: const RouteSettings(name: '/player/:guid'),
-                      pageBuilder: (_, __, ___) => const SizedBox.expand(
+                      pageBuilder: (_, _, _) => const SizedBox.expand(
                         child: Text('player'),
                       ),
                     ),
@@ -484,7 +484,7 @@ void main() {
                   Navigator.of(context).push<void>(
                     PageRouteBuilder<void>(
                       settings: const RouteSettings(name: '/player/:guid'),
-                      pageBuilder: (_, __, ___) => const SizedBox.expand(
+                      pageBuilder: (_, _, _) => const SizedBox.expand(
                         child: Text('player'),
                       ),
                     ),

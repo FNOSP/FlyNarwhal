@@ -289,7 +289,7 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
     return ListView.separated(
       padding: EdgeInsets.zero,
       itemCount: subtitles.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 22),
+      separatorBuilder: (_, _) => const SizedBox(height: 22),
       itemBuilder: (context, index) {
         final item = subtitles[index];
         final status =

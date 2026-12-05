@@ -7,12 +7,10 @@ import 'windows_update_transaction_store.dart';
 /// Reconciles an app-owned receipt with the native durable journal at startup.
 final class WindowsPlatformUpdateRecovery {
   const WindowsPlatformUpdateRecovery({
-    required WindowsUpdateInstallStageStore stageStore,
-    required WindowsUpdateTransactionStore transactionStore,
-    required WindowsNativeUpdaterBridge bridge,
-  })  : _stageStore = stageStore,
-        _transactionStore = transactionStore,
-        _bridge = bridge;
+    required this._stageStore,
+    required this._transactionStore,
+    required this._bridge,
+  });
 
   final WindowsUpdateInstallStageStore _stageStore;
   final WindowsUpdateTransactionStore _transactionStore;

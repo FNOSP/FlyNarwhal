@@ -113,15 +113,14 @@ class SmartAnalysisController
   SmartAnalysisController(
     this._flyNarwhalRemoteDataSource,
     this._mediaRemoteDataSource, {
-    required AppLocalizations Function() getL10n,
+    required this._getL10n,
     AnalysisDelay? delay,
     StartSeasonPolling? startSeasonPolling,
     StartSeasonPolling? startSeasonPreparedPolling,
     String? Function()? resolveUserGuid,
     String? Function()? resolveToken,
     bool Function()? isLegacyLimited,
-  })  : _getL10n = getL10n,
-        _delay = delay ?? Future<void>.delayed,
+  })  : _delay = delay ?? Future<void>.delayed,
         _startSeasonPolling = startSeasonPolling ?? _ignorePollingRequest,
         _startSeasonPreparedPolling =
             startSeasonPreparedPolling ?? _ignorePollingRequest,

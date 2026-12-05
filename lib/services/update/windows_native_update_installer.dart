@@ -12,14 +12,11 @@ typedef WindowsArchitectureLoader = Future<String> Function();
 /// Coordinates app-owned staging with the native helper transaction contract.
 final class WindowsNativeUpdateInstaller implements PlatformUpdateInstaller {
   WindowsNativeUpdateInstaller({
-    required WindowsUpdateInstallStageStore stageStore,
-    required WindowsUpdateTransactionStore transactionStore,
-    required WindowsNativeUpdaterBridge bridge,
+    required this._stageStore,
+    required this._transactionStore,
+    required this._bridge,
     WindowsArchitectureLoader? architectureLoader,
-  })  : _stageStore = stageStore,
-        _transactionStore = transactionStore,
-        _bridge = bridge,
-        _architectureLoader = architectureLoader ?? _loadArchitecture;
+  })  : _architectureLoader = architectureLoader ?? _loadArchitecture;
 
   final WindowsUpdateInstallStageStore _stageStore;
   final WindowsUpdateTransactionStore _transactionStore;
