@@ -3,10 +3,10 @@ import 'dart:math';
 
 import 'mac_hardware.dart';
 
-/// Format: `<device>-<platform>-<client>-<16 hex>` — e.g.
-/// `mac-m4pro-fn-3f9a2b7c14d8e6a0` on macOS,
-/// `windows-va6j500-fn-3f9a2b7c14d8e6a0` on Windows and
-/// `linux-x64-fn-3f9a2b7c14d8e6a0` on Linux. The device segment is the
+/// Format: `<device>-<platform>-<client>-<6 hex>` — e.g.
+/// `mac-m4pro-fn-3f9a2b` on macOS,
+/// `windows-va6j500-fn-3f9a2b` on Windows and
+/// `linux-x64-fn-3f9a2b` on Linux. The device segment is the
 /// hardware model on macOS and the OS name elsewhere; the platform segment is
 /// the normalized chip model on macOS, the normalized device name on Windows
 /// and the CPU architecture on the other systems. The first three segments
@@ -17,7 +17,7 @@ const String instanceIdClient = 'fn';
 /// Client tag of the id the launch-report sends as `deviceId`; it is not an
 /// instance id even though it shares the shape.
 const String legacyReportClientTag = 'fly';
-const int instanceIdRandomHexLength = 16;
+const int instanceIdRandomHexLength = 6;
 
 /// Platform segments earlier builds wrote into an instance id, which a repair
 /// may replace: the Dart SDK version (`3122`) and the CPU architecture names.
@@ -89,7 +89,10 @@ String toInstanceIdFormat(
     platformSegment: platformSegment,
     randomHex: randomHex.isEmpty
         ? generateInstanceIdRandomHex()
-        : randomHex.substring(0, randomHex.length.clamp(0, 32)),
+        : randomHex.substring(
+            0,
+            randomHex.length.clamp(0, instanceIdRandomHexLength),
+          ),
   );
 }
 
@@ -105,7 +108,8 @@ String normalizeInstanceIdSegment(String value) {
 /// (`macos-arm64-fn-...`), the OS name in place of the hardware model
 /// (`macos-m4pro-fn-...`) and a model that still carried its variant digits
 /// (`mac16-m4pro-fn-...`) are rewritten to [deviceSegment] /
-/// [platformSegment].
+/// [platformSegment]. A random tail longer than [instanceIdRandomHexLength] is
+/// truncated to its first characters.
 ///
 /// Only a four-segment `fn` id is rewritten; the random tail is preserved and
 /// every other shape is returned unchanged, so ids migrated from KMP or
@@ -133,6 +137,12 @@ String repairInstanceIdSegments(
       parts[1] = platform;
       changed = true;
     }
+  }
+  // Earlier builds used a longer random tail; truncating it keeps the id
+  // stable from the next launch on instead of rolling a new identity.
+  if (parts[3].length > instanceIdRandomHexLength) {
+    parts[3] = parts[3].substring(0, instanceIdRandomHexLength);
+    changed = true;
   }
   return changed ? parts.join('-') : id;
 }

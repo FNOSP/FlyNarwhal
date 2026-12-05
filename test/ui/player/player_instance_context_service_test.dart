@@ -85,7 +85,7 @@ void main() {
         // Then
         expect(
           firstContext.instanceId,
-          matches(RegExp(r'^[a-z0-9]+-[a-z0-9]+-fn-[0-9a-f]{16}$')),
+          matches(RegExp(r'^[a-z0-9]+-[a-z0-9]+-fn-[0-9a-f]{6}$')),
         );
         expect(secondContext.instanceId, equals(firstContext.instanceId));
         expect(
@@ -95,7 +95,7 @@ void main() {
         // Reporting keeps its own `<os>-<arch>-fly-<hex>` id and persists it.
         expect(
           firstContext.reportDeviceId,
-          matches(RegExp(r'^[a-z0-9]+-[a-z0-9]+-fly-[0-9a-f]{16}$')),
+          matches(RegExp(r'^[a-z0-9]+-[a-z0-9]+-fly-[0-9a-f]{6}$')),
         );
         expect(
           firstContext.reportDeviceId,
@@ -148,11 +148,11 @@ void main() {
             deviceSegment: 'windows',
             platformSegment: 'x64',
           ),
-          equals('windows-x64-fn-3f9a2b7c14d8e6a00000000000000000'),
+          equals('windows-x64-fn-3f9a2b'),
         );
         expect(
           toInstanceIdFormat('jvm_', deviceSegment: 'linux', platformSegment: 'arm64'),
-          matches(RegExp(r'^linux-arm64-fn-[0-9a-f]{16}$')),
+          matches(RegExp(r'^linux-arm64-fn-[0-9a-f]{6}$')),
         );
       },
     );

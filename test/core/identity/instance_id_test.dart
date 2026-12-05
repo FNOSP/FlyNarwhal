@@ -171,14 +171,14 @@ void main() {
   });
 
   group('repairInstanceIdSegments', () {
-    test('replaces legacy segments and keeps the random tail', () {
+    test('replaces legacy segments and truncates the random tail', () {
       expect(
         repairInstanceIdSegments(
           'macos-3122-fn-f883abafbb15f84a',
           deviceSegment: 'mac',
           platformSegment: 'm4pro',
         ),
-        'mac-m4pro-fn-f883abafbb15f84a',
+        'mac-m4pro-fn-f883ab',
       );
       expect(
         repairInstanceIdSegments(
@@ -186,7 +186,7 @@ void main() {
           deviceSegment: 'windows',
           platformSegment: 'x64',
         ),
-        'windows-x64-fn-0000000000000000',
+        'windows-x64-fn-000000',
       );
     });
 
@@ -197,7 +197,7 @@ void main() {
           deviceSegment: 'mac',
           platformSegment: 'm4pro',
         ),
-        'mac-m4pro-fn-f883abafbb15f84a',
+        'mac-m4pro-fn-f883ab',
       );
     });
 
@@ -208,12 +208,12 @@ void main() {
           deviceSegment: 'windows',
           platformSegment: 'va6j500',
         ),
-        'windows-va6j500-fn-f883abafbb15f84a',
+        'windows-va6j500-fn-f883ab',
       );
     });
 
     test('leaves already-correct ids untouched', () {
-      const id = 'mac-m4pro-fn-3f9a2b7c14d8e6a0';
+      const id = 'mac-m4pro-fn-3f9a2b';
       expect(
         repairInstanceIdSegments(
           id,
@@ -231,7 +231,7 @@ void main() {
           deviceSegment: 'mac',
           platformSegment: 'm4pro',
         ),
-        'mac-m4pro-fn-f883abafbb15f84a',
+        'mac-m4pro-fn-f883ab',
       );
     });
 
@@ -242,7 +242,7 @@ void main() {
           deviceSegment: 'macbookpro',
           platformSegment: 'm4pro',
         ),
-        'macbookpro-m4pro-fn-3f9a2b7c14d8e6a0',
+        'macbookpro-m4pro-fn-3f9a2b',
       );
     });
 
@@ -271,20 +271,31 @@ void main() {
     final id = buildInstanceId(
       deviceSegment: 'mac',
       platformSegment: 'm4pro',
-      randomHex: 'f883abafbb15f84a',
+      randomHex: 'f883ab',
     );
 
-    expect(id, 'mac-m4pro-fn-f883abafbb15f84a');
-    expect(id, matches(RegExp(r'^mac-m4pro-fn-[0-9a-f]{16}$')));
+    expect(id, 'mac-m4pro-fn-f883ab');
+    expect(id, matches(RegExp(r'^mac-m4pro-fn-[0-9a-f]{6}$')));
   });
 
-  test('generateInstanceId produces 16 lowercase hex characters', () {
+  test('generateInstanceId produces 6 lowercase hex characters', () {
     final id = generateInstanceId(
       deviceSegment: 'mac',
       platformSegment: 'm4pro',
       random: Random(42),
     );
 
-    expect(id, matches(RegExp(r'^mac-m4pro-fn-[0-9a-f]{16}$')));
+    expect(id, matches(RegExp(r'^mac-m4pro-fn-[0-9a-f]{6}$')));
+  });
+
+  test('toInstanceIdFormat truncates a migrated random part to 6', () {
+    expect(
+      toInstanceIdFormat(
+        'flutter_3f9a2b7c-14d8-e6a0-0000-000000000000',
+        deviceSegment: 'windows',
+        platformSegment: 'x64',
+      ),
+      'windows-x64-fn-3f9a2b',
+    );
   });
 }
