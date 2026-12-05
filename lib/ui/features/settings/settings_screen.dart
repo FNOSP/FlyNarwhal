@@ -1427,8 +1427,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                         icon: const Icon(
                                           FluentIcons.hard_drive,
                                         ),
-                                        heading: Text(
-                                          l10n.settingsGpuDecodeTitle,
+                                        heading: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              l10n.settingsGpuDecodeTitle,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            HoverTip(
+                                              tipText:
+                                                  l10n.settingsGpuDecodeHelp,
+                                            ),
+                                          ],
                                         ),
                                         caption: Text(
                                           _gpuDecodeCaption(l10n),
