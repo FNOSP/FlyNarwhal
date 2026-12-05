@@ -1,15 +1,17 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'mac_chip_model.dart';
+import 'mac_hardware.dart';
 
-/// Format: `<os>-<platform>-<client>-<16 hex>` — e.g.
-/// `macos-m4pro-fn-3f9a2b7c14d8e6a0` on macOS and
-/// `windows-x64-fn-3f9a2b7c14d8e6a0` elsewhere. The platform segment is the
-/// normalized chip model on macOS (never the CPU architecture) and the CPU
-/// architecture on the other systems. The first three segments describe how
-/// the instance was born and never change; the random tail is what makes it
-/// unique per install.
+/// Format: `<device>-<platform>-<client>-<16 hex>` — e.g.
+/// `mac-m4pro-fn-3f9a2b7c14d8e6a0` on macOS,
+/// `windows-va6j500-fn-3f9a2b7c14d8e6a0` on Windows and
+/// `linux-x64-fn-3f9a2b7c14d8e6a0` on Linux. The device segment is the
+/// hardware model on macOS and the OS name elsewhere; the platform segment is
+/// the normalized chip model on macOS, the normalized device name on Windows
+/// and the CPU architecture on the other systems. The first three segments
+/// describe how the instance was born and never change; the random tail is
+/// what makes it unique per install.
 const String instanceIdClient = 'fn';
 
 /// Client tag of the id the launch-report sends as `deviceId`; it is not an
@@ -23,25 +25,39 @@ final RegExp _repairablePlatformSegment = RegExp(
   r'^(\d+|arm64|x64|arm|ia32|unknown)$',
 );
 
+/// Device segments earlier builds wrote first: the OS name. A repair may
+/// replace them with the hardware model (macOS only today).
+const Set<String> _legacyDeviceSegments = {
+  'macos',
+  'windows',
+  'linux',
+  'unknown',
+};
+
+/// Model-like device segments written by earlier builds: the OS name (`macos`)
+/// and model identifiers with their numbers (`mac168`, `mac16`). Repaired to
+/// the current base model (`mac`, `macbookpro`).
+final RegExp _modelDeviceSegment = RegExp(r'^mac[a-z0-9]*$');
+
 String buildInstanceId({
-  required String os,
+  required String deviceSegment,
   required String platformSegment,
   required String randomHex,
   String client = instanceIdClient,
 }) {
-  return '${normalizeInstanceIdSegment(os)}-'
+  return '${normalizeInstanceIdSegment(deviceSegment)}-'
       '${normalizeInstanceIdSegment(platformSegment)}-'
       '$client-$randomHex';
 }
 
 String generateInstanceId({
-  required String os,
+  required String deviceSegment,
   required String platformSegment,
   Random? random,
   String client = instanceIdClient,
 }) {
   return buildInstanceId(
-    os: os,
+    deviceSegment: deviceSegment,
     platformSegment: platformSegment,
     randomHex: generateInstanceIdRandomHex(random),
     client: client,
@@ -61,7 +77,7 @@ String generateInstanceIdRandomHex([Random? random]) {
 /// The old tag (`flutter_`/`jvm_`) is dropped; a UUID keeps its random part.
 String toInstanceIdFormat(
   String legacyId, {
-  required String os,
+  required String deviceSegment,
   required String platformSegment,
 }) {
   final randomHex = legacyId
@@ -69,7 +85,7 @@ String toInstanceIdFormat(
       .replaceFirst(RegExp(r'^(flutter|jvm)_'), '')
       .replaceAll(RegExp('[^a-f0-9]'), '');
   return buildInstanceId(
-    os: os,
+    deviceSegment: deviceSegment,
     platformSegment: platformSegment,
     randomHex: randomHex.isEmpty
         ? generateInstanceIdRandomHex()
@@ -84,55 +100,120 @@ String normalizeInstanceIdSegment(String value) {
   return normalized.isEmpty ? 'unknown' : normalized;
 }
 
-/// Repairs the platform segment of an id written by earlier builds: the Dart
-/// SDK version (`macos-3122-fn-...`) and the CPU architecture on macOS
-/// (`macos-arm64-fn-...`) are both replaced with [platformSegment].
+/// Repairs the descriptive segments of an id written by earlier builds: the
+/// Dart SDK version (`macos-3122-fn-...`), the CPU architecture on macOS
+/// (`macos-arm64-fn-...`), the OS name in place of the hardware model
+/// (`macos-m4pro-fn-...`) and a model that still carried its variant digits
+/// (`mac16-m4pro-fn-...`) are rewritten to [deviceSegment] /
+/// [platformSegment].
 ///
-/// Only a four-segment `fn` id whose platform segment is a known legacy value
-/// is rewritten; the random tail is preserved and every other shape is
-/// returned unchanged, so ids migrated from KMP or already on the chip model
-/// are never touched.
-String repairInstanceIdSegment(String id, {required String platformSegment}) {
+/// Only a four-segment `fn` id is rewritten; the random tail is preserved and
+/// every other shape is returned unchanged, so ids migrated from KMP or
+/// already in shape are never touched.
+String repairInstanceIdSegments(
+  String id, {
+  required String deviceSegment,
+  required String platformSegment,
+}) {
   final parts = id.split('-');
   if (parts.length != 4 || parts[2] != instanceIdClient) return id;
-  if (!_repairablePlatformSegment.hasMatch(parts[1])) return id;
-  final expected = normalizeInstanceIdSegment(platformSegment);
-  if (parts[1] == expected) return id;
-  parts[1] = expected;
-  return parts.join('-');
+  var changed = false;
+  final device = normalizeInstanceIdSegment(deviceSegment);
+  final storedDevice = parts[0];
+  final canReplaceModel = !_legacyDeviceSegments.contains(device);
+  final repairableDevice = _legacyDeviceSegments.contains(storedDevice) ||
+      (canReplaceModel && _modelDeviceSegment.hasMatch(storedDevice));
+  if (repairableDevice && storedDevice != device) {
+    parts[0] = device;
+    changed = true;
+  }
+  if (_repairablePlatformSegment.hasMatch(parts[1])) {
+    final platform = normalizeInstanceIdSegment(platformSegment);
+    if (parts[1] != platform) {
+      parts[1] = platform;
+      changed = true;
+    }
+  }
+  return changed ? parts.join('-') : id;
 }
 
-/// Derives the os and platform segments from the current process.
+/// Derives the device and platform segments from the current process.
 ///
-/// [Platform.operatingSystem] already uses the names we want (`windows`,
-/// `macos`, `linux`). On macOS the platform segment is the normalized chip
-/// model (`Apple M4 Pro` -> `m4pro`), falling back to the architecture when
-/// the chip cannot be read; everywhere else it is the CPU architecture, taken
-/// from the trailing `on "<os>_<arch>"` part of [Platform.version] (e.g.
-/// `3.14.2 (stable) ... on "macos_arm64"`). Its first token is the Dart SDK
-/// version, not the architecture.
-({String os, String arch, String platformSegment})
-resolveInstanceIdEnvironment({String? os, String? version, String? chipBrand}) {
+/// The device segment is the hardware model family on macOS (`Mac16,8` -> `mac`)
+/// and [Platform.operatingSystem] (`windows`, `linux`) elsewhere. The platform
+/// segment is the normalized chip model on macOS (`Apple M4 Pro` -> `m4pro`),
+/// the normalized device name on Windows (`VA6J500` -> `va6j500`), and the CPU
+/// architecture on the other systems. Both fall back to the architecture or
+/// the OS name when unavailable; the architecture itself comes from the
+/// trailing `on "<os>_<arch>"` part of [Platform.version] (e.g.
+/// `3.14.2 (stable) ... on "macos_arm64"`), whose first token is the Dart SDK
+/// version.
+({String os, String arch, String deviceSegment, String platformSegment})
+resolveInstanceIdEnvironment({
+  String? os,
+  String? version,
+  String? chipBrand,
+  String? localHostname,
+  String? modelIdentifier,
+}) {
   final operatingSystem = os ?? Platform.operatingSystem;
   final arch = resolveInstanceIdArch(version ?? Platform.version);
+  final isMac = operatingSystem == 'macos';
   return (
     os: operatingSystem,
     arch: arch,
+    deviceSegment: resolveInstanceIdDeviceSegment(
+      os: operatingSystem,
+      modelIdentifier: isMac
+          ? (modelIdentifier ?? readMacModelIdentifier())
+          : modelIdentifier,
+    ),
     platformSegment: resolveInstanceIdPlatformSegment(
       os: operatingSystem,
       arch: arch,
-      chipBrand: chipBrand ?? readMacChipBrandString(),
+      chipBrand: isMac ? (chipBrand ?? readMacChipBrandString()) : chipBrand,
+      hostName: localHostname ?? Platform.localHostname,
     ),
   );
 }
 
-/// Picks the platform segment: the normalized chip model on macOS, the CPU
-/// architecture elsewhere or when the chip cannot be read.
+/// Picks the first segment: the hardware model on macOS, the OS name elsewhere
+/// or when the model cannot be read.
+///
+/// Only the model family is kept: Apple's comma variant and the model number
+/// are dropped (`MacBookPro18,3` -> `macbookpro`, `Mac16,8` -> `mac`).
+String resolveInstanceIdDeviceSegment({
+  required String os,
+  String? modelIdentifier,
+}) {
+  if (os != 'macos') return os;
+  final model = modelIdentifier?.trim();
+  if (model == null || model.isEmpty) return os;
+  final base = model
+      .split(',')
+      .first
+      .trim()
+      .replaceFirst(RegExp(r'\d+$'), '')
+      .trim();
+  if (base.isEmpty) return os;
+  return normalizeInstanceIdSegment(base);
+}
+
+/// Picks the platform segment: the normalized chip model on macOS, the
+/// normalized device name on Windows, the CPU architecture everywhere else or
+/// when the preferred value is unavailable.
 String resolveInstanceIdPlatformSegment({
   required String os,
   required String arch,
   String? chipBrand,
+  String? hostName,
 }) {
+  if (os == 'windows') {
+    final name = hostName?.trim();
+    if (name != null && name.isNotEmpty) {
+      return normalizeInstanceIdSegment(name);
+    }
+  }
   if (os != 'macos' || chipBrand == null) return arch;
   final chip = normalizeChipModelSegment(chipBrand);
   return chip == null || chip.isEmpty ? arch : chip;

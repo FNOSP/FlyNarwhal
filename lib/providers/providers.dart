@@ -346,7 +346,7 @@ String _ensureInstanceId(PreferencesManager prefsManager) {
   }
   final environment = resolveInstanceIdEnvironment();
   final generated = generateInstanceId(
-    os: environment.os,
+    deviceSegment: environment.deviceSegment,
     platformSegment: environment.platformSegment,
   );
   unawaited(prefsManager.saveInstanceId(generated));

@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fly_narwhal/core/identity/instance_id.dart';
-import 'package:fly_narwhal/core/identity/mac_chip_model.dart';
+import 'package:fly_narwhal/core/identity/mac_hardware.dart';
 
 void main() {
   group('resolveInstanceIdArch', () {
@@ -75,110 +75,216 @@ void main() {
     const version =
         '3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on "macos_arm64"';
 
-    test('uses the normalized chip model on macOS', () {
+    test('uses the hardware model and the chip model on macOS', () {
       final environment = resolveInstanceIdEnvironment(
         os: 'macos',
         version: version,
         chipBrand: 'Apple M4 Pro',
+        modelIdentifier: 'Mac16,8',
       );
 
       expect(environment.arch, 'arm64');
+      expect(environment.deviceSegment, 'mac');
       expect(environment.platformSegment, 'm4pro');
     });
 
-    test('falls back to the arch when the chip cannot be read', () {
-      expect(
-        resolveInstanceIdPlatformSegment(
-          os: 'macos',
-          arch: 'arm64',
-          chipBrand: null,
-        ),
-        'arm64',
+    test('falls back to the OS name and arch when macOS values are missing',
+        () {
+      final environment = resolveInstanceIdEnvironment(
+        os: 'macos',
+        version: version,
+        chipBrand: 'Virtual CPU',
+        modelIdentifier: '',
       );
-      expect(
-        resolveInstanceIdPlatformSegment(
-          os: 'macos',
-          arch: 'arm64',
-          chipBrand: 'Virtual CPU',
-        ),
-        'arm64',
-      );
+
+      expect(environment.deviceSegment, 'macos');
+      expect(environment.platformSegment, 'arm64');
     });
 
-    test('other systems keep the arch even if a chip brand is supplied', () {
+    test('uses the normalized device name on Windows', () {
       final environment = resolveInstanceIdEnvironment(
         os: 'windows',
         version:
             '3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on "windows_x64"',
-        chipBrand: 'Apple M4 Pro',
+        localHostname: 'VA6J500',
+      );
+
+      expect(environment.arch, 'x64');
+      expect(environment.deviceSegment, 'windows');
+      expect(environment.platformSegment, 'va6j500');
+    });
+
+    test('Windows falls back to the arch when the device name is empty', () {
+      final environment = resolveInstanceIdEnvironment(
+        os: 'windows',
+        version:
+            '3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on "windows_x64"',
+        localHostname: '   ',
       );
 
       expect(environment.platformSegment, 'x64');
     });
+
+    test('other systems keep the OS name and arch', () {
+      final environment = resolveInstanceIdEnvironment(
+        os: 'linux',
+        version:
+            '3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -0800) on "linux_arm64"',
+        chipBrand: 'Apple M4 Pro',
+        localHostname: 'VA6J500',
+        modelIdentifier: 'Mac16,8',
+      );
+
+      expect(environment.deviceSegment, 'linux');
+      expect(environment.platformSegment, 'arm64');
+    });
   });
 
-  group('repairInstanceIdSegment', () {
-    test('replaces an SDK-version segment and keeps the random tail', () {
+  group('resolveInstanceIdDeviceSegment', () {
+    test('keeps only the model family', () {
       expect(
-        repairInstanceIdSegment(
-          'macos-3122-fn-f883abafbb15f84a',
-          platformSegment: 'm4pro',
+        resolveInstanceIdDeviceSegment(
+          os: 'macos',
+          modelIdentifier: 'Mac16,8',
         ),
-        'macos-m4pro-fn-f883abafbb15f84a',
+        'mac',
       );
       expect(
-        repairInstanceIdSegment(
+        resolveInstanceIdDeviceSegment(
+          os: 'macos',
+          modelIdentifier: 'MacBookPro18,3',
+        ),
+        'macbookpro',
+      );
+    });
+
+    test('falls back to the OS name', () {
+      expect(
+        resolveInstanceIdDeviceSegment(os: 'macos', modelIdentifier: null),
+        'macos',
+      );
+      expect(
+        resolveInstanceIdDeviceSegment(os: 'windows', modelIdentifier: 'Mac16,8'),
+        'windows',
+      );
+    });
+  });
+
+  group('repairInstanceIdSegments', () {
+    test('replaces legacy segments and keeps the random tail', () {
+      expect(
+        repairInstanceIdSegments(
+          'macos-3122-fn-f883abafbb15f84a',
+          deviceSegment: 'mac',
+          platformSegment: 'm4pro',
+        ),
+        'mac-m4pro-fn-f883abafbb15f84a',
+      );
+      expect(
+        repairInstanceIdSegments(
           'windows-3142-fn-0000000000000000',
+          deviceSegment: 'windows',
           platformSegment: 'x64',
         ),
         'windows-x64-fn-0000000000000000',
       );
     });
 
-    test('replaces the CPU architecture on macOS with the chip model', () {
+    test('replaces macOS arch and OS name with model and chip', () {
       expect(
-        repairInstanceIdSegment(
+        repairInstanceIdSegments(
           'macos-arm64-fn-f883abafbb15f84a',
+          deviceSegment: 'mac',
           platformSegment: 'm4pro',
         ),
-        'macos-m4pro-fn-f883abafbb15f84a',
+        'mac-m4pro-fn-f883abafbb15f84a',
+      );
+    });
+
+    test('replaces the CPU architecture with the device name on Windows', () {
+      expect(
+        repairInstanceIdSegments(
+          'windows-x64-fn-f883abafbb15f84a',
+          deviceSegment: 'windows',
+          platformSegment: 'va6j500',
+        ),
+        'windows-va6j500-fn-f883abafbb15f84a',
       );
     });
 
     test('leaves already-correct ids untouched', () {
-      const id = 'macos-m4pro-fn-3f9a2b7c14d8e6a0';
-      expect(repairInstanceIdSegment(id, platformSegment: 'm4pro'), id);
-      expect(repairInstanceIdSegment(id, platformSegment: 'm3max'), id);
+      const id = 'mac-m4pro-fn-3f9a2b7c14d8e6a0';
+      expect(
+        repairInstanceIdSegments(
+          id,
+          deviceSegment: 'mac',
+          platformSegment: 'm4pro',
+        ),
+        id,
+      );
+    });
+
+    test('drops the model number written by the previous build', () {
+      expect(
+        repairInstanceIdSegments(
+          'mac168-m4pro-fn-f883abafbb15f84a',
+          deviceSegment: 'mac',
+          platformSegment: 'm4pro',
+        ),
+        'mac-m4pro-fn-f883abafbb15f84a',
+      );
+    });
+
+    test('replaces a model that no longer matches the current machine', () {
+      expect(
+        repairInstanceIdSegments(
+          'mac-m4pro-fn-3f9a2b7c14d8e6a0',
+          deviceSegment: 'macbookpro',
+          platformSegment: 'm4pro',
+        ),
+        'macbookpro-m4pro-fn-3f9a2b7c14d8e6a0',
+      );
     });
 
     test('ignores ids that are not four-segment fn ids', () {
       const legacy = 'macos-arm64-fly-3f9a2b7c14d8e6a0';
-      expect(repairInstanceIdSegment(legacy, platformSegment: 'm4pro'), legacy);
       expect(
-        repairInstanceIdSegment('jvm_9ef6d6c9', platformSegment: 'm4pro'),
+        repairInstanceIdSegments(
+          legacy,
+          deviceSegment: 'mac',
+          platformSegment: 'm4pro',
+        ),
+        legacy,
+      );
+      expect(
+        repairInstanceIdSegments(
+          'jvm_9ef6d6c9',
+          deviceSegment: 'mac',
+          platformSegment: 'm4pro',
+        ),
         'jvm_9ef6d6c9',
       );
     });
   });
 
-  test('generated ids carry the platform segment', () {
+  test('generated ids carry the device and platform segments', () {
     final id = buildInstanceId(
-      os: 'macos',
+      deviceSegment: 'mac',
       platformSegment: 'm4pro',
       randomHex: 'f883abafbb15f84a',
     );
 
-    expect(id, 'macos-m4pro-fn-f883abafbb15f84a');
-    expect(id, matches(RegExp(r'^macos-m4pro-fn-[0-9a-f]{16}$')));
+    expect(id, 'mac-m4pro-fn-f883abafbb15f84a');
+    expect(id, matches(RegExp(r'^mac-m4pro-fn-[0-9a-f]{16}$')));
   });
 
   test('generateInstanceId produces 16 lowercase hex characters', () {
     final id = generateInstanceId(
-      os: 'macos',
+      deviceSegment: 'mac',
       platformSegment: 'm4pro',
       random: Random(42),
     );
 
-    expect(id, matches(RegExp(r'^macos-m4pro-fn-[0-9a-f]{16}$')));
+    expect(id, matches(RegExp(r'^mac-m4pro-fn-[0-9a-f]{16}$')));
   });
 }

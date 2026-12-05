@@ -245,7 +245,7 @@ Future<void> bootstrapApp() async {
     if (!kIsWeb && Platform.isWindows) {
       await _runKmpMigration(prefs);
     }
-    await _repairInstanceIdSegment(prefs);
+    await _repairInstanceIdSegments(prefs);
     await UpdateSettingsStore(prefs).initialize();
 
     // Start the widget tree after all startup services are prepared.
@@ -272,17 +272,19 @@ Future<void> bootstrapApp() async {
   });
 }
 
-/// Repairs the platform segment of a persisted instance id: earlier builds
-/// wrote the Dart SDK version (`macos-3122-fn-...`) or the CPU architecture
-/// (`macos-arm64-fn-...`) instead of the chip model. Runs on every launch and
-/// is a no-op once the stored id is already in shape.
-Future<void> _repairInstanceIdSegment(SharedPreferences preferences) async {
+/// Repairs the descriptive segments of a persisted instance id: earlier builds
+/// wrote the Dart SDK version (`macos-3122-fn-...`), the CPU architecture
+/// (`macos-arm64-fn-...`) or the OS name instead of the hardware model
+/// (`macos-m4pro-fn-...`). Runs on every launch and is a no-op once the stored
+/// id is already in shape.
+Future<void> _repairInstanceIdSegments(SharedPreferences preferences) async {
   const instanceKey = 'instance_id';
   final stored = preferences.getString(instanceKey);
   if (stored == null || stored.isEmpty) return;
   final environment = resolveInstanceIdEnvironment();
-  final repaired = repairInstanceIdSegment(
+  final repaired = repairInstanceIdSegments(
     stored,
+    deviceSegment: environment.deviceSegment,
     platformSegment: environment.platformSegment,
   );
   if (repaired == stored) return;
@@ -361,10 +363,10 @@ void _syncMigratedInstanceId(
   if (preferences.getString(instanceKey) == null) {
     final instanceId = previousDeviceId != null
         ? toInstanceIdFormat(previousDeviceId,
-            os: environment.os,
+            deviceSegment: environment.deviceSegment,
             platformSegment: environment.platformSegment)
         : generateInstanceId(
-            os: environment.os,
+            deviceSegment: environment.deviceSegment,
             platformSegment: environment.platformSegment);
     preferences.setString(instanceKey, instanceId);
     AppTalker.info(
@@ -374,7 +376,7 @@ void _syncMigratedInstanceId(
   if (preferences.getString(reportDeviceKey) == null) {
     final reportDeviceId = previousDeviceId ??
         generateInstanceId(
-          os: environment.os,
+          deviceSegment: environment.os,
           platformSegment: environment.arch,
           client: legacyReportClientTag,
         );

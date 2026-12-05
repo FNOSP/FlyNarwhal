@@ -7,7 +7,15 @@ import 'package:ffi/ffi.dart';
 ///
 /// Returns null when unavailable: not macOS, the sysctl is missing or denied,
 /// or the call fails for any other reason.
-String? readMacChipBrandString() {
+String? readMacChipBrandString() =>
+    _readSysctlString('machdep.cpu.brand_string');
+
+/// Reads the Mac hardware model identifier (`hw.model`), e.g. `Mac16,8`.
+///
+/// Returns null under the same conditions as [readMacChipBrandString].
+String? readMacModelIdentifier() => _readSysctlString('hw.model');
+
+String? _readSysctlString(String key) {
   try {
     final sysctlbyname = DynamicLibrary.process()
         .lookupFunction<
@@ -26,7 +34,7 @@ String? readMacChipBrandString() {
             int,
           )
         >('sysctlbyname');
-    final name = 'machdep.cpu.brand_string'.toNativeUtf8();
+    final name = key.toNativeUtf8();
     final size = calloc<UintPtr>();
     try {
       if (sysctlbyname(name, nullptr, size, nullptr, 0) != 0) return null;
