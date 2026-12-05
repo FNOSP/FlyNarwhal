@@ -138,7 +138,7 @@ void main() {
       );
 
       expect(environment.deviceSegment, 'ubuntu');
-      expect(environment.platformSegment, 'arm64');
+      expect(environment.platformSegment, isNull);
       expect(environment.machineSegment, 'a1b2c3d4');
     });
 
@@ -164,7 +164,7 @@ void main() {
       );
 
       expect(environment.deviceSegment, 'linux');
-      expect(environment.platformSegment, 'x64');
+      expect(environment.platformSegment, isNull);
       expect(environment.machineSegment, isNull);
     });
   });
@@ -263,62 +263,67 @@ void main() {
       );
     });
 
-    test('replaces the OS name with the distribution id on Linux', () {
+    test('drops the architecture and adds the machine segment on Linux', () {
       expect(
         repairInstanceIdSegments(
           'linux-x64-fn-f883abafbb15f84a',
           deviceSegment: 'ubuntu',
-          platformSegment: 'x64',
+          machineSegment: '1a2b3c4d',
         ),
-        'ubuntu-x64-fn-f883ab',
+        'ubuntu-1a2b3c4d-fn-f883ab',
       );
-    });
-
-    test('keeps a specific device segment when Linux resolves only linux', () {
-      const id = 'ubuntu-x64-fn-3f9a2b';
       expect(
         repairInstanceIdSegments(
-          id,
-          deviceSegment: 'linux',
-          platformSegment: 'x64',
+          'linux-x64-fn-f883abafbb15f84a',
+          deviceSegment: 'ubuntu',
         ),
-        id,
+        'ubuntu-fn-f883ab',
       );
     });
 
-    test('adds the machine segment to a four-segment Linux id', () {
+    test('drops the architecture a previous build wrote on Linux', () {
       expect(
         repairInstanceIdSegments(
           'ubuntu-x64-fn-f883ab',
           deviceSegment: 'ubuntu',
-          platformSegment: 'x64',
           machineSegment: '1a2b3c4d',
         ),
-        'ubuntu-x64-1a2b3c4d-fn-f883ab',
+        'ubuntu-1a2b3c4d-fn-f883ab',
+      );
+      expect(
+        repairInstanceIdSegments(
+          'ubuntu-x64-1a2b3c4d-fn-f883ab',
+          deviceSegment: 'ubuntu',
+          machineSegment: '1a2b3c4d',
+        ),
+        'ubuntu-1a2b3c4d-fn-f883ab',
+      );
+    });
+
+    test('keeps a specific device segment when Linux resolves only linux', () {
+      const id = 'ubuntu-1a2b3c4d-fn-3f9a2b';
+      expect(
+        repairInstanceIdSegments(id, deviceSegment: 'linux'),
+        id,
       );
     });
 
     test('updates a different stored machine segment', () {
       expect(
         repairInstanceIdSegments(
-          'ubuntu-x64-ffffffff-fn-f883ab',
+          'ubuntu-ffffffff-fn-f883ab',
           deviceSegment: 'ubuntu',
-          platformSegment: 'x64',
           machineSegment: '1a2b3c4d',
         ),
-        'ubuntu-x64-1a2b3c4d-fn-f883ab',
+        'ubuntu-1a2b3c4d-fn-f883ab',
       );
     });
 
     test('keeps the stored machine segment when the current one is missing',
         () {
-      const id = 'ubuntu-x64-1a2b3c4d-fn-f883ab';
+      const id = 'ubuntu-1a2b3c4d-fn-f883ab';
       expect(
-        repairInstanceIdSegments(
-          id,
-          deviceSegment: 'ubuntu',
-          platformSegment: 'x64',
-        ),
+        repairInstanceIdSegments(id, deviceSegment: 'ubuntu'),
         id,
       );
     });
@@ -390,6 +395,24 @@ void main() {
     expect(
       id,
       matches(RegExp(r'^ubuntu-x64-[a-z0-9]+-fn-[0-9a-f]{6}$')),
+    );
+  });
+
+  test('Linux ids omit the platform segment', () {
+    expect(
+      buildInstanceId(
+        deviceSegment: 'ubuntu',
+        machineSegment: '1a2b3c4d',
+        randomHex: 'f883ab',
+      ),
+      'ubuntu-1a2b3c4d-fn-f883ab',
+    );
+    expect(
+      buildInstanceId(
+        deviceSegment: 'ubuntu',
+        randomHex: 'f883ab',
+      ),
+      'ubuntu-fn-f883ab',
     );
   });
 
