@@ -6,7 +6,12 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' as material;
 import 'package:flutter/services.dart'
-    show FilteringTextInputFormatter, TextInputFormatter;
+    show
+        FilteringTextInputFormatter,
+        KeyDownEvent,
+        KeyEvent,
+        LogicalKeyboardKey,
+        TextInputFormatter;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -86,6 +91,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.initState();
     _accessCodeFocusNode.addListener(_syncImeEnglishOnly);
     _passwordFocusNode.addListener(_syncImeEnglishOnly);
+    FocusManager.instance.addEarlyKeyEventHandler(_handlePageEnterKey);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final history = ref.read(loginHistoryNotifierProvider);
       if (history.isNotEmpty) {
@@ -112,6 +118,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _accessCodeFocusNode.dispose();
     _passwordFocusNode.removeListener(_syncImeEnglishOnly);
     _passwordFocusNode.dispose();
+    FocusManager.instance.removeEarlyKeyEventHandler(_handlePageEnterKey);
     super.dispose();
   }
 
@@ -168,6 +175,49 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _hideHistorySidebar() {
     setState(() => _showHistorySidebar = false);
+  }
+
+  bool get _canSubmitLogin {
+    if (_isFinalizing || _showFnConnectWebView || _showHistorySidebar) {
+      return false;
+    }
+    return !ref.read(loginViewModelProvider).isLoading;
+  }
+
+  /// Submits the form when Enter is pressed in a credential field, mirroring
+  /// the login button's disabled state and staying inert while an overlay
+  /// (WebView probe, history sidebar) owns the interaction.
+  void _submitFromField(String _) {
+    if (!_canSubmitLogin) return;
+    _onLogin();
+  }
+
+  /// Binds Enter to the login button anywhere on this page, including when
+  /// focus is not in a text field. Runs before focus dispatch so a focused
+  /// checkbox or button cannot also act on the key. Text fields keep reporting
+  /// Enter through `onSubmitted`, and the key is left alone while a dialog
+  /// (the login route stops being current) or an overlay is open.
+  KeyEventResult _handlePageEnterKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return material.KeyEventResult.ignored;
+    if (event.logicalKey != LogicalKeyboardKey.enter &&
+        event.logicalKey != LogicalKeyboardKey.numpadEnter) {
+      return material.KeyEventResult.ignored;
+    }
+    if (!mounted) return material.KeyEventResult.ignored;
+    if (ModalRoute.of(context)?.isCurrent != true) {
+      return material.KeyEventResult.ignored;
+    }
+    if (_isTextFieldFocused || !_canSubmitLogin) {
+      return material.KeyEventResult.ignored;
+    }
+    _onLogin();
+    return material.KeyEventResult.handled;
+  }
+
+  bool get _isTextFieldFocused {
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    return focusContext?.findAncestorStateOfType<material.EditableTextState>() !=
+        null;
   }
 
   void _onLogin() async {
@@ -474,6 +524,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     bool obscureText = false,
     TextInputType? keyboardType,
     ValueChanged<String>? onChanged,
+    ValueChanged<String>? onSubmitted,
     List<TextInputFormatter>? inputFormatters,
   }) {
     return GlassTextField(
@@ -483,6 +534,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       obscureText: obscureText,
       keyboardType: keyboardType,
       onChanged: onChanged,
+      onSubmitted: onSubmitted,
       suffixIcon: suffixIcon,
       onSuffixTap: onSuffixTap,
       inputFormatters: inputFormatters,
@@ -901,6 +953,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 placeholder: AppLocalizations.of(context)
                                     .loginHostOrFnIdPlaceholder,
                                 onChanged: (_) => _autoLoginFromHistory = false,
+                                onSubmitted: _submitFromField,
                                 suffixIcon: const Icon(
                                   material.Icons.history,
                                   color: _hintColor,
@@ -920,6 +973,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                         .loginHostPlaceholder,
                                     onChanged: (_) =>
                                         _autoLoginFromHistory = false,
+                                    onSubmitted: _submitFromField,
                                     suffixIcon: const Icon(
                                         material.Icons.history,
                                         color: _hintColor,
@@ -940,6 +994,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     ],
                                     onChanged: (_) =>
                                         _autoLoginFromHistory = false,
+                                    onSubmitted: _submitFromField,
                                   ),
                                 ),
                               ],
@@ -951,6 +1006,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               placeholder: AppLocalizations.of(context)
                                   .loginUsernameLabel,
                               onChanged: (_) => _autoLoginFromHistory = false,
+                              onSubmitted: _submitFromField,
                             ),
                             const SizedBox(height: 16),
                             _buildGlassField(
@@ -960,6 +1016,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               focusNode: _passwordFocusNode,
                               obscureText: !_passwordVisible,
                               onChanged: (_) => _autoLoginFromHistory = false,
+                              onSubmitted: _submitFromField,
                               suffixIcon: Icon(
                                 _passwordVisible
                                     ? material.Icons.visibility
