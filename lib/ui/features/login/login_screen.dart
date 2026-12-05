@@ -4,7 +4,7 @@ import 'dart:io' show Directory, Platform;
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart' as material;
+import 'package:material_ui/material_ui.dart' as material;
 import 'package:flutter/services.dart'
     show
         FilteringTextInputFormatter,

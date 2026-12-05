@@ -1,5 +1,5 @@
 import 'package:canvas_danmaku/canvas_danmaku.dart' as canvas;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../data/models/fly_narwhal/index.dart';
 import '../../../../providers/danmaku_controller.dart';

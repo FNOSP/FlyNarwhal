@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -3270,7 +3271,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String thumbnailScanDialogStatusGeneratingFailed(
-      int done, int total, int failed) {
+    int done,
+    int total,
+    int failed,
+  ) {
     return 'Generating previews: $done/$total done ($failed failed)';
   }
 
@@ -3282,13 +3286,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String thumbnailScanDialogStatusLastOk(
-      String time, int scanned, int queued, int generated) {
+    String time,
+    int scanned,
+    int queued,
+    int generated,
+  ) {
     return 'Last scan: $time · $scanned videos found · $queued queued · $generated succeeded';
   }
 
   @override
   String thumbnailScanDialogStatusLastOkFailed(
-      String time, int scanned, int queued, int generated, int failed) {
+    String time,
+    int scanned,
+    int queued,
+    int generated,
+    int failed,
+  ) {
     return 'Last scan: $time · $scanned videos found · $queued queued · $generated succeeded · $failed failed';
   }
 
@@ -3395,7 +3408,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String thumbnailScanRunFinishedFailed(
-      int scanned, int queued, int generated, int failed) {
+    int scanned,
+    int queued,
+    int generated,
+    int failed,
+  ) {
     return 'Scan finished: $scanned video(s) found, $queued queued for generation · $generated succeeded · $failed failed';
   }
 

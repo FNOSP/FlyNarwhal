@@ -82,7 +82,10 @@ jobs:
         run: |
           set -euo pipefail
           # Keep in sync with the directories under scripts/linux/patched-engine/.
-          flutter_pin_version='3.44.8'
+          # 3.50.2's official arm64 engine already includes fontconfig, so the
+          # engine is downloaded from the Flutter release bucket at CI time
+          # instead of committing a 16MB binary.
+          flutter_pin_version='3.50.2'
           git clone --depth 1 --branch "$flutter_pin_version" \
             https://github.com/flutter/flutter.git "$HOME/flutter-pinned"
           echo "$HOME/flutter-pinned/bin" >> "$GITHUB_PATH"
@@ -95,6 +98,14 @@ jobs:
           # Materialize the Flutter SDK's sky_engine SDK package so the later
           # `dart run scripts/release/build_desktop.dart` can resolve it.
           "$HOME/flutter-pinned/bin/flutter" pub get
+
+          engine_version=$(cat "$HOME/flutter-pinned/bin/internal/engine.version")
+          engine_dir="scripts/linux/patched-engine/linux-arm64-$flutter_pin_version"
+          mkdir -p "$engine_dir"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/flutter_linux_gtk.zip" \
+            "https://storage.googleapis.com/flutter_infra_release/flutter/${engine_version}/linux-arm64-release/linux-arm64-flutter-gtk.zip"
+          unzip -j -o "$RUNNER_TEMP/flutter_linux_gtk.zip" libflutter_linux_gtk.so \
+            -d "$engine_dir"
 
       - name: Set up Flutter
         if: ${{ matrix.architecture != 'arm64' || matrix.platform == 'macos' }}
@@ -114,8 +125,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $flutterPinVersion = '3.44.8'
-          $dartPinVersion = '3.12.2'
+          $flutterPinVersion = '3.50.2'
+          $dartPinVersion = '3.14.2'
           $flutterRoot = Join-Path $env:USERPROFILE 'flutter-pinned'
           $dartSdkDir = Join-Path $flutterRoot 'bin/cache/dart-sdk'
           $dartExtractDir = Join-Path $env:RUNNER_TEMP 'dart-sdk-extract'

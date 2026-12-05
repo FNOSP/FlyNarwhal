@@ -374,13 +374,14 @@ Future<void> _runWindowsIdentityCheck({
   );
 }
 
-/// The official Flutter linux-arm64 release engine is built without
-/// fontconfig, so it cannot discover system CJK fonts and Chinese text
-/// renders as boxes (the bundled SourceHanSansSC variable font also fails to
+/// Flutter's official linux-arm64 release engine did not ship fontconfig
+/// through 3.44, so it could not discover system CJK fonts and Chinese text
+/// rendered as boxes (the bundled SourceHanSansSC variable font also fails to
 /// render on Linux). A fontconfig-enabled libflutter_linux_gtk.so is committed
 /// per Flutter version under scripts/linux/patched-engine/ and swapped into
-/// the bundle before packaging. The linux-x64 engine already ships fontconfig
-/// and needs no patch.
+/// the bundle before packaging. Flutter 3.50.2's official engine already
+/// includes fontconfig, so the 3.50.2 entry is that upstream artifact. The
+/// linux-x64 engine already ships fontconfig and needs no patch.
 Future<void> _applyLinuxArm64EnginePatch({
   required String bundleDirectory,
   required String architecture,

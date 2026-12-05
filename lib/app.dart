@@ -585,7 +585,7 @@ class MyApp extends ConsumerWidget {
         Locale('en'),
       ],
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-        AppLocalizations.delegate,
+        ...AppLocalizations.localizationsDelegates,
         ...FluentLocalizations.localizationsDelegates,
       ],
       theme: FluentThemeData(

@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -3146,7 +3147,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String thumbnailScanDialogStatusGeneratingFailed(
-      int done, int total, int failed) {
+    int done,
+    int total,
+    int failed,
+  ) {
     return '生成预览图中：已完成 $done/$total（失败 $failed）';
   }
 
@@ -3158,13 +3162,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String thumbnailScanDialogStatusLastOk(
-      String time, int scanned, int queued, int generated) {
+    String time,
+    int scanned,
+    int queued,
+    int generated,
+  ) {
     return '上次扫描：$time · 发现 $scanned 个视频 · 入队 $queued 个 · 成功 $generated 个';
   }
 
   @override
   String thumbnailScanDialogStatusLastOkFailed(
-      String time, int scanned, int queued, int generated, int failed) {
+    String time,
+    int scanned,
+    int queued,
+    int generated,
+    int failed,
+  ) {
     return '上次扫描：$time · 发现 $scanned 个视频 · 入队 $queued 个 · 成功 $generated 个 · 失败 $failed 个';
   }
 
@@ -3265,7 +3278,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String thumbnailScanRunFinishedFailed(
-      int scanned, int queued, int generated, int failed) {
+    int scanned,
+    int queued,
+    int generated,
+    int failed,
+  ) {
     return '预览图扫描完成：发现 $scanned 个视频，$queued 个已加入生成队列 · 成功 $generated 个 · 失败 $failed 个';
   }
 
@@ -6616,7 +6633,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String thumbnailScanDialogStatusGeneratingFailed(
-      int done, int total, int failed) {
+    int done,
+    int total,
+    int failed,
+  ) {
     return '產生預覽圖中：已完成 $done/$total（失敗 $failed）';
   }
 
@@ -6628,13 +6648,22 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String thumbnailScanDialogStatusLastOk(
-      String time, int scanned, int queued, int generated) {
+    String time,
+    int scanned,
+    int queued,
+    int generated,
+  ) {
     return '上次掃描：$time · 發現 $scanned 部影片 · 排入 $queued 部 · 成功 $generated 部';
   }
 
   @override
   String thumbnailScanDialogStatusLastOkFailed(
-      String time, int scanned, int queued, int generated, int failed) {
+    String time,
+    int scanned,
+    int queued,
+    int generated,
+    int failed,
+  ) {
     return '上次掃描：$time · 發現 $scanned 部影片 · 排入 $queued 部 · 成功 $generated 部 · 失敗 $failed 部';
   }
 
@@ -6734,7 +6763,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String thumbnailScanRunFinishedFailed(
-      int scanned, int queued, int generated, int failed) {
+    int scanned,
+    int queued,
+    int generated,
+    int failed,
+  ) {
     return '預覽圖掃描完成：發現 $scanned 部影片，$queued 部已加入產生佇列 · 成功 $generated 部 · 失敗 $failed 部';
   }
 

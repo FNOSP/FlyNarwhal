@@ -14,9 +14,9 @@ import 'update_settings_store.dart';
 class MigrationReport {
   MigrationReport({
     required this.alreadyCompleted,
-    required final List<String> migratedKeys,
-    required final List<String> skippedKeys,
-    required final List<String> failedKeys,
+    required List<String> migratedKeys,
+    required List<String> skippedKeys,
+    required List<String> failedKeys,
   })  : migratedKeys = List.unmodifiable(migratedKeys),
         skippedKeys = List.unmodifiable(skippedKeys),
         failedKeys = List.unmodifiable(failedKeys);

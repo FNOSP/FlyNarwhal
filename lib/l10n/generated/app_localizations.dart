@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -63,7 +63,7 @@ import 'app_localizations_zh.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -78,25 +78,22 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
     Locale('zh'),
-    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
   ];
 
   /// Application name shown in the window title and about pages.
@@ -5816,7 +5813,10 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'生成预览图中：已完成 {done}/{total}（失败 {failed}）'**
   String thumbnailScanDialogStatusGeneratingFailed(
-      int done, int total, int failed);
+    int done,
+    int total,
+    int failed,
+  );
 
   /// Shown while a scan the user just triggered is waiting for the worker to pick it up.
   ///
@@ -5835,14 +5835,23 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'上次扫描：{time} · 发现 {scanned} 个视频 · 入队 {queued} 个 · 成功 {generated} 个'**
   String thumbnailScanDialogStatusLastOk(
-      String time, int scanned, int queued, int generated);
+    String time,
+    int scanned,
+    int queued,
+    int generated,
+  );
 
   /// Summary of the last scan when some generations failed.
   ///
   /// In zh, this message translates to:
   /// **'上次扫描：{time} · 发现 {scanned} 个视频 · 入队 {queued} 个 · 成功 {generated} 个 · 失败 {failed} 个'**
   String thumbnailScanDialogStatusLastOkFailed(
-      String time, int scanned, int queued, int generated, int failed);
+    String time,
+    int scanned,
+    int queued,
+    int generated,
+    int failed,
+  );
 
   /// Header of the last failed scan.
   ///
@@ -5999,7 +6008,11 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'预览图扫描完成：发现 {scanned} 个视频，{queued} 个已加入生成队列 · 成功 {generated} 个 · 失败 {failed} 个'**
   String thumbnailScanRunFinishedFailed(
-      int scanned, int queued, int generated, int failed);
+    int scanned,
+    int queued,
+    int generated,
+    int failed,
+  );
 
   /// Toast after a manually triggered scan failed, with the server's reason.
   ///
@@ -6395,8 +6408,9 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-      'an issue with the localizations generation tool. Please file an issue '
-      'on GitHub with a reproducible sample app and the gen-l10n configuration '
-      'that was used.');
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
 }
