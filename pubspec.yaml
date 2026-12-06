@@ -77,6 +77,9 @@ dev_dependencies:
   # this exact preserves the committed .g.dart files and avoids codegen churn.
   json_serializable: 6.9.5
   mocktail: ^1.0.0
+  # In-memory SharedPreferencesAsync implementation used by the config
+  # namespace migration tests.
+  shared_preferences_platform_interface: ^2.4.0
   flutter_driver:
     sdk: flutter
 

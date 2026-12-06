@@ -280,6 +280,9 @@ jobs:
           WHITEBOX_TOOL_DIRECTORY: ${{ github.workspace }}/.private/whitebox
           WHITEBOX_GOARCH: ${{ matrix.goarch }}
           WHITEBOX_LIBNAME: ${{ matrix.wb-libname }}
+          # Release artifacts keep the legacy preference keyspace so existing
+          # installs keep their settings; local builds default to dev.
+          FLY_NARWHAL_CONFIG_NAMESPACE: release
         run: dart run scripts/release/build_desktop.dart ${{ matrix.platform }} ${{ matrix.architecture }}
 
       - name: Upload Windows build logs on failure

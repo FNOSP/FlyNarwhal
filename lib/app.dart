@@ -20,6 +20,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart' as acrylic;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'core/config/config_namespace.dart';
 import 'core/config/runtime_configuration.dart';
 import 'core/config/secret_bridge_selector.dart';
 import 'core/identity/instance_id.dart';
@@ -34,6 +35,7 @@ import 'core/utils/index.dart';
 import 'data/storage/account_settings_store.dart';
 import 'data/storage/kmp_preferences_migration_service.dart';
 import 'data/storage/kmp_windows_preferences_reader.dart';
+import 'data/storage/legacy_config_migration.dart';
 import 'data/storage/update_settings_store.dart';
 import 'providers/fly_narwhal_server_capabilities.dart';
 import 'providers/fly_narwhal_server_update_available_notifier.dart';
@@ -116,6 +118,28 @@ Future<void> bootstrapApp() async {
     // Initialize MediaKit before any player widgets are built.
     MediaKit.ensureInitialized();
     AppTalker.info('Bootstrap', 'MediaKit initialized');
+
+    // Local development builds use their own preference namespace so the
+    // server URL, login session and FlyNarwhal auth code never collide with
+    // the release build's settings. Must run before the first
+    // SharedPreferences.getInstance() call.
+    final configNamespace = resolveConfigNamespace();
+    final preferencesPrefix = preferencesPrefixForNamespace(configNamespace);
+    if (preferencesPrefix != null && !kIsWeb) {
+      final copiedKeys =
+          await LegacyConfigMigration().copyInto(configNamespace);
+      SharedPreferences.setPrefix(preferencesPrefix);
+      AppTalker.info(
+        'Prefs',
+        'Config namespace: $configNamespace (prefix: $preferencesPrefix, '
+            'legacy keys copied: $copiedKeys)',
+      );
+    } else {
+      AppTalker.info(
+        'Prefs',
+        'Config namespace: $configNamespace (legacy shared keys)',
+      );
+    }
 
     // Preferences are needed before the desktop window is shown so its saved
     // geometry can be validated against the current display arrangement.

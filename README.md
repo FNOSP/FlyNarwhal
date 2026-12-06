@@ -170,6 +170,10 @@ Linux：
 flutter build linux --release
 ```
 
+> 本地运行与本地构建默认使用独立的 `dev` 配置命名空间，服务端地址、登录态和飞鲸服务端授权码不会与正式版互相覆盖。首次以 `dev` 启动时会一次性复制现有正式版的登录态与服务端配置。
+>
+> 如需让本地构建读写正式版配置，追加 `--dart-define=FLY_NARWHAL_CONFIG_NAMESPACE=release`；也可传入 `staging` 等值建立其他隔离环境。正式发布流程会自动注入 `release`。
+
 常见产物位置：
 
 - Windows：`build/windows/<arch>/runner/Release/`

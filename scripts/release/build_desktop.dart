@@ -149,6 +149,10 @@ Future<void> _runProtectedBuild({
     // fields on Apple platforms, so carry the full pubspec version via
     // dart-define for the in-app updater and settings display.
     '--dart-define=APP_FULL_VERSION=${_packageVersion()}',
+    // Release artifacts keep the legacy (unprefixed) preference keyspace so
+    // existing installs keep their settings. Local builds default to a
+    // separate namespace; see lib/core/config/config_namespace.dart.
+    '--dart-define=FLY_NARWHAL_CONFIG_NAMESPACE=${_configNamespace()}',
   ];
   await _runProcess(
     executable: 'flutter',
@@ -1040,6 +1044,15 @@ void _validateGitHubTagVersion(String packageVersion) {
     '($packageVersion). Update pubspec.yaml before publishing the tag so '
     'installer asset names match the GitHub release version.',
   );
+}
+
+/// Preference namespace baked into the build. Release artifacts must stay on
+/// the legacy (unprefixed) keyspace; an explicit environment variable can
+/// override it for staging builds.
+String _configNamespace() {
+  final override =
+      Platform.environment['FLY_NARWHAL_CONFIG_NAMESPACE']?.trim() ?? '';
+  return override.isEmpty ? 'release' : override;
 }
 
 String _packageVersion() {
