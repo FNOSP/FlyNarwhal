@@ -421,11 +421,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "fix/tooltip-interactive"
-      resolved-ref: dd067a408d149e5e0eb77e3a73b08b85d896159c
+      ref: "fix/tooltip-interactive-4.18.1"
+      resolved-ref: "1634b44c7e19e88be2bf4bba42bd271c924f1ea4"
       url: "https://github.com/Jankin-Wu/fluent_ui.git"
     source: git
-    version: "4.16.1"
+    version: "4.18.1"
   flutter:
     dependency: "direct main"
     description: flutter

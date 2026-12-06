@@ -803,11 +803,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Same page-title treatment as the home page; `padding: 0` keeps
-              // it aligned with the cards in the centred content column.
+              // Same page-title treatment as the home page; PageHeader no
+              // longer applies horizontal padding, so it stays aligned with
+              // the cards in the centred content column.
               _HorizontalSpace(
                 child: PageHeader(
-                  padding: 0,
                   title: Text(l10n.settingsTitle),
                 ),
               ),

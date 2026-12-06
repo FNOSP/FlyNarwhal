@@ -88,8 +88,8 @@ dev_dependencies:
 # See third_party/media_kit_libs_macos_video_full/macos/Makefile for the
 # pinned upstream archive (libmpv-xcframeworks_v0.6.0_macos-universal-video-full).
 #
-# Override fluent_ui with a fork carrying three fixes (unfixed upstream as of
-# 4.16.1), all on the fix/tooltip-interactive branch (based on tag v4.16.1):
+# Override fluent_ui with a fork carrying three fixes (still absent from
+# upstream master after 4.18.1), reapplied on fix/tooltip-interactive-4.18.1:
 # 1. Switching the display mode or toggling the compact overlay crashes with
 #    "_RenderLayoutBuilder was mutated" and a "_elements.contains(element)"
 #    assertion; each pane overlay position now gets its own key.
@@ -105,7 +105,7 @@ dependency_overrides:
   fluent_ui:
     git:
       url: https://github.com/Jankin-Wu/fluent_ui.git
-      ref: fix/tooltip-interactive
+      ref: fix/tooltip-interactive-4.18.1
 
 flutter:
   generate: true
