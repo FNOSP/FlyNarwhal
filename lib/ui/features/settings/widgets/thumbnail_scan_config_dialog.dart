@@ -545,7 +545,7 @@ class _ThumbnailScanConfigDialogState
                 placeholder: '0 0 3 * * ?',
                 placeholderStyle: TextStyle(
                   color: theme.resources.textFillColorTertiary.withValues(
-                    alpha: 0.1,
+                    alpha: 0.15,
                   ),
                 ),
                 enabled: _enabled,
