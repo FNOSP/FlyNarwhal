@@ -6026,6 +6026,30 @@ abstract class AppLocalizations {
   /// **'预览图扫描失败'**
   String get thumbnailScanRunFailedGeneric;
 
+  /// No description provided for @thumbnailScanDialogUnsavedDirsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现尚未保存的扫描目录修改'**
+  String get thumbnailScanDialogUnsavedDirsTitle;
+
+  /// No description provided for @thumbnailScanDialogUnsavedDirsMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'是否保存修改？点击「保存」后将按修改后目录扫描。'**
+  String get thumbnailScanDialogUnsavedDirsMessage;
+
+  /// No description provided for @thumbnailScanDialogUnsavedDirsSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get thumbnailScanDialogUnsavedDirsSave;
+
+  /// No description provided for @thumbnailScanDialogUnsavedDirsDiscard.
+  ///
+  /// In zh, this message translates to:
+  /// **'抛弃修改'**
+  String get thumbnailScanDialogUnsavedDirsDiscard;
+
   /// Title of the cron expression generator dialog.
   ///
   /// In zh, this message translates to:

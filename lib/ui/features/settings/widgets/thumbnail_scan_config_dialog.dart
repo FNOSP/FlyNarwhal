@@ -174,11 +174,34 @@ class _ThumbnailScanConfigDialogState
     return ok;
   }
 
+  /// Persists only the scan folders for the pending manual scan; the schedule
+  /// fields stay as stored. Returns false (after explaining why) when nothing
+  /// was saved.
+  Future<bool> _saveDirsOnly() async {
+    if (ref.read(thumbnailScanConfigControllerProvider).isSaving) return false;
+    if (_dirs.isEmpty) {
+      _toastDirsRequired();
+      return false;
+    }
+    final ok = await _controller.saveDirs(dirs: List<String>.of(_dirs));
+    if (!mounted) return false;
+    if (!ok) {
+      ref.read(toastManagerProvider.notifier).showToast(
+            _controller.actionError ??
+                AppLocalizations.of(context).thumbnailScanDialogSaveFailedGeneric,
+            style: ToastStyle.fluent,
+            type: ToastType.failed,
+            category: 'thumbnail-scan-save',
+          );
+    }
+    return ok;
+  }
+
   /// Guard in front of the manual trigger: AppDialog buttons cannot render a
   /// disabled state, so the preconditions (an idle worker, at least one
-  /// directory) are checked here and explained with a toast. A manual scan
-  /// uses the folders currently shown in the dialog; it does not save or
-  /// validate the scheduled-scan draft.
+  /// directory) are checked here and explained with a toast. Folder edits the
+  /// user has not saved yet are put to them first, because the scan would
+  /// otherwise silently use the saved list instead of the one on screen.
   Future<void> _triggerScanGuarded() async {
     final l10n = AppLocalizations.of(context);
     final state = ref.read(thumbnailScanConfigControllerProvider);
@@ -196,7 +219,17 @@ class _ThumbnailScanConfigDialogState
       _toastDirsRequired();
       return;
     }
-    await _triggerScan(List<String>.of(_dirs));
+    final savedDirs = state.config.valueOrNull?.dirs;
+    final scanDirs = savedDirs != null && !_sameDirs(_dirs, savedDirs)
+        ? await _resolveUnsavedDirs(savedDirs)
+        : _dirs;
+    if (!mounted) return;
+    if (scanDirs == null) return;
+    if (scanDirs.isEmpty) {
+      _toastDirsRequired();
+      return;
+    }
+    await _triggerScan(scanDirs);
   }
 
   /// An enabled schedule needs at least one folder; the server rejects it too,
@@ -210,6 +243,55 @@ class _ThumbnailScanConfigDialogState
           type: ToastType.warning,
           category: 'thumbnail-scan-dirs',
         );
+  }
+
+  /// Asks how to resolve unsaved folder edits before scanning: save them, scan
+  /// the saved list instead (the dialog goes back to it), or cancel the scan.
+  /// Null when the user cancelled; an empty list when the saved config has no
+  /// folders to scan.
+  Future<List<String>?> _resolveUnsavedDirs(List<String> savedDirs) async {
+    final l10n = AppLocalizations.of(context);
+    final save = await showAppDialog<bool>(
+      context: context,
+      title: l10n.thumbnailScanDialogUnsavedDirsTitle,
+      content: Text(l10n.thumbnailScanDialogUnsavedDirsMessage),
+      primaryButtonText: l10n.thumbnailScanDialogUnsavedDirsSave,
+      secondaryButtonText: l10n.commonCancel,
+      tertiaryButtonText: l10n.thumbnailScanDialogUnsavedDirsDiscard,
+      tertiaryButtonType: AppDialogButtonType.danger,
+      primaryResult: true,
+      tertiaryResult: false,
+      constraints: const BoxConstraints(minWidth: 420, maxWidth: 460),
+    );
+    if (save == null || !mounted) return null;
+    if (save) {
+      // A manual scan only needs the folders: persist them without the rest of
+      // the draft, so a blank or half-edited cron never blocks the scan. The
+      // folder save explains its own failure; cancel rather than hand an empty
+      // list to the trigger, which would try to scan nothing.
+      if (!await _saveDirsOnly() || !mounted) return null;
+      return List<String>.of(_dirs);
+    }
+    // Discard: accept the server as the truth and show it again, then scan it.
+    final latest =
+        ref.read(thumbnailScanConfigControllerProvider).config.valueOrNull;
+    if (latest != null) {
+      setState(() {
+        _dirty = false;
+        _syncDraft(latest);
+      });
+    }
+    return List<String>.of(latest?.dirs ?? savedDirs);
+  }
+
+  static bool _sameDirs(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    final left = [...a]..sort();
+    final right = [...b]..sort();
+    for (var i = 0; i < left.length; i++) {
+      if (left[i] != right[i]) return false;
+    }
+    return true;
   }
 
   Future<void> _triggerScan(List<String> scanDirs) async {
@@ -461,6 +543,11 @@ class _ThumbnailScanConfigDialogState
                 key: const ValueKey('thumbnail-scan-cron-input'),
                 controller: _cronController,
                 placeholder: '0 0 3 * * ?',
+                placeholderStyle: TextStyle(
+                  color: theme.resources.textFillColorTertiary.withValues(
+                    alpha: 0.1,
+                  ),
+                ),
                 enabled: _enabled,
               ),
             ),
@@ -620,7 +707,7 @@ class _ThumbnailScanConfigDialogState
             const Spacer(),
             AppButton(
               key: const ValueKey('thumbnail-scan-dirs-pick'),
-              onPressed: _enabled ? _pickDirs : null,
+              onPressed: _pickDirs,
               child: Text(l10n.thumbnailScanDialogDirsPick),
             ),
           ],
@@ -674,15 +761,14 @@ class _ThumbnailScanConfigDialogState
                             },
                           ),
                         ),
-                        if (_enabled)
-                          IconButton(
-                            key: ValueKey('thumbnail-scan-dir-remove-$index'),
-                            icon: const Icon(FluentIcons.chrome_close, size: 10),
-                            onPressed: () => setState(() {
-                              _dirs = [..._dirs]..removeAt(index);
-                              _dirty = true;
-                            }),
-                          ),
+                        IconButton(
+                          key: ValueKey('thumbnail-scan-dir-remove-$index'),
+                          icon: const Icon(FluentIcons.chrome_close, size: 10),
+                          onPressed: () => setState(() {
+                            _dirs = [..._dirs]..removeAt(index);
+                            _dirty = true;
+                          }),
+                        ),
                       ],
                     ),
                   ),

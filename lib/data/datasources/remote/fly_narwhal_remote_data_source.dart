@@ -269,6 +269,17 @@ class FlyNarwhalRemoteDataSource {
             Map<String, dynamic>.from(json as Map)));
   }
 
+  /// Saves only the scan folders for a manual scan. The stored schedule
+  /// (enabled flag and cron expression) is left untouched, so an incomplete
+  /// schedule never blocks a manual run.
+  Future<ApiResult<SmartAnalysisResult<ThumbnailScanConfig>>>
+      saveThumbnailScanDirs({required List<String> dirs}) {
+    return _post(ApiEndpoints.flyNarwhalThumbnailScanDirsConfig,
+        data: <String, dynamic>{'dirs': dirs},
+        fromJsonT: (json) => ThumbnailScanConfig.fromJson(
+            Map<String, dynamic>.from(json as Map)));
+  }
+
   /// Server-wide GPU decode setting (server >= 2.1.0). It governs every
   /// server ffmpeg use: analysis scans and thumbnail generation.
   Future<ApiResult<SmartAnalysisResult<GpuDecodeConfig>>>
@@ -295,10 +306,9 @@ class FlyNarwhalRemoteDataSource {
             GpuDecodeConfig.fromJson(Map<String, dynamic>.from(json as Map)));
   }
 
-  /// Queues a scan now. Idempotent server-side: a scan already queued or
-  /// running answers with its current state instead of starting a second one.
-  /// [dirs] are the folders currently shown in the dialog and apply only to
-  /// this manual run; they do not need to be part of the saved schedule.
+  /// Queues a scan now. Idempotent server-side: a scan already queued or  /// running answers with its current state instead of starting a second one.
+  /// [dirs] are the folders the dialog is showing: only the saved subset is
+  /// accepted, so unsaved edits are never scanned.
   Future<ApiResult<SmartAnalysisResult<ThumbnailScanConfig>>>
       triggerThumbnailScan({List<String> dirs = const []}) {
     return _post(ApiEndpoints.flyNarwhalThumbnailScanTrigger,

@@ -129,6 +129,17 @@ class ThumbnailScanConfigController
     );
   }
 
+  /// Persists only the scan folders, leaving the stored schedule untouched.
+  /// Used when a manual scan has to save the dialog's folder edits first: a
+  /// blank or draft cron must not block the scan.
+  Future<bool> saveDirs({required List<String> dirs}) {
+    return _mutate(
+      () => _dataSource.saveThumbnailScanDirs(dirs: dirs),
+      _getL10n().thumbnailScanDialogSaveFailedGeneric,
+      isSavingFlag: true,
+    );
+  }
+
   /// Queues a scan now. The server dedupes: an already queued/running scan
   /// answers with its current state, which is a success from the UI's side.
   Future<bool> triggerScan({List<String> dirs = const []}) {
@@ -231,7 +242,9 @@ class ThumbnailScanConfigController
         },
         failure: (failure) {
           rawError = failure.displayMessage;
-          error = failure.displayMessage;
+          // Server rejections arrive as failures too, so they need the same
+          // localization as a non-success smart result.
+          error = _localizeServerError(failure.displayMessage);
         },
       );
     } catch (_) {

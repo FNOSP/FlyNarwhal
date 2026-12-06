@@ -99,6 +99,9 @@ class ApiEndpoints {
       '/api/analysis/thumbnails/sprite';
   static const String flyNarwhalThumbnailScanConfig =
       '/api/analysis/thumbnails/scan/config';
+  /// Saves only the scan folders; the schedule and its cron stay unchanged.
+  static const String flyNarwhalThumbnailScanDirsConfig =
+      '/api/analysis/thumbnails/scan/config/dirs';
   /// Server-wide GPU decode setting (server >= 2.1.0).
   static const String flyNarwhalGpuDecodeConfig = '/api/analysis/gpu-config';
   /// Status of one scan run, polled by id after a trigger.

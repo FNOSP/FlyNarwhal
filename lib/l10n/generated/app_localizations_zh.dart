@@ -3295,6 +3295,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get thumbnailScanRunFailedGeneric => '预览图扫描失败';
 
   @override
+  String get thumbnailScanDialogUnsavedDirsTitle => '发现尚未保存的扫描目录修改';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsMessage =>
+      '是否保存修改？点击「保存」后将按修改后目录扫描。';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsSave => '保存';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsDiscard => '抛弃修改';
+
+  @override
   String get cronGeneratorTitle => 'cron 表达式生成器';
 
   @override
@@ -6765,6 +6778,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get thumbnailScanRunFailedGeneric => '預覽圖掃描失敗';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsTitle => '發現尚未儲存的掃描目錄修改';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsMessage =>
+      '是否儲存修改？點擊「儲存」後將依修改後目錄掃描。';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsSave => '儲存';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsDiscard => '拋棄修改';
 
   @override
   String get cronGeneratorTitle => 'cron 運算式產生器';
