@@ -5,6 +5,7 @@ import '../../../core/utils/log/app_talker.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/file_providers.dart';
 import '../common/app_loading_progress_ring.dart';
+import 'nas_file_icon.dart';
 
 const Color _browserTextColor = Color(0xC8FFFFFF);
 const Color _browserHoverColor = Color(0x0DFFFFFF);
@@ -425,7 +426,10 @@ class _TreeNodeRowState extends State<_TreeNodeRow> {
               const SizedBox(width: 8),
               // Folder / file icon.
               Image.asset(
-                isDir ? 'assets/images/folder.png' : 'assets/images/text.png',
+                nasFileIconAssetForName(
+                  widget.node.name,
+                  isDirectory: isDir,
+                ),
                 width: 20,
                 height: 20,
               ),
