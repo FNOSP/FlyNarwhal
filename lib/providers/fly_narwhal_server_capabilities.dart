@@ -10,6 +10,15 @@ import 'update_providers.dart' show flyNarwhalServerUpdateAvailableProvider;
 /// endpoints. Anything older must be talked to with the pre-2.0.0 contract.
 const String minServerVersionForModernContract = '2.0.0';
 
+/// First server release with the scheduled thumbnail scan: the
+/// `/api/analysis/thumbnails/scan/**` endpoints and the path-based adoption
+/// that lets playback pick up scan-generated sprites.
+const String minServerVersionForThumbnailScheduling = '2.1.0';
+
+/// First server release with the server-wide GPU decode setting
+/// (`/api/analysis/gpu-config`) that governs analysis and thumbnails.
+const String minServerVersionForGlobalGpuDecode = '2.1.0';
+
 /// What the connected FlyNarwhal server is known to support.
 ///
 /// An old server and an unreachable one are deliberately indistinguishable from
@@ -20,13 +29,17 @@ final class FlyNarwhalServerCapabilities {
     required this.rawVersion,
     required this.versionKnown,
     required this.supportsModernContract,
+    this.supportsThumbnailScheduling = false,
+    this.supportsGlobalGpuDecode = false,
   });
 
   /// Unknown — the probe failed, timed out, or the server reported nothing.
   const FlyNarwhalServerCapabilities.unknown()
       : rawVersion = '',
         versionKnown = false,
-        supportsModernContract = false;
+        supportsModernContract = false,
+        supportsThumbnailScheduling = false,
+        supportsGlobalGpuDecode = false;
 
   /// Version exactly as the server reported it, or `''` when unknown.
   final String rawVersion;
@@ -39,6 +52,14 @@ final class FlyNarwhalServerCapabilities {
   /// `/api/danmu/source-config` endpoints.
   final bool supportsModernContract;
 
+  /// Server is 2.1.0 or newer: it exposes the scheduled thumbnail scan
+  /// configuration endpoints (`/api/analysis/thumbnails/scan/**`).
+  final bool supportsThumbnailScheduling;
+
+  /// Server is 2.1.0 or newer: GPU hardware decode is a server-wide setting
+  /// (the settings page's GPU card) rather than a per-user smart skip field.
+  final bool supportsGlobalGpuDecode;
+
   static FlyNarwhalServerCapabilities fromVersion(String version) {
     final trimmed = version.trim();
     if (trimmed.isEmpty || trimmed == '0.0.0') {
@@ -49,10 +70,22 @@ final class FlyNarwhalServerCapabilities {
           minServerVersionForModernContract,
         ) >=
         0;
+    final supportsScheduling = FlyNarwhalServerUpdateNotifier.compareVersions(
+          trimmed,
+          minServerVersionForThumbnailScheduling,
+        ) >=
+        0;
+    final supportsGpu = FlyNarwhalServerUpdateNotifier.compareVersions(
+          trimmed,
+          minServerVersionForGlobalGpuDecode,
+        ) >=
+        0;
     return FlyNarwhalServerCapabilities(
       rawVersion: trimmed,
       versionKnown: true,
       supportsModernContract: isModern,
+      supportsThumbnailScheduling: supportsScheduling,
+      supportsGlobalGpuDecode: supportsGpu,
     );
   }
 }
@@ -88,6 +121,7 @@ final class FlyNarwhalServerProbeResult {
   const FlyNarwhalServerProbeResult({
     required this.capabilities,
     this.failure,
+    this.failureCode,
   });
 
   final FlyNarwhalServerCapabilities capabilities;
@@ -95,6 +129,10 @@ final class FlyNarwhalServerProbeResult {
   /// Why no version came back; null on success. A server that answers without
   /// a version counts too — the caller asked for a version and did not get one.
   final String? failure;
+
+  /// The server's business error code behind [failure], when it sent one, so
+  /// callers can show localized text instead of the server's message.
+  final int? failureCode;
 
   FlyNarwhalServerProbeResult toResult() {
     if (failure != null || capabilities.versionKnown) return this;
@@ -122,18 +160,19 @@ final serverVersionProbeProvider =
 /// Re-probes the server now and reports a failure the user should be told
 /// about.
 ///
-/// Probes directly rather than refreshing [serverVersionProbeProvider]: that
-/// provider remembers the settings it first read, and a probe that ran before
-/// the settings loaded would keep answering "server not configured" forever.
+/// Refreshes [serverVersionProbeProvider] rather than probing outside it: that
+/// provider reads the settings fresh on every run (no `ref.watch` to freeze an
+/// early answer), so refreshing it is safe even if a probe ran before the
+/// settings loaded, and it's what lets [flyNarwhalServerCapabilitiesProvider] —
+/// which watches it — redraw the version-gated cards from this same answer.
 Future<FlyNarwhalServerProbeResult> probeFlyNarwhalServer(WidgetRef ref) async {
-  final container = ProviderScope.containerOf(ref.context);
-  final result = await _probeServerVersion(container);
+  final result = await ref.refresh(serverVersionProbeProvider.future);
   if (result.capabilities.versionKnown) {
     await ref
         .read(flyNarwhalServerUpdateAvailableProvider.notifier)
         .check(result.capabilities.rawVersion);
   }
-  return result.toResult();
+  return result;
 }
 
 Future<FlyNarwhalServerProbeResult> _probeServerVersion(
@@ -141,6 +180,16 @@ Future<FlyNarwhalServerProbeResult> _probeServerVersion(
 ) async {
   final settings = container.read(settingsProvider);
   if (!settings.isFlyNarwhalServerAvailable) {
+    // Not a failure: the test button reports "configure the server first".
+    return const FlyNarwhalServerProbeResult(
+      capabilities: FlyNarwhalServerCapabilities.unknown(),
+    );
+  }
+  // The user-scoped server settings (and the request authorization) are only
+  // readable once the guid is known; before login the probe would sign with
+  // the global namespace and the server rejects it ("Invalid Signature"). No
+  // request is made, so this is not reported as a probe failure either.
+  if (container.read(currentUserGuidProvider) == null) {
     return const FlyNarwhalServerProbeResult(
       capabilities: FlyNarwhalServerCapabilities.unknown(),
     );
@@ -156,6 +205,7 @@ Future<FlyNarwhalServerProbeResult> _probeServerVersion(
     return FlyNarwhalServerProbeResult(
       capabilities: const FlyNarwhalServerCapabilities.unknown(),
       failure: message,
+      failureCode: failure.code,
     );
   }
   final version = result.dataOrNull?.data?.trim() ?? '';
@@ -163,6 +213,7 @@ Future<FlyNarwhalServerProbeResult> _probeServerVersion(
     AppTalker.warning('FlyNarwhalCapabilities', '服务端未返回版本号，按旧版处理');
     return const FlyNarwhalServerProbeResult(
       capabilities: FlyNarwhalServerCapabilities.unknown(),
+      failure: serverReturnedNoVersion,
     );
   }
   final capabilities = FlyNarwhalServerCapabilities.fromVersion(version);

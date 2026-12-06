@@ -5,6 +5,7 @@ import '../../../../data/models/fly_narwhal/index.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../providers/providers.dart';
 import '../../../shared/dialogs/app_dialog.dart';
+import '../../../shared/hover_tip.dart';
 import '../../../shared/toast.dart';
 
 /// Server-side smart skip analysis configuration dialog (per-user, stored on
@@ -22,13 +23,20 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
   @override
   void initState() {
     super.initState();
-    _loadIfNeeded();
+    // load() assigns provider state synchronously before its first await, so
+    // calling it from initState trips Riverpod's "modify a provider while the
+    // widget tree was building" assertion. Wait for the first frame instead.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _loadIfNeeded();
+    });
   }
 
   void _loadIfNeeded() {
     final userGuid = ref.read(currentUserGuidProvider);
     if (userGuid == null || userGuid.isEmpty) return;
-    ref.read(smartSkipConfigControllerProvider.notifier).load(userGuid);
+    final notifier = ref.read(smartSkipConfigControllerProvider.notifier);
+    notifier.load(userGuid);
   }
 
   void _update(SmartSkipConfig config) {
@@ -212,6 +220,7 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
                 _sectionLabel(l10n.smartSkipAdvanced),
                 _toggleRow(
                   l10n.smartSkipPreferChromaprint,
+                  tipText: l10n.smartSkipPreferChromaprintHelp,
                   checked: config.preferChromaprint,
                   editable: editable,
                   onChanged: (value) =>
@@ -219,6 +228,7 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
                 ),
                 _toggleRow(
                   l10n.smartSkipAlternativeBlackFrame,
+                  tipText: l10n.smartSkipAlternativeBlackFrameHelp,
                   checked: config.useAlternativeBlackFrameAnalyzer,
                   editable: editable,
                   onChanged: (value) => _update(
@@ -227,6 +237,7 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
                 ),
                 _toggleRow(
                   l10n.smartSkipAnimeMode,
+                  tipText: l10n.smartSkipAnimeModeHelp,
                   checked: config.animeDetection,
                   editable: editable,
                   onChanged: (value) =>
@@ -261,6 +272,7 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
 
   Widget _toggleRow(
     String title, {
+    String? tipText,
     required bool checked,
     required bool editable,
     required ValueChanged<bool> onChanged,
@@ -269,7 +281,17 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          Expanded(child: Text(title)),
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(child: Text(title)),
+                if (tipText != null) ...[
+                  const SizedBox(width: 6),
+                  HoverTip(tipText: tipText),
+                ],
+              ],
+            ),
+          ),
           ToggleSwitch(
             checked: checked,
             onChanged: editable ? onChanged : null,

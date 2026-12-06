@@ -114,8 +114,10 @@ class _DanmuDandanSourceDialogState
       _draftSynced = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        _draftAccount = config.dandanAccount;
-        _draftRelay = config.dandan;
+        setState(() {
+          _draftAccount = config.dandanAccount;
+          _draftRelay = config.dandan;
+        });
         _appIdController.text = config.dandanAccount.appId;
         _appSecretController.text = config.dandanAccount.appSecret;
         _relayUrlController.text = config.dandan.url;

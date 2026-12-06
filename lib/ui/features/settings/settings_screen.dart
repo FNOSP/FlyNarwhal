@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../../core/network/fly_narwhal_client_code.dart';
+import '../../../data/models/fly_narwhal/index.dart';
 import '../../../data/storage/update_settings_store.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../providers/fly_narwhal_client_auth.dart';
 import '../../../providers/fly_narwhal_server_capabilities.dart';
 import '../../../providers/fly_narwhal_server_update_available_notifier.dart';
 import '../../../providers/providers.dart';
@@ -15,32 +19,49 @@ import '../update/update_dialog.dart';
 import '../update/update_state.dart';
 import '../../navigation/navigation_display_mode_mapper.dart';
 import '../../settings/app_language.dart';
+import '../../settings/settings_section.dart';
 import '../../settings/ui_font_scale.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
 import '../../shared/toast.dart';
 import '../../shared/hover_tip.dart';
+import '../../shared/tip_box.dart';
 import '../../shared/dialogs/app_dialog.dart';
 import 'widgets/card_expander_item.dart';
 import 'widgets/changelog_dialog.dart';
 import 'widgets/danmu_dandan_source_dialog.dart';
 import 'widgets/danmu_fallback_servers_dialog.dart';
+import 'widgets/gpu_decode_config_dialog.dart';
 import 'widgets/segmented_slider.dart';
 import 'widgets/shortcut_settings_dialog.dart';
 import 'widgets/smart_skip_config_dialog.dart';
 import 'widgets/ssl_whitelist_dialog.dart';
 import 'widgets/support_author_item.dart';
+import 'widgets/cron/cron_description.dart';
+import 'widgets/thumbnail_scan_config_dialog.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 import 'package:fly_narwhal/ui/shared/semi_icons.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.section});
+
+  /// When non-null the page scrolls to this section on first layout, so other
+  /// screens can deep-link with `/settings?section=<name>`.
+  final SettingsSection? section;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+class _SettingsScreenState extends ConsumerState<SettingsScreen>
+    with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
+
+  /// Anchors used by deep links (`/settings?section=…`); each one is attached
+  /// to the matching section header below.
+  final Map<SettingsSection, GlobalKey> _sectionKeys = {
+    for (final section in SettingsSection.values)
+      section: GlobalKey(debugLabel: 'settings-section-${section.name}'),
+  };
   final FocusNode _flyNarwhalServerUrlFocusNode = FocusNode();
   final TextEditingController _flyNarwhalServerUrlController =
       TextEditingController();
@@ -49,7 +70,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final TextEditingController _updateProxyUrlController =
       TextEditingController();
   bool _danmuSourceConfigLoadRequested = false;
+  bool _thumbnailScanConfigLoadRequested = false;
+
+  /// The GPU decode card's summary needs both the GPU list and the global
+  /// setting; fetched once per screen life.
+  bool _gpuDecodeConfigLoadRequested = false;
   bool _capabilitiesProbeRequested = false;
+  bool _clientCodeRefreshInFlight = false;
   String? _lastProbedFlyNarwhalServerUrl;
   bool _isFlyNarwhalAuthCodeVisible = false;
   List<String> _availableLogDates = const <String>[];
@@ -107,7 +134,60 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // Ask the server for its version on entry, so the cards that only exist on
     // 2.0.0-or-newer servers are drawn from a fresh answer rather than from
     // whatever the last probe (possibly a different server) left behind.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _probeCapabilities());
+    // The auth code's scope is refreshed on the same beat: an admin can flip
+    // it to read-only at any time, and only /me can tell us.
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _probeCapabilities();
+      unawaited(_refreshClientCodeInfo());
+    });
+
+    // Deep link (`/settings?section=…`): jump once the first layout exists, so
+    // the target section already has a render object. No animation — the page
+    // should open directly at the target.
+    final initialSection = widget.section;
+    if (initialSection != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final targetContext = _sectionKeys[initialSection]?.currentContext;
+        if (targetContext == null) return;
+        Scrollable.ensureVisible(targetContext, alignment: 0);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _flyNarwhalAuthCodeController.dispose();
+    _updateProxyUrlController.dispose();
+    _flyNarwhalServerUrlController.dispose();
+    _flyNarwhalServerUrlFocusNode.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Coming back to the foreground is the one moment the page can learn that
+  /// the code changed while it sat there (e.g. the admin page in a browser).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshClientCodeInfo());
+    }
+  }
+
+  /// Re-reads the auth code's metadata; the page keeps drawing the previous
+  /// snapshot until the answer lands, so nothing flickers.
+  Future<ClientCodeRefreshOutcome> _refreshClientCodeInfo() async {
+    if (!mounted || _clientCodeRefreshInFlight) {
+      return ClientCodeRefreshOutcome.skipped;
+    }
+    _clientCodeRefreshInFlight = true;
+    try {
+      return await ref.refresh(clientCodeInfoProbeProvider.future);
+    } finally {
+      _clientCodeRefreshInFlight = false;
+    }
   }
 
   /// Requests the server version unless the server isn't fully configured.
@@ -150,7 +230,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           l10n.settingsServerVersionProbeFailed(
             failure == serverReturnedNoVersion
                 ? l10n.connectionTestNoVersion
-                : failure,
+                : localizedAuthError(l10n, result.failureCode) ?? failure,
           ),
           type: ToastType.failed,
           category: 'fly-narwhal-version',
@@ -191,6 +271,114 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return preferred && enabled
         ? '$title · $state（${l10n.danmuDandanStatusPreferred}）'
         : '$title · $state';
+  }
+
+  /// One-line state of the scheduled thumbnail scan for the settings card,
+  /// e.g. "每天 03:00 · 2 个目录" or "未配置".
+  String _thumbnailScanCaption(AppLocalizations l10n) {
+    final config =
+        ref.watch(thumbnailScanConfigControllerProvider).config.valueOrNull;
+    if (config == null) return l10n.settingsThumbnailScanCaption;
+    if (config.cron.isEmpty && config.dirs.isEmpty) {
+      return l10n.settingsThumbnailScanCaptionNone;
+    }
+    final schedule = describeCron(config.cron, l10n) ?? config.cron;
+    final base = config.enabled
+        ? l10n.settingsThumbnailScanCaptionEnabled(
+            schedule, config.dirs.length)
+        : l10n.settingsThumbnailScanCaptionDisabled(
+            schedule, config.dirs.length);
+    return config.isBusy
+        ? '$base · ${l10n.settingsThumbnailScanCaptionScanning}'
+        : base;
+  }
+
+  /// One-line state of the server-wide GPU decode setting, e.g.
+  /// "已开启 · Intel UHD Graphics" or "已关闭 · 使用 CPU 处理".
+  String _gpuDecodeCaption(AppLocalizations l10n) {
+    final state = ref.watch(gpuDecodeConfigControllerProvider);
+    final config = state.config.valueOrNull;
+    final info = ref
+        .watch(smartSkipConfigControllerProvider)
+        .hardwareAcceleration
+        .valueOrNull;
+    // Nothing trustworthy to describe: still loading, or the read failed.
+    if (state.loadError != null) return l10n.settingsGpuDecodeUnavailable;
+    if (config == null) return l10n.settingsGpuDecodeCaption;
+    if (!config.hwAccelEnabled) return l10n.settingsGpuDecodeCaptionOff;
+    var id = config.hwAccel;
+    if (id == 'none' || id.isEmpty) return l10n.settingsGpuDecodeCaptionOff;
+    // A stored selection that is gone shows the GPU it falls back to.
+    if (id == 'auto') {
+      final resolved = config.resolvedGpu;
+      if (resolved == 'none' || resolved.isEmpty) {
+        return l10n.settingsGpuDecodeCaptionOff;
+      }
+      id = resolved;
+    }
+    var deviceName = id;
+    for (final HardwareAccelerationDevice device
+        in info?.devices ?? const <HardwareAccelerationDevice>[]) {
+      if (device.id == id) deviceName = device.name;
+    }
+    final base = l10n.settingsGpuDecodeCaptionOn(deviceName);
+    return config.hwAccelCpuFallback
+        ? '$base · ${l10n.settingsGpuDecodeCaptionCpuFallback}'
+        : base;
+  }
+
+  /// How many videos the last scan failed to generate sprites for, or 0 when
+  /// it had no failures (or has never run). A wholly failed run with no
+  /// per-file count still counts as 1 so the badge shows something.
+  int _thumbnailScanFailureCount() {
+    final config =
+        ref.watch(thumbnailScanConfigControllerProvider).config.valueOrNull;
+    if (config == null) return 0;
+    if (config.lastFailedCount > 0) return config.lastFailedCount;
+    return config.lastStatus == ThumbnailScanConfig.lastStatusFailed ? 1 : 0;
+  }
+
+  /// Small solid red dot shown next to the settings row's title when the last
+  /// scan had generation failures; hovering explains the count.
+  Widget _thumbnailScanFailureBadge(AppLocalizations l10n) {
+    return TipBox(
+      message: l10n.settingsThumbnailScanFailureBadgeTip(
+          _thumbnailScanFailureCount()),
+      maxWidth: 260,
+      child: Container(
+        width: 8,
+        height: 8,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          color: Color(0xFFE81123),
+        ),
+      ),
+    );
+  }
+
+  /// Caption for the auth-code row: activated FNK2 codes show name/expiry/scope;
+  /// legacy FN1 codes keep the original "filled" text.
+  String _authCodeCaption(AppLocalizations l10n, SettingsState settings) {
+    if (!settings.hasFlyNarwhalAuthCode) {
+      return l10n.settingsServerAuthCodePrompt;
+    }
+    final meta = ref.watch(flyNarwhalClientCodeMetaProvider);
+    if (meta == null) {
+      return l10n.settingsServerAuthCodeFilled;
+    }
+    final expiry = meta.permanent
+        ? l10n.settingsServerAuthCodePermanent
+        : (meta.expireTime == null
+            ? '—'
+            : DateTime.fromMillisecondsSinceEpoch(meta.expireTime!)
+                .toLocal()
+                .toString()
+                .split('.')
+                .first);
+    final scope = meta.isReadOnly
+        ? l10n.settingsServerAuthCodeScopeReadOnly
+        : l10n.settingsServerAuthCodeScopeReadWrite;
+    return '${meta.name} · $expiry · $scope';
   }
 
   void _openFlyNarwhalAuthCodeDialog() {
@@ -246,13 +434,71 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       // AppDialog waits for this and then closes itself using its own context.
       onPrimaryPressed: _saveFlyNarwhalAuthCode,
       autoDismiss: true,
+      // 授权码约 48 字符，默认 460 宽度放不下；按实测留出约 5 字符余量。
+      constraints: const BoxConstraints(
+        minWidth: 480,
+        maxWidth: 500,
+        maxHeight: 720,
+      ),
     );
   }
 
   Future<void> _saveFlyNarwhalAuthCode() async {
-    await ref
-        .read(settingsProvider.notifier)
-        .setFlyNarwhalAuthCode(_flyNarwhalAuthCodeController.text);
+    final l10n = AppLocalizations.of(context);
+    final code = _flyNarwhalAuthCodeController.text.trim();
+    final notifier = ref.read(settingsProvider.notifier);
+
+    // FNK2 codes activate against the server before being saved; FN1 legacy
+    // codes save directly (old servers have no activation endpoint).
+    if (FlyNarwhalClientCode.isFnk2(code)) {
+      final baseUrl = ref.read(settingsProvider).flyNarwhalServerBaseUrl;
+      if (baseUrl.isEmpty) {
+        ref.read(toastManagerProvider.notifier).showToast(
+              l10n.toastServerCredentialsRequired,
+              type: ToastType.failed,
+            );
+        return;
+      }
+      // Install the new code first so the probe itself signs with Fnauth:
+      // an old server answers 401 (no Fnauth support) → "upgrade the server";
+      // a new server answers the version → proceed to activation. Roll the
+      // previous code back on any failure.
+      final previousCode = notifier.getFlyNarwhalAuthCode();
+      await notifier.setFlyNarwhalAuthCode(code);
+      final probe = await probeFlyNarwhalServer(ref);
+      if (!probe.capabilities.versionKnown) {
+        await notifier.setFlyNarwhalAuthCode(previousCode);
+        if (!mounted) return;
+        ref.read(toastManagerProvider.notifier).showToast(
+              l10n.authCodeServerTooOld,
+              type: ToastType.failed,
+            );
+        return;
+      }
+      final deviceLabel = Platform.localHostname;
+      final error = await activateFlyNarwhalClientCode(
+        ref,
+        code: code,
+        deviceLabel: deviceLabel,
+      );
+      if (!mounted) return;
+      if (error != null) {
+        ref.read(toastManagerProvider.notifier).showToast(
+              error,
+              type: ToastType.failed,
+            );
+        return;
+      }
+      ref.read(toastManagerProvider.notifier).showToast(
+            l10n.authCodeActivateSuccess,
+            type: ToastType.success,
+          );
+      return;
+    }
+
+    await notifier.setFlyNarwhalAuthCode(code);
+    await ref.read(flyNarwhalSettingsProvider).clearAuthCodeMeta();
+    ref.read(flyNarwhalClientCodeMetaProvider.notifier).state = null;
   }
 
   void _openSslWhitelistDialog() {
@@ -270,10 +516,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => _isResettingImageCache = true);
 
     final l10n = AppLocalizations.of(context);
+    final container = ProviderScope.containerOf(context);
     try {
       await clearImageCache(ref.read(imageCacheManagerProvider));
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
+      // Sprite sheets live in a separate on-disk cache, and their decoded
+      // copies are held by the per-media controllers, which dispose them
+      // safely (the in-memory image cache above knows nothing about either).
+      dropAllDecodedSpriteSheets(container);
+      await ref.read(thumbnailSpriteCacheProvider).clear();
       if (!mounted) {
         return;
       }
@@ -316,16 +568,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         });
       }
     }
-  }
-
-  @override
-  void dispose() {
-    _flyNarwhalAuthCodeController.dispose();
-    _updateProxyUrlController.dispose();
-    _flyNarwhalServerUrlController.dispose();
-    _flyNarwhalServerUrlFocusNode.dispose();
-    _scrollController.dispose();
-    super.dispose();
   }
 
   /// 「字体大小」行顶部相对滚动内容原点的偏移。
@@ -435,18 +677,56 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     // Once the connected server is known to carry the danmu source config API,
     // pull the stored values a single time per screen life so the card summary
-    // reflects the current sources without opening the dialog.
-    final supportsModernContract = ref
-            .watch(flyNarwhalServerCapabilitiesProvider)
-            .valueOrNull
-            ?.supportsModernContract ??
-        false;
+    // reflects the current sources without opening the dialog. Read-only codes
+    // never see (or load) these config cards.
+    final canWriteServerConfig =
+        ref.watch(flyNarwhalCanWriteServerConfigProvider);
+    final supportsModernContract = (ref
+                .watch(flyNarwhalServerCapabilitiesProvider)
+                .valueOrNull
+                ?.supportsModernContract ??
+            false) &&
+        canWriteServerConfig;
     if (supportsModernContract && !_danmuSourceConfigLoadRequested) {
       _danmuSourceConfigLoadRequested = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           ref.read(danmuSourceConfigControllerProvider.notifier).load();
         }
+      });
+    }
+    // Same pattern for the scheduled thumbnail scan card (server >= 2.1.0):
+    // pull the stored config once so the card summary reflects it.
+    final supportsThumbnailScheduling = (ref
+                .watch(flyNarwhalServerCapabilitiesProvider)
+                .valueOrNull
+                ?.supportsThumbnailScheduling ??
+            false) &&
+        canWriteServerConfig;
+    if (supportsThumbnailScheduling && !_thumbnailScanConfigLoadRequested) {
+      _thumbnailScanConfigLoadRequested = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(thumbnailScanConfigControllerProvider.notifier).load();
+        }
+      });
+    }
+    // Server-wide GPU decode card (server >= 2.1.0).
+    final supportsGlobalGpuDecode = (ref
+                .watch(flyNarwhalServerCapabilitiesProvider)
+                .valueOrNull
+                ?.supportsGlobalGpuDecode ??
+            false) &&
+        canWriteServerConfig;
+    if (supportsGlobalGpuDecode && !_gpuDecodeConfigLoadRequested) {
+      // Only latch once the load really starts: an early build can see the
+      // capability as still probing, and a latch set then would never reload.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _gpuDecodeConfigLoadRequested) return;
+        _gpuDecodeConfigLoadRequested = true;
+        ref.read(gpuDecodeConfigControllerProvider.notifier).load();
+        ref.read(smartSkipConfigControllerProvider.notifier)
+            .loadHardwareAcceleration();
       });
     }
     final updateState = ref.watch(updateControllerProvider);
@@ -489,6 +769,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         nextState.whenOrNull(
           data: (version) {
             if (version == null) return;
+            // The test button asks the server directly for a quick yes/no,
+            // bypassing the capability probe. Re-run that probe too so its
+            // answer — not just this toast — reaches the version-gated cards.
+            unawaited(_runCapabilitiesProbe());
             ref.read(toastManagerProvider.notifier).showToast(
                   l10n.settingsServerTestSuccess(version),
                   type: ToastType.success,
@@ -519,16 +803,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 16, bottom: 8),
-                child: _HorizontalSpace(
-                  child: Text(
-                    l10n.settingsTitle,
-                    style: FluentTheme.of(context)
-                        .typography
-                        .subtitle
-                        ?.copyWith(color: Colors.grey[110]),
-                  ),
+              // Same page-title treatment as the home page; `padding: 0` keeps
+              // it aligned with the cards in the centred content column.
+              _HorizontalSpace(
+                child: PageHeader(
+                  padding: 0,
+                  title: Text(l10n.settingsTitle),
                 ),
               ),
               Expanded(
@@ -555,7 +835,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _Header(title: l10n.settingsSectionAccount),
+                              _Header(
+                                key: _sectionKeys[SettingsSection.account],
+                                title: l10n.settingsSectionAccount,
+                              ),
                               userInfoAsync.when(
                                 data: (user) {
                                   if (user == null) {
@@ -654,7 +937,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 },
                               ),
                               const SizedBox(height: 4),
-                              _Header(title: l10n.settingsSectionAppearance),
+                              _Header(
+                                key: _sectionKeys[SettingsSection.appearance],
+                                title: l10n.settingsSectionAppearance,
+                              ),
                               CardExpanderItem(
                                 icon: const Icon(FluentIcons.color),
                                 heading: Text(l10n.settingsAppearanceThemeMode),
@@ -739,7 +1025,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              _Header(title: l10n.settingsSectionGeneral),
+                              _Header(
+                                key: _sectionKeys[SettingsSection.general],
+                                title: l10n.settingsSectionGeneral,
+                              ),
                               CardExpanderItem(
                                 icon: const Icon(FluentIcons.locale_language),
                                 heading: Text(l10n.settingsLanguageTitle),
@@ -823,7 +1112,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              _Header(title: l10n.settingsSectionServer),
+                              _Header(
+                                key: _sectionKeys[SettingsSection.server],
+                                title: l10n.settingsSectionServer,
+                              ),
                               CardExpanderItem(
                                 key: const ValueKey(
                                   'settings-fly-narwhal-enabled',
@@ -966,26 +1258,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                         ],
                                       ),
                                       caption: Text(
-                                        settings.hasFlyNarwhalAuthCode
-                                            ? l10n.settingsServerAuthCodeFilled
-                                            : l10n.settingsServerAuthCodePrompt,
+                                        _authCodeCaption(l10n, settings),
                                       ),
                                       trailing: AppButton(
                                         onPressed:
                                             _openFlyNarwhalAuthCodeDialog,
-                                        child: Text(l10n.settingsServerAuthCodePlaceholder),
+                                        child: Text(
+                                          l10n.settingsServerAuthCodePlaceholder,
+                                        ),
                                       ),
                                     ),
                                     // Servers below 2.0.0 analyze segments but
                                     // expose no config API, so this card would
-                                    // open onto a failing request.
-                                    if (ref
-                                            .watch(
-                                              flyNarwhalServerCapabilitiesProvider,
-                                            )
-                                            .valueOrNull
-                                            ?.supportsModernContract ??
-                                        false)
+                                    // open onto a failing request. Read-only
+                                    // codes hide it entirely.
+                                    if ((ref
+                                                .watch(
+                                                  flyNarwhalServerCapabilitiesProvider,
+                                                )
+                                                .valueOrNull
+                                                ?.supportsModernContract ??
+                                            false) &&
+                                        canWriteServerConfig)
                                       CardExpanderItem(
                                         key: const ValueKey(
                                           'settings-fly-narwhal-smart-skip-config',
@@ -1047,7 +1341,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                         key: const ValueKey(
                                           'settings-fly-narwhal-fallback-servers',
                                         ),
-                                        icon: const Icon(FluentIcons.database),
+                                        icon: Builder(
+                                          builder: (context) {
+                                            final iconColor =
+                                                IconTheme.of(context).color;
+                                            return Transform.scale(
+                                              scale: 1.25,
+                                              child: SvgPicture.asset(
+                                                'assets/icons/fluent/danmaku_line.svg',
+                                                width: 16,
+                                                height: 16,
+                                                colorFilter: iconColor == null
+                                                    ? null
+                                                    : ColorFilter.mode(
+                                                        iconColor,
+                                                        BlendMode.srcIn,
+                                                      ),
+                                              ),
+                                            );
+                                          },
+                                        ),
                                         heading: Row(
                                           children: [
                                             Text(
@@ -1082,11 +1395,132 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                         ),
                                       ),
                                     ],
+                                    // The scheduled thumbnail scan endpoints
+                                    // only exist on servers 2.1.0 or newer.
+                                    if (supportsThumbnailScheduling)
+                                      CardExpanderItem(
+                                        key: const ValueKey(
+                                          'settings-fly-narwhal-thumbnail-scan',
+                                        ),
+                                        icon: Builder(
+                                          builder: (context) {
+                                            final iconColor =
+                                                IconTheme.of(context).color;
+                                            // Fluent SVG has more internal
+                                            // padding than the font glyphs
+                                            // used by sibling icons, so scale
+                                            // it up while keeping layout size.
+                                            return Transform.scale(
+                                              scale: 1.25,
+                                              child: SvgPicture.asset(
+                                                'assets/icons/fluent/image_search.svg',
+                                                width: 16,
+                                                height: 16,
+                                                colorFilter: iconColor == null
+                                                    ? null
+                                                    : ColorFilter.mode(
+                                                        iconColor,
+                                                        BlendMode.srcIn,
+                                                      ),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                        heading: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              l10n.settingsThumbnailScanTitle,
+                                            ),
+                                            if (_thumbnailScanFailureCount() > 0) ...[
+                                              const SizedBox(width: 6),
+                                              _thumbnailScanFailureBadge(l10n),
+                                            ],
+                                          ],
+                                        ),
+                                        caption: Text(
+                                          _thumbnailScanCaption(l10n),
+                                        ),
+                                        trailing: AppButton(
+                                          key: const ValueKey(
+                                            'settings-thumbnail-scan-open',
+                                          ),
+                                          onPressed: () {
+                                            showDialog(
+                                              context: context,
+                                              builder: (context) =>
+                                                  const ThumbnailScanConfigDialog(),
+                                            );
+                                          },
+                                          child: Text(
+                                            l10n.settingsThumbnailScanConfigure,
+                                          ),
+                                        ),
+                                      ),
+                                    // Global GPU decode: one switch for every
+                                    // server ffmpeg use (analysis + thumbnails).
+                                    if (supportsGlobalGpuDecode)
+                                      CardExpanderItem(
+                                        key: const ValueKey(
+                                          'settings-fly-narwhal-gpu-decode',
+                                        ),
+                                        icon: Builder(
+                                          builder: (context) {
+                                            final iconColor =
+                                                IconTheme.of(context).color;
+                                            return SvgPicture.asset(
+                                              'assets/icons/fluent/gpu.svg',
+                                              width: 16,
+                                              height: 16,
+                                              colorFilter: iconColor == null
+                                                  ? null
+                                                  : ColorFilter.mode(
+                                                      iconColor,
+                                                      BlendMode.srcIn,
+                                                    ),
+                                            );
+                                          },
+                                        ),
+                                        heading: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              l10n.settingsGpuDecodeTitle,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            HoverTip(
+                                              tipText:
+                                                  l10n.settingsGpuDecodeHelp,
+                                            ),
+                                          ],
+                                        ),
+                                        caption: Text(
+                                          _gpuDecodeCaption(l10n),
+                                        ),
+                                        trailing: AppButton(
+                                          key: const ValueKey(
+                                            'settings-gpu-decode-open',
+                                          ),
+                                          onPressed: () {
+                                            showDialog(
+                                              context: context,
+                                              builder: (context) =>
+                                                  const GpuDecodeConfigDialog(),
+                                            );
+                                          },
+                                          child: Text(
+                                            l10n.smartSkipConfigConfigure,
+                                          ),
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              _Header(title: l10n.settingsSectionPrivacy),
+                              _Header(
+                                key: _sectionKeys[SettingsSection.privacy],
+                                title: l10n.settingsSectionPrivacy,
+                              ),
                               CardExpanderItem(
                                 key: const ValueKey('settings-ssl-whitelist'),
                                 // `currentColor` in an SVG does not read
@@ -1145,7 +1579,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 },
                               ),
                               const SizedBox(height: 4),
-                              _Header(title: l10n.settingsSectionAbout),
+                              _Header(
+                                key: _sectionKeys[SettingsSection.about],
+                                title: l10n.settingsSectionAbout,
+                              ),
                               CardExpanderItem(
                                 key: const ValueKey('settings-check-update'),
                                 icon: const Icon(FluentIcons.info),
@@ -1515,7 +1952,7 @@ class _HorizontalSpace extends StatelessWidget {
 
 class _Header extends StatelessWidget {
   final String title;
-  const _Header({required this.title});
+  const _Header({super.key, required this.title});
 
   @override
   Widget build(BuildContext context) {

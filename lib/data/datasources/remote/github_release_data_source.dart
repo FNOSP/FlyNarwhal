@@ -47,22 +47,19 @@ abstract interface class GitHubReleaseDataSourceContract {
 /// Fetches and validates GitHub Release payloads from the official API.
 final class GitHubReleaseDataSource implements GitHubReleaseDataSourceContract {
   GitHubReleaseDataSource({
-    required Dio dio,
+    required this._dio,
     required String userAgent,
     GitHubReleaseWarningSink? warningSink,
     UpdateRetryDelay? retryDelay,
     UpdateRetryJitter? retryJitter,
     DateTime Function()? currentTime,
-    GitHubReleaseResponseCache? responseCache,
-    Duration responseCacheTimeToLive = defaultResponseCacheTimeToLive,
-  })  : _dio = dio,
-        _userAgent = _normalizeUserAgent(userAgent),
+    this._responseCache,
+    this._responseCacheTimeToLive = defaultResponseCacheTimeToLive,
+  })  : _userAgent = _normalizeUserAgent(userAgent),
         _warningSink = warningSink ?? _ignoreWarning,
         _retryDelay = retryDelay ?? Future<void>.delayed,
         _retryJitter = retryJitter ?? _defaultJitter,
-        _currentTime = currentTime ?? DateTime.now,
-        _responseCache = responseCache,
-        _responseCacheTimeToLive = responseCacheTimeToLive;
+        _currentTime = currentTime ?? DateTime.now;
 
   static const int maximumRetryCount = 3;
   static const Duration maximumRetryAfter = Duration(seconds: 60);

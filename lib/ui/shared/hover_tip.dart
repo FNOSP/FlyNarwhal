@@ -7,11 +7,16 @@ import 'tip_box.dart';
 class HoverTip extends StatelessWidget {
   const HoverTip({
     super.key,
-    required this.tipText,
+    this.tipText,
+    this.richMessage,
     this.maxWidth = 300,
-  });
+  }) : assert(tipText != null || richMessage != null);
 
-  final String tipText;
+  final String? tipText;
+
+  /// 富文本提示内容（如含可点击链接）；提供时优先于 [tipText]。
+  final InlineSpan? richMessage;
+
   final double maxWidth;
 
   @override
@@ -21,27 +26,35 @@ class HoverTip extends StatelessWidget {
     final captionColor = theme.typography.caption?.color ?? textColor;
 
     return TipBox(
-      message: tipText,
+      message: tipText ?? '',
+      richMessage: richMessage,
       maxWidth: maxWidth,
-      // 触发控件是 12px 的小圆点，间距只需略大于其半高(6)。
+      // 触发控件是 12px 的小圆点（命中区 20px），间距按圆心计算即可避开控件本身。
       verticalOffset: 14,
-      child: Container(
-        width: 12,
-        height: 12,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: textColor.withValues(alpha: 0.25)),
-        ),
+      // 可见圆点仍是 12px，但命中区扩到 20px，避免鼠标必须精确压在圆点上。
+      child: SizedBox(
+        width: 20,
+        height: 20,
         child: Center(
-          child: Padding(
-            // 让问号视觉重心在圆心；默认基线居中会导致它略微偏上。
-            padding: const EdgeInsets.only(top: 1),
-            child: Text(
-              '?',
-              style: theme.typography.caption?.copyWith(
-                fontSize: 8,
-                height: 1,
-                color: captionColor,
+          child: Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: textColor.withValues(alpha: 0.25)),
+            ),
+            child: Center(
+              child: Padding(
+                // 让问号视觉重心在圆心；默认基线居中会导致它略微偏上。
+                padding: const EdgeInsets.only(top: 1),
+                child: Text(
+                  '?',
+                  style: theme.typography.caption?.copyWith(
+                    fontSize: 8,
+                    height: 1,
+                    color: captionColor,
+                  ),
+                ),
               ),
             ),
           ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/foundation.dart';
@@ -66,6 +67,8 @@ void main() {
     semantics.dispose();
   });
 
+  // WindowCaption only renders native caption buttons on Windows/Linux;
+  // macOS draws its own traffic lights outside the Flutter tree.
   testWidgets('window caption places refresh button before minimize button',
       (WidgetTester tester) async {
     await tester.pumpWidget(
@@ -95,7 +98,7 @@ void main() {
       tester.getCenter(refreshButton).dx,
       lessThan(tester.getCenter(minimizeButton).dx),
     );
-  });
+  }, skip: !Platform.isWindows && !Platform.isLinux);
 
   testWidgets('player controls expose native Windows window actions',
       (WidgetTester tester) async {

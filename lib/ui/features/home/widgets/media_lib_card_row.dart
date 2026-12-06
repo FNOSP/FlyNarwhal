@@ -31,7 +31,7 @@ class MediaLibCardRow extends ConsumerWidget {
     final cookie = prefs.getCookie();
     final httpHeaders = token != null || (cookie != null && cookie.isNotEmpty)
         ? {
-            if (token != null) 'Authorization': token,
+            'Authorization': ?token,
             if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
           }
         : null;

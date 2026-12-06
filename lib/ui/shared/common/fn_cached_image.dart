@@ -40,7 +40,7 @@ class FnCachedImage extends ConsumerWidget {
 
     final httpHeaders = token != null || (cookie != null && cookie.isNotEmpty)
         ? {
-            if (token != null) 'Authorization': token,
+            'Authorization': ?token,
             if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
           }
         : null;
@@ -125,7 +125,7 @@ CachedNetworkImageProvider fnCachedImageProvider(
 
   final httpHeaders = token != null || (cookie != null && cookie.isNotEmpty)
       ? <String, String>{
-          if (token != null) 'Authorization': token,
+          'Authorization': ?token,
           if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
         }
       : null;

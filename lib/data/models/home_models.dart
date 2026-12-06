@@ -104,8 +104,9 @@ class MediaItem {
   @JsonKey(name: 'ancestor_category')
   final String? ancestorCategory;
   final int? duration;
-  // Genre id list, mapped to text via tag/genres endpoint
-  final List<int>? genres;
+  // Genre labels. Library browsing returns display text (e.g. "历史") while
+  // search returns genre ids, so the parser keeps both as strings.
+  final List<String>? genres;
   // Number of works for a person result
   @JsonKey(name: 'number_of_item')
   final int? numberOfItem;

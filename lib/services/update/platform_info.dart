@@ -113,9 +113,8 @@ final class LinuxOsReleaseParser {
 final class IoPlatformInfo implements PlatformInfo {
   IoPlatformInfo({
     PlatformEnvironment? environment,
-    LinuxOsReleaseParser osReleaseParser = const LinuxOsReleaseParser(),
-  })  : _environment = environment ?? IoPlatformEnvironment(),
-        _osReleaseParser = osReleaseParser;
+    this._osReleaseParser = const LinuxOsReleaseParser(),
+  })  : _environment = environment ?? IoPlatformEnvironment();
 
   final PlatformEnvironment _environment;
   final LinuxOsReleaseParser _osReleaseParser;

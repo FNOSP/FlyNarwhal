@@ -7,6 +7,8 @@ import 'dart:async';
 import 'dart:io';
 import '../core/config/runtime_configuration.dart';
 import '../core/config/secret_bridge_selector.dart';
+import '../core/constants/app_constants.dart';
+import '../core/identity/instance_id.dart';
 import '../core/network/dio_client.dart';
 import '../core/network/ssl/ssl_trust_manager.dart';
 import '../core/network/ssl/ssl_trust_persistence.dart';
@@ -24,6 +26,8 @@ import '../data/models/user_info.dart';
 import '../data/repositories/tag_repository_impl.dart';
 import '../data/storage/account_settings_store.dart';
 import '../data/storage/fly_narwhal_settings.dart';
+import '../data/storage/thumbnail_sprite_cache.dart';
+import '../data/models/fly_narwhal/index.dart';
 import '../data/storage/login_history_password_service.dart';
 import '../data/storage/player_settings_store.dart';
 import '../data/storage/preferences_manager.dart';
@@ -36,14 +40,19 @@ import '../ui/settings/app_language.dart';
 import '../ui/shared/toast.dart';
 import 'danmaku_controller.dart';
 import 'danmu_source_config_controller.dart';
+import 'fly_narwhal_client_auth.dart';
 import 'fly_narwhal_connection_test_notifier.dart';
 import 'smart_analysis_controller.dart';
 import 'smart_analysis_status_controller.dart';
+import 'gpu_decode_config_controller.dart';
 import 'smart_skip_config_controller.dart';
 import 'smart_skip_settings_controller.dart';
 import 'skip_switches_controller.dart';
 import 'season_analysis_status_controller.dart';
 import 'episode_analysis_controller.dart';
+import 'thumbnail/thumbnail_menu_controller.dart';
+import 'thumbnail/player_thumbnail_controller.dart';
+import 'thumbnail/thumbnail_scan_config_controller.dart';
 import 'update_providers.dart';
 
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
@@ -246,21 +255,28 @@ final flyNarwhalSettingsProvider = Provider<FlyNarwhalSettings>((ref) {
   return FlyNarwhalSettings(prefs, userGuid: userGuid);
 });
 
-final flyNarwhalRemoteDataSourceProvider =
+final Provider<FlyNarwhalRemoteDataSource> flyNarwhalRemoteDataSourceProvider =
     Provider<FlyNarwhalRemoteDataSource>((ref) {
   final prefsManager = ref.watch(preferencesManagerProvider);
-  final flyNarwhalSettings = ref.watch(flyNarwhalSettingsProvider);
+  // Watched so the data source is rebuilt when the connection settings (or the
+  // user scope they come from) change; the callbacks below read them live, so
+  // a request never signs with a scope that was swapped out in between.
+  ref.watch(flyNarwhalSettingsProvider);
   final runtimeConfiguration = ref.watch(runtimeConfigurationProvider);
   final clientVersionCache = ref.watch(_flyNarwhalClientVersionCacheProvider);
   DateTime? lastClientVersionToastAt;
+  DateTime? lastAuthCodeToastAt;
   return FlyNarwhalRemoteDataSource(
     getToken: () => prefsManager.getToken() ?? '',
     getCookie: () => prefsManager.getCookie() ?? '',
     getFnBaseUrl: () => prefsManager.getBaseUrl() ?? '',
-    getFlyNarwhalBaseUrl: () => flyNarwhalSettings.baseUrl ?? '',
-    getFlyNarwhalServerEnabled: () => flyNarwhalSettings.enabled,
-    getAuthCode: () => flyNarwhalSettings.authCode ?? '',
+    getFlyNarwhalBaseUrl: () =>
+        ref.read(flyNarwhalSettingsProvider).baseUrl ?? '',
+    getFlyNarwhalServerEnabled: () =>
+        ref.read(flyNarwhalSettingsProvider).enabled,
+    getAuthCode: () => ref.read(flyNarwhalSettingsProvider).authCode ?? '',
     getClientVersion: () => clientVersionCache.value,
+    getInstanceId: () => _ensureInstanceId(prefsManager),
     onClientVersionTooLow: (message) {
       // Polling loops would otherwise stack the same upgrade prompt.
       final now = DateTime.now();
@@ -276,12 +292,71 @@ final flyNarwhalRemoteDataSourceProvider =
             category: 'fly-narwhal-client-version',
           );
     },
+    onAuthCodeRejected: (code, message) {
+      final now = DateTime.now();
+      if (lastAuthCodeToastAt != null &&
+          now.difference(lastAuthCodeToastAt!) < const Duration(seconds: 15)) {
+        return;
+      }
+      lastAuthCodeToastAt = now;
+      final l10n = lookupAppLocalizations(
+        AppLanguage.localeFromValue(ref.read(settingsProvider).language),
+      );
+      final localized = switch (code) {
+        ResponseCodes.authCodeInvalid => l10n.authCodeInvalid,
+        ResponseCodes.authCodeExpired => l10n.authCodeExpired,
+        ResponseCodes.authCodeDisabled => l10n.authCodeDisabled,
+        ResponseCodes.authCodeDeviceMismatch => l10n.authCodeDeviceMismatch,
+        ResponseCodes.authCodeRateLimited => l10n.authCodeRateLimited,
+        ResponseCodes.authCodeReplayed => l10n.authCodeReplayed,
+        ResponseCodes.authCodeReadOnly => l10n.authCodeReadOnly,
+        ResponseCodes.authCodeLegacyDisabled => l10n.authCodeLegacyDisabled,
+        _ => message,
+      };
+      ref.read(toastManagerProvider.notifier).showToast(
+            localized,
+            type: ToastType.failed,
+            category: 'fly-narwhal-auth-code',
+          );
+      // A read-only rejection may mean the admin changed the scope: refresh.
+      if (code == ResponseCodes.authCodeReadOnly) {
+        unawaited(ref.refresh(clientCodeInfoProbeProvider.future));
+      }
+    },
+    onLegacyAuthMode: () {
+      ref.read(flyNarwhalNewAuthSystemProvider.notifier).state = true;
+    },
+    onLegacyAuthStatus: (status) {
+      if (status == null) return;
+      ref.read(flyNarwhalLegacyAuthStatusProvider.notifier).state = status == 1
+          ? LegacyAuthServerStatus.disabled
+          : LegacyAuthServerStatus.allowed;
+    },
     runtimeConfiguration: runtimeConfiguration,
   );
 });
 
-final smartSkipConfigControllerProvider = StateNotifierProvider<
-    SmartSkipConfigController, SmartSkipConfigState>((ref) {
+/// Returns the persisted instance id, generating and persisting one on first
+/// use. The player context service does the same lazily, but activation can
+/// happen before any playback, so the auth path must not depend on it.
+String _ensureInstanceId(PreferencesManager prefsManager) {
+  final existing = prefsManager.getInstanceId();
+  if (existing != null && existing.isNotEmpty) {
+    return existing;
+  }
+  final environment = resolveInstanceIdEnvironment();
+  final generated = generateInstanceId(
+    deviceSegment: environment.deviceSegment,
+    platformSegment: environment.platformSegment,
+    machineSegment: environment.machineSegment,
+  );
+  unawaited(prefsManager.saveInstanceId(generated));
+  return generated;
+}
+
+final smartSkipConfigControllerProvider =
+    StateNotifierProvider<SmartSkipConfigController, SmartSkipConfigState>(
+        (ref) {
   return SmartSkipConfigController(
     ref.watch(flyNarwhalRemoteDataSourceProvider),
     getL10n: () => lookupAppLocalizations(
@@ -290,8 +365,15 @@ final smartSkipConfigControllerProvider = StateNotifierProvider<
   );
 });
 
-final danmuSourceConfigControllerProvider = StateNotifierProvider<
-    DanmuSourceConfigController, DanmuSourceConfigState>((ref) {
+final gpuDecodeConfigControllerProvider =
+    StateNotifierProvider<GpuDecodeConfigController, GpuDecodeConfigState>(
+        (ref) {
+  return GpuDecodeConfigController(ref.watch(flyNarwhalRemoteDataSourceProvider));
+});
+
+final danmuSourceConfigControllerProvider =
+    StateNotifierProvider<DanmuSourceConfigController, DanmuSourceConfigState>(
+        (ref) {
   return DanmuSourceConfigController(
     ref.watch(flyNarwhalRemoteDataSourceProvider),
     getL10n: () => lookupAppLocalizations(
@@ -354,6 +436,7 @@ final smartAnalysisControllerProvider = StateNotifierProvider<
     // media/stream probe identifies the client like the player does (md5 of
     // the login token) when detecting netdisk/STRM media.
     resolveToken: () => ref.read(preferencesManagerProvider).getToken(),
+    isLegacyLimited: () => ref.read(legacyAuthRestrictedProvider),
   );
 });
 
@@ -402,6 +485,65 @@ final episodeAnalysisControllerProvider =
     ref.watch(flyNarwhalRemoteDataSourceProvider),
   );
 });
+
+final thumbnailSpriteCacheProvider = Provider<ThumbnailSpriteCache>((ref) {
+  return ThumbnailSpriteCache();
+});
+
+final thumbnailDecodedSheetCacheProvider =
+    Provider<ThumbnailDecodedSheetCache>((ref) {
+  return ThumbnailDecodedSheetCache();
+});
+
+final thumbnailMenuControllerProvider = StateNotifierProvider.family<
+    ThumbnailMenuController, ThumbnailMenuState, String>((ref, guid) {
+  return ThumbnailMenuController(
+    ref.watch(flyNarwhalRemoteDataSourceProvider),
+    ref.watch(flyNarwhalSettingsProvider),
+    guid,
+    isLegacyLimited: () => ref.read(legacyAuthRestrictedProvider),
+  );
+});
+
+final playerThumbnailControllerProvider = StateNotifierProvider.family<
+    PlayerThumbnailController, ThumbnailMetadata?, String>((ref, mediaGuid) {
+  return PlayerThumbnailController(
+    ref.watch(flyNarwhalRemoteDataSourceProvider),
+    ref.watch(flyNarwhalSettingsProvider),
+    ref.watch(thumbnailSpriteCacheProvider),
+    ref.watch(thumbnailDecodedSheetCacheProvider),
+    mediaGuid,
+  );
+});
+
+final thumbnailScanConfigControllerProvider = StateNotifierProvider<
+    ThumbnailScanConfigController, ThumbnailScanConfigState>((ref) {
+  return ThumbnailScanConfigController(
+    ref.watch(flyNarwhalRemoteDataSourceProvider),
+    getL10n: () => lookupAppLocalizations(
+      AppLanguage.localeFromValue(ref.read(settingsProvider).language),
+    ),
+  );
+});
+
+/// Drops the decoded sprite sheets of every live player controller.
+///
+/// The controllers own the decoded images, so a reset has to go through them:
+/// the per-media caches cannot be enumerated, and disposing an image the
+/// progress bar is still painting throws inside `drawImageRect`.
+void dropAllDecodedSpriteSheets(ProviderContainer container) {
+  for (final element in container.getAllProviderElements()) {
+    final provider = element.origin;
+    final argument = provider.argument;
+    if (provider.from != playerThumbnailControllerProvider ||
+        argument is! String) {
+      continue;
+    }
+    container
+        .read(playerThumbnailControllerProvider(argument).notifier)
+        .dropDecodedSheets();
+  }
+}
 
 final danmakuControllerProvider =
     StateNotifierProvider<DanmakuController, DanmakuState>((ref) {

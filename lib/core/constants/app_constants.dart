@@ -80,6 +80,8 @@ class ApiEndpoints {
 
   // FlyNarwhal Server
   static const String flyNarwhalVersion = '/api/config/version';
+  static const String flyNarwhalClientActivate = '/api/client/activate';
+  static const String flyNarwhalClientMe = '/api/client/me';
   static const String flyNarwhalUpdateStart = '/api/config/update/start';
   static const String flyNarwhalAnalyze = '/api/analysis/analyze';
   static const String flyNarwhalSeasonStatus = '/api/analysis/season/status';
@@ -87,6 +89,33 @@ class ApiEndpoints {
   static const String flyNarwhalSegments = '/api/analysis/segments';
   static const String flyNarwhalSmartSkipConfig =
       '/api/analysis/smart-skip-config';
+  static const String flyNarwhalHardwareAcceleration =
+      '/api/analysis/hardware-acceleration';
+  static const String flyNarwhalThumbnailGenerate =
+      '/api/analysis/thumbnails/generate';
+  static const String flyNarwhalThumbnailStatus =
+      '/api/analysis/thumbnails/status';
+  static const String flyNarwhalThumbnailSprite =
+      '/api/analysis/thumbnails/sprite';
+  static const String flyNarwhalThumbnailScanConfig =
+      '/api/analysis/thumbnails/scan/config';
+  /// Saves only the scan folders; the schedule and its cron stay unchanged.
+  static const String flyNarwhalThumbnailScanDirsConfig =
+      '/api/analysis/thumbnails/scan/config/dirs';
+  /// Server-wide GPU decode setting (server >= 2.1.0).
+  static const String flyNarwhalGpuDecodeConfig = '/api/analysis/gpu-config';
+  /// Status of one scan run, polled by id after a trigger.
+  static String flyNarwhalThumbnailScanRun(int id) =>
+      '/api/analysis/thumbnails/scan/runs/$id';
+
+  /// Every failure of one scan run: failed files and inaccessible directories.
+  static String flyNarwhalThumbnailScanRunFailures(int id) =>
+      '/api/analysis/thumbnails/scan/runs/$id/failures';
+
+  static const String flyNarwhalThumbnailScanTrigger =
+      '/api/analysis/thumbnails/scan/trigger';
+  static const String flyNarwhalThumbnailScanCronPreview =
+      '/api/analysis/thumbnails/scan/cron/preview';
   static const String flyNarwhalFnBaseUrl = '/api/config/fn-base-url';
   static const String flyNarwhalDanmaku = '/api/danmu/get';
   static const String flyNarwhalDanmuSourceConfig = '/api/danmu/source-config';
@@ -161,6 +190,19 @@ class ResponseCodes {
   /// Business code returned when the requested resource does not exist
   /// (e.g. GET /v/api/v1/person/{guid} for a person with no stored record).
   static const int notFoundBusiness = -6;
+
+  /// Per-client authorization code failures (server ResultCodes 4101–4107).
+  static const int authCodeInvalid = 4101;
+  static const int authCodeExpired = 4102;
+  static const int authCodeDisabled = 4103;
+  static const int authCodeDeviceMismatch = 4104;
+  static const int authCodeRateLimited = 4105;
+  static const int authCodeReplayed = 4106;
+  static const int authCodeReadOnly = 4107;
+
+  /// Legacy authorization disabled server-side (server ResultCodes 4109): the
+  /// old code no longer unlocks server features; a new per-client code is needed.
+  static const int authCodeLegacyDisabled = 4109;
 }
 
 /// Storage keys

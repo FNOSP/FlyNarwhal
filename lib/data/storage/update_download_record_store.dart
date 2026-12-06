@@ -113,13 +113,12 @@ final class JsonUpdateDownloadRecordStore implements UpdateDownloadRecordStore {
   JsonUpdateDownloadRecordStore({
     UpdateDirectoryProvider? applicationSupportDirectoryProvider,
     UpdateDirectoryProvider? updatesCacheDirectoryProvider,
-    UpdateRecordFileSystem fileSystem = const IoUpdateRecordFileSystem(),
+    this._fileSystem = const IoUpdateRecordFileSystem(),
   })  : _applicationSupportDirectoryProvider =
             applicationSupportDirectoryProvider ??
                 getApplicationSupportDirectory,
         _updatesCacheDirectoryProvider =
-            updatesCacheDirectoryProvider ?? _defaultUpdatesCacheDirectory,
-        _fileSystem = fileSystem;
+            updatesCacheDirectoryProvider ?? _defaultUpdatesCacheDirectory;
 
   static const String _recordFileName = 'download-record.json';
   static const String _temporaryRecordFileName = 'download-record.json.tmp';

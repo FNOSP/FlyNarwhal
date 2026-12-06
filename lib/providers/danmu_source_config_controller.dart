@@ -14,7 +14,10 @@ class DanmuSourceConfigState {
   final String? actionError;
 
   const DanmuSourceConfigState({
-    this.config = const AsyncData(DanmuSourceConfig()),
+    // Start loading, not with an empty AsyncData: consumers use "value is not
+    // null" to mean the server answered, and a placeholder would be mistaken
+    // for a real (empty) config.
+    this.config = const AsyncLoading<DanmuSourceConfig>(),
     this.isSaving = false,
     this.loadError,
     this.actionError,
@@ -46,9 +49,8 @@ class DanmuSourceConfigController
   final AppLocalizations Function() _getL10n;
 
   DanmuSourceConfigController(this._dataSource,
-      {required AppLocalizations Function() getL10n})
-      : _getL10n = getL10n,
-        super(const DanmuSourceConfigState());
+      {required this._getL10n})
+      : super(const DanmuSourceConfigState());
 
   Future<void> load() async {
     // Keep the values we already have as the loading state's data. A reload runs

@@ -14,12 +14,8 @@ import '../../models/season_list_response.dart';
 
 /// 内存 LRU 缓存，附带 TTL 过期，用于 guid 详情类请求（getItemDetail/getStreamList 等）。
 class _DetailCache {
-  _DetailCache({int maxEntries = 64, Duration ttl = const Duration(minutes: 5)})
-      : _maxEntries = maxEntries,
-        _ttl = ttl;
-
-  final int _maxEntries;
-  final Duration _ttl;
+  final int _maxEntries = 64;
+  final Duration _ttl = const Duration(minutes: 5);
   final LinkedHashMap<String, _CacheEntry> _map = LinkedHashMap<String, _CacheEntry>();
 
   dynamic get(String key) {

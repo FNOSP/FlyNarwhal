@@ -73,10 +73,11 @@ class SmartSkipConfig {
     this.introStartOffset = 0,
     this.creditsEndOffset = 0,
     this.chapterAnalyzerIntroductionPattern =
-        r'^(Intro|Introduction|OP|Opening)(?!\sEnd)(\s|$)',
+        r'(^[\s0-9.♪-]*|/\s*)((Intro|Introduction)(\s+Start)?:?$|(OP[0-9]*|Opening|Abertura|オープニング|(Main\s+)?Titles?)(\s+(Theme|Song|Music|Credits|Titles?|Sequences?|Start))?(?![\s:]+End)\s*($|[-–—/:(]))',
     this.chapterAnalyzerEndCreditsPattern =
-        r'^(Credits?|ED|Ending|Outro)(?!\sEnd)(\s|$)',
-    this.chapterAnalyzerRecapPattern = r'^(Recap|Summary|Previously)(\s|$)',
+        r'(^[0-9.\s♪]*|[+,;:]\s*)((The\s+)?Credits?|(Mixed\s+)?(ED[0-9]*(v[0-9]+)?|Ending)|Outro|Closing|Cast\s+List|Abspann|Encerramento|エンディング)(\s+(Theme|Song|Music|Start))?(?![\s:]+End)\s*($|:|[-–—]\s)|(^|[^a-z])(End|Ending|Closing|Early|Final)\s+(Credits?|Titles?)(?![a-z])(?![\s:]+End)',
+    this.chapterAnalyzerRecapPattern =
+        r'(^|[-–—|:.()\[\]])\s*(Recap(?![a-z])(?![\s:]+End)|(Last(\s+(time|week|episode|season))?|Catch[ -]?up),?\s+on(?![a-z])|(Summary|Previously|Previous\s+episode|Earlier|Last\s+(time|week|episode|season)|Catch[ -]?up|(The\s+)?(Story|Road)\s+so\s+far)(?![\s:]+End)\s*($|[-–—|:.()\[\]…]))|(^|\s)Previously,?\s+(on|in)(?![a-z])',
     this.chapterAnalyzerPreviewPattern =
         r'^(Preview|PV|Sneak Peek|Coming Soon)(\s|$)',
     this.chapterAnalyzerCommercialPattern =
@@ -126,13 +127,13 @@ class SmartSkipConfig {
       creditsEndOffset: _readInt(json['creditsEndOffset'], 0),
       chapterAnalyzerIntroductionPattern:
           json['chapterAnalyzerIntroductionPattern']?.toString() ??
-              r'^(Intro|Introduction|OP|Opening)(?!\sEnd)(\s|$)',
+              r'(^[\s0-9.♪-]*|/\s*)((Intro|Introduction)(\s+Start)?:?$|(OP[0-9]*|Opening|Abertura|オープニング|(Main\s+)?Titles?)(\s+(Theme|Song|Music|Credits|Titles?|Sequences?|Start))?(?![\s:]+End)\s*($|[-–—/:(]))',
       chapterAnalyzerEndCreditsPattern:
           json['chapterAnalyzerEndCreditsPattern']?.toString() ??
-              r'^(Credits?|ED|Ending|Outro)(?!\sEnd)(\s|$)',
+              r'(^[0-9.\s♪]*|[+,;:]\s*)((The\s+)?Credits?|(Mixed\s+)?(ED[0-9]*(v[0-9]+)?|Ending)|Outro|Closing|Cast\s+List|Abspann|Encerramento|エンディング)(\s+(Theme|Song|Music|Start))?(?![\s:]+End)\s*($|:|[-–—]\s)|(^|[^a-z])(End|Ending|Closing|Early|Final)\s+(Credits?|Titles?)(?![a-z])(?![\s:]+End)',
       chapterAnalyzerRecapPattern:
           json['chapterAnalyzerRecapPattern']?.toString() ??
-              r'^(Recap|Summary|Previously)(\s|$)',
+              r'(^|[-–—|:.()\[\]])\s*(Recap(?![a-z])(?![\s:]+End)|(Last(\s+(time|week|episode|season))?|Catch[ -]?up),?\s+on(?![a-z])|(Summary|Previously|Previous\s+episode|Earlier|Last\s+(time|week|episode|season)|Catch[ -]?up|(The\s+)?(Story|Road)\s+so\s+far)(?![\s:]+End)\s*($|[-–—|:.()\[\]…]))|(^|\s)Previously,?\s+(on|in)(?![a-z])',
       chapterAnalyzerPreviewPattern:
           json['chapterAnalyzerPreviewPattern']?.toString() ??
               r'^(Preview|PV|Sneak Peek|Coming Soon)(\s|$)',

@@ -2,12 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../core/config/runtime_configuration.dart';
+import '../../../core/config/wb_signer_bridge_ffi.dart';
+import '../../../core/config/wb_signer_selector.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_result.dart';
 import '../../../core/network/fly_narwhal_auth_helper.dart';
+import '../../../core/network/fly_narwhal_client_code.dart';
 import '../../../core/network/fly_narwhal_response_crypto.dart';
+import '../../../core/network/fly_narwhal_wb_helper.dart';
 import '../../../core/network/interceptors/logging_interceptor.dart';
 import '../../../core/network/ssl/ssl_trust_configurator.dart';
 import '../../../core/network/ssl/ssl_trust_persistence.dart';
@@ -30,10 +35,30 @@ class FlyNarwhalRemoteDataSource {
   final bool Function() getFlyNarwhalServerEnabled;
   final String Function() getAuthCode;
   final String Function()? getClientVersion;
+  final String Function()? getInstanceId;
   final void Function(String message)? onClientVersionTooLow;
+
+  /// Called with the business code when a per-client code request is rejected
+  /// (4101–4107); the provider layer maps it to a localized toast.
+  final void Function(int code, String message)? onAuthCodeRejected;
+
+  /// Called when a response carries X-Fn-Auth-Mode: legacy — the combination
+  /// "old FN1 code on a new server" that triggers the deprecation warning.
+  final void Function()? onLegacyAuthMode;
+
+  /// Called with the parsed X-Fn-Auth-Status header when a response carries
+  /// one (the version probe does): 0 = legacy authorization fully available,
+  /// 1 = disabled server-side. An absent header makes no call, so old servers
+  /// leave the provider's state untouched.
+  final void Function(int? status)? onLegacyAuthStatus;
   final RuntimeConfiguration? _runtimeConfiguration;
+  final WbSigner? _wbSigner;
   final FlyNarwhalResponseCrypto _crypto;
   final Dio _dio;
+
+  /// Cached FNK2 derivations for the currently configured code.
+  FlyNarwhalClientCode? _fnk2Code;
+  List<int>? _fnk2SignKey;
 
   /// Server-side business code meaning the client version is below the
   /// server's configured minimum (ResultCodes.CLIENT_VERSION_TOO_LOW).
@@ -47,11 +72,16 @@ class FlyNarwhalRemoteDataSource {
     bool Function()? getFlyNarwhalServerEnabled,
     required this.getAuthCode,
     this.getClientVersion,
+    this.getInstanceId,
     this.onClientVersionTooLow,
-    RuntimeConfiguration? runtimeConfiguration,
+    this.onAuthCodeRejected,
+    this.onLegacyAuthMode,
+    this.onLegacyAuthStatus,
+    this._runtimeConfiguration,
+    WbSigner? wbSigner,
     Dio? dio,
     FlyNarwhalResponseCrypto? crypto,
-  })  : _runtimeConfiguration = runtimeConfiguration,
+  })  : _wbSigner = wbSigner ?? tryLoadWbSigner(),
         getFlyNarwhalServerEnabled = getFlyNarwhalServerEnabled ?? (() => true),
         _dio = _createDio(dio),
         _crypto = crypto ?? FlyNarwhalResponseCrypto.instance;
@@ -89,6 +119,36 @@ class FlyNarwhalRemoteDataSource {
       ApiEndpoints.flyNarwhalVersion,
       baseUrl: baseUrl,
       fromJsonT: (json) => json?.toString() ?? '',
+    );
+  }
+
+  /// Activates the configured FNK2 code: proves possession via the Fnauth
+  /// signature, binds this device on first use, and returns the code metadata.
+  Future<ApiResult<SmartAnalysisResult<ClientCodeInfo>>> activateClientCode({
+    required String deviceLabel,
+    required String platform,
+  }) {
+    return _post(
+      ApiEndpoints.flyNarwhalClientActivate,
+      data: <String, dynamic>{
+        'instanceId': getInstanceId?.call() ?? '',
+        'deviceLabel': deviceLabel,
+        'clientVersion': getClientVersion?.call() ?? '',
+        'platform': platform,
+      },
+      fromJsonT: (json) => ClientCodeInfo.fromJson(
+        Map<String, dynamic>.from(json as Map),
+      ),
+    );
+  }
+
+  /// Refreshes the configured code's metadata (name/expiry/scope/status).
+  Future<ApiResult<SmartAnalysisResult<ClientCodeInfo>>> getClientCodeInfo() {
+    return _get(
+      ApiEndpoints.flyNarwhalClientMe,
+      fromJsonT: (json) => ClientCodeInfo.fromJson(
+        Map<String, dynamic>.from(json as Map),
+      ),
     );
   }
 
@@ -146,8 +206,187 @@ class FlyNarwhalRemoteDataSource {
   }) {
     return _get(ApiEndpoints.flyNarwhalSmartSkipConfig,
         parameters: <String, dynamic>{'user_guid': userGuid},
-        fromJsonT: (json) => SmartSkipConfig.fromJson(
+        fromJsonT: (json) =>
+            SmartSkipConfig.fromJson(Map<String, dynamic>.from(json as Map)));
+  }
+
+  Future<ApiResult<SmartAnalysisResult<HardwareAccelerationInfo>>>
+      getHardwareAcceleration() {
+    return _get(ApiEndpoints.flyNarwhalHardwareAcceleration,
+        fromJsonT: (json) => HardwareAccelerationInfo.fromJson(
             Map<String, dynamic>.from(json as Map)));
+  }
+
+  Future<ApiResult<SmartAnalysisResult<ThumbnailMetadata>>> generateThumbnails(
+      ThumbnailGenerateRequest request) {
+    return _post(ApiEndpoints.flyNarwhalThumbnailGenerate,
+        data: request.toJson(),
+        fromJsonT: (json) =>
+            ThumbnailMetadata.fromJson(Map<String, dynamic>.from(json as Map)));
+  }
+
+  /// Task state for [guid]. Pass [filePath] (the local NAS path of the media)
+  /// when known: on server >= 2.1.0 it lets a status query adopt sprites the
+  /// scheduled scan generated for the same file under a synthetic guid, so
+  /// playback shows previews the client never explicitly requested.
+  Future<ApiResult<SmartAnalysisResult<ThumbnailMetadata>>> getThumbnailStatus(
+      String guid,
+      {String? filePath}) {
+    return _get(ApiEndpoints.flyNarwhalThumbnailStatus,
+        parameters: <String, dynamic>{
+          'guid': guid,
+          if (filePath != null && filePath.isNotEmpty) 'file_path': filePath,
+        },
+        fromJsonT: (json) =>
+            ThumbnailMetadata.fromJson(Map<String, dynamic>.from(json as Map)));
+  }
+
+  /// Scheduled thumbnail scan configuration plus live scan state.
+  /// Requires server >= 2.1.0.
+  Future<ApiResult<SmartAnalysisResult<ThumbnailScanConfig>>>
+      getThumbnailScanConfig() {
+    return _get(ApiEndpoints.flyNarwhalThumbnailScanConfig,
+        fromJsonT: (json) => ThumbnailScanConfig.fromJson(
+            Map<String, dynamic>.from(json as Map)));
+  }
+
+  /// Saves the scan configuration; the server is the authoritative cron
+  /// validator and rejects an unparsable expression or an enabled schedule
+  /// without directories.
+  Future<ApiResult<SmartAnalysisResult<ThumbnailScanConfig>>>
+      saveThumbnailScanConfig({
+    required bool enabled,
+    required String cron,
+    required List<String> dirs,
+  }) {
+    return _post(ApiEndpoints.flyNarwhalThumbnailScanConfig,
+        data: <String, dynamic>{
+          'enabled': enabled,
+          'cron': cron,
+          'dirs': dirs,
+        },
+        fromJsonT: (json) => ThumbnailScanConfig.fromJson(
+            Map<String, dynamic>.from(json as Map)));
+  }
+
+  /// Saves only the scan folders for a manual scan. The stored schedule
+  /// (enabled flag and cron expression) is left untouched, so an incomplete
+  /// schedule never blocks a manual run.
+  Future<ApiResult<SmartAnalysisResult<ThumbnailScanConfig>>>
+      saveThumbnailScanDirs({required List<String> dirs}) {
+    return _post(ApiEndpoints.flyNarwhalThumbnailScanDirsConfig,
+        data: <String, dynamic>{'dirs': dirs},
+        fromJsonT: (json) => ThumbnailScanConfig.fromJson(
+            Map<String, dynamic>.from(json as Map)));
+  }
+
+  /// Server-wide GPU decode setting (server >= 2.1.0). It governs every
+  /// server ffmpeg use: analysis scans and thumbnail generation.
+  Future<ApiResult<SmartAnalysisResult<GpuDecodeConfig>>>
+      getGpuDecodeConfig() {
+    return _get(ApiEndpoints.flyNarwhalGpuDecodeConfig,
+        fromJsonT: (json) =>
+            GpuDecodeConfig.fromJson(Map<String, dynamic>.from(json as Map)));
+  }
+
+  /// Saves the server-wide GPU decode setting. An unknown device id is
+  /// rejected by the server with a user-presentable message.
+  Future<ApiResult<SmartAnalysisResult<GpuDecodeConfig>>> saveGpuDecodeConfig({
+    required String hwAccel,
+    required bool hwAccelEnabled,
+    required bool hwAccelCpuFallback,
+  }) {
+    return _post(ApiEndpoints.flyNarwhalGpuDecodeConfig,
+        data: <String, dynamic>{
+          'hw_accel': hwAccel,
+          'hw_accel_enabled': hwAccelEnabled,
+          'hw_accel_cpu_fallback': hwAccelCpuFallback,
+        },
+        fromJsonT: (json) =>
+            GpuDecodeConfig.fromJson(Map<String, dynamic>.from(json as Map)));
+  }
+
+  /// Queues a scan now. Idempotent server-side: a scan already queued or  /// running answers with its current state instead of starting a second one.
+  /// [dirs] are the folders the dialog is showing: only the saved subset is
+  /// accepted, so unsaved edits are never scanned.
+  Future<ApiResult<SmartAnalysisResult<ThumbnailScanConfig>>>
+      triggerThumbnailScan({List<String> dirs = const []}) {
+    return _post(ApiEndpoints.flyNarwhalThumbnailScanTrigger,
+        data: <String, dynamic>{'dirs': dirs},
+        fromJsonT: (json) => ThumbnailScanConfig.fromJson(
+            Map<String, dynamic>.from(json as Map)));
+  }
+
+  /// Status of one scan run, polled by the id the trigger answered with.
+  /// Requires server >= 2.1.0.
+  Future<ApiResult<SmartAnalysisResult<ThumbnailScanConfig>>>
+      getThumbnailScanRun(int runId) {
+    return _get(ApiEndpoints.flyNarwhalThumbnailScanRun(runId),
+        fromJsonT: (json) => ThumbnailScanConfig.fromJson(
+            Map<String, dynamic>.from(json as Map)));
+  }
+
+  /// Every failure of one scan run: files whose generation failed and
+  /// directories the run could not open. Requires server >= 2.1.3.
+  Future<ApiResult<SmartAnalysisResult<List<ThumbnailScanFailure>>>>
+      getThumbnailScanRunFailures(int runId) {
+    return _get(ApiEndpoints.flyNarwhalThumbnailScanRunFailures(runId),
+        fromJsonT: (json) => (json as List<dynamic>? ?? const [])
+            .map((item) => ThumbnailScanFailure.fromJson(
+                Map<String, dynamic>.from(item as Map)))
+            .toList(growable: false));
+  }
+
+  /// Stateless cron validation + the next [count] fire times (server clock).
+  Future<ApiResult<SmartAnalysisResult<CronPreviewResult>>>
+      previewThumbnailCron({required String cron, int count = 8}) {
+    return _post(ApiEndpoints.flyNarwhalThumbnailScanCronPreview,
+        data: <String, dynamic>{'cron': cron, 'count': count},
+        fromJsonT: (json) =>
+            CronPreviewResult.fromJson(Map<String, dynamic>.from(json as Map)));
+  }
+
+  /// Raw sprite sheet bytes. The server answers plain JPEG (not a Result
+  /// envelope), so this bypasses the SmartAnalysisResult decode path entirely;
+  /// a non-200 (404 guards) maps to a failure the caller treats as "no preview".
+  Future<ApiResult<Uint8List>> fetchSpriteBytes({
+    required String guid,
+    required int index,
+    required int generation,
+  }) async {
+    const path = ApiEndpoints.flyNarwhalThumbnailSprite;
+    try {
+      final url = _buildFullUrl(path);
+      final parameters = <String, dynamic>{
+        'guid': guid,
+        'index': index,
+        'generation': generation,
+      };
+      final response = await _dio.get<List<int>>(url,
+          queryParameters: parameters,
+          options: Options(
+              headers: await _buildHeaders(
+                signaturePath: path,
+                parameters: parameters,
+              ),
+              responseType: ResponseType.bytes));
+      if (response.statusCode == 200 && response.data != null) {
+        return Success(Uint8List.fromList(response.data!));
+      }
+      return ResultFailure(FailureInfo(
+        message: 'sprite HTTP ${response.statusCode}',
+        code: response.statusCode ?? 0,
+        displayMessage: 'sprite HTTP ${response.statusCode}',
+      ));
+    } catch (error, stackTrace) {
+      AppTalker.error(
+        'FlyNarwhal',
+        error: error,
+        stackTrace: stackTrace,
+        message: 'GET sprite 失败: $path',
+      );
+      return ResultFailure(_wrapFailureInfo(error));
+    }
   }
 
   Future<ApiResult<SmartAnalysisResult<String>>> saveSmartSkipConfig({
@@ -168,8 +407,8 @@ class FlyNarwhalRemoteDataSource {
   Future<ApiResult<SmartAnalysisResult<DanmuSourceConfig>>>
       getDanmuSourceConfig() {
     return _get(ApiEndpoints.flyNarwhalDanmuSourceConfig,
-        fromJsonT: (json) => DanmuSourceConfig.fromJson(
-            Map<String, dynamic>.from(json as Map)));
+        fromJsonT: (json) =>
+            DanmuSourceConfig.fromJson(Map<String, dynamic>.from(json as Map)));
   }
 
   /// Upserts the single dandanplay relay. [enabled] is the switch; a blank
@@ -215,13 +454,13 @@ class FlyNarwhalRemoteDataSource {
       testDandanAccount({required DandanAccount account}) {
     return _post(ApiEndpoints.flyNarwhalDanmuSourceConfigDandanAccountTest,
         data: account.toJson(),
-        fromJsonT: (json) =>
-            json is Map ? Map<String, dynamic>.from(json) : <String, dynamic>{});
+        fromJsonT: (json) => json is Map
+            ? Map<String, dynamic>.from(json)
+            : <String, dynamic>{});
   }
 
   Future<ApiResult<SmartAnalysisResult<String>>> deleteFallbackServer(int id) {
-    return _delete(
-        '${ApiEndpoints.flyNarwhalDanmuSourceConfigFallback}/$id',
+    return _delete('${ApiEndpoints.flyNarwhalDanmuSourceConfigFallback}/$id',
         fromJsonT: (json) => json?.toString() ?? '');
   }
 
@@ -259,6 +498,7 @@ class FlyNarwhalRemoteDataSource {
                 parameters: parameters,
               ),
               responseType: ResponseType.plain));
+      _noteAuthMode(response.headers);
       return Success(await _decodeSmartResult(
         response.data ?? '',
         fromJsonT,
@@ -286,8 +526,10 @@ class FlyNarwhalRemoteDataSource {
                 signaturePath: path,
                 data: data,
                 isPost: true,
+                method: 'POST',
               ),
               responseType: ResponseType.plain));
+      _noteAuthMode(response.headers);
       return Success(await _decodeSmartResult(
         response.data ?? '',
         fromJsonT,
@@ -310,8 +552,10 @@ class FlyNarwhalRemoteDataSource {
       final url = _buildFullUrl(path);
       final response = await _dio.delete<String>(url,
           options: Options(
-              headers: await _buildHeaders(signaturePath: path),
+              headers:
+                  await _buildHeaders(signaturePath: path, method: 'DELETE'),
               responseType: ResponseType.plain));
+      _noteAuthMode(response.headers);
       return Success(await _decodeSmartResult(
         response.data ?? '',
         fromJsonT,
@@ -344,6 +588,7 @@ class FlyNarwhalRemoteDataSource {
               ),
               responseType: ResponseType.stream,
               receiveTimeout: _sseReceiveTimeout));
+      _noteAuthMode(response.headers);
       AppTalker.info(
         'FlyNarwhal',
         'SSE GET 已连接: $path，状态码 ${response.statusCode}，耗时 ${requestStopwatch.elapsedMilliseconds}ms',
@@ -374,9 +619,11 @@ class FlyNarwhalRemoteDataSource {
                 data: data,
                 isPost: true,
                 isSse: true,
+                method: 'POST',
               ),
               responseType: ResponseType.stream,
               receiveTimeout: _sseReceiveTimeout));
+      _noteAuthMode(response.headers);
       AppTalker.info(
         'FlyNarwhal',
         'SSE POST 已连接: $path，状态码 ${response.statusCode}，耗时 ${requestStopwatch.elapsedMilliseconds}ms',
@@ -448,8 +695,45 @@ class FlyNarwhalRemoteDataSource {
         displayMessage: _kServerUnreachable,
       );
     }
+    // The server reports business errors (4109 etc.) as a JSON envelope on a
+    // non-2xx status, so Dio throws before _decodeSmartResult ever runs. Keep
+    // the envelope's code and message instead of the English Dio wrapper.
+    if (error is DioException) {
+      final business = _businessErrorFromResponse(error.response?.data);
+      if (business != null) return business;
+    }
     if (error is Exception) return FailureInfo.fromMessage(error.toString());
     return FailureInfo.fromMessage(error?.toString() ?? 'Unknown error');
+  }
+
+  /// Exposes [FailureInfo] mapping for tests.
+  @visibleForTesting
+  FailureInfo debugWrapFailureInfo(Object? error) => _wrapFailureInfo(error);
+
+  /// [FailureInfo] mapping shared with tests that build their own responses.
+  @visibleForTesting
+  static FailureInfo debugParseBusinessFailure(Object? error) =>
+      _businessErrorFromResponse(
+        error is DioException ? error.response?.data : null,
+      ) ??
+      FailureInfo.fromMessage(error.toString());
+
+  /// Parses the server's `{"code": .., "msg": ..}` envelope from an error
+  /// response body; null when the body is not such an envelope.
+  static FailureInfo? _businessErrorFromResponse(Object? data) {
+    Object? decoded = data;
+    if (decoded is String) {
+      try {
+        decoded = jsonDecode(decoded);
+      } catch (_) {
+        return null;
+      }
+    }
+    if (decoded is! Map) return null;
+    final code = decoded['code'];
+    final msg = decoded['msg'];
+    if (code is! int || msg is! String) return null;
+    return FailureInfo.fromResponse(code: code, msg: msg);
   }
 
   /// Returns true when the error indicates the server cannot be reached at all
@@ -526,8 +810,69 @@ class FlyNarwhalRemoteDataSource {
     dynamic data,
     bool isPost = false,
     bool isSse = false,
+    String method = 'GET',
   }) async {
     final authCode = getAuthCode();
+
+    // FNK2 per-client code path: HMAC signature keyed by the code itself; the
+    // shared API secret is never touched.
+    final fnk2 = FlyNarwhalClientCode.tryParse(authCode);
+    if (fnk2 != null) {
+      if (_fnk2Code?.fullCode != fnk2.fullCode || _fnk2SignKey == null) {
+        _fnk2Code = fnk2;
+        _fnk2SignKey = await fnk2.deriveSignKey().then((k) => k.extractBytes());
+      }
+      final instanceId = getInstanceId?.call() ?? '';
+      final fnauth = FlyNarwhalAuthHelper.generateFnauth(
+        method: method,
+        url: signaturePath,
+        keyIdHex: fnk2.keyIdHex,
+        signKey: _fnk2SignKey!,
+        instanceId: instanceId,
+        parameters: parameters,
+        data: data,
+      );
+      final headers = <String, String>{
+        'Accept': isSse ? 'text/event-stream' : 'application/json',
+        'User-Agent': AppConstants.userAgent,
+        'Fnauth': fnauth,
+        'X-Fn-Instance-Id': instanceId,
+        'Keyx': _crypto.fnk2KeyxBase64Url(),
+      };
+      final wbSigner = _wbSigner;
+      if (wbSigner != null) {
+        // Release bundles ship the white-box signer; a signing failure must
+        // fail the request rather than silently drop the build proof.
+        final fnauthParts = FlyNarwhalWbHelper.parseFnauth(fnauth);
+        final message = FlyNarwhalWbHelper.buildFnwbMessage(
+          method: method,
+          url: signaturePath,
+          ts: fnauthParts['ts'] ?? '',
+          nonce: fnauthParts['nonce'] ?? '',
+          dataJsonMd5: FlyNarwhalAuthHelper.buildDataJsonMd5(
+            parameters: parameters,
+            data: data,
+          ),
+          instanceId: instanceId,
+          fnauthSig: fnauthParts['sig'] ?? '',
+        );
+        headers['Fnwb'] = 'v=2&sig=${wbSigner.sign(message)}';
+      }
+      final clientVersion = getClientVersion?.call() ?? '';
+      if (clientVersion.isNotEmpty) {
+        headers['X-Client-Version'] = clientVersion;
+      }
+      final token = getToken();
+      final cookie = getCookie();
+      if (token.isNotEmpty) {
+        headers['Authorization'] = token;
+      }
+      if (cookie.isNotEmpty) {
+        headers['Cookie'] = cookie;
+      }
+      return headers;
+    }
+
     final authx = await _generateAuthx(
       signaturePath: signaturePath,
       parameters: parameters,
@@ -566,6 +911,20 @@ class FlyNarwhalRemoteDataSource {
     return headers;
   }
 
+  /// Observes the passive legacy-auth marker the new server adds to old-path
+  /// responses; released clients ignore unknown headers, new clients use it to
+  /// detect "old FN1 code on a new server".
+  void _noteAuthMode(Headers headers) {
+    final mode = headers.value('X-Fn-Auth-Mode');
+    if (mode == 'legacy') {
+      onLegacyAuthMode?.call();
+    }
+    final status = headers.value('X-Fn-Auth-Status');
+    if (status != null) {
+      onLegacyAuthStatus?.call(int.tryParse(status));
+    }
+  }
+
   Future<SmartAnalysisResult<T>> _decodeSmartResult<T>(
     String raw,
     T Function(Object? json) fromJsonT, {
@@ -581,6 +940,11 @@ class FlyNarwhalRemoteDataSource {
         // The server rejected this client version; surface its message once
         // (the category keeps fast polling loops from stacking duplicates).
         onClientVersionTooLow?.call(result.msg);
+      }
+      if ((result.code >= ResponseCodes.authCodeInvalid &&
+              result.code <= ResponseCodes.authCodeReadOnly) ||
+          result.code == ResponseCodes.authCodeLegacyDisabled) {
+        onAuthCodeRejected?.call(result.code, result.msg);
       }
       throw FailureInfo(
         message: result.msg,
@@ -626,7 +990,9 @@ class FlyNarwhalRemoteDataSource {
   Map<String, List<Danmaku>> _parseDanmakuPayload(String data) {
     final decoded = jsonDecode(data);
     if (decoded is List) {
-      return <String, List<Danmaku>>{danmakuWholeWorkKey: _parseDanmakuList(decoded)};
+      return <String, List<Danmaku>>{
+        danmakuWholeWorkKey: _parseDanmakuList(decoded)
+      };
     }
     if (decoded is Map) {
       return decoded.map((key, value) {

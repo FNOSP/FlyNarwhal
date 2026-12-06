@@ -29,6 +29,7 @@ class LoginViewModel extends _$LoginViewModel {
     String? displayHost,
     int? displayPort,
     String? accessCode,
+    String? explicitBaseUrl,
   }) async {
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
@@ -36,9 +37,12 @@ class LoginViewModel extends _$LoginViewModel {
       final prefs = ref.read(preferencesManagerProvider);
 
       final protocol = isHttps ? 'https' : 'http';
-      var baseUrl = isNasLogin
-          ? (await _resolveNasUrl(fnId!, fnIdEmptyMessage))
-          : (port == 0 ? '$protocol://$host' : '$protocol://$host:$port');
+      final resolvedBaseUrl = explicitBaseUrl?.trim() ?? '';
+      var baseUrl = resolvedBaseUrl.isNotEmpty
+          ? resolvedBaseUrl
+          : isNasLogin
+              ? (await _resolveNasUrl(fnId!, fnIdEmptyMessage))
+              : (port == 0 ? '$protocol://$host' : '$protocol://$host:$port');
 
       dioClient.updateBaseUrl(baseUrl);
       await prefs.saveBaseUrl(baseUrl);
@@ -225,8 +229,12 @@ class LoginViewModel extends _$LoginViewModel {
     }
     final hasScheme = raw.startsWith('http://') || raw.startsWith('https://');
     if (hasScheme) {
+      final portalFnId = relayPortalFnId(raw);
+      if (portalFnId != null) return 'https://5ddd.com/$portalFnId';
       return raw;
     }
+    final portalFnId = relayPortalFnId(raw);
+    if (portalFnId != null) return 'https://5ddd.com/$portalFnId';
     if (raw.contains('.')) {
       return 'https://$raw';
     }

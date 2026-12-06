@@ -207,7 +207,8 @@ jobs:
           version=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml)
           flutter build "${{ matrix.platform }}" --release --obfuscate \
             --split-debug-info="build/symbols/${{ matrix.platform }}-${{ matrix.architecture }}" \
-            --dart-define="APP_FULL_VERSION=$version"
+            --dart-define="APP_FULL_VERSION=$version" \
+            --dart-define="FLY_NARWHAL_CONFIG_NAMESPACE=release"
 
       - name: Build (Windows)
         if: matrix.platform == 'windows'
@@ -216,7 +217,8 @@ jobs:
           $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([^+]+)').Matches[0].Groups[1].Value
           flutter build windows --release --obfuscate `
             --split-debug-info="build/symbols/windows-${{ matrix.architecture }}" `
-            --dart-define="APP_FULL_VERSION=$version"
+            --dart-define="APP_FULL_VERSION=$version" `
+            --dart-define="FLY_NARWHAL_CONFIG_NAMESPACE=release"
 
       - name: Apply downloaded ARM64 engine
         if: matrix.platform == 'linux' && matrix.architecture == 'arm64'

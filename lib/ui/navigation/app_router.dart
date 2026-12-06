@@ -11,6 +11,7 @@ import '../features/media_library/media_library_screen.dart';
 import '../features/folder/folder_screen.dart';
 import '../features/favorites/favorites_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../settings/settings_section.dart';
 import '../features/movie_detail/movie_detail_screen.dart';
 import '../features/tv_detail/tv_detail_screen.dart';
 import '../features/tv_detail/tv_season_detail_screen.dart';
@@ -242,7 +243,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/settings',
-            builder: (context, state) => const SettingsScreen(),
+            builder: (context, state) => SettingsScreen(
+              section: SettingsSection.tryParse(
+                state.uri.queryParameters['section'],
+              ),
+            ),
           ),
           GoRoute(
             path: '/movie/:guid',

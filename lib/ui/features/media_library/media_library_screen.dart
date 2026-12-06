@@ -15,6 +15,7 @@ import '../../../data/models/user_data_models.dart';
 import '../../../providers/global_refresh.dart';
 import '../../../providers/providers.dart';
 import '../../../providers/smart_analysis_controller.dart';
+import '../../shared/common/app_load_error_view.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
 import '../../shared/common/fn_cached_image.dart';
 import '../../shared/common/media_poster_placeholder.dart';
@@ -1147,7 +1148,7 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                               child: Padding(
                                 padding: const EdgeInsets.all(32.0),
                                 child: Text(
-                                  '${l10n.loadFailedTitle}：${mediaLibraryState.error}',
+                                  '${l10n.loadFailedTitle}：${describeLoadError(mediaLibraryState.error, l10n)}',
                                   textAlign: TextAlign.center,
                                 ),
                               ),

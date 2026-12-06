@@ -139,9 +139,9 @@ enum UpdateAssetExclusionReason {
 /// Selects one complete canonical release package for a desktop platform.
 final class UpdateAssetSelector {
   const UpdateAssetSelector({
-    CanonicalUpdateAssetNameParser parser =
+    this._parser =
         const CanonicalUpdateAssetNameParser(),
-  }) : _parser = parser;
+  });
 
   final CanonicalUpdateAssetNameParser _parser;
 

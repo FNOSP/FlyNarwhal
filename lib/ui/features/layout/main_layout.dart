@@ -10,12 +10,15 @@ import 'package:window_manager/window_manager.dart'
 import '../../../l10n/generated/app_localizations.dart';
 import '../home/home_view_model.dart';
 import '../../../providers/providers.dart';
+import '../../../providers/fly_narwhal_client_auth.dart';
 import '../../../providers/global_refresh.dart';
 import '../../../data/storage/shortcut_settings_store.dart';
 import '../../navigation/navigation_display_mode_mapper.dart';
 import '../../settings/ui_font_scale.dart';
+import '../../settings/settings_section.dart';
 import '../../shared/window_caption.dart';
 import '../../shared/media_category_icon.dart';
+import '../../shared/compact_warning_banner.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
 import '../search/widgets/capsule_search_box.dart';
 import '../update/update_badge.dart';
@@ -175,6 +178,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
     final settings = ref.watch(settingsProvider);
     final currentPath = widget.state.uri.toString();
     final currentRoutePath = widget.state.uri.path;
+    final legacyAuthNotice = ref.watch(legacyAuthNoticeProvider);
     final globalRefreshManager = ref.read(globalRefreshManagerProvider);
     final titleBarRefreshVisibility =
         ref.watch(titleBarRefreshVisibilityProvider);
@@ -742,7 +746,47 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                 items: pane.items,
                 footerItems: pane.footerItems,
               ),
-              paneBodyBuilder: (item, body) => widget.child,
+              paneBodyBuilder: (item, body) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Global notice: the legacy-authorization warning shows on
+                  // every page inside the shell — restricted servers get the
+                  // "system updated" copy, still-allowed servers (>= 2.1.0) the
+                  // deprecation-soon copy. The player/live routes are declared
+                  // outside the ShellRoute, so they never render it.
+                  if (legacyAuthNotice != LegacyAuthNotice.none)
+                    CompactWarningBanner(
+                      key: const ValueKey('app-legacy-auth-banner'),
+                      title: legacyAuthNotice == LegacyAuthNotice.restricted
+                          ? l10n.legacyAuthBannerTitle
+                          : l10n.legacyAuthDeprecatingBannerTitle,
+                      message: legacyAuthNotice == LegacyAuthNotice.restricted
+                          ? l10n.legacyAuthBannerBody
+                          : l10n.legacyAuthDeprecatingBannerBody,
+                      // On the settings page the link would lead nowhere new.
+                      action: currentRoutePath == '/settings'
+                          ? null
+                          : HyperlinkButton(
+                              key: const ValueKey(
+                                'app-legacy-auth-go-settings',
+                              ),
+                              style: const ButtonStyle(
+                                padding: WidgetStatePropertyAll(
+                                  EdgeInsets.symmetric(horizontal: 4),
+                                ),
+                              ),
+                              // Deep-links straight to the server section,
+                              // where the authorization code is replaced.
+                              onPressed: () => context.go(
+                                '/settings?section='
+                                '${SettingsSection.server.name}',
+                              ),
+                              child: Text(l10n.legacyAuthPromptGoSettings),
+                            ),
+                    ),
+                  Expanded(child: widget.child),
+                ],
+              ),
             ),
           ),
           Positioned(top: 0, left: 0, right: 0, child: titleBarWidget),

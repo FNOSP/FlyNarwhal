@@ -37,6 +37,7 @@ import '../../../providers/file_providers.dart';
 import '../../../providers/danmaku_controller.dart';
 import '../../../providers/episode_analysis_controller.dart';
 import '../../../providers/fly_narwhal_server_capabilities.dart';
+import '../../../providers/fly_narwhal_client_auth.dart';
 import '../../../providers/providers.dart';
 import '../../../providers/quark_cdn_range_providers.dart';
 import '../../../providers/smart_skip_settings_controller.dart';
@@ -52,7 +53,7 @@ import 'services/skip_segment_resolver.dart';
 import 'services/direct_link_audio_track_resolver.dart';
 import 'services/direct_link_subtitle_track_resolver.dart';
 import 'services/hls_subtitle_repository.dart';
-import 'services/player_device_context_service.dart';
+import 'services/player_instance_context_service.dart';
 import 'services/play_record_request_builder.dart';
 import 'controllers/desktop_pseudo_fullscreen_controller.dart';
 import 'controllers/pip_window_mode_controller.dart';
@@ -94,7 +95,6 @@ import '../../shared/window_caption.dart';
 
 enum _PlaybackIndicatorType { play, pause }
 
-
 class PlayerScreen extends ConsumerStatefulWidget {
   final String guid;
   final String? mediaGuid;
@@ -125,14 +125,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       Duration(milliseconds: 200);
   static const Duration _playbackIndicatorExitDuration =
       Duration(milliseconds: 300);
-  // macOS swaps the overlay top bar between a windowed layout that clears the
-  // traffic lights and a fullscreen layout that sits higher. The switch is
-  // deferred until the native fullscreen transition settles (see
-  // [_topBarFullscreenLayout]), so these offsets ease the back button over
-  // instead of letting it jump once AppKit swaps in the live content.
-  static const Duration _topBarOffsetAnimationDuration =
-      Duration(milliseconds: 260);
-  static const Curve _topBarOffsetAnimationCurve = Curves.easeInOutCubic;
   static const Duration _hlsSubtitleInitTimeout = Duration(seconds: 5);
   static const Duration _directLinkEmbeddedSubtitleTracksTimeout =
       Duration(seconds: 3);
@@ -170,13 +162,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   // `ref` — Riverpod forbids ref access once unmount has started.
   late final WatchTimeTracker _watchTimeTracker;
   bool _isFullscreen = false;
-  // Drives the overlay top bar's windowed/fullscreen layout. On macOS it
-  // follows the native transition's completion callbacks rather than
-  // [_isFullscreen], which flips as soon as the toggle starts: AppKit animates
-  // the window from a snapshot and only swaps in live content once it settles,
-  // so offsetting the bar during the zoom is invisible and reads as a jump.
-  // Flipping after the callback makes the back button visibly glide instead.
-  bool _topBarFullscreenLayout = false;
   int _currentPosition = 0;
   // The last position this app explicitly seeked to. mpv reports time-pos
   // optimistically (it echoes the requested target before any data is
@@ -544,7 +529,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     try {
       final supportedApis = await ref
-          .read(playerDeviceContextServiceProvider)
+          .read(playerInstanceContextServiceProvider)
           .loadSupportedHwdecApis();
       if (!mounted) return;
       final supportedOptions = List<HwdecOption>.unmodifiable(
@@ -1494,6 +1479,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         }
         if (previous?.smartSegments == next.smartSegments &&
             previous?.errorMessage == next.errorMessage &&
+            previous?.isPolling == next.isPolling &&
+            previous?.status == next.status &&
+            previous?.episodeGuid == next.episodeGuid &&
             !analysisFailed) {
           return;
         }
@@ -1541,14 +1529,32 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _resolveAndDispatchSkipSegments() {
     final cache = _playingInfoCache;
     final playConfig = cache?.playConfig;
-    final smartSegments = _effectiveSmartSkipEnabled()
-        ? ref.read(episodeAnalysisControllerProvider).smartSegments
-        : null;
+    final smartSkipEnabled = _effectiveSmartSkipEnabled();
+    final analysisState = ref.read(episodeAnalysisControllerProvider);
+    final smartSegments =
+        smartSkipEnabled ? analysisState.smartSegments : null;
+    // While the server's intro analysis is still expected to report for this
+    // episode, hold back the manual intro fallback. The manual intro starts
+    // at 0, so the controller skips it as soon as playback advances inside it
+    // — firing it before the analysis lands could carry the playhead past the
+    // real (usually shorter) intro. Once the analysis settles (segments
+    // arrive, it fails, or there is nothing to analyze), this re-resolves and
+    // the manual fallback becomes eligible again.
+    final isEpisode = cache?.isEpisode == true ||
+        MediaType.tryParse(cache?.item?.type) == MediaType.episode;
+    final smartIntroPending = isEpisode &&
+        smartSkipEnabled &&
+        analysisState.smartSegments == null &&
+        analysisState.errorMessage == null &&
+        (analysisState.isPolling ||
+            (analysisState.episodeGuid != null &&
+                analysisState.status == null));
     final switches = ref.read(skipSwitchesControllerProvider);
     _resolvedSkipSegments = _skipSegmentResolver.resolve(
       episodeGuid: cache?.itemGuid ?? _currentItemGuid,
       smartSegments: smartSegments,
-      manualSkipOpeningSeconds: playConfig?.skipOpening ?? 0,
+      manualSkipOpeningSeconds:
+          smartIntroPending ? 0 : (playConfig?.skipOpening ?? 0),
       manualSkipEndingSeconds: playConfig?.skipEnding ?? 0,
       durationMilliseconds: _duration > 0 ? _duration : null,
       switches: SkipSwitches(
@@ -1577,6 +1583,25 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 smartSkipSettings.enabled && !_isCloudOrStrmPlayback,
             episodeGuid: cache?.itemGuid,
             mediaGuid: cache?.currentVideoStream?.mediaGuid,
+          ),
+    );
+    _updatePlayerThumbnailContext();
+  }
+
+  /// Movies only: load sprite metadata once so the progress bar can resolve
+  /// hover previews. Episodes are covered later, mirroring the server scope.
+  void _updatePlayerThumbnailContext() {
+    final cache = _playingInfoCache;
+    final mediaGuid = cache?.currentVideoStream?.mediaGuid;
+    if (mediaGuid == null ||
+        mediaGuid.isEmpty ||
+        cache?.isEpisode == true ||
+        MediaType.tryParse(cache?.item?.type) == MediaType.episode) {
+      return;
+    }
+    unawaited(
+      ref.read(playerThumbnailControllerProvider(mediaGuid).notifier).init(
+            filePath: cache?.currentFileStream?.path,
           ),
     );
   }
@@ -2315,8 +2340,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   PlayRecordRequest? _buildPlayRecordRequest({
     required int positionSeconds,
-    required String deviceId,
-    required String deviceName,
+    required String instanceId,
+    required String instanceName,
     PlayingInfoCache? cacheOverride,
   }) {
     // Route play/record requests through a pure builder so direct-link and
@@ -2324,8 +2349,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     return buildPlayRecordRequest(
       positionSeconds: positionSeconds,
       fallbackItemGuid: _currentItemGuid,
-      deviceId: deviceId,
-      deviceName: deviceName,
+      instanceId: instanceId,
+      instanceName: instanceName,
       cache: cacheOverride ?? _playingInfoCache,
     );
   }
@@ -2343,13 +2368,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     unawaited(() async {
       try {
-        // Resolve the current device metadata right before sending play/record.
-        final deviceContext =
-            await ref.read(playerDeviceContextServiceProvider).loadContext();
+        // Resolve the current instance metadata right before sending play/record.
+        final instanceContext =
+            await ref.read(playerInstanceContextServiceProvider).loadContext();
         final request = _buildPlayRecordRequest(
           positionSeconds: targetMs ~/ 1000,
-          deviceId: deviceContext.deviceId,
-          deviceName: deviceContext.deviceName,
+          instanceId: instanceContext.instanceId,
+          instanceName: instanceContext.instanceName,
           cacheOverride: cacheOverride,
         );
         if (request == null) return;
@@ -3638,8 +3663,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _streamInfo = result.streamInfo;
       _playingInfoCache = result.playingInfoCache;
       final flyNarwhalSettings = ref.read(settingsProvider);
+      // A legacy FN1 code on a new-authorization server keeps basic playback
+      // but loses danmaku / smart-skip / thumbnail generation until the user
+      // regenerates the code; gate the capability requests locally so the
+      // server never sees them (released old clients are unaffected).
+      final legacyLimited = ref.read(legacyAuthRestrictedProvider);
       final serverFullyConfigured =
-          flyNarwhalSettings.isFlyNarwhalServerAvailable;
+          flyNarwhalSettings.isFlyNarwhalServerAvailable && !legacyLimited;
       if (serverFullyConfigured) {
         // Probe before every playback: the server may have been updated or
         // rolled back since the last one, and the danmaku contract differs.
@@ -3650,8 +3680,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         unawaited(
           ref.read(danmakuControllerProvider.notifier).loadDanmaku(
                 _buildDanmakuRequest(result.playInfo),
-                allowLegacyKeyFallback:
-                    !capabilities.supportsModernContract,
+                allowLegacyKeyFallback: !capabilities.supportsModernContract,
               ),
         );
       } else {
@@ -4414,12 +4443,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         return;
       }
 
-      // macOS moves the top bar layout when the native transition completes
-      // (onWindowEnterFullScreen / onWindowLeaveFullScreen); the
-      // pseudo-fullscreen platforms have no such callback and switch here.
       setState(() {
         _isFullscreen = isFullscreen;
-        if (!_isMacOS) _topBarFullscreenLayout = isFullscreen;
       });
       _syncWindowAspectRatioWithFullscreen(isFullscreen);
     } catch (error, stackTrace) {
@@ -6109,11 +6134,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           // initial load — and after a failed load — so the user can always
           // return to the previous screen instead of being stuck.
           if (!_isInitialized && !_isPipMode)
-            AnimatedPositioned(
-              duration: _topBarOffsetAnimationDuration,
-              curve: _topBarOffsetAnimationCurve,
-              top: _isMacOS && !_topBarFullscreenLayout ? 12.0 : 6.0,
-              left: 16 + (_isMacOS && !_topBarFullscreenLayout ? 72.0 : 0.0),
+            Positioned(
+              top: _needsTrafficLightInset ? 12.0 : 6.0,
+              left: 16 + (_needsTrafficLightInset ? 72.0 : 0.0),
               child: _buildBackButton(),
             ),
           Positioned.fill(
@@ -6582,6 +6605,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   Widget _buildProgressBar() {
     final bufferedProgressRatio = _bufferedProgressRatio;
+    final cache = _playingInfoCache;
+    final mediaGuid = cache?.currentVideoStream?.mediaGuid;
+    final thumbnailsReady = mediaGuid != null &&
+            mediaGuid.isNotEmpty &&
+            cache?.isEpisode != true
+        ? ref.watch(playerThumbnailControllerProvider(mediaGuid))?.isReady ??
+            false
+        : false;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) =>
@@ -6594,6 +6625,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         buffered: bufferedProgressRatio,
         segments: _resolvedSkipSegments.allSegmentMarkers,
         onSeek: _seekTo,
+        thumbnailResolver: thumbnailsReady
+            ? (hoverTime) => ref
+                .read(playerThumbnailControllerProvider(mediaGuid).notifier)
+                .previewAt(hoverTime)
+            : null,
       ),
     );
   }
@@ -6814,7 +6850,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final cookie = prefs.getCookie();
     final httpHeaders = token != null || (cookie != null && cookie.isNotEmpty)
         ? {
-            if (token != null) 'Authorization': token,
+            'Authorization': ?token,
             if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
           }
         : null;
@@ -7242,15 +7278,27 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     unawaited(_refreshPlaybackDetailsTranscodeStatus());
   }
 
+  /// The native traffic-light buttons stay pinned to the window's own
+  /// top-left corner whether or not it is fullscreen — unlike Flutter's
+  /// SafeArea, they do not move down when macOS reveals the menu bar /
+  /// title-bar accessory on hover in fullscreen. Reserving space for them
+  /// must therefore follow [_isFullscreen] alone: deferring it to a separate
+  /// flag driven only by the enter/leave-full-screen callbacks left the back
+  /// button indented as if still windowed whenever that callback was missed
+  /// (e.g. the player opened while the app window was already fullscreen),
+  /// while the traffic lights sat at the true corner.
+  bool get _needsTrafficLightInset => _isMacOS && !_isFullscreen;
+
   Widget _buildTopBar() {
-    final leftInset = _isMacOS && !_topBarFullscreenLayout ? 72.0 : 0.0;
-    final topPadding = _isMacOS && !_topBarFullscreenLayout ? 12.0 : 6.0;
+    final leftInset = _needsTrafficLightInset ? 72.0 : 0.0;
+    final topPadding = _needsTrafficLightInset ? 12.0 : 6.0;
     final topBarContentHeight = _isMacOS ? 30.0 : 36.0;
-    // Size the strip for the taller windowed layout so the animated top
-    // offset below never clips the back button while the layouts swap.
+    // Size the strip for the taller windowed layout so the back button is
+    // never clipped while [_needsTrafficLightInset] swaps.
     final topBarDragHeight = (_isMacOS ? 12.0 : 6.0) + topBarContentHeight;
-    final isWindows =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+    final isWindowsStyle = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux);
 
     return SafeArea(
       child: SizedBox(
@@ -7262,9 +7310,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 child: SizedBox.expand(),
               ),
             ),
-            AnimatedPositioned(
-              duration: _topBarOffsetAnimationDuration,
-              curve: _topBarOffsetAnimationCurve,
+            Positioned(
               top: topPadding,
               left: 16,
               right: 16,
@@ -7291,11 +7337,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        AnimatedContainer(
-                          duration: _topBarOffsetAnimationDuration,
-                          curve: _topBarOffsetAnimationCurve,
-                          width: leftInset,
-                        ),
+                        SizedBox(width: leftInset),
                         _buildBackButton(),
                       ],
                     ),
@@ -7311,9 +7353,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           ),
                           brightness: Brightness.dark,
                           // Match the square window controls' 34x34 hover area.
-                          compact: isWindows,
+                          compact: isWindowsStyle,
                           buttonSize: _isMacOS ? 30 : 34,
-                          iconSize: isWindows || _isMacOS ? 16 : 18,
+                          iconSize: isWindowsStyle || _isMacOS ? 16 : 18,
                           borderRadius: playerTopBarActionBorderRadius,
                         ),
                         const SizedBox(width: 4),
@@ -7330,7 +7372,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                             onPressed: _togglePlaybackDetails,
                             tooltip: _l10n.playerPlaybackDetailsTooltip,
                             size: _isMacOS ? 30 : 34,
-                            iconSize: isWindows || _isMacOS ? 16 : 18,
+                            iconSize: isWindowsStyle || _isMacOS ? 16 : 18,
                             borderRadius: playerTopBarActionBorderRadius,
                           ),
                         ),
@@ -7450,7 +7492,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     setState(() {
       _isFullscreen = isFullscreen;
-      _topBarFullscreenLayout = isFullscreen;
     });
   }
 
@@ -7480,7 +7521,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
       setState(() {
         _isFullscreen = isFullscreen;
-        _topBarFullscreenLayout = isFullscreen;
       });
     } finally {
       _isRestoringWindowSession = false;
@@ -7786,7 +7826,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
     setState(() {
       _isFullscreen = true;
-      _topBarFullscreenLayout = true;
     });
     _syncWindowAspectRatioWithFullscreen(true);
   }
@@ -7808,7 +7847,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
     setState(() {
       _isFullscreen = false;
-      _topBarFullscreenLayout = false;
     });
     _syncWindowAspectRatioWithFullscreen(false);
   }

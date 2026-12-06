@@ -140,7 +140,7 @@ class ErrorHandler {
   }
 
   static Failure _handleAppException(AppException error) {
-    switch (error.runtimeType) {
+    switch (error) {
       case NetworkException _:
         return NetworkFailure(message: error.message, code: error.code);
       case ServerException _:

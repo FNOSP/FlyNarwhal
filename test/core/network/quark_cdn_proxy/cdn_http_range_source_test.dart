@@ -241,7 +241,7 @@ void main() {
   test(
       'Given no response headers, then the total request deadline cancels HTTP',
       () async {
-    handle = (_, __) async => true;
+    handle = (_, _) async => true;
     source.close();
     source =
         CdnHttpRangeSource(requestTimeout: const Duration(milliseconds: 200));
@@ -284,7 +284,7 @@ void main() {
   test('Given pending headers, then cancellation is reported as cancellation',
       () async {
     final entered = gate();
-    handle = (_, __) async {
+    handle = (_, _) async {
       entered.complete();
       return true;
     };

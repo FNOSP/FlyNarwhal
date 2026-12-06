@@ -31,6 +31,13 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<!-- Keep the UI isolate on its own thread. The merged UI/platform thread
+	     (engine default in recent Flutter) runs Dart on the main thread, so
+	     media_kit's DispatchQueue.main.sync frame/dispose calls stall the UI
+	     at startup and hang join at quit. Separate threads restore the fast
+	     startup/teardown this app had before the engine default changed. -->
+	<key>FLTEnableMergedPlatformUIThread</key>
+	<false/>
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>

@@ -12,8 +12,7 @@ class TagRepositoryImpl implements ITagRepository {
   /// 显式传入 `language` 的调用优先。
   final String _language;
 
-  TagRepositoryImpl(this._remoteDataSource, {required String language})
-      : _language = language;
+  TagRepositoryImpl(this._remoteDataSource, {required this._language});
 
   @override
   Future<ApiResult<List<GenreEntity>>> getGenres({

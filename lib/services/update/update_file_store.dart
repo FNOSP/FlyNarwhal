@@ -151,13 +151,12 @@ final class UpdateFileStore implements UpdateFileStoreContract {
     required Sha256Verifier sha256Verifier,
     UpdateDirectoryProvider? updatesDirectoryProvider,
     UpdateDownloadRecordStore? downloadRecordStore,
-    UpdateCacheFileSystem cacheFileSystem = const IoUpdateCacheFileSystem(),
+    this._cacheFileSystem = const IoUpdateCacheFileSystem(),
     CachedFileVerifier? cachedFileVerifier,
   })  : _updatesDirectoryProvider =
             updatesDirectoryProvider ?? _defaultUpdatesDirectory,
         _downloadRecordStore =
             downloadRecordStore ?? JsonUpdateDownloadRecordStore(),
-        _cacheFileSystem = cacheFileSystem,
         _cachedFileVerifier = cachedFileVerifier ?? sha256Verifier.verifyFile;
 
   final UpdateDirectoryProvider _updatesDirectoryProvider;

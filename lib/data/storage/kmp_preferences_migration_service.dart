@@ -7,10 +7,9 @@ import 'account_settings_store.dart';
 /// Converts decoded KMP Java Preferences values into Flutter namespaces.
 class KmpPreferencesMigrationService {
   KmpPreferencesMigrationService({
-    required AccountSettingsStore accountSettingsStore,
-    required PasswordCipher passwordCipher,
-  })  : _accountSettingsStore = accountSettingsStore,
-        _passwordCipher = passwordCipher;
+    required this._accountSettingsStore,
+    required this._passwordCipher,
+  });
 
   static const String migrationStatusKey = 'migration.kmp1.status';
   static const String migrationReportKey = 'migration.kmp1.report';

@@ -55,21 +55,14 @@ final class FlyNarwhalServerUpdateState {
 final class FlyNarwhalServerUpdateNotifier
     extends StateNotifier<FlyNarwhalServerUpdateState> {
   FlyNarwhalServerUpdateNotifier({
-    required FlyNarwhalRemoteDataSource dataSource,
-    required Future<FlyNarwhalServerRelease?> Function(String tagName)
-        fetchServerRelease,
-    required String targetVersion,
-    required bool Function() isEnabled,
-    required String Function() getProxyUrl,
-    required AppLocalizations Function() getL10n,
+    required this._dataSource,
+    required this._fetchServerRelease,
+    required this._targetVersion,
+    required this._isEnabled,
+    required this._getProxyUrl,
+    required this._getL10n,
     DateTime Function()? now,
-  })  : _dataSource = dataSource,
-        _fetchServerRelease = fetchServerRelease,
-        _targetVersion = targetVersion,
-        _isEnabled = isEnabled,
-        _getProxyUrl = getProxyUrl,
-        _getL10n = getL10n,
-        _now = now ?? DateTime.now,
+  })  : _now = now ?? DateTime.now,
         super(const FlyNarwhalServerUpdateState());
 
   /// Master switch for the server version check and self-update.

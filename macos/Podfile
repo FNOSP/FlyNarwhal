@@ -1,7 +1,7 @@
 # Use the official CDN source to avoid cloning the full Specs git repo (faster and more reliable)
 source 'https://cdn.cocoapods.org/'
 
-platform :osx, '10.15'
+platform :osx, '12.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'

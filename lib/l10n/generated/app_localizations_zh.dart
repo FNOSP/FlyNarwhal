@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -151,11 +152,98 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsServerAuthCodeLabel => '请输入飞鲸服务端授权码：';
 
   @override
-  String get settingsServerAuthCodeHint => '请在飞鲸服务端页面点击“获取授权码”后粘贴到此处。';
+  String get settingsServerAuthCodeHint => '请点击飞鲸服务端页面的「授权码管理」，生成授权码后粘贴到此处。';
 
   @override
   String get settingsServerAuthCodeHelp =>
-      '请在浏览器中访问部署在 NAS 中的飞鲸服务端地址（应用中心版请点击飞牛 OS 桌面中的「飞鲸影视」），点击右上角的「获取授权码」按钮，复制授权码后粘贴到填写授权码的文本框中。\\n需要服务端版本 >= 0.6.0，低于 0.6.0 版的服务端不支持自动更新到 0.6.0 或以上版本，请手动更新到 0.6.0 或以上版本';
+      '打开飞牛 OS 桌面中的「飞鲸影视」，点击「授权码管理」进入授权管理页，为这台客户端生成新授权码（只展示一次），复制后粘贴到此处。旧版授权码仍可连接，但弹幕、片头片尾与预览图能力需换用新授权码。\\n新授权码需要服务端版本 >= 2.1.0；更低版本的服务端请继续使用旧版授权码。';
+
+  @override
+  String get authCodeInvalid => '授权码无效，请检查后重新输入';
+
+  @override
+  String get authCodeExpired => '授权码已过期，请在服务端管理页重新生成';
+
+  @override
+  String get authCodeDisabled => '授权码已被停用，请联系服务端管理员';
+
+  @override
+  String get authCodeDeviceMismatch => '授权码已绑定其他设备，无法更换。请联系管理员为当前设备生成新的授权码';
+
+  @override
+  String get authCodeRateLimited => '失败次数过多，请稍后再试';
+
+  @override
+  String get authCodeReplayed => '请求已过期或重复，请重试';
+
+  @override
+  String get authCodeReadOnly => '当前授权码为只读权限，无法修改服务端配置';
+
+  @override
+  String get authCodeActivateSuccess => '授权码激活成功';
+
+  @override
+  String get authCodeActivateFailed => '授权码激活失败';
+
+  @override
+  String get authCodeServerTooOld => '当前服务端不支持新版授权码，请先升级服务端';
+
+  @override
+  String get settingsServerAuthCodeName => '授权码名称';
+
+  @override
+  String get settingsServerAuthCodeExpiry => '有效期';
+
+  @override
+  String get settingsServerAuthCodePermanent => '永久';
+
+  @override
+  String get settingsServerAuthCodeScope => '权限';
+
+  @override
+  String get settingsServerAuthCodeScopeReadOnly => '只读';
+
+  @override
+  String get settingsServerAuthCodeScopeReadWrite => '读写';
+
+  @override
+  String get settingsServerAuthCodeActivating => '正在激活授权码…';
+
+  @override
+  String get legacyAuthBannerTitle => '授权系统已更新';
+
+  @override
+  String get legacyAuthBannerBody => '请从服务端重新生成新的授权码才可正常使用服务端能力（弹幕、片头片尾、预览图）。';
+
+  @override
+  String get legacyAuthPromptTitle => '授权系统已更新';
+
+  @override
+  String get legacyAuthPromptBody =>
+      '当前使用的旧版授权码已受限：弹幕、片头片尾识别与预览图能力已关闭。请在服务端管理页生成新的授权码，并在设置中替换，即可恢复全部能力。';
+
+  @override
+  String get legacyAuthPromptDismiss => '稍后处理';
+
+  @override
+  String get legacyAuthPromptGoSettings => '去设置';
+
+  @override
+  String get legacyAuthDeprecatingBannerTitle => '旧版授权方式即将停用';
+
+  @override
+  String get legacyAuthDeprecatingBannerBody =>
+      '当前使用的旧版授权方式将在未来版本中停用。请尽快在服务端管理页生成新的授权码，并在设置中替换。';
+
+  @override
+  String get legacyAuthDeprecatingPromptTitle => '旧版授权方式即将停用';
+
+  @override
+  String get legacyAuthDeprecatingPromptBody =>
+      '当前使用的旧版授权方式将在未来版本中停用。请尽快在服务端管理页生成新的授权码，并在设置中替换。';
+
+  @override
+  String get authCodeLegacyDisabled => '旧版授权方式已停用，请在服务端管理页生成新的授权码并在设置中替换。';
 
   @override
   String get settingsServerTest => '测试';
@@ -2588,10 +2676,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartSkipAnimeMode => '动漫模式';
 
   @override
+  String get smartSkipAnimeModeHelp =>
+      '将媒体库按动漫处理：调整分析器顺序，让音频指纹比对先于黑帧分析运行，更贴合动画 OP/ED 音频固定、黑帧较少的特点。普通剧集请保持关闭。';
+
+  @override
+  String get smartSkipHardwareD3d11va => 'Direct3D 11';
+
+  @override
   String get smartSkipPreferChromaprint => '优先指纹匹配';
 
   @override
+  String get smartSkipPreferChromaprintHelp =>
+      '开启后只采信音频指纹（Chromaprint）的比对结果，不再运行章节与黑帧分析。同一部剧有多个文件、片头片尾音频固定重复时识别最准确；单片电影或只有一集时可能找不到结果。';
+
+  @override
   String get smartSkipAlternativeBlackFrame => '备用黑帧分析器';
+
+  @override
+  String get smartSkipAlternativeBlackFrameHelp =>
+      '改用备用的黑帧检测算法识别片尾，替代默认的片尾黑帧分析器。默认算法找不到片尾（例如滚动字幕边界不清晰）时可以尝试；同一时间只会运行其中一种分析器。';
 
   @override
   String get smartSkipDetectIntro => '检测片头';
@@ -2830,6 +2933,562 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get danmuDandanNoneEnabled => '未启用任何弹弹play来源';
+
+  @override
+  String get movieDetailGenerateThumbnails => '生成预览图';
+
+  @override
+  String get movieDetailThumbnailQueued => '排队中';
+
+  @override
+  String get movieDetailThumbnailGenerating => '生成中';
+
+  @override
+  String get movieDetailThumbnailRegenerate => '重新生成预览图';
+
+  @override
+  String get movieDetailThumbnailNoFile => '无法获取视频文件路径';
+
+  @override
+  String movieDetailThumbnailStatus(String status) {
+    return '预览图：$status';
+  }
+
+  @override
+  String get movieDetailThumbnailQueuedToast => '预览图生成任务已加入队列';
+
+  @override
+  String get movieDetailThumbnailCompletedToast => '预览图生成完成，播放时悬浮进度条即可预览';
+
+  @override
+  String movieDetailThumbnailFailed(String error) {
+    return '预览图生成失败：$error';
+  }
+
+  @override
+  String get movieDetailThumbnailFailedGeneric => '预览图生成失败';
+
+  @override
+  String get movieDetailThumbnailCompletedShort => '已生成';
+
+  @override
+  String get movieDetailThumbnailStale => '已生成，但影片文件已更新，建议重新生成';
+
+  @override
+  String get movieDetailThumbnailFailedShort => '生成失败';
+
+  @override
+  String get movieDetailThumbnailFailureDialogTitle => '预览图生成失败';
+
+  @override
+  String get settingsGpuDecodeTitle => 'GPU 硬件加速';
+
+  @override
+  String get settingsGpuDecodeCaption => '使用服务器 GPU 加速智能跳过分析与影片预览图生成';
+
+  @override
+  String get settingsGpuDecodeEnable => '启用 GPU 硬件加速';
+
+  @override
+  String get settingsGpuDecodeHelp =>
+      '作用于服务端所有使用 ffmpeg 的功能，包括智能跳过分析扫描与影片预览图生成。新安装默认选择独立显卡（没有时选择可用的集成显卡），未列出设备时由 CPU 处理。';
+
+  @override
+  String get settingsGpuDecodePreferred => '首选 GPU';
+
+  @override
+  String get settingsGpuDecodeCpuFallback => 'GPU 不支持该影片格式时，自动切换为 CPU';
+
+  @override
+  String get settingsGpuDecodeCpuFallbackHelp =>
+      '建议开启，尤其是低配 GPU，否则容易导致分析或预览图生成失败。';
+
+  @override
+  String get settingsGpuDecodeNone => '不使用 GPU（仅 CPU）';
+
+  @override
+  String get settingsGpuDecodeNoneDetected => '未检测到可用的 GPU，将使用 CPU 处理。';
+
+  @override
+  String get settingsGpuDecodeDetecting => '正在检测服务器 GPU…';
+
+  @override
+  String get settingsGpuDecodeUnavailable => '无法读取服务器 GPU 信息，将使用 CPU 处理。';
+
+  @override
+  String get settingsGpuDecodeUnavailableSuffix => '（不可用）';
+
+  @override
+  String get settingsGpuDecodeSelectedUnavailable => '该 GPU 当前不可用，将使用 CPU 处理。';
+
+  @override
+  String get settingsGpuDecodeDiscrete => '独立显卡';
+
+  @override
+  String get settingsGpuDecodeIntegrated => '集成显卡';
+
+  @override
+  String get settingsGpuDecodeCaptionOff => '已关闭 · 使用 CPU 处理';
+
+  @override
+  String settingsGpuDecodeCaptionOn(String gpu) {
+    return '已开启 · $gpu';
+  }
+
+  @override
+  String get settingsGpuDecodeCaptionCpuFallback => 'GPU 不支持时自动切换为 CPU';
+
+  @override
+  String get settingsGpuDecodeSaveFailed => '保存 GPU 设置失败，请稍后重试。';
+
+  @override
+  String get settingsGpuDecodeSaved => 'GPU 设置已保存';
+
+  @override
+  String get settingsThumbnailScanTitle => '视频预览图生成';
+
+  @override
+  String get settingsThumbnailScanCaption => '按计划扫描 NAS 目录，自动为缺少预览图的视频生成进度条预览图';
+
+  @override
+  String get settingsThumbnailScanConfigure => '配置';
+
+  @override
+  String get settingsThumbnailScanCaptionNone => '未配置';
+
+  @override
+  String settingsThumbnailScanCaptionEnabled(String schedule, int count) {
+    return '$schedule · $count 个目录';
+  }
+
+  @override
+  String settingsThumbnailScanCaptionDisabled(String schedule, int count) {
+    return '已停用 · $schedule · $count 个目录';
+  }
+
+  @override
+  String get settingsThumbnailScanCaptionScanning => '扫描中';
+
+  @override
+  String get thumbnailScanDialogTitle => '视频预览图生成';
+
+  @override
+  String get thumbnailScanDialogEnable => '启用定时扫描';
+
+  @override
+  String get thumbnailScanDialogEnableCaption =>
+      '开启后按下方周期自动扫描所选目录，为缺少预览图的视频生成预览图';
+
+  @override
+  String get thumbnailScanDialogCronLabel => '执行周期（cron 表达式）';
+
+  @override
+  String get thumbnailScanDialogCronGenerate => '生成器';
+
+  @override
+  String get thumbnailScanDialogCronChecking => '校验中…';
+
+  @override
+  String thumbnailScanDialogCronInvalid(String error) {
+    return '表达式无效：$error';
+  }
+
+  @override
+  String get thumbnailScanDialogCronInvalidShort => 'cron 表达式无效';
+
+  @override
+  String get thumbnailScanDialogCronRequired => '请填写 cron 表达式';
+
+  @override
+  String get thumbnailScanDialogCronCustom => '自定义计划';
+
+  @override
+  String thumbnailScanDialogCronNextRun(String time) {
+    return '下次运行：$time';
+  }
+
+  @override
+  String get thumbnailScanDialogDirsLabel => '扫描目录';
+
+  @override
+  String get thumbnailScanDialogDirsPick => '选择目录';
+
+  @override
+  String get thumbnailScanDialogDirsEmpty => '未选择目录';
+
+  @override
+  String get thumbnailScanDialogDirsRequired => '请至少选择一个扫描目录';
+
+  @override
+  String get thumbnailScanDialogTooManyDirs => '扫描目录过多';
+
+  @override
+  String thumbnailScanDialogStatusRunning(String dir, int count) {
+    return '扫描中：$dir（已发现 $count 个视频）';
+  }
+
+  @override
+  String thumbnailScanDialogStatusScanning(int count) {
+    return '扫描中（已发现 $count 个视频）';
+  }
+
+  @override
+  String thumbnailScanDialogStatusScanningDir(String dir, int count) {
+    return '扫描中：$dir（已发现 $count 个视频）';
+  }
+
+  @override
+  String thumbnailScanDialogStatusGenerating(int done, int total) {
+    return '生成预览图中：已完成 $done/$total';
+  }
+
+  @override
+  String get thumbnailScanDialogStatusGeneratingIdle => '生成预览图中：正在等待生成队列';
+
+  @override
+  String thumbnailScanDialogStatusGeneratingFailed(
+    int done,
+    int total,
+    int failed,
+  ) {
+    return '生成预览图中：已完成 $done/$total（失败 $failed）';
+  }
+
+  @override
+  String get thumbnailScanDialogStatusQueued => '已加入扫描队列';
+
+  @override
+  String get thumbnailScanDialogStatusNever => '尚未执行过扫描';
+
+  @override
+  String thumbnailScanDialogStatusLastOk(
+    String time,
+    int scanned,
+    int queued,
+    int generated,
+  ) {
+    return '上次扫描：$time · 发现 $scanned 个视频 · 入队 $queued 个 · 成功 $generated 个';
+  }
+
+  @override
+  String thumbnailScanDialogStatusLastOkFailed(
+    String time,
+    int scanned,
+    int queued,
+    int generated,
+    int failed,
+  ) {
+    return '上次扫描：$time · 发现 $scanned 个视频 · 入队 $queued 个 · 成功 $generated 个 · 失败 $failed 个';
+  }
+
+  @override
+  String thumbnailScanDialogStatusLastFailed(String time) {
+    return '上次扫描：$time · 失败';
+  }
+
+  @override
+  String get thumbnailScanDialogSaved => '配置已保存';
+
+  @override
+  String get thumbnailScanDialogSaveFailedGeneric => '保存失败';
+
+  @override
+  String get thumbnailScanDialogScanNow => '立即扫描';
+
+  @override
+  String get thumbnailScanDialogScanNowTip => '立即执行一次扫描';
+
+  @override
+  String get thumbnailScanDialogTriggerFailedGeneric => '触发扫描失败';
+
+  @override
+  String get thumbnailScanDialogLoadFailed => '读取扫描配置失败';
+
+  @override
+  String settingsThumbnailScanFailureBadgeTip(int count) {
+    return '上次扫描有 $count 个视频预览图生成失败，点击配置查看原因';
+  }
+
+  @override
+  String get thumbnailScanDialogFailureReasonLink => '失败原因';
+
+  @override
+  String get thumbnailScanFailuresDialogTitle => '预览图生成失败原因';
+
+  @override
+  String get thumbnailScanFailuresEmpty => '暂无本次扫描的失败详情';
+
+  @override
+  String thumbnailScanFailuresRawErrorLabel(String error) {
+    return '原始错误：$error';
+  }
+
+  @override
+  String get thumbnailScanFailureReasonFileUnreadable =>
+      '文件无法读取，或已被移动/删除。请检查文件是否仍存在，以及飞牛是否已授予本应用该目录的访问权限。';
+
+  @override
+  String get thumbnailScanFailureReasonFfmpegUnavailable =>
+      '服务器未安装或找不到 ffmpeg，无法生成预览图，请联系管理员检查服务端环境。';
+
+  @override
+  String get thumbnailScanFailureReasonDurationUnreadable =>
+      '无法读取视频时长，文件可能已损坏或格式不受支持。';
+
+  @override
+  String get thumbnailScanFailureReasonTooShort =>
+      '视频时长过短（不足 2 秒），无法生成有意义的预览图。';
+
+  @override
+  String get thumbnailScanFailureReasonTimeout =>
+      '生成超时：视频较长或服务器性能有限，本次未能完成，下次扫描会自动重试。';
+
+  @override
+  String get thumbnailScanFailureReasonDecodeFailed =>
+      '视频解码失败，文件可能已损坏或编码格式不受支持。';
+
+  @override
+  String get thumbnailScanFailureReasonSheetInvalid =>
+      '生成的预览图文件异常，可能是磁盘空间不足或写入失败。';
+
+  @override
+  String get thumbnailScanFailureReasonDirInaccessible =>
+      '无法访问该目录：目录不存在，或未在飞牛中授予本应用访问权限。';
+
+  @override
+  String get thumbnailScanFailureReasonGeneric => '生成失败，请稍后重试，或查看服务端日志了解详情。';
+
+  @override
+  String get thumbnailScanDialogAlreadyRunning => '已有扫描任务正在进行，请等待完成';
+
+  @override
+  String thumbnailScanDialogDirsNotSaved(int count) {
+    return '有 $count 个扫描目录尚未保存，请先保存配置';
+  }
+
+  @override
+  String thumbnailScanDialogDirsInaccessible(String dirs) {
+    return '飞鲸影视无法访问「$dirs」，请给飞鲸影视服务端添加目录访问权限';
+  }
+
+  @override
+  String thumbnailScanRunFinished(int scanned, int queued, int generated) {
+    return '预览图扫描完成：发现 $scanned 个视频，$queued 个已加入生成队列 · 成功 $generated 个';
+  }
+
+  @override
+  String thumbnailScanRunFinishedFailed(
+    int scanned,
+    int queued,
+    int generated,
+    int failed,
+  ) {
+    return '预览图扫描完成：发现 $scanned 个视频，$queued 个已加入生成队列 · 成功 $generated 个 · 失败 $failed 个';
+  }
+
+  @override
+  String thumbnailScanRunFailed(String error) {
+    return '预览图扫描失败：$error';
+  }
+
+  @override
+  String get thumbnailScanRunFailedGeneric => '预览图扫描失败';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsTitle => '发现尚未保存的扫描目录修改';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsMessage =>
+      '是否保存修改？点击「保存」后将按修改后目录扫描。';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsSave => '保存';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsDiscard => '抛弃修改';
+
+  @override
+  String get cronGeneratorTitle => 'cron 表达式生成器';
+
+  @override
+  String get cronGeneratorTabSecond => '秒';
+
+  @override
+  String get cronGeneratorTabMinute => '分';
+
+  @override
+  String get cronGeneratorTabHour => '时';
+
+  @override
+  String get cronGeneratorTabDayOfMonth => '日';
+
+  @override
+  String get cronGeneratorTabMonth => '月';
+
+  @override
+  String get cronGeneratorTabDayOfWeek => '周';
+
+  @override
+  String get cronGeneratorTabYear => '年';
+
+  @override
+  String get cronGeneratorEvery => '每（*）';
+
+  @override
+  String get cronGeneratorRangePrefix => '周期 从';
+
+  @override
+  String get cronGeneratorRangeTo => '到';
+
+  @override
+  String get cronGeneratorIncrementPrefix => '从';
+
+  @override
+  String get cronGeneratorIncrementEvery => '开始，每';
+
+  @override
+  String get cronGeneratorSpecific => '指定';
+
+  @override
+  String get cronGeneratorUnspecified => '不指定';
+
+  @override
+  String get cronGeneratorEveryDay => '每日';
+
+  @override
+  String get cronGeneratorEveryMonth => '每月';
+
+  @override
+  String get cronGeneratorEveryYear => '每年';
+
+  @override
+  String get cronGeneratorYearUnspecified => '不指定（可选）';
+
+  @override
+  String get cronGeneratorYearHint => '年份留空生成 6 段表达式，指定后为 7 段';
+
+  @override
+  String get cronGeneratorNearestWeekdayPrefix => '每月';
+
+  @override
+  String get cronGeneratorNearestWeekdaySuffix => '号最近的那个工作日';
+
+  @override
+  String get cronGeneratorLastDay => '本月最后一日';
+
+  @override
+  String get cronGeneratorNthPrefix => '第';
+
+  @override
+  String get cronGeneratorNthMiddle => '个';
+
+  @override
+  String get cronGeneratorLastWeekdayPrefix => '本月最后一个';
+
+  @override
+  String get cronGeneratorPreviewLabel => '表达式预览';
+
+  @override
+  String get cronGeneratorValid => '合法';
+
+  @override
+  String get cronGeneratorInvalid => '表达式无效';
+
+  @override
+  String cronGeneratorNextRuns(int count) {
+    return '最近 $count 次运行时间';
+  }
+
+  @override
+  String get cronGeneratorUnparseable => '无法解析原表达式，已重置为默认';
+
+  @override
+  String get cronGeneratorAm => '上午';
+
+  @override
+  String get cronGeneratorPm => '下午';
+
+  @override
+  String cronGeneratorMonthN(int n) {
+    return '$n月';
+  }
+
+  @override
+  String get cronWeekdaySun => '周日';
+
+  @override
+  String get cronWeekdayMon => '周一';
+
+  @override
+  String get cronWeekdayTue => '周二';
+
+  @override
+  String get cronWeekdayWed => '周三';
+
+  @override
+  String get cronWeekdayThu => '周四';
+
+  @override
+  String get cronWeekdayFri => '周五';
+
+  @override
+  String get cronWeekdaySat => '周六';
+
+  @override
+  String cronDescDaily(String time) {
+    return '每天 $time';
+  }
+
+  @override
+  String cronDescWeekly(String days, String time) {
+    return '每周$days $time';
+  }
+
+  @override
+  String cronDescMonthly(String days, String time) {
+    return '每月 $days 号 $time';
+  }
+
+  @override
+  String cronDescEveryNSeconds(int n) {
+    return '每 $n 秒';
+  }
+
+  @override
+  String cronDescEveryNMinutes(int n) {
+    return '每 $n 分钟';
+  }
+
+  @override
+  String cronDescEveryNHours(int n) {
+    return '每 $n 小时';
+  }
+
+  @override
+  String get nasDirPickerTitle => '选择扫描目录';
+
+  @override
+  String nasDirPickerLimitReached(String max) {
+    return '最多选择 $max 个目录';
+  }
+
+  @override
+  String settingsThumbnailScanPermHint(String script) {
+    return '需要在飞牛 -> 系统设置 -> 应用 -> 飞鲸影视中添加所要扫描的目录的访问权限，否则无法获取视频预览图。如已配置目录访问权限仍然出现无法访问的情况，请连接 NAS SSH，切换到 root 用户下，执行此$script进行修复';
+  }
+
+  @override
+  String get thumbnailScanScriptLinkLabel => '脚本';
+
+  @override
+  String thumbnailScanScriptSavedToast(String path) {
+    return '修复脚本已保存：$path';
+  }
+
+  @override
+  String thumbnailScanScriptSaveFailedToast(String error) {
+    return '保存修复脚本失败：$error';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2979,11 +3638,98 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsServerAuthCodeLabel => '請輸入飛鯨伺服器授權碼：';
 
   @override
-  String get settingsServerAuthCodeHint => '請在飛鯨伺服器頁面點擊「取得授權碼」後貼到這裡。';
+  String get settingsServerAuthCodeHint => '請點擊飛鯨伺服器頁面的「授權碼管理」，產生授權碼後貼到這裡。';
 
   @override
   String get settingsServerAuthCodeHelp =>
-      '請在瀏覽器中前往部署於 NAS 的飛鯨伺服器位址（應用中心版請點擊飛牛 OS 桌面中的「飛鯨影視」），點擊右上角的「取得授權碼」按鈕，複製授權碼後貼到填寫授權碼的文字框中。\\n需要伺服器版本 >= 0.6.0，低於 0.6.0 版的伺服器不支援自動更新至 0.6.0 或以上版本，請手動更新至 0.6.0 或以上版本';
+      '開啟飛牛 OS 桌面中的「飛鯨影視」，點擊「授權碼管理」進入授權管理頁，為這台用戶端產生新授權碼（只顯示一次），複製後貼到此處。舊版授權碼仍可連線，但彈幕、片頭片尾與預覽圖能力需換用新授權碼。\\n新授權碼需要伺服端版本 >= 2.1.0；更低版本的伺服端請繼續使用舊版授權碼。';
+
+  @override
+  String get authCodeInvalid => '授權碼無效，請檢查後重新輸入';
+
+  @override
+  String get authCodeExpired => '授權碼已過期，請在伺服端管理頁重新產生';
+
+  @override
+  String get authCodeDisabled => '授權碼已被停用，請聯絡伺服端管理員';
+
+  @override
+  String get authCodeDeviceMismatch => '授權碼已綁定其他裝置，無法更換。請聯絡管理員為目前裝置產生新的授權碼';
+
+  @override
+  String get authCodeRateLimited => '失敗次數過多，請稍後再試';
+
+  @override
+  String get authCodeReplayed => '請求已過期或重複，請重試';
+
+  @override
+  String get authCodeReadOnly => '目前授權碼為唯讀權限，無法修改伺服端設定';
+
+  @override
+  String get authCodeActivateSuccess => '授權碼啟用成功';
+
+  @override
+  String get authCodeActivateFailed => '授權碼啟用失敗';
+
+  @override
+  String get authCodeServerTooOld => '目前伺服端不支援新版授權碼，請先升級伺服端';
+
+  @override
+  String get settingsServerAuthCodeName => '授權碼名稱';
+
+  @override
+  String get settingsServerAuthCodeExpiry => '有效期';
+
+  @override
+  String get settingsServerAuthCodePermanent => '永久';
+
+  @override
+  String get settingsServerAuthCodeScope => '權限';
+
+  @override
+  String get settingsServerAuthCodeScopeReadOnly => '唯讀';
+
+  @override
+  String get settingsServerAuthCodeScopeReadWrite => '讀寫';
+
+  @override
+  String get settingsServerAuthCodeActivating => '正在啟用授權碼…';
+
+  @override
+  String get legacyAuthBannerTitle => '授權系統已更新';
+
+  @override
+  String get legacyAuthBannerBody => '請從伺服端重新產生新的授權碼才可正常使用伺服端能力（彈幕、片頭片尾、預覽圖）。';
+
+  @override
+  String get legacyAuthPromptTitle => '授權系統已更新';
+
+  @override
+  String get legacyAuthPromptBody =>
+      '目前使用的舊版授權碼已受限：彈幕、片頭片尾辨識與預覽圖能力已關閉。請在伺服端管理頁產生新的授權碼，並在設定中替換，即可恢復全部能力。';
+
+  @override
+  String get legacyAuthPromptDismiss => '稍後處理';
+
+  @override
+  String get legacyAuthPromptGoSettings => '去設定';
+
+  @override
+  String get legacyAuthDeprecatingBannerTitle => '舊版授權方式即將停用';
+
+  @override
+  String get legacyAuthDeprecatingBannerBody =>
+      '當前使用的舊版授權方式將在未來版本中停用。請盡快在服務端管理頁生成新的授權碼，並在設定中替換。';
+
+  @override
+  String get legacyAuthDeprecatingPromptTitle => '舊版授權方式即將停用';
+
+  @override
+  String get legacyAuthDeprecatingPromptBody =>
+      '當前使用的舊版授權方式將在未來版本中停用。請盡快在服務端管理頁生成新的授權碼，並在設定中替換。';
+
+  @override
+  String get authCodeLegacyDisabled => '舊版授權方式已停用，請在服務端管理頁生成新的授權碼並在設定中替換。';
 
   @override
   String get settingsServerTest => '測試';
@@ -5416,10 +6162,25 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get smartSkipAnimeMode => '動漫模式';
 
   @override
+  String get smartSkipAnimeModeHelp =>
+      '將媒體庫按動漫處理：調整分析器順序，讓音訊指紋比對先於黑畫面分析執行，更貼合動畫 OP/ED 音訊固定、黑畫面較少的特點。一般劇集請保持關閉。';
+
+  @override
+  String get smartSkipHardwareD3d11va => 'Direct3D 11';
+
+  @override
   String get smartSkipPreferChromaprint => '優先指紋比對';
 
   @override
+  String get smartSkipPreferChromaprintHelp =>
+      '開啟後只採信音訊指紋（Chromaprint）的比對結果，不再執行章節與黑畫面分析。同一部劇有多個檔案、片頭片尾音訊固定重複時辨識最準確；單片電影或只有一集時可能找不到結果。';
+
+  @override
   String get smartSkipAlternativeBlackFrame => '備用黑畫面分析器';
+
+  @override
+  String get smartSkipAlternativeBlackFrameHelp =>
+      '改用備用的黑畫面偵測演算法辨識片尾，取代預設的片尾黑畫面分析器。預設演算法找不到片尾（例如捲動字幕邊界不清晰）時可以嘗試；同一時間只會執行其中一種分析器。';
 
   @override
   String get smartSkipDetectIntro => '偵測片頭';
@@ -5658,4 +6419,559 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get danmuDandanNoneEnabled => '未啟用任何彈彈play來源';
+
+  @override
+  String get movieDetailGenerateThumbnails => '生成預覽圖';
+
+  @override
+  String get movieDetailThumbnailQueued => '排隊中';
+
+  @override
+  String get movieDetailThumbnailGenerating => '生成中';
+
+  @override
+  String get movieDetailThumbnailRegenerate => '重新生成預覽圖';
+
+  @override
+  String get movieDetailThumbnailNoFile => '無法取得影片檔案路徑';
+
+  @override
+  String movieDetailThumbnailStatus(String status) {
+    return '預覽圖：$status';
+  }
+
+  @override
+  String get movieDetailThumbnailQueuedToast => '預覽圖生成任務已加入佇列';
+
+  @override
+  String get movieDetailThumbnailCompletedToast => '預覽圖生成完成，播放時懸浮進度條即可預覽';
+
+  @override
+  String movieDetailThumbnailFailed(String error) {
+    return '預覽圖生成失敗：$error';
+  }
+
+  @override
+  String get movieDetailThumbnailFailedGeneric => '預覽圖生成失敗';
+
+  @override
+  String get movieDetailThumbnailCompletedShort => '已生成';
+
+  @override
+  String get movieDetailThumbnailStale => '已生成，但影片檔案已更新，建議重新生成';
+
+  @override
+  String get movieDetailThumbnailFailedShort => '生成失敗';
+
+  @override
+  String get movieDetailThumbnailFailureDialogTitle => '預覽圖產生失敗';
+
+  @override
+  String get settingsGpuDecodeTitle => 'GPU 硬體加速';
+
+  @override
+  String get settingsGpuDecodeCaption => '使用伺服器 GPU 加速智慧跳過分析與影片預覽圖生成';
+
+  @override
+  String get settingsGpuDecodeEnable => '啟用 GPU 硬體加速';
+
+  @override
+  String get settingsGpuDecodeHelp =>
+      '作用於伺服端所有使用 ffmpeg 的功能，包括智慧跳過分析掃描與影片預覽圖生成。新安裝預設選擇獨立顯示卡（沒有時選擇可用的整合顯示卡），未列出裝置時由 CPU 處理。';
+
+  @override
+  String get settingsGpuDecodePreferred => '首選 GPU';
+
+  @override
+  String get settingsGpuDecodeCpuFallback => 'GPU 不支援該影片格式時，自動切換為 CPU';
+
+  @override
+  String get settingsGpuDecodeCpuFallbackHelp =>
+      '建議開啟，尤其是低規格 GPU，否則容易導致分析或預覽圖生成失敗。';
+
+  @override
+  String get settingsGpuDecodeNone => '不使用 GPU（僅 CPU）';
+
+  @override
+  String get settingsGpuDecodeNoneDetected => '未偵測到可用的 GPU，將使用 CPU 處理。';
+
+  @override
+  String get settingsGpuDecodeDetecting => '正在偵測伺服器 GPU…';
+
+  @override
+  String get settingsGpuDecodeUnavailable => '無法讀取伺服器 GPU 資訊，將使用 CPU 處理。';
+
+  @override
+  String get settingsGpuDecodeUnavailableSuffix => '（不可用）';
+
+  @override
+  String get settingsGpuDecodeSelectedUnavailable => '該 GPU 目前不可用，將使用 CPU 處理。';
+
+  @override
+  String get settingsGpuDecodeDiscrete => '獨立顯示卡';
+
+  @override
+  String get settingsGpuDecodeIntegrated => '內建顯示卡';
+
+  @override
+  String get settingsGpuDecodeCaptionOff => '已關閉 · 使用 CPU 處理';
+
+  @override
+  String settingsGpuDecodeCaptionOn(String gpu) {
+    return '已開啟 · $gpu';
+  }
+
+  @override
+  String get settingsGpuDecodeCaptionCpuFallback => 'GPU 不支援時自動切換為 CPU';
+
+  @override
+  String get settingsGpuDecodeSaveFailed => '儲存 GPU 設定失敗，請稍後重試。';
+
+  @override
+  String get settingsGpuDecodeSaved => 'GPU 設定已儲存';
+
+  @override
+  String get settingsThumbnailScanTitle => '影片預覽圖生成';
+
+  @override
+  String get settingsThumbnailScanCaption => '依排程掃描 NAS 目錄，自動為缺少預覽圖的影片產生進度列預覽圖';
+
+  @override
+  String get settingsThumbnailScanConfigure => '設定';
+
+  @override
+  String get settingsThumbnailScanCaptionNone => '未設定';
+
+  @override
+  String settingsThumbnailScanCaptionEnabled(String schedule, int count) {
+    return '$schedule · $count 個目錄';
+  }
+
+  @override
+  String settingsThumbnailScanCaptionDisabled(String schedule, int count) {
+    return '已停用 · $schedule · $count 個目錄';
+  }
+
+  @override
+  String get settingsThumbnailScanCaptionScanning => '掃描中';
+
+  @override
+  String get thumbnailScanDialogTitle => '影片預覽圖生成';
+
+  @override
+  String get thumbnailScanDialogEnable => '啟用排程掃描';
+
+  @override
+  String get thumbnailScanDialogEnableCaption =>
+      '開啟後依下方週期自動掃描所選目錄，為缺少預覽圖的影片產生預覽圖';
+
+  @override
+  String get thumbnailScanDialogCronLabel => '執行週期（cron 運算式）';
+
+  @override
+  String get thumbnailScanDialogCronGenerate => '產生器';
+
+  @override
+  String get thumbnailScanDialogCronChecking => '驗證中…';
+
+  @override
+  String thumbnailScanDialogCronInvalid(String error) {
+    return '運算式無效：$error';
+  }
+
+  @override
+  String get thumbnailScanDialogCronInvalidShort => 'cron 運算式無效';
+
+  @override
+  String get thumbnailScanDialogCronRequired => '請填寫 cron 運算式';
+
+  @override
+  String get thumbnailScanDialogCronCustom => '自訂排程';
+
+  @override
+  String thumbnailScanDialogCronNextRun(String time) {
+    return '下次執行：$time';
+  }
+
+  @override
+  String get thumbnailScanDialogDirsLabel => '掃描目錄';
+
+  @override
+  String get thumbnailScanDialogDirsPick => '選擇目錄';
+
+  @override
+  String get thumbnailScanDialogDirsEmpty => '未選擇目錄';
+
+  @override
+  String get thumbnailScanDialogDirsRequired => '請至少選擇一個掃描目錄';
+
+  @override
+  String get thumbnailScanDialogTooManyDirs => '掃描目錄過多';
+
+  @override
+  String thumbnailScanDialogStatusRunning(String dir, int count) {
+    return '掃描中：$dir（已發現 $count 部影片）';
+  }
+
+  @override
+  String thumbnailScanDialogStatusScanning(int count) {
+    return '掃描中（已發現 $count 部影片）';
+  }
+
+  @override
+  String thumbnailScanDialogStatusScanningDir(String dir, int count) {
+    return '掃描中：$dir（已發現 $count 部影片）';
+  }
+
+  @override
+  String thumbnailScanDialogStatusGenerating(int done, int total) {
+    return '產生預覽圖中：已完成 $done/$total';
+  }
+
+  @override
+  String get thumbnailScanDialogStatusGeneratingIdle => '產生預覽圖中：正在等待產生佇列';
+
+  @override
+  String thumbnailScanDialogStatusGeneratingFailed(
+    int done,
+    int total,
+    int failed,
+  ) {
+    return '產生預覽圖中：已完成 $done/$total（失敗 $failed）';
+  }
+
+  @override
+  String get thumbnailScanDialogStatusQueued => '已加入掃描佇列';
+
+  @override
+  String get thumbnailScanDialogStatusNever => '尚未執行過掃描';
+
+  @override
+  String thumbnailScanDialogStatusLastOk(
+    String time,
+    int scanned,
+    int queued,
+    int generated,
+  ) {
+    return '上次掃描：$time · 發現 $scanned 部影片 · 排入 $queued 部 · 成功 $generated 部';
+  }
+
+  @override
+  String thumbnailScanDialogStatusLastOkFailed(
+    String time,
+    int scanned,
+    int queued,
+    int generated,
+    int failed,
+  ) {
+    return '上次掃描：$time · 發現 $scanned 部影片 · 排入 $queued 部 · 成功 $generated 部 · 失敗 $failed 部';
+  }
+
+  @override
+  String thumbnailScanDialogStatusLastFailed(String time) {
+    return '上次掃描：$time · 失敗';
+  }
+
+  @override
+  String get thumbnailScanDialogSaved => '設定已儲存';
+
+  @override
+  String get thumbnailScanDialogSaveFailedGeneric => '儲存失敗';
+
+  @override
+  String get thumbnailScanDialogScanNow => '立即掃描';
+
+  @override
+  String get thumbnailScanDialogScanNowTip => '立即執行一次掃描';
+
+  @override
+  String get thumbnailScanDialogTriggerFailedGeneric => '觸發掃描失敗';
+
+  @override
+  String get thumbnailScanDialogLoadFailed => '讀取掃描設定失敗';
+
+  @override
+  String settingsThumbnailScanFailureBadgeTip(int count) {
+    return '上次掃描有 $count 個影片預覽圖產生失敗，點擊設定查看原因';
+  }
+
+  @override
+  String get thumbnailScanDialogFailureReasonLink => '失敗原因';
+
+  @override
+  String get thumbnailScanFailuresDialogTitle => '預覽圖產生失敗原因';
+
+  @override
+  String get thumbnailScanFailuresEmpty => '暫無本次掃描的失敗詳情';
+
+  @override
+  String thumbnailScanFailuresRawErrorLabel(String error) {
+    return '原始錯誤：$error';
+  }
+
+  @override
+  String get thumbnailScanFailureReasonFileUnreadable =>
+      '檔案無法讀取，或已被移動/刪除。請檢查檔案是否仍存在，以及飛牛是否已授予本應用該目錄的存取權限。';
+
+  @override
+  String get thumbnailScanFailureReasonFfmpegUnavailable =>
+      '伺服器未安裝或找不到 ffmpeg，無法產生預覽圖，請聯絡管理員檢查伺服器環境。';
+
+  @override
+  String get thumbnailScanFailureReasonDurationUnreadable =>
+      '無法讀取影片時長，檔案可能已損壞或格式不受支援。';
+
+  @override
+  String get thumbnailScanFailureReasonTooShort => '影片時長過短（不足 2 秒），無法產生意義的預覽圖。';
+
+  @override
+  String get thumbnailScanFailureReasonTimeout =>
+      '產生逾時：影片較長或伺服器效能有限，本次未能完成，下次掃描會自動重試。';
+
+  @override
+  String get thumbnailScanFailureReasonDecodeFailed =>
+      '影片解碼失敗，檔案可能已損壞或編碼格式不受支援。';
+
+  @override
+  String get thumbnailScanFailureReasonSheetInvalid =>
+      '產生的預覽圖檔案異常，可能是磁碟空間不足或寫入失敗。';
+
+  @override
+  String get thumbnailScanFailureReasonDirInaccessible =>
+      '無法存取該目錄：目錄不存在，或未在飛牛中授予本應用存取權限。';
+
+  @override
+  String get thumbnailScanFailureReasonGeneric => '產生失敗，請稍後重試，或查看伺服器日誌了解詳情。';
+
+  @override
+  String get thumbnailScanDialogAlreadyRunning => '已有掃描任務正在進行，請等待完成';
+
+  @override
+  String thumbnailScanDialogDirsNotSaved(int count) {
+    return '有 $count 個掃描目錄尚未儲存，請先儲存設定';
+  }
+
+  @override
+  String thumbnailScanDialogDirsInaccessible(String dirs) {
+    return '飛鯨影視無法存取「$dirs」，請給飛鯨影視服務端新增目錄存取權限';
+  }
+
+  @override
+  String thumbnailScanRunFinished(int scanned, int queued, int generated) {
+    return '預覽圖掃描完成：發現 $scanned 部影片，$queued 部已加入產生佇列 · 成功 $generated 部';
+  }
+
+  @override
+  String thumbnailScanRunFinishedFailed(
+    int scanned,
+    int queued,
+    int generated,
+    int failed,
+  ) {
+    return '預覽圖掃描完成：發現 $scanned 部影片，$queued 部已加入產生佇列 · 成功 $generated 部 · 失敗 $failed 部';
+  }
+
+  @override
+  String thumbnailScanRunFailed(String error) {
+    return '預覽圖掃描失敗：$error';
+  }
+
+  @override
+  String get thumbnailScanRunFailedGeneric => '預覽圖掃描失敗';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsTitle => '發現尚未儲存的掃描目錄修改';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsMessage =>
+      '是否儲存修改？點擊「儲存」後將依修改後目錄掃描。';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsSave => '儲存';
+
+  @override
+  String get thumbnailScanDialogUnsavedDirsDiscard => '拋棄修改';
+
+  @override
+  String get cronGeneratorTitle => 'cron 運算式產生器';
+
+  @override
+  String get cronGeneratorTabSecond => '秒';
+
+  @override
+  String get cronGeneratorTabMinute => '分';
+
+  @override
+  String get cronGeneratorTabHour => '時';
+
+  @override
+  String get cronGeneratorTabDayOfMonth => '日';
+
+  @override
+  String get cronGeneratorTabMonth => '月';
+
+  @override
+  String get cronGeneratorTabDayOfWeek => '週';
+
+  @override
+  String get cronGeneratorTabYear => '年';
+
+  @override
+  String get cronGeneratorEvery => '每（*）';
+
+  @override
+  String get cronGeneratorRangePrefix => '週期 從';
+
+  @override
+  String get cronGeneratorRangeTo => '到';
+
+  @override
+  String get cronGeneratorIncrementPrefix => '從';
+
+  @override
+  String get cronGeneratorIncrementEvery => '開始，每';
+
+  @override
+  String get cronGeneratorSpecific => '指定';
+
+  @override
+  String get cronGeneratorUnspecified => '不指定';
+
+  @override
+  String get cronGeneratorEveryDay => '每日';
+
+  @override
+  String get cronGeneratorEveryMonth => '每月';
+
+  @override
+  String get cronGeneratorEveryYear => '每年';
+
+  @override
+  String get cronGeneratorYearUnspecified => '不指定（可選）';
+
+  @override
+  String get cronGeneratorYearHint => '年份留空產生 6 欄運算式，指定後為 7 欄';
+
+  @override
+  String get cronGeneratorNearestWeekdayPrefix => '每月';
+
+  @override
+  String get cronGeneratorNearestWeekdaySuffix => '號最近的那個工作日';
+
+  @override
+  String get cronGeneratorLastDay => '本月最後一日';
+
+  @override
+  String get cronGeneratorNthPrefix => '第';
+
+  @override
+  String get cronGeneratorNthMiddle => '個';
+
+  @override
+  String get cronGeneratorLastWeekdayPrefix => '本月最後一個';
+
+  @override
+  String get cronGeneratorPreviewLabel => '運算式預覽';
+
+  @override
+  String get cronGeneratorValid => '合法';
+
+  @override
+  String get cronGeneratorInvalid => '運算式無效';
+
+  @override
+  String cronGeneratorNextRuns(int count) {
+    return '最近 $count 次執行時間';
+  }
+
+  @override
+  String get cronGeneratorUnparseable => '無法解析原運算式，已重設為預設';
+
+  @override
+  String get cronGeneratorAm => '上午';
+
+  @override
+  String get cronGeneratorPm => '下午';
+
+  @override
+  String cronGeneratorMonthN(int n) {
+    return '$n月';
+  }
+
+  @override
+  String get cronWeekdaySun => '週日';
+
+  @override
+  String get cronWeekdayMon => '週一';
+
+  @override
+  String get cronWeekdayTue => '週二';
+
+  @override
+  String get cronWeekdayWed => '週三';
+
+  @override
+  String get cronWeekdayThu => '週四';
+
+  @override
+  String get cronWeekdayFri => '週五';
+
+  @override
+  String get cronWeekdaySat => '週六';
+
+  @override
+  String cronDescDaily(String time) {
+    return '每天 $time';
+  }
+
+  @override
+  String cronDescWeekly(String days, String time) {
+    return '每週$days $time';
+  }
+
+  @override
+  String cronDescMonthly(String days, String time) {
+    return '每月 $days 號 $time';
+  }
+
+  @override
+  String cronDescEveryNSeconds(int n) {
+    return '每 $n 秒';
+  }
+
+  @override
+  String cronDescEveryNMinutes(int n) {
+    return '每 $n 分鐘';
+  }
+
+  @override
+  String cronDescEveryNHours(int n) {
+    return '每 $n 小時';
+  }
+
+  @override
+  String get nasDirPickerTitle => '選擇掃描目錄';
+
+  @override
+  String nasDirPickerLimitReached(String max) {
+    return '最多選擇 $max 個目錄';
+  }
+
+  @override
+  String settingsThumbnailScanPermHint(String script) {
+    return '需要在飛牛 -> 系統設置 -> 應用 -> 飛鯨影視中添加所要掃描的目錄的訪問權限，否則無法獲取視頻預覽圖。如已配置目錄訪問權限仍然出現無法訪問的情況，請連接 NAS SSH，切換到 root 用戶下，執行此$script進行修復';
+  }
+
+  @override
+  String get thumbnailScanScriptLinkLabel => '腳本';
+
+  @override
+  String thumbnailScanScriptSavedToast(String path) {
+    return '修復腳本已保存：$path';
+  }
+
+  @override
+  String thumbnailScanScriptSaveFailedToast(String error) {
+    return '保存修復腳本失敗：$error';
+  }
 }

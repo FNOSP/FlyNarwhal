@@ -22,6 +22,7 @@ jobs:
             goarch: amd64
             installer-arch: amd64
             libname: fly_narwhal_obfuscator.dll
+            wb-libname: fly_narwhal_wb.dll
             artifact: windows-x64
           - runner: windows-11-arm
             platform: windows
@@ -29,30 +30,35 @@ jobs:
             goarch: arm64
             installer-arch: aarch64
             libname: fly_narwhal_obfuscator.dll
+            wb-libname: fly_narwhal_wb.dll
             artifact: windows-arm64
           - runner: macos-15-intel
             platform: macos
             architecture: x64
             goarch: amd64
             libname: libfly_narwhal_obfuscator.dylib
+            wb-libname: libfly_narwhal_wb.dylib
             artifact: macos-x64
           - runner: macos-15
             platform: macos
             architecture: arm64
             goarch: arm64
             libname: libfly_narwhal_obfuscator.dylib
+            wb-libname: libfly_narwhal_wb.dylib
             artifact: macos-arm64
           - runner: ubuntu-24.04
             platform: linux
             architecture: x64
             goarch: amd64
             libname: libfly_narwhal_obfuscator.so
+            wb-libname: libfly_narwhal_wb.so
             artifact: linux-x64
           - runner: ubuntu-24.04-arm
             platform: linux
             architecture: arm64
             goarch: arm64
             libname: libfly_narwhal_obfuscator.so
+            wb-libname: libfly_narwhal_wb.so
             artifact: linux-arm64
     runs-on: ${{ matrix.runner }}
     environment: release
@@ -76,7 +82,10 @@ jobs:
         run: |
           set -euo pipefail
           # Keep in sync with the directories under scripts/linux/patched-engine/.
-          flutter_pin_version='3.44.8'
+          # 3.50.2's official arm64 engine already includes fontconfig, so the
+          # engine is downloaded from the Flutter release bucket at CI time
+          # instead of committing a 16MB binary.
+          flutter_pin_version='3.50.2'
           git clone --depth 1 --branch "$flutter_pin_version" \
             https://github.com/flutter/flutter.git "$HOME/flutter-pinned"
           echo "$HOME/flutter-pinned/bin" >> "$GITHUB_PATH"
@@ -89,6 +98,14 @@ jobs:
           # Materialize the Flutter SDK's sky_engine SDK package so the later
           # `dart run scripts/release/build_desktop.dart` can resolve it.
           "$HOME/flutter-pinned/bin/flutter" pub get
+
+          engine_version=$(cat "$HOME/flutter-pinned/bin/internal/engine.version")
+          engine_dir="scripts/linux/patched-engine/linux-arm64-$flutter_pin_version"
+          mkdir -p "$engine_dir"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/flutter_linux_gtk.zip" \
+            "https://storage.googleapis.com/flutter_infra_release/flutter/${engine_version}/linux-arm64-release/linux-arm64-flutter-gtk.zip"
+          unzip -j -o "$RUNNER_TEMP/flutter_linux_gtk.zip" libflutter_linux_gtk.so \
+            -d "$engine_dir"
 
       - name: Set up Flutter
         if: ${{ matrix.architecture != 'arm64' || matrix.platform == 'macos' }}
@@ -108,8 +125,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $flutterPinVersion = '3.44.8'
-          $dartPinVersion = '3.12.2'
+          $flutterPinVersion = '3.50.2'
+          $dartPinVersion = '3.14.2'
           $flutterRoot = Join-Path $env:USERPROFILE 'flutter-pinned'
           $dartSdkDir = Join-Path $flutterRoot 'bin/cache/dart-sdk'
           $dartExtractDir = Join-Path $env:RUNNER_TEMP 'dart-sdk-extract'
@@ -220,6 +237,15 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
+      - name: Check out private whitebox signer
+        uses: actions/checkout@v4
+        with:
+          repository: Jankin-Wu/fly-narwhal-whitebox
+          token: ${{ secrets.OBFUSCATOR_REPO_TOKEN }}
+          path: .private/whitebox
+          persist-credentials: false
+          fetch-depth: 1
+
       # - name: Verify private obfuscator revision
       #   shell: bash
       #   run: |
@@ -244,12 +270,19 @@ jobs:
       - name: Build protected release bundle
         env:
           FLY_NARWHAL_API_SECRET: ${{ secrets.FLY_NARWHAL_API_SECRET }}
+          FLY_NARWHAL_API_SECRET_V2: ${{ secrets.FLY_NARWHAL_API_SECRET_V2 }}
           FLY_NARWHAL_SECRET: ${{ secrets.FLY_NARWHAL_SECRET }}
           REPORT_URL: ${{ secrets.REPORT_URL }}
           REPORT_API_SECRET: ${{ secrets.REPORT_API_SECRET }}
           OBFUSCATOR_TOOL_DIRECTORY: ${{ github.workspace }}/.private/obfuscator
           OBFUSCATOR_GOARCH: ${{ matrix.goarch }}
           OBFUSCATOR_LIBNAME: ${{ matrix.libname }}
+          WHITEBOX_TOOL_DIRECTORY: ${{ github.workspace }}/.private/whitebox
+          WHITEBOX_GOARCH: ${{ matrix.goarch }}
+          WHITEBOX_LIBNAME: ${{ matrix.wb-libname }}
+          # Release artifacts keep the legacy preference keyspace so existing
+          # installs keep their settings; local builds default to dev.
+          FLY_NARWHAL_CONFIG_NAMESPACE: release
         run: dart run scripts/release/build_desktop.dart ${{ matrix.platform }} ${{ matrix.architecture }}
 
       - name: Upload Windows build logs on failure

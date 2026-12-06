@@ -228,15 +228,12 @@ typedef LinuxInstallInputFactory = Future<LinuxUpdateInstallInput> Function(
 
 final class LinuxUpdateInstaller implements PlatformUpdateInstaller {
   LinuxUpdateInstaller({
-    required LinuxPackageIdentity identity,
-    required LinuxInstallInputFactory inputFactory,
-    LinuxInstallerFileSystem fileSystem = const IoLinuxInstallerFileSystem(),
-    LinuxInstallerProcessLauncher processLauncher =
+    required this._identity,
+    required this._inputFactory,
+    this._fileSystem = const IoLinuxInstallerFileSystem(),
+    this._processLauncher =
         const IoLinuxInstallerProcessLauncher(),
-  })  : _identity = identity,
-        _inputFactory = inputFactory,
-        _fileSystem = fileSystem,
-        _processLauncher = processLauncher;
+  });
 
   static const scriptFileName = 'install-update.sh';
   static const scriptContents = _linuxInstallerScript;

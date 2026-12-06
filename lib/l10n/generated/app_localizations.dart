@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -63,7 +63,7 @@ import 'app_localizations_zh.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -78,25 +78,22 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
     Locale('zh'),
-    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
   ];
 
   /// Application name shown in the window title and about pages.
@@ -384,14 +381,182 @@ abstract class AppLocalizations {
   /// Hint under the auth code input.
   ///
   /// In zh, this message translates to:
-  /// **'请在飞鲸服务端页面点击“获取授权码”后粘贴到此处。'**
+  /// **'请点击飞鲸服务端页面的「授权码管理」，生成授权码后粘贴到此处。'**
   String get settingsServerAuthCodeHint;
 
   /// Long help text explaining how to obtain the auth code.
   ///
   /// In zh, this message translates to:
-  /// **'请在浏览器中访问部署在 NAS 中的飞鲸服务端地址（应用中心版请点击飞牛 OS 桌面中的「飞鲸影视」），点击右上角的「获取授权码」按钮，复制授权码后粘贴到填写授权码的文本框中。\\n需要服务端版本 >= 0.6.0，低于 0.6.0 版的服务端不支持自动更新到 0.6.0 或以上版本，请手动更新到 0.6.0 或以上版本'**
+  /// **'打开飞牛 OS 桌面中的「飞鲸影视」，点击「授权码管理」进入授权管理页，为这台客户端生成新授权码（只展示一次），复制后粘贴到此处。旧版授权码仍可连接，但弹幕、片头片尾与预览图能力需换用新授权码。\\n新授权码需要服务端版本 >= 2.1.0；更低版本的服务端请继续使用旧版授权码。'**
   String get settingsServerAuthCodeHelp;
+
+  /// Error when the per-client code is invalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权码无效，请检查后重新输入'**
+  String get authCodeInvalid;
+
+  /// Error when the per-client code expired.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权码已过期，请在服务端管理页重新生成'**
+  String get authCodeExpired;
+
+  /// Error when the per-client code was disabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权码已被停用，请联系服务端管理员'**
+  String get authCodeDisabled;
+
+  /// Error when the code is bound to another device.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权码已绑定其他设备，无法更换。请联系管理员为当前设备生成新的授权码'**
+  String get authCodeDeviceMismatch;
+
+  /// Error when auth failures tripped the rate limit.
+  ///
+  /// In zh, this message translates to:
+  /// **'失败次数过多，请稍后再试'**
+  String get authCodeRateLimited;
+
+  /// Error on a replayed or stale request.
+  ///
+  /// In zh, this message translates to:
+  /// **'请求已过期或重复，请重试'**
+  String get authCodeReplayed;
+
+  /// Error when a read-only code tries to edit config.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前授权码为只读权限，无法修改服务端配置'**
+  String get authCodeReadOnly;
+
+  /// Toast after successful code activation.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权码激活成功'**
+  String get authCodeActivateSuccess;
+
+  /// Generic activation failure.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权码激活失败'**
+  String get authCodeActivateFailed;
+
+  /// Shown when pasting a new code against an old server.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前服务端不支持新版授权码，请先升级服务端'**
+  String get authCodeServerTooOld;
+
+  /// Label for the activated code's name.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权码名称'**
+  String get settingsServerAuthCodeName;
+
+  /// Label for the code expiry.
+  ///
+  /// In zh, this message translates to:
+  /// **'有效期'**
+  String get settingsServerAuthCodeExpiry;
+
+  /// Value for a permanent code.
+  ///
+  /// In zh, this message translates to:
+  /// **'永久'**
+  String get settingsServerAuthCodePermanent;
+
+  /// Label for the code scope.
+  ///
+  /// In zh, this message translates to:
+  /// **'权限'**
+  String get settingsServerAuthCodeScope;
+
+  /// Read-only scope value.
+  ///
+  /// In zh, this message translates to:
+  /// **'只读'**
+  String get settingsServerAuthCodeScopeReadOnly;
+
+  /// Read/write scope value.
+  ///
+  /// In zh, this message translates to:
+  /// **'读写'**
+  String get settingsServerAuthCodeScopeReadWrite;
+
+  /// Progress text during activation.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在激活授权码…'**
+  String get settingsServerAuthCodeActivating;
+
+  /// Title of the legacy-code deprecation banner.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权系统已更新'**
+  String get legacyAuthBannerTitle;
+
+  /// Body of the legacy-code deprecation banner.
+  ///
+  /// In zh, this message translates to:
+  /// **'请从服务端重新生成新的授权码才可正常使用服务端能力（弹幕、片头片尾、预览图）。'**
+  String get legacyAuthBannerBody;
+
+  /// Title of the once-per-launch deprecation dialog.
+  ///
+  /// In zh, this message translates to:
+  /// **'授权系统已更新'**
+  String get legacyAuthPromptTitle;
+
+  /// Body of the once-per-launch deprecation dialog.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前使用的旧版授权码已受限：弹幕、片头片尾识别与预览图能力已关闭。请在服务端管理页生成新的授权码，并在设置中替换，即可恢复全部能力。'**
+  String get legacyAuthPromptBody;
+
+  /// Dismiss button of the deprecation dialog.
+  ///
+  /// In zh, this message translates to:
+  /// **'稍后处理'**
+  String get legacyAuthPromptDismiss;
+
+  /// Go-to-settings button of the deprecation dialog.
+  ///
+  /// In zh, this message translates to:
+  /// **'去设置'**
+  String get legacyAuthPromptGoSettings;
+
+  /// Title of the deprecation-soon banner shown when legacy authorization is still allowed (case B).
+  ///
+  /// In zh, this message translates to:
+  /// **'旧版授权方式即将停用'**
+  String get legacyAuthDeprecatingBannerTitle;
+
+  /// Body of the deprecation-soon banner shown when legacy authorization is still allowed (case B).
+  ///
+  /// In zh, this message translates to:
+  /// **'当前使用的旧版授权方式将在未来版本中停用。请尽快在服务端管理页生成新的授权码，并在设置中替换。'**
+  String get legacyAuthDeprecatingBannerBody;
+
+  /// Title of the once-per-launch deprecation-soon dialog (case B).
+  ///
+  /// In zh, this message translates to:
+  /// **'旧版授权方式即将停用'**
+  String get legacyAuthDeprecatingPromptTitle;
+
+  /// Body of the once-per-launch deprecation-soon dialog (case B).
+  ///
+  /// In zh, this message translates to:
+  /// **'当前使用的旧版授权方式将在未来版本中停用。请尽快在服务端管理页生成新的授权码，并在设置中替换。'**
+  String get legacyAuthDeprecatingPromptBody;
+
+  /// Toast when the server rejects a request because legacy authorization is disabled (4109).
+  ///
+  /// In zh, this message translates to:
+  /// **'旧版授权方式已停用，请在服务端管理页生成新的授权码并在设置中替换。'**
+  String get authCodeLegacyDisabled;
 
   /// Button that tests the server connection.
   ///
@@ -4773,17 +4938,41 @@ abstract class AppLocalizations {
   /// **'动漫模式'**
   String get smartSkipAnimeMode;
 
+  /// Hover tip explaining what anime mode changes.
+  ///
+  /// In zh, this message translates to:
+  /// **'将媒体库按动漫处理：调整分析器顺序，让音频指纹比对先于黑帧分析运行，更贴合动画 OP/ED 音频固定、黑帧较少的特点。普通剧集请保持关闭。'**
+  String get smartSkipAnimeModeHelp;
+
+  /// No description provided for @smartSkipHardwareD3d11va.
+  ///
+  /// In zh, this message translates to:
+  /// **'Direct3D 11'**
+  String get smartSkipHardwareD3d11va;
+
   /// Detection-mode option.
   ///
   /// In zh, this message translates to:
   /// **'优先指纹匹配'**
   String get smartSkipPreferChromaprint;
 
+  /// Hover tip explaining fingerprint-first matching.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后只采信音频指纹（Chromaprint）的比对结果，不再运行章节与黑帧分析。同一部剧有多个文件、片头片尾音频固定重复时识别最准确；单片电影或只有一集时可能找不到结果。'**
+  String get smartSkipPreferChromaprintHelp;
+
   /// Detection-mode option.
   ///
   /// In zh, this message translates to:
   /// **'备用黑帧分析器'**
   String get smartSkipAlternativeBlackFrame;
+
+  /// Hover tip explaining the alternative black-frame analyzer.
+  ///
+  /// In zh, this message translates to:
+  /// **'改用备用的黑帧检测算法识别片尾，替代默认的片尾黑帧分析器。默认算法找不到片尾（例如滚动字幕边界不清晰）时可以尝试；同一时间只会运行其中一种分析器。'**
+  String get smartSkipAlternativeBlackFrameHelp;
 
   /// Detection toggle.
   ///
@@ -5246,6 +5435,938 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'未启用任何弹弹play来源'**
   String get danmuDandanNoneEnabled;
+
+  /// Movie detail more-menu action to pre-generate progress-bar preview sprites.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成预览图'**
+  String get movieDetailGenerateThumbnails;
+
+  /// Movie detail more-menu state while the sprite task waits in the server queue.
+  ///
+  /// In zh, this message translates to:
+  /// **'排队中'**
+  String get movieDetailThumbnailQueued;
+
+  /// Movie detail more-menu state while the server generates sprites.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成中'**
+  String get movieDetailThumbnailGenerating;
+
+  /// Movie detail more-menu action shown when sprites already exist or the source file changed.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新生成预览图'**
+  String get movieDetailThumbnailRegenerate;
+
+  /// Toast shown when the movie has no resolvable file path for sprite generation.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法获取视频文件路径'**
+  String get movieDetailThumbnailNoFile;
+
+  /// Persistent sprite-task status line on the movie detail page.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图：{status}'**
+  String movieDetailThumbnailStatus(String status);
+
+  /// Immediate feedback toast after triggering sprite generation.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图生成任务已加入队列'**
+  String get movieDetailThumbnailQueuedToast;
+
+  /// Success toast when sprite generation finishes.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图生成完成，播放时悬浮进度条即可预览'**
+  String get movieDetailThumbnailCompletedToast;
+
+  /// Failure toast with the server-provided reason.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图生成失败：{error}'**
+  String movieDetailThumbnailFailed(String error);
+
+  /// Failure toast when the server gave no reason.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图生成失败'**
+  String get movieDetailThumbnailFailedGeneric;
+
+  /// Short status value for the sprite status line when generation is done.
+  ///
+  /// In zh, this message translates to:
+  /// **'已生成'**
+  String get movieDetailThumbnailCompletedShort;
+
+  /// Short status value when sprites exist but the source file changed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已生成，但影片文件已更新，建议重新生成'**
+  String get movieDetailThumbnailStale;
+
+  /// Short status value for the sprite status line when generation failed.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成失败'**
+  String get movieDetailThumbnailFailedShort;
+
+  /// 详情页点击预览图状态行后弹出的失败详情标题。
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图生成失败'**
+  String get movieDetailThumbnailFailureDialogTitle;
+
+  /// Settings card title of the server-wide GPU decode setting.
+  ///
+  /// In zh, this message translates to:
+  /// **'GPU 硬件加速'**
+  String get settingsGpuDecodeTitle;
+
+  /// Settings card caption of the server-wide GPU decode setting.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用服务器 GPU 加速智能跳过分析与影片预览图生成'**
+  String get settingsGpuDecodeCaption;
+
+  /// Switch enabling hardware decode for every server ffmpeg use.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用 GPU 硬件加速'**
+  String get settingsGpuDecodeEnable;
+
+  /// Hover tip explaining the scope of the GPU setting.
+  ///
+  /// In zh, this message translates to:
+  /// **'作用于服务端所有使用 ffmpeg 的功能，包括智能跳过分析扫描与影片预览图生成。新安装默认选择独立显卡（没有时选择可用的集成显卡），未列出设备时由 CPU 处理。'**
+  String get settingsGpuDecodeHelp;
+
+  /// Label above the GPU selector.
+  ///
+  /// In zh, this message translates to:
+  /// **'首选 GPU'**
+  String get settingsGpuDecodePreferred;
+
+  /// Switch for automatic software fallback.
+  ///
+  /// In zh, this message translates to:
+  /// **'GPU 不支持该影片格式时，自动切换为 CPU'**
+  String get settingsGpuDecodeCpuFallback;
+
+  /// Caption under the CPU fallback switch.
+  ///
+  /// In zh, this message translates to:
+  /// **'建议开启，尤其是低配 GPU，否则容易导致分析或预览图生成失败。'**
+  String get settingsGpuDecodeCpuFallbackHelp;
+
+  /// Explicit CPU-only option in the GPU selector.
+  ///
+  /// In zh, this message translates to:
+  /// **'不使用 GPU（仅 CPU）'**
+  String get settingsGpuDecodeNone;
+
+  /// Status when the server has no usable GPU decoder.
+  ///
+  /// In zh, this message translates to:
+  /// **'未检测到可用的 GPU，将使用 CPU 处理。'**
+  String get settingsGpuDecodeNoneDetected;
+
+  /// Status while GPU detection runs.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在检测服务器 GPU…'**
+  String get settingsGpuDecodeDetecting;
+
+  /// Status when GPU information cannot be read.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取服务器 GPU 信息，将使用 CPU 处理。'**
+  String get settingsGpuDecodeUnavailable;
+
+  /// Appended to a GPU that cannot be opened by the server.
+  ///
+  /// In zh, this message translates to:
+  /// **'（不可用）'**
+  String get settingsGpuDecodeUnavailableSuffix;
+
+  /// Status when the selected GPU cannot be used.
+  ///
+  /// In zh, this message translates to:
+  /// **'该 GPU 当前不可用，将使用 CPU 处理。'**
+  String get settingsGpuDecodeSelectedUnavailable;
+
+  /// GPU kind suffix.
+  ///
+  /// In zh, this message translates to:
+  /// **'独立显卡'**
+  String get settingsGpuDecodeDiscrete;
+
+  /// GPU kind suffix.
+  ///
+  /// In zh, this message translates to:
+  /// **'集成显卡'**
+  String get settingsGpuDecodeIntegrated;
+
+  /// Settings card caption when hardware decode is off.
+  ///
+  /// In zh, this message translates to:
+  /// **'已关闭 · 使用 CPU 处理'**
+  String get settingsGpuDecodeCaptionOff;
+
+  /// Settings card caption when hardware decode is on.
+  ///
+  /// In zh, this message translates to:
+  /// **'已开启 · {gpu}'**
+  String settingsGpuDecodeCaptionOn(String gpu);
+
+  /// Settings card caption suffix when CPU fallback is on.
+  ///
+  /// In zh, this message translates to:
+  /// **'GPU 不支持时自动切换为 CPU'**
+  String get settingsGpuDecodeCaptionCpuFallback;
+
+  /// Toast shown when saving the GPU setting fails.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存 GPU 设置失败，请稍后重试。'**
+  String get settingsGpuDecodeSaveFailed;
+
+  /// Toast shown after saving the GPU setting.
+  ///
+  /// In zh, this message translates to:
+  /// **'GPU 设置已保存'**
+  String get settingsGpuDecodeSaved;
+
+  /// Settings card title of the scheduled thumbnail scan.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频预览图生成'**
+  String get settingsThumbnailScanTitle;
+
+  /// Settings card caption shown before the config loads.
+  ///
+  /// In zh, this message translates to:
+  /// **'按计划扫描 NAS 目录，自动为缺少预览图的视频生成进度条预览图'**
+  String get settingsThumbnailScanCaption;
+
+  /// Button opening the scan configuration dialog.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置'**
+  String get settingsThumbnailScanConfigure;
+
+  /// Caption when nothing is configured yet.
+  ///
+  /// In zh, this message translates to:
+  /// **'未配置'**
+  String get settingsThumbnailScanCaptionNone;
+
+  /// Caption with schedule summary and folder count.
+  ///
+  /// In zh, this message translates to:
+  /// **'{schedule} · {count} 个目录'**
+  String settingsThumbnailScanCaptionEnabled(String schedule, int count);
+
+  /// Caption when the schedule is switched off.
+  ///
+  /// In zh, this message translates to:
+  /// **'已停用 · {schedule} · {count} 个目录'**
+  String settingsThumbnailScanCaptionDisabled(String schedule, int count);
+
+  /// Caption suffix while a scan runs.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描中'**
+  String get settingsThumbnailScanCaptionScanning;
+
+  /// Title of the scan configuration dialog.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频预览图生成'**
+  String get thumbnailScanDialogTitle;
+
+  /// Enable switch label.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用定时扫描'**
+  String get thumbnailScanDialogEnable;
+
+  /// Enable switch explanation.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后按下方周期自动扫描所选目录，为缺少预览图的视频生成预览图'**
+  String get thumbnailScanDialogEnableCaption;
+
+  /// Label above the cron input.
+  ///
+  /// In zh, this message translates to:
+  /// **'执行周期（cron 表达式）'**
+  String get thumbnailScanDialogCronLabel;
+
+  /// Button opening the cron generator dialog.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成器'**
+  String get thumbnailScanDialogCronGenerate;
+
+  /// Shown while the debounced server validation runs.
+  ///
+  /// In zh, this message translates to:
+  /// **'校验中…'**
+  String get thumbnailScanDialogCronChecking;
+
+  /// Inline validation failure with the server reason.
+  ///
+  /// In zh, this message translates to:
+  /// **'表达式无效：{error}'**
+  String thumbnailScanDialogCronInvalid(String error);
+
+  /// Short invalid-cron message used by the controller.
+  ///
+  /// In zh, this message translates to:
+  /// **'cron 表达式无效'**
+  String get thumbnailScanDialogCronInvalidShort;
+
+  /// Server rejection mapped: enabling without a cron.
+  ///
+  /// In zh, this message translates to:
+  /// **'请填写 cron 表达式'**
+  String get thumbnailScanDialogCronRequired;
+
+  /// Fallback summary for expressions the describer cannot render.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义计划'**
+  String get thumbnailScanDialogCronCustom;
+
+  /// Next scheduled fire time line.
+  ///
+  /// In zh, this message translates to:
+  /// **'下次运行：{time}'**
+  String thumbnailScanDialogCronNextRun(String time);
+
+  /// Label of the scan directory section.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描目录'**
+  String get thumbnailScanDialogDirsLabel;
+
+  /// Button opening the NAS directory picker.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择目录'**
+  String get thumbnailScanDialogDirsPick;
+
+  /// Empty state of the directory list.
+  ///
+  /// In zh, this message translates to:
+  /// **'未选择目录'**
+  String get thumbnailScanDialogDirsEmpty;
+
+  /// Server rejection mapped: enabling without directories.
+  ///
+  /// In zh, this message translates to:
+  /// **'请至少选择一个扫描目录'**
+  String get thumbnailScanDialogDirsRequired;
+
+  /// Server rejection mapped: directory list too long.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描目录过多'**
+  String get thumbnailScanDialogTooManyDirs;
+
+  /// Live scan progress line.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描中：{dir}（已发现 {count} 个视频）'**
+  String thumbnailScanDialogStatusRunning(String dir, int count);
+
+  /// Scan phase of a run, polled from the run record (survives reopening the dialog).
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描中（已发现 {count} 个视频）'**
+  String thumbnailScanDialogStatusScanning(int count);
+
+  /// Scan phase while the folder being walked is known.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描中：{dir}（已发现 {count} 个视频）'**
+  String thumbnailScanDialogStatusScanningDir(String dir, int count);
+
+  /// Generation phase of a run: this run's finished sprites out of those it queued.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成预览图中：已完成 {done}/{total}'**
+  String thumbnailScanDialogStatusGenerating(int done, int total);
+
+  /// Generation phase before the first sprite of this run finished.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成预览图中：正在等待生成队列'**
+  String get thumbnailScanDialogStatusGeneratingIdle;
+
+  /// Generation phase when some videos failed.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成预览图中：已完成 {done}/{total}（失败 {failed}）'**
+  String thumbnailScanDialogStatusGeneratingFailed(
+    int done,
+    int total,
+    int failed,
+  );
+
+  /// Shown while a scan the user just triggered is waiting for the worker to pick it up.
+  ///
+  /// In zh, this message translates to:
+  /// **'已加入扫描队列'**
+  String get thumbnailScanDialogStatusQueued;
+
+  /// Idle state before the first scan.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未执行过扫描'**
+  String get thumbnailScanDialogStatusNever;
+
+  /// Summary of the last successful scan.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次扫描：{time} · 发现 {scanned} 个视频 · 入队 {queued} 个 · 成功 {generated} 个'**
+  String thumbnailScanDialogStatusLastOk(
+    String time,
+    int scanned,
+    int queued,
+    int generated,
+  );
+
+  /// Summary of the last scan when some generations failed.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次扫描：{time} · 发现 {scanned} 个视频 · 入队 {queued} 个 · 成功 {generated} 个 · 失败 {failed} 个'**
+  String thumbnailScanDialogStatusLastOkFailed(
+    String time,
+    int scanned,
+    int queued,
+    int generated,
+    int failed,
+  );
+
+  /// Header of the last failed scan.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次扫描：{time} · 失败'**
+  String thumbnailScanDialogStatusLastFailed(String time);
+
+  /// Success toast after saving.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置已保存'**
+  String get thumbnailScanDialogSaved;
+
+  /// Fallback when saving fails without a server reason.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存失败'**
+  String get thumbnailScanDialogSaveFailedGeneric;
+
+  /// Manual scan trigger button.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即扫描'**
+  String get thumbnailScanDialogScanNow;
+
+  /// Tooltip of the manual scan trigger.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即执行一次扫描'**
+  String get thumbnailScanDialogScanNowTip;
+
+  /// Fallback when the manual trigger fails.
+  ///
+  /// In zh, this message translates to:
+  /// **'触发扫描失败'**
+  String get thumbnailScanDialogTriggerFailedGeneric;
+
+  /// Fallback when the config load fails.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取扫描配置失败'**
+  String get thumbnailScanDialogLoadFailed;
+
+  /// Hover tip on the red badge next to the thumbnail-scan settings row.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次扫描有 {count} 个视频预览图生成失败，点击配置查看原因'**
+  String settingsThumbnailScanFailureBadgeTip(int count);
+
+  /// Clickable text appended after the last-run status line when a run had failures.
+  ///
+  /// In zh, this message translates to:
+  /// **'失败原因'**
+  String get thumbnailScanDialogFailureReasonLink;
+
+  /// Title of the dialog listing why each file/directory failed in the last scan.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图生成失败原因'**
+  String get thumbnailScanFailuresDialogTitle;
+
+  /// Shown when the failure-detail request returns nothing (e.g. an older server without the endpoint).
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无本次扫描的失败详情'**
+  String get thumbnailScanFailuresEmpty;
+
+  /// Selectable raw server error text shown under the humanized description, for troubleshooting.
+  ///
+  /// In zh, this message translates to:
+  /// **'原始错误：{error}'**
+  String thumbnailScanFailuresRawErrorLabel(String error);
+
+  /// Humanized reason for 'media file not found or unreadable'.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件无法读取，或已被移动/删除。请检查文件是否仍存在，以及飞牛是否已授予本应用该目录的访问权限。'**
+  String get thumbnailScanFailureReasonFileUnreadable;
+
+  /// Humanized reason for 'ffmpeg is not available on the server'.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务器未安装或找不到 ffmpeg，无法生成预览图，请联系管理员检查服务端环境。'**
+  String get thumbnailScanFailureReasonFfmpegUnavailable;
+
+  /// Humanized reason for 'cannot read media duration'.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取视频时长，文件可能已损坏或格式不受支持。'**
+  String get thumbnailScanFailureReasonDurationUnreadable;
+
+  /// Humanized reason for 'media too short for thumbnails'.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频时长过短（不足 2 秒），无法生成有意义的预览图。'**
+  String get thumbnailScanFailureReasonTooShort;
+
+  /// Humanized reason for 'sprite generation timed out after Ns'.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成超时：视频较长或服务器性能有限，本次未能完成，下次扫描会自动重试。'**
+  String get thumbnailScanFailureReasonTimeout;
+
+  /// Humanized reason for 'sprite generation failed (exit N)'.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频解码失败，文件可能已损坏或编码格式不受支持。'**
+  String get thumbnailScanFailureReasonDecodeFailed;
+
+  /// Humanized reason for 'cannot read dimensions of generated sprite sheet'.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成的预览图文件异常，可能是磁盘空间不足或写入失败。'**
+  String get thumbnailScanFailureReasonSheetInvalid;
+
+  /// Humanized reason for a configured directory the run could not open at all.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法访问该目录：目录不存在，或未在飞牛中授予本应用访问权限。'**
+  String get thumbnailScanFailureReasonDirInaccessible;
+
+  /// Fallback humanized reason for an unrecognized server error message.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成失败，请稍后重试，或查看服务端日志了解详情。'**
+  String get thumbnailScanFailureReasonGeneric;
+
+  /// Server rejection mapped: a manual trigger while a scan runs.
+  ///
+  /// In zh, this message translates to:
+  /// **'已有扫描任务正在进行，请等待完成'**
+  String get thumbnailScanDialogAlreadyRunning;
+
+  /// Server rejection mapped: trigger sent folders that are not in the saved config.
+  ///
+  /// In zh, this message translates to:
+  /// **'有 {count} 个扫描目录尚未保存，请先保存配置'**
+  String thumbnailScanDialogDirsNotSaved(int count);
+
+  /// Toast naming the scan folders the server could not open because it has no access permission.
+  ///
+  /// In zh, this message translates to:
+  /// **'飞鲸影视无法访问「{dirs}」，请给飞鲸影视服务端添加目录访问权限'**
+  String thumbnailScanDialogDirsInaccessible(String dirs);
+
+  /// Toast after a manually triggered scan finished successfully.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图扫描完成：发现 {scanned} 个视频，{queued} 个已加入生成队列 · 成功 {generated} 个'**
+  String thumbnailScanRunFinished(int scanned, int queued, int generated);
+
+  /// Toast after a scan finished with some generations failed.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图扫描完成：发现 {scanned} 个视频，{queued} 个已加入生成队列 · 成功 {generated} 个 · 失败 {failed} 个'**
+  String thumbnailScanRunFinishedFailed(
+    int scanned,
+    int queued,
+    int generated,
+    int failed,
+  );
+
+  /// Toast after a manually triggered scan failed, with the server's reason.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图扫描失败：{error}'**
+  String thumbnailScanRunFailed(String error);
+
+  /// Toast after a manually triggered scan failed without a server reason.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图扫描失败'**
+  String get thumbnailScanRunFailedGeneric;
+
+  /// No description provided for @thumbnailScanDialogUnsavedDirsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现尚未保存的扫描目录修改'**
+  String get thumbnailScanDialogUnsavedDirsTitle;
+
+  /// No description provided for @thumbnailScanDialogUnsavedDirsMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'是否保存修改？点击「保存」后将按修改后目录扫描。'**
+  String get thumbnailScanDialogUnsavedDirsMessage;
+
+  /// No description provided for @thumbnailScanDialogUnsavedDirsSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get thumbnailScanDialogUnsavedDirsSave;
+
+  /// No description provided for @thumbnailScanDialogUnsavedDirsDiscard.
+  ///
+  /// In zh, this message translates to:
+  /// **'抛弃修改'**
+  String get thumbnailScanDialogUnsavedDirsDiscard;
+
+  /// Title of the cron expression generator dialog.
+  ///
+  /// In zh, this message translates to:
+  /// **'cron 表达式生成器'**
+  String get cronGeneratorTitle;
+
+  /// Tab label of the seconds field.
+  ///
+  /// In zh, this message translates to:
+  /// **'秒'**
+  String get cronGeneratorTabSecond;
+
+  /// Tab label of the minutes field.
+  ///
+  /// In zh, this message translates to:
+  /// **'分'**
+  String get cronGeneratorTabMinute;
+
+  /// Tab label of the hours field.
+  ///
+  /// In zh, this message translates to:
+  /// **'时'**
+  String get cronGeneratorTabHour;
+
+  /// Tab label of the day-of-month field.
+  ///
+  /// In zh, this message translates to:
+  /// **'日'**
+  String get cronGeneratorTabDayOfMonth;
+
+  /// Tab label of the month field.
+  ///
+  /// In zh, this message translates to:
+  /// **'月'**
+  String get cronGeneratorTabMonth;
+
+  /// Tab label of the day-of-week field.
+  ///
+  /// In zh, this message translates to:
+  /// **'周'**
+  String get cronGeneratorTabDayOfWeek;
+
+  /// Tab label of the optional year field.
+  ///
+  /// In zh, this message translates to:
+  /// **'年'**
+  String get cronGeneratorTabYear;
+
+  /// Radio option: wildcard for every value.
+  ///
+  /// In zh, this message translates to:
+  /// **'每（*）'**
+  String get cronGeneratorEvery;
+
+  /// Radio option prefix of a from-to range.
+  ///
+  /// In zh, this message translates to:
+  /// **'周期 从'**
+  String get cronGeneratorRangePrefix;
+
+  /// Connector between range bounds.
+  ///
+  /// In zh, this message translates to:
+  /// **'到'**
+  String get cronGeneratorRangeTo;
+
+  /// Radio option prefix of a start/every-step.
+  ///
+  /// In zh, this message translates to:
+  /// **'从'**
+  String get cronGeneratorIncrementPrefix;
+
+  /// Connector before the step box.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始，每'**
+  String get cronGeneratorIncrementEvery;
+
+  /// Radio option: explicit multi-selection.
+  ///
+  /// In zh, this message translates to:
+  /// **'指定'**
+  String get cronGeneratorSpecific;
+
+  /// Radio option: '?' for day/week (or omitted year).
+  ///
+  /// In zh, this message translates to:
+  /// **'不指定'**
+  String get cronGeneratorUnspecified;
+
+  /// Day-of-month wildcard option.
+  ///
+  /// In zh, this message translates to:
+  /// **'每日'**
+  String get cronGeneratorEveryDay;
+
+  /// Month wildcard option.
+  ///
+  /// In zh, this message translates to:
+  /// **'每月'**
+  String get cronGeneratorEveryMonth;
+
+  /// Year wildcard option.
+  ///
+  /// In zh, this message translates to:
+  /// **'每年'**
+  String get cronGeneratorEveryYear;
+
+  /// Year option producing a 6-field expression.
+  ///
+  /// In zh, this message translates to:
+  /// **'不指定（可选）'**
+  String get cronGeneratorYearUnspecified;
+
+  /// Footnote of the year tab.
+  ///
+  /// In zh, this message translates to:
+  /// **'年份留空生成 6 段表达式，指定后为 7 段'**
+  String get cronGeneratorYearHint;
+
+  /// Prefix of the Quartz W option.
+  ///
+  /// In zh, this message translates to:
+  /// **'每月'**
+  String get cronGeneratorNearestWeekdayPrefix;
+
+  /// Suffix of the Quartz W option.
+  ///
+  /// In zh, this message translates to:
+  /// **'号最近的那个工作日'**
+  String get cronGeneratorNearestWeekdaySuffix;
+
+  /// Quartz L day-of-month option.
+  ///
+  /// In zh, this message translates to:
+  /// **'本月最后一日'**
+  String get cronGeneratorLastDay;
+
+  /// Prefix of the Quartz # option.
+  ///
+  /// In zh, this message translates to:
+  /// **'第'**
+  String get cronGeneratorNthPrefix;
+
+  /// Connector of the Quartz # option.
+  ///
+  /// In zh, this message translates to:
+  /// **'个'**
+  String get cronGeneratorNthMiddle;
+
+  /// Prefix of the Quartz week-L option.
+  ///
+  /// In zh, this message translates to:
+  /// **'本月最后一个'**
+  String get cronGeneratorLastWeekdayPrefix;
+
+  /// Label above the live expression preview.
+  ///
+  /// In zh, this message translates to:
+  /// **'表达式预览'**
+  String get cronGeneratorPreviewLabel;
+
+  /// Server verdict: valid.
+  ///
+  /// In zh, this message translates to:
+  /// **'合法'**
+  String get cronGeneratorValid;
+
+  /// Server verdict: invalid (no reason).
+  ///
+  /// In zh, this message translates to:
+  /// **'表达式无效'**
+  String get cronGeneratorInvalid;
+
+  /// Expander header listing upcoming fire times.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近 {count} 次运行时间'**
+  String cronGeneratorNextRuns(int count);
+
+  /// Notice when the initial expression cannot be reverse-filled.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法解析原表达式，已重置为默认'**
+  String get cronGeneratorUnparseable;
+
+  /// Group header of morning hours.
+  ///
+  /// In zh, this message translates to:
+  /// **'上午'**
+  String get cronGeneratorAm;
+
+  /// Group header of afternoon hours.
+  ///
+  /// In zh, this message translates to:
+  /// **'下午'**
+  String get cronGeneratorPm;
+
+  /// Label of month checkbox n.
+  ///
+  /// In zh, this message translates to:
+  /// **'{n}月'**
+  String cronGeneratorMonthN(int n);
+
+  /// Quartz weekday 1.
+  ///
+  /// In zh, this message translates to:
+  /// **'周日'**
+  String get cronWeekdaySun;
+
+  /// Quartz weekday 2.
+  ///
+  /// In zh, this message translates to:
+  /// **'周一'**
+  String get cronWeekdayMon;
+
+  /// Quartz weekday 3.
+  ///
+  /// In zh, this message translates to:
+  /// **'周二'**
+  String get cronWeekdayTue;
+
+  /// Quartz weekday 4.
+  ///
+  /// In zh, this message translates to:
+  /// **'周三'**
+  String get cronWeekdayWed;
+
+  /// Quartz weekday 5.
+  ///
+  /// In zh, this message translates to:
+  /// **'周四'**
+  String get cronWeekdayThu;
+
+  /// Quartz weekday 6.
+  ///
+  /// In zh, this message translates to:
+  /// **'周五'**
+  String get cronWeekdayFri;
+
+  /// Quartz weekday 7.
+  ///
+  /// In zh, this message translates to:
+  /// **'周六'**
+  String get cronWeekdaySat;
+
+  /// Local summary of a daily HH:MM schedule.
+  ///
+  /// In zh, this message translates to:
+  /// **'每天 {time}'**
+  String cronDescDaily(String time);
+
+  /// Local summary of a weekly schedule.
+  ///
+  /// In zh, this message translates to:
+  /// **'每周{days} {time}'**
+  String cronDescWeekly(String days, String time);
+
+  /// Local summary of a monthly schedule.
+  ///
+  /// In zh, this message translates to:
+  /// **'每月 {days} 号 {time}'**
+  String cronDescMonthly(String days, String time);
+
+  /// Local summary of an every-N-seconds schedule.
+  ///
+  /// In zh, this message translates to:
+  /// **'每 {n} 秒'**
+  String cronDescEveryNSeconds(int n);
+
+  /// Local summary of an every-N-minutes schedule.
+  ///
+  /// In zh, this message translates to:
+  /// **'每 {n} 分钟'**
+  String cronDescEveryNMinutes(int n);
+
+  /// Local summary of an every-N-hours schedule.
+  ///
+  /// In zh, this message translates to:
+  /// **'每 {n} 小时'**
+  String cronDescEveryNHours(int n);
+
+  /// Title of the NAS scan-directory picker.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择扫描目录'**
+  String get nasDirPickerTitle;
+
+  /// Toast when more than the allowed directories are selected.
+  ///
+  /// In zh, this message translates to:
+  /// **'最多选择 {max} 个目录'**
+  String nasDirPickerLimitReached(String max);
+
+  /// Hover tip next to the scan-directories label. {script} is rendered as a clickable link that saves the repair script.
+  ///
+  /// In zh, this message translates to:
+  /// **'需要在飞牛 -> 系统设置 -> 应用 -> 飞鲸影视中添加所要扫描的目录的访问权限，否则无法获取视频预览图。如已配置目录访问权限仍然出现无法访问的情况，请连接 NAS SSH，切换到 root 用户下，执行此{script}进行修复'**
+  String settingsThumbnailScanPermHint(String script);
+
+  /// Clickable word inside settingsThumbnailScanPermHint; tapping saves the bundled repair script.
+  ///
+  /// In zh, this message translates to:
+  /// **'脚本'**
+  String get thumbnailScanScriptLinkLabel;
+
+  /// Toast after the repair script was saved via the file picker.
+  ///
+  /// In zh, this message translates to:
+  /// **'修复脚本已保存：{path}'**
+  String thumbnailScanScriptSavedToast(String path);
+
+  /// Toast when saving the repair script failed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存修复脚本失败：{error}'**
+  String thumbnailScanScriptSaveFailedToast(String error);
 }
 
 class _AppLocalizationsDelegate
@@ -5287,8 +6408,9 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-      'an issue with the localizations generation tool. Please file an issue '
-      'on GitHub with a reproducible sample app and the gen-l10n configuration '
-      'that was used.');
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
 }

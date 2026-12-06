@@ -78,7 +78,7 @@ MediaItem _$MediaItemFromJson(Map<String, dynamic> json) => MediaItem(
       ancestorCategory: json['ancestor_category'] as String?,
       duration: (json['duration'] as num?)?.toInt(),
       genres: (json['genres'] as List<dynamic>?)
-          ?.map((e) => (e as num).toInt())
+          ?.map((e) => e.toString())
           .toList(),
       numberOfItem: (json['number_of_item'] as num?)?.toInt(),
     );

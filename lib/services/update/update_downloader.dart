@@ -96,19 +96,14 @@ abstract interface class UpdateDownloaderContract {
 final class UpdateDownloader implements UpdateDownloaderContract {
   UpdateDownloader({
     required dio.Dio dio,
-    required UpdateFileStore fileStore,
+    required this._fileStore,
     required Object sha256Verifier,
-    required DownloadUrlResolver downloadUrlResolver,
-    UpdateDiskSpaceProbe diskSpaceProbe = const IoUpdateDiskSpaceProbe(),
-    Future<void> Function()? beforeCommitBarrier,
-    Future<void> Function()? afterCommitBarrier,
+    required this._downloadUrlResolver,
+    this._diskSpaceProbe = const IoUpdateDiskSpaceProbe(),
+    this._beforeCommitBarrier,
+    this._afterCommitBarrier,
     this.maximumRedirects = 5,
-  })  : _dioClient = dio,
-        _fileStore = fileStore,
-        _downloadUrlResolver = downloadUrlResolver,
-        _diskSpaceProbe = diskSpaceProbe,
-        _beforeCommitBarrier = beforeCommitBarrier,
-        _afterCommitBarrier = afterCommitBarrier;
+  })  : _dioClient = dio;
 
   final dio.Dio _dioClient;
   final UpdateFileStore _fileStore;

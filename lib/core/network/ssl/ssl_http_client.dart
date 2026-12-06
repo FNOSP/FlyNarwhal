@@ -32,7 +32,7 @@ HttpClient createTrustAwareHttpClient() {
 /// user before they decide. Never used to carry real API traffic.
 HttpClient createProbeHttpClient() {
   final client = HttpClient();
-  client.badCertificateCallback = (_, __, ___) => true;
+  client.badCertificateCallback = (_, _, _) => true;
   return client;
 }
 

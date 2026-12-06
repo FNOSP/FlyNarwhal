@@ -1,6 +1,8 @@
 import 'package:fluent_ui/fluent_ui.dart';
 
+import '../../../../providers/thumbnail/player_thumbnail_controller.dart';
 import '../models/resolved_skip_segments.dart';
+import 'thumbnail_preview.dart';
 
 const playerProgressBarKey = ValueKey('player-progress-bar');
 const playerProgressBarCanvasKey = ValueKey('player-progress-bar-canvas');
@@ -35,6 +37,7 @@ class VideoPlayerProgressBar extends StatefulWidget {
     this.onInteractionCancel,
     this.segments = const <SkipSegmentMarker>[],
     this.showHoverTimestamp = true,
+    this.thumbnailResolver,
   });
 
   final int currentPosition;
@@ -50,6 +53,10 @@ class VideoPlayerProgressBar extends StatefulWidget {
   final List<SkipSegmentMarker> segments;
   final bool showHoverTimestamp;
 
+  /// Resolves the sprite frame under the hover position, or null when the
+  /// media has no previews (not generated / stale / fetch failed).
+  final Future<SpritePreview?> Function(Duration hoverTime)? thumbnailResolver;
+
   @override
   State<VideoPlayerProgressBar> createState() => _VideoPlayerProgressBarState();
 }
@@ -61,6 +68,15 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
   double _hoverPositionX = 0.0;
   double _layoutWidth = 0.0;
   double _hoverTimestampWidth = _hoverTimestampMinWidth;
+  SpritePreview? _activePreview;
+  int _previewToken = 0;
+
+  /// Preview updates are throttled: a mouse sweep emits one hover event per
+  /// pixel, but the sprite under the cursor only changes per 10s slot, and
+  /// re-decoding sheets faster than the eye can follow them just starves the
+  /// video render loop (see PlayerThumbnailController prefetch).
+  int _lastResolveStartedAtMs = 0;
+  static const int _resolveThrottleMs = 40;
 
   bool get _showDetails => _isHovered || _isDragging;
 
@@ -92,6 +108,10 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
     return (start / widget.totalDuration, end / widget.totalDuration);
   }
 
+  /// Measures the widest tooltip the hover label can take. Text length grows
+  /// with the time value, so the longest string is the one at the end of the
+  /// media; measuring it keeps the label centered on the cursor at every
+  /// position instead of only at the end.
   double _measureHoverTimestampWidth(int totalDuration) {
     final text = formatDurationToDateTime(totalDuration);
     final painter = TextPainter(
@@ -109,6 +129,29 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
     final width = painter.width + 16;
     painter.dispose();
     return width > _hoverTimestampMinWidth ? width : _hoverTimestampMinWidth;
+  }
+
+  /// Measures the bounds the hover label's text will actually paint in for
+  /// [text], matching the constraints the popup gives it: no line breaking
+  /// and no ellipsis character inserted, so the area is exactly the glyphs'
+  /// ink. Returns the text width without the pill's horizontal padding.
+  double _measureTimestampTextWidth(String text) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.center,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
   }
 
   void _seekAt(Offset offset, double width) {
@@ -148,9 +191,16 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
+      onExit: (_) {
+        _previewToken++;
+        setState(() {
+          _isHovered = false;
+          _activePreview = null;
+        });
+      },
       onHover: (event) {
         setState(() => _hoverPositionX = event.localPosition.dx);
+        _maybeResolvePreview();
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -167,11 +217,13 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
             _isDragging = true;
             _hoverPositionX = details.localPosition.dx;
           });
+          _maybeResolvePreview();
           final renderBox = context.findRenderObject() as RenderBox;
           _seekAt(details.localPosition, renderBox.size.width);
         },
         onHorizontalDragUpdate: (details) {
           setState(() => _hoverPositionX = details.localPosition.dx);
+          _maybeResolvePreview();
           final renderBox = context.findRenderObject() as RenderBox;
           _seekAt(details.localPosition, renderBox.size.width);
         },
@@ -205,16 +257,26 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
                     Positioned(
                       left: _calculateTimestampPosition(),
                       bottom: barHeight + 8,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: _hoverTimestampMinWidth,
-                        ),
-                        child: _HoverTimestamp(
-                          key: playerProgressBarTimestampKey,
-                          hoverProgress: _hoverPositionX / _layoutWidth,
-                          totalDuration: widget.totalDuration,
+                      child: SizedBox(
+                        width: _calculateTimestampBoxWidth(),
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: _HoverTimestamp(
+                            key: playerProgressBarTimestampKey,
+                            hoverProgress: _hoverPositionX / _layoutWidth,
+                            totalDuration: widget.totalDuration,
+                          ),
                         ),
                       ),
+                    ),
+                  if (_showDetails &&
+                      _activePreview != null &&
+                      _layoutWidth > 0)
+                    Positioned(
+                      left: _calculatePreviewPosition(),
+                      // Sit above the hover timestamp tooltip.
+                      bottom: barHeight + 8 + 30,
+                      child: ThumbnailPreview(preview: _activePreview!),
                     ),
                 ],
               );
@@ -225,10 +287,56 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
     );
   }
 
+  double _calculateTimestampBoxWidth() {
+    final pillWidth = _measureTimestampTextWidth(_hoverTimestampText) + 16;
+    if (pillWidth > _hoverTimestampWidth) return pillWidth;
+    return _hoverTimestampWidth;
+  }
+
   double _calculateTimestampPosition() {
     if (_layoutWidth <= 0) return 0;
-    final position = _hoverPositionX - _hoverTimestampWidth / 2;
-    return position.clamp(0.0, _layoutWidth - _hoverTimestampWidth);
+    final boxWidth = _calculateTimestampBoxWidth();
+    // Center the pill (not the box) on the cursor: a short `MM:SS` label makes
+    // the box wider than the pill, and centering the box pushed the text off.
+    final pillWidth = _measureTimestampTextWidth(_hoverTimestampText) + 16;
+    final boxLeft = _hoverPositionX - boxWidth / 2;
+    final pillLeft = (boxLeft + (boxWidth - pillWidth) / 2)
+        .clamp(0.0, _layoutWidth - pillWidth);
+    return pillLeft - (boxWidth - pillWidth) / 2;
+  }
+
+  String get _hoverTimestampText => formatDurationToDateTime(_hoverTimeMillis);
+
+  double _calculatePreviewPosition() {
+    if (_layoutWidth <= 0) return 0;
+    final position = _hoverPositionX - kThumbnailPreviewWidth / 2;
+    return position.clamp(0.0, _layoutWidth - kThumbnailPreviewWidth);
+  }
+
+  int get _hoverTimeMillis {
+    if (_layoutWidth <= 0 || widget.totalDuration <= 0) return 0;
+    return ((_hoverPositionX / _layoutWidth).clamp(0.0, 1.0) *
+            widget.totalDuration)
+        .toInt();
+  }
+
+  void _maybeResolvePreview() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _lastResolveStartedAtMs < _resolveThrottleMs) {
+      return;
+    }
+    _lastResolveStartedAtMs = now;
+    _resolvePreview();
+  }
+
+  Future<void> _resolvePreview() async {
+    final resolver = widget.thumbnailResolver;
+    if (resolver == null) return;
+    final hoverTime = Duration(milliseconds: _hoverTimeMillis);
+    final token = ++_previewToken;
+    final preview = await resolver(hoverTime);
+    if (!mounted || token != _previewToken) return;
+    setState(() => _activePreview = preview);
   }
 }
 
@@ -293,8 +401,7 @@ class _ProgressBarPainter extends CustomPainter {
 
     // 2. Skip segment markers (commercials colored separately)
     for (final range in segmentRangeRatios) {
-      _drawSegmentMarker(
-          canvas, size, range, trackYCenter, trackStrokeWidth);
+      _drawSegmentMarker(canvas, size, range, trackYCenter, trackStrokeWidth);
     }
 
     // 4. Buffered progress
@@ -352,10 +459,9 @@ class _ProgressBarPainter extends CustomPainter {
   ) {
     // Commercials get an amber marker so ad breaks read differently from the
     // green intro/outro segments at a glance.
-    final segmentColor = (range.isCommercial
-            ? const Color(0xFFF59E0B)
-            : const Color(0xFF22C55E))
-        .withValues(alpha: 0.45);
+    final segmentColor =
+        (range.isCommercial ? const Color(0xFFF59E0B) : const Color(0xFF22C55E))
+            .withValues(alpha: 0.45);
     final startX = range.startRatio.clamp(0.0, 1.0) * size.width;
     final endX = range.endRatio.clamp(0.0, 1.0) * size.width;
 

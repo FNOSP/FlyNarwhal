@@ -139,14 +139,11 @@ class EpisodeContext {
 
 class PlayerSessionCoordinator {
   PlayerSessionCoordinator({
-    required PlayerService playerService,
-    required PreferencesManager preferencesManager,
-    required PlayerSettingsManager playerSettingsManager,
-    required Dio dio,
-  })  : _playerService = playerService,
-        _preferencesManager = preferencesManager,
-        _playerSettingsManager = playerSettingsManager,
-        _dio = dio;
+    required this._playerService,
+    required this._preferencesManager,
+    required this._playerSettingsManager,
+    required this._dio,
+  });
 
   final PlayerService _playerService;
   final PreferencesManager _preferencesManager;

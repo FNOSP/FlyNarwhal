@@ -9,12 +9,16 @@ class SmartSkipConfigState {
   /// Server-sourced config (defaults when the user has no saved row).
   /// The server is the single source of truth; the client keeps no local copy.
   final AsyncValue<SmartSkipConfig> config;
+
+  /// Hardware decoders the server reports as usable; drives the accel picker.
+  final AsyncValue<HardwareAccelerationInfo> hardwareAcceleration;
   final bool isSaving;
   final String? loadError;
   final String? saveError;
 
   const SmartSkipConfigState({
     this.config = const AsyncData(SmartSkipConfig()),
+    this.hardwareAcceleration = const AsyncLoading(),
     this.isSaving = false,
     this.loadError,
     this.saveError,
@@ -22,6 +26,7 @@ class SmartSkipConfigState {
 
   SmartSkipConfigState copyWith({
     AsyncValue<SmartSkipConfig>? config,
+    AsyncValue<HardwareAccelerationInfo>? hardwareAcceleration,
     bool? isSaving,
     String? loadError,
     bool clearLoadError = false,
@@ -30,6 +35,7 @@ class SmartSkipConfigState {
   }) {
     return SmartSkipConfigState(
       config: config ?? this.config,
+      hardwareAcceleration: hardwareAcceleration ?? this.hardwareAcceleration,
       isSaving: isSaving ?? this.isSaving,
       loadError: clearLoadError ? null : loadError ?? this.loadError,
       saveError: clearSaveError ? null : saveError ?? this.saveError,
@@ -43,9 +49,8 @@ class SmartSkipConfigController extends StateNotifier<SmartSkipConfigState> {
   final AppLocalizations Function() _getL10n;
 
   SmartSkipConfigController(this._dataSource,
-      {required AppLocalizations Function() getL10n})
-      : _getL10n = getL10n,
-        super(const SmartSkipConfigState());
+      {required this._getL10n})
+      : super(const SmartSkipConfigState());
 
   Future<void> load(String userGuid) async {
     state = state.copyWith(config: const AsyncLoading(), clearLoadError: true);
@@ -79,6 +84,31 @@ class SmartSkipConfigController extends StateNotifier<SmartSkipConfigState> {
   /// Apply an edit to the local draft; nothing hits the server until [save].
   void update(SmartSkipConfig config) {
     state = state.copyWith(config: AsyncData(config), clearSaveError: true);
+  }
+
+  /// Fetch the server's hardware capabilities for the acceleration picker.
+  Future<void> loadHardwareAcceleration() async {
+    state = state.copyWith(hardwareAcceleration: const AsyncLoading());
+    try {
+      final result = await _dataSource.getHardwareAcceleration();
+      result.when(
+        success: (info) {
+          state = state.copyWith(
+            hardwareAcceleration:
+                AsyncData(info.data ?? const HardwareAccelerationInfo()),
+          );
+        },
+        failure: (failure) {
+          state = state.copyWith(
+            hardwareAcceleration: AsyncError(failure, StackTrace.current),
+          );
+        },
+      );
+    } catch (error, stackTrace) {
+      state = state.copyWith(
+        hardwareAcceleration: AsyncError(error, stackTrace),
+      );
+    }
   }
 
   Future<bool> save(String userGuid) async {

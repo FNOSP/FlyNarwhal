@@ -140,3 +140,7 @@ windows/native/build-test/
 # flutter gen-l10n incremental build bookkeeping
 gen_l10n_inputs_and_outputs.json
 lib/l10n/untranslated.json
+/design/
+
+# Downloaded at CI time by the Linux ARM64 release job; never commit the engine binary.
+scripts/linux/patched-engine/linux-arm64-3.50.2/
