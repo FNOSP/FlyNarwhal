@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
@@ -26,6 +27,9 @@ class CapsuleSearchBox extends ConsumerStatefulWidget {
   final FocusNode? focusNode;
   final VoidCallback? onDismissed;
 
+  /// Local destinations keyed by route. Null keeps the media search behavior.
+  final Map<String, String>? localDestinations;
+
   const CapsuleSearchBox({
     super.key,
     this.collapsedWidth = 130,
@@ -34,6 +38,7 @@ class CapsuleSearchBox extends ConsumerStatefulWidget {
     this.placeholder,
     this.focusNode,
     this.onDismissed,
+    this.localDestinations,
   });
 
   @override
@@ -57,8 +62,9 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
   final GlobalKey<EditableTextState> editableTextKey =
       GlobalKey<EditableTextState>();
   late final TextSelectionGestureDetectorBuilder
-      _selectionGestureDetectorBuilder =
-      TextSelectionGestureDetectorBuilder(delegate: this);
+  _selectionGestureDetectorBuilder = TextSelectionGestureDetectorBuilder(
+    delegate: this,
+  );
 
   @override
   bool get forcePressEnabled => false;
@@ -148,15 +154,36 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
     } else {
       // Collapse and clear on blur, like Compose collapseOnBlur
       _controller.clear();
-      ref.read(searchProvider.notifier).clearSearch();
+      _clearMediaSearch();
       _selectedTab = _tabAll;
       _selectedIndex = -1;
       _overlayController.hide();
     }
   }
 
+  void _clearMediaSearch() {
+    if (widget.localDestinations == null) {
+      ref.read(searchProvider.notifier).clearSearch();
+    }
+  }
+
+  List<MapEntry<String, String>> _localResults() {
+    final query = _controller.text.trim().toLowerCase();
+    if (query.isEmpty) return const [];
+    return widget.localDestinations!.entries
+        .where((entry) => entry.value.toLowerCase().contains(query))
+        .toList();
+  }
+
+  void _openLocalDestination(String path) {
+    _dismiss();
+    context.go(path);
+  }
+
   void _onTextChanged(String value) {
-    ref.read(searchProvider.notifier).search(value);
+    if (widget.localDestinations == null) {
+      ref.read(searchProvider.notifier).search(value);
+    }
     _selectedIndex = value.trim().isEmpty ? -1 : 0;
     _showDropdownIfNeeded();
     setState(() {});
@@ -169,13 +196,15 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
   // the pointer hovers the capsule, mark the window non-movable to suppress
   // the native drag; window dragging from the caption is unaffected because
   // DragToMoveArea is never hit while the capsule is hovered.
-  static const MethodChannel _windowChannel =
-      MethodChannel('fly_narwhal/window');
+  static const MethodChannel _windowChannel = MethodChannel(
+    'fly_narwhal/window',
+  );
 
   void _setNativeWindowMovable(bool movable) {
     if (kIsWeb || !Platform.isMacOS) return;
-    _windowChannel.invokeMethod<void>(
-        'setWindowMovable', {'movable': movable}).catchError((Object _) {});
+    _windowChannel
+        .invokeMethod<void>('setWindowMovable', {'movable': movable})
+        .catchError((Object _) {});
   }
 
   void _showDropdownIfNeeded() {
@@ -225,7 +254,7 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
   void _dismiss() {
     _isInteractingWithDropdown = false;
     _controller.clear();
-    ref.read(searchProvider.notifier).clearSearch();
+    _clearMediaSearch();
     _selectedTab = _tabAll;
     _selectedIndex = -1;
     _overlayController.hide();
@@ -288,6 +317,26 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
     if (_isImeComposing) {
       return KeyEventResult.ignored;
     }
+    if (widget.localDestinations != null) {
+      final shortcuts = ref.read(shortcutSettingsStoreProvider);
+      if (shortcuts.matches(event, ShortcutActionId.searchExit)) {
+        _dismiss();
+        return KeyEventResult.handled;
+      }
+      final results = _localResults();
+      if (!_isFocused || results.isEmpty) return KeyEventResult.ignored;
+      final index = _selectedIndex.clamp(0, results.length - 1);
+      if (shortcuts.matches(event, ShortcutActionId.searchNext)) {
+        setState(() => _selectedIndex = (index + 1) % results.length);
+      } else if (shortcuts.matches(event, ShortcutActionId.searchPrev)) {
+        setState(() => _selectedIndex = (index - 1) % results.length);
+      } else if (shortcuts.matches(event, ShortcutActionId.searchSelect)) {
+        _openLocalDestination(results[index].key);
+      } else {
+        return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    }
     final searchState = ref.read(searchProvider);
     final items = _filterItems(searchState.results);
     final dropdownVisible = _isFocused && _controller.text.trim().isNotEmpty;
@@ -312,8 +361,9 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
     }
     if (shortcutStore.matches(event, ShortcutActionId.searchNext)) {
       setState(() {
-        _selectedIndex =
-            _selectedIndex < 0 ? 0 : (_selectedIndex + 1) % items.length;
+        _selectedIndex = _selectedIndex < 0
+            ? 0
+            : (_selectedIndex + 1) % items.length;
       });
       return KeyEventResult.handled;
     }
@@ -337,11 +387,58 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
     return KeyEventResult.ignored;
   }
 
+  Widget _buildLocalDropdown(AppLocalizations l10n) {
+    final results = _localResults();
+    return TapRegion(
+      groupId: EditableText,
+      child: Listener(
+        onPointerDown: (_) => _beginDropdownPointerInteraction(),
+        onPointerUp: (_) => _endDropdownPointerInteraction(),
+        onPointerCancel: (_) => _endDropdownPointerInteraction(),
+        child: FlyoutContent(
+          padding: const EdgeInsets.all(8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 280),
+            child: results.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Text(l10n.searchNoResults),
+                  )
+                : ListView(
+                    padding: EdgeInsets.zero,
+                    shrinkWrap: true,
+                    primary: false,
+                    children: [
+                      for (final (index, result) in results.indexed)
+                        ListTile(
+                          tileColor:
+                              index ==
+                                  _selectedIndex.clamp(0, results.length - 1)
+                              ? WidgetStateColor.resolveWith(
+                                  (_) =>
+                                      FluentTheme.of(context)
+                                          .resources
+                                          .subtleFillColorSecondary,
+                                )
+                              : null,
+                          title: Text(result.value, textAlign: TextAlign.start),
+                          onPressed: () => _openLocalDestination(result.key),
+                        ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = FluentTheme.of(context);
     final l10n = AppLocalizations.of(context);
-    final searchState = ref.watch(searchProvider);
+    final searchState = widget.localDestinations == null
+        ? ref.watch(searchProvider)
+        : null;
 
     // The capsule sits in the title bar, above the MediaQuery that carries the
     // font-size setting, so its own text scales by hand via WindowCaption's
@@ -353,7 +450,8 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
     // in fixed trailing chrome (icon + gap + padding) that the scale does not
     // touch, so a shrunken capsule clips the tail of the localized string.
     final widthScale = textScale < 1.0 ? 1.0 : textScale;
-    final width = (_isFocused ? widget.expandedWidth : widget.collapsedWidth) *
+    final width =
+        (_isFocused ? widget.expandedWidth : widget.collapsedWidth) *
         widthScale;
     final showBackground = _isHovered || _isFocused;
     final backgroundColor = showBackground
@@ -364,7 +462,9 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
     return OverlayPortal(
       controller: _overlayController,
       overlayChildBuilder: (context) {
-        final items = _filterItems(searchState.results);
+        final items = searchState == null
+            ? const <MediaItem>[]
+            : _filterItems(searchState.results);
         return Positioned(
           width: widget.expandedWidth * textScale,
           child: CompositedTransformFollower(
@@ -375,31 +475,34 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
             offset: const Offset(0, 6),
             child: Align(
               alignment: Alignment.topCenter,
-              child: SearchResultDropdown(
-                width: widget.expandedWidth * textScale,
-                isLoading: searchState.isLoading,
-                hasSearched: searchState.hasSearched,
-                tabs: [for (final id in _tabIds) _tabLabel(l10n, id)],
-                selectedTab: _tabLabel(l10n, _selectedTab),
-                onTabSelected: (label) {
-                  // The dropdown only knows display labels; map the tapped label
-                  // back to its stable tab identity.
-                  final tabId = _tabIds.firstWhere(
-                    (id) => _tabLabel(l10n, id) == label,
-                    orElse: () => _tabAll,
-                  );
-                  setState(() {
-                    _selectedTab = tabId;
-                    final filtered = _filterItems(searchState.results);
-                    _selectedIndex = filtered.isEmpty ? -1 : 0;
-                  });
-                },
-                items: items,
-                selectedIndex: _selectedIndex,
-                onPointerInteractionStart: _beginDropdownPointerInteraction,
-                onPointerInteractionEnd: _endDropdownPointerInteraction,
-                onItemSelected: _navigateToSearchItem,
-              ),
+              child: searchState == null
+                  ? _buildLocalDropdown(l10n)
+                  : SearchResultDropdown(
+                      width: widget.expandedWidth * textScale,
+                      isLoading: searchState.isLoading,
+                      hasSearched: searchState.hasSearched,
+                      tabs: [for (final id in _tabIds) _tabLabel(l10n, id)],
+                      selectedTab: _tabLabel(l10n, _selectedTab),
+                      onTabSelected: (label) {
+                        // The dropdown only knows display labels; map the tapped label
+                        // back to its stable tab identity.
+                        final tabId = _tabIds.firstWhere(
+                          (id) => _tabLabel(l10n, id) == label,
+                          orElse: () => _tabAll,
+                        );
+                        setState(() {
+                          _selectedTab = tabId;
+                          final filtered = _filterItems(searchState.results);
+                          _selectedIndex = filtered.isEmpty ? -1 : 0;
+                        });
+                      },
+                      items: items,
+                      selectedIndex: _selectedIndex,
+                      onPointerInteractionStart:
+                          _beginDropdownPointerInteraction,
+                      onPointerInteractionEnd: _endDropdownPointerInteraction,
+                      onItemSelected: _navigateToSearchItem,
+                    ),
             ),
           ),
         );
@@ -418,69 +521,79 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
               setState(() => _isHovered = false);
               _setNativeWindowMovable(true);
             },
-            child: GestureDetector(
-              onTap: () => _focusNode.requestFocus(),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeInOut,
-                width: width,
-                height: widget.height,
-                decoration: BoxDecoration(
-                  color: backgroundColor,
-                  borderRadius: BorderRadius.circular(widget.height / 2),
-                  border: Border.all(color: borderColor, width: 1),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Row(
-                  children: [
-                    Icon(
-                      FluentIcons.search,
-                      size: 14,
-                      color: theme.resources.textFillColorTertiary,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Stack(
-                        alignment: Alignment.centerLeft,
-                        children: [
-                          if (_controller.text.isEmpty)
-                            IgnorePointer(
-                              child: Text(
-                                widget.placeholder ?? l10n.searchPlaceholder,
-                                maxLines: 1,
-                                overflow: TextOverflow.clip,
-                                style: theme.typography.caption?.copyWith(
-                                  color: theme.resources.textFillColorSecondary,
+            child: TextFieldTapRegion(
+              child: GestureDetector(
+                onTap: () => editableTextKey.currentState?.requestKeyboard(),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeInOut,
+                  width: width,
+                  height: widget.height,
+                  decoration: BoxDecoration(
+                    color: backgroundColor,
+                    borderRadius: BorderRadius.circular(widget.height / 2),
+                    border: Border.all(color: borderColor, width: 1),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    children: [
+                      Icon(
+                        FluentIcons.search,
+                        size: 14,
+                        color: theme.resources.textFillColorTertiary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Stack(
+                          alignment: Alignment.centerLeft,
+                          children: [
+                            if (_controller.text.isEmpty)
+                              IgnorePointer(
+                                child: Text(
+                                  widget.placeholder ?? l10n.searchPlaceholder,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.clip,
+                                  style: theme.typography.caption?.copyWith(
+                                    color:
+                                        theme.resources.textFillColorSecondary,
+                                  ),
                                 ),
                               ),
-                            ),
-                          _selectionGestureDetectorBuilder.buildGestureDetector(
-                            key: const ValueKey('search-capsule-input'),
-                            behavior: HitTestBehavior.translucent,
-                            child: EditableText(
-                              key: editableTextKey,
-                              controller: _controller,
-                              focusNode: _focusNode,
-                              onChanged: _onTextChanged,
-                              maxLines: 1,
-                              style: theme.typography.caption?.copyWith(
-                                    color: theme.resources.textFillColorPrimary,
-                                  ) ??
-                                  TextStyle(
-                                    color: theme.resources.textFillColorPrimary,
-                                    fontSize: 12,
+                            _selectionGestureDetectorBuilder
+                                .buildGestureDetector(
+                                  key: const ValueKey('search-capsule-input'),
+                                  behavior: HitTestBehavior.translucent,
+                                  child: EditableText(
+                                    key: editableTextKey,
+                                    controller: _controller,
+                                    focusNode: _focusNode,
+                                    onChanged: _onTextChanged,
+                                    maxLines: 1,
+                                    style:
+                                        theme.typography.caption?.copyWith(
+                                          color: theme
+                                              .resources
+                                              .textFillColorPrimary,
+                                        ) ??
+                                        TextStyle(
+                                          color: theme
+                                              .resources
+                                              .textFillColorPrimary,
+                                          fontSize: 12,
+                                        ),
+                                    cursorColor:
+                                        theme.resources.textFillColorPrimary,
+                                    backgroundCursorColor:
+                                        theme.resources.textFillColorTertiary,
+                                    selectionColor: const Color(0xFF2173DF)
+                                        .withValues(alpha: 0.25),
                                   ),
-                              cursorColor: theme.resources.textFillColorPrimary,
-                              backgroundCursorColor:
-                                  theme.resources.textFillColorTertiary,
-                              selectionColor: const Color(0xFF2173DF)
-                                  .withValues(alpha: 0.25),
-                            ),
-                          ),
-                        ],
+                                ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

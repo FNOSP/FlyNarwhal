@@ -32,7 +32,9 @@ String _selectedGpuId(GpuDecodeConfig config, HardwareAccelerationInfo? info) {
 }
 
 HardwareAccelerationDevice? _deviceById(
-    HardwareAccelerationInfo? info, String id) {
+  HardwareAccelerationInfo? info,
+  String id,
+) {
   for (final device in info?.devices ?? const <HardwareAccelerationDevice>[]) {
     if (device.id == id) return device;
   }
@@ -43,7 +45,9 @@ HardwareAccelerationDevice? _deviceById(
 /// governs every server ffmpeg use — smart skip analysis and thumbnail
 /// generation — so it lives on the settings page, not in a per-user dialog.
 class GpuDecodeConfigDialog extends ConsumerStatefulWidget {
-  const GpuDecodeConfigDialog({super.key});
+  const GpuDecodeConfigDialog({super.key, this.inline = false});
+
+  final bool inline;
 
   @override
   ConsumerState<GpuDecodeConfigDialog> createState() =>
@@ -57,7 +61,8 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(gpuDecodeConfigControllerProvider.notifier).clearActionError();
-      ref.read(smartSkipConfigControllerProvider.notifier)
+      ref
+          .read(smartSkipConfigControllerProvider.notifier)
           .loadHardwareAcceleration();
     });
   }
@@ -67,13 +72,17 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
 
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
-    final config =
-        ref.read(gpuDecodeConfigControllerProvider).config.valueOrNull;
+    final config = ref
+        .read(gpuDecodeConfigControllerProvider)
+        .config
+        .valueOrNull;
     if (config == null) return;
     final ok = await _controller.save(config);
     if (!mounted) return;
     final error = ref.read(gpuDecodeConfigControllerProvider).actionError;
-    ref.read(toastManagerProvider.notifier).showToast(
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
           ok
               ? l10n.settingsGpuDecodeSaved
               : (error ?? l10n.settingsGpuDecodeSaveFailed),
@@ -93,8 +102,9 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
     final theme = FluentTheme.of(context);
     final state = ref.watch(gpuDecodeConfigControllerProvider);
     final config = state.config.valueOrNull ?? const GpuDecodeConfig();
-    final asyncInfo =
-        ref.watch(smartSkipConfigControllerProvider).hardwareAcceleration;
+    final asyncInfo = ref
+        .watch(smartSkipConfigControllerProvider)
+        .hardwareAcceleration;
     final info = asyncInfo.valueOrNull;
     final devices = info?.devices ?? const <HardwareAccelerationDevice>[];
     final editable = !state.isSaving;
@@ -105,6 +115,7 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
     final selectedDevice = _deviceById(info, selectedId);
 
     return AppDialog(
+      inline: widget.inline,
       title: l10n.settingsGpuDecodeTitle,
       constraints: const BoxConstraints(
         minWidth: 520,
@@ -137,7 +148,7 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                   checked: config.hwAccelEnabled,
                   onChanged: editable
                       ? (value) =>
-                          _update(config.copyWith(hwAccelEnabled: value))
+                            _update(config.copyWith(hwAccelEnabled: value))
                       : null,
                 ),
               ],
@@ -150,14 +161,17 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
               decoration: BoxDecoration(
                 color: theme.resources.cardBackgroundFillColorDefault,
                 borderRadius: BorderRadius.circular(8),
-                border:
-                    Border.all(color: theme.resources.cardStrokeColorDefault),
+                border: Border.all(
+                  color: theme.resources.cardStrokeColorDefault,
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(l10n.settingsGpuDecodePreferred,
-                      style: theme.typography.bodyStrong),
+                  Text(
+                    l10n.settingsGpuDecodePreferred,
+                    style: theme.typography.bodyStrong,
+                  ),
                   const SizedBox(height: 6),
                   IgnorePointer(
                     ignoring: !editable,
@@ -168,7 +182,10 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                         value: selectedId,
                         isExpanded: true,
                         items: [
-                          for (final id in _gpuOptionValues(info, config.hwAccel))
+                          for (final id in _gpuOptionValues(
+                            info,
+                            config.hwAccel,
+                          ))
                             ComboBoxItem(
                               value: id,
                               child: Text(_gpuLabel(l10n, info, id)),
@@ -196,14 +213,14 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                         checked: config.hwAccelCpuFallback,
                         onChanged: editable
                             ? (value) => _update(
-                                config.copyWith(hwAccelCpuFallback: value))
+                                config.copyWith(hwAccelCpuFallback: value),
+                              )
                             : null,
                       ),
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text(l10n.settingsGpuDecodeCpuFallbackHelp,
-                      style: secondary),
+                  Text(l10n.settingsGpuDecodeCpuFallbackHelp, style: secondary),
                 ],
               ),
             ),
@@ -214,8 +231,7 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
             else if (devices.isEmpty)
               Text(l10n.settingsGpuDecodeNoneDetected, style: secondary)
             else if (selectedDevice != null && !selectedDevice.available) ...[
-              Text(l10n.settingsGpuDecodeSelectedUnavailable,
-                  style: secondary),
+              Text(l10n.settingsGpuDecodeSelectedUnavailable, style: secondary),
               if (selectedDevice.reason.isNotEmpty)
                 Text(selectedDevice.reason, style: secondary),
             ],
@@ -239,15 +255,19 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
   }
 
   String _gpuLabel(
-      AppLocalizations l10n, HardwareAccelerationInfo? info, String id) {
+    AppLocalizations l10n,
+    HardwareAccelerationInfo? info,
+    String id,
+  ) {
     if (id == _noneValue) return l10n.settingsGpuDecodeNone;
     final device = _deviceById(info, id);
     if (device == null) return id;
     final kind = device.discrete
         ? l10n.settingsGpuDecodeDiscrete
         : l10n.settingsGpuDecodeIntegrated;
-    final suffix =
-        device.available ? '' : l10n.settingsGpuDecodeUnavailableSuffix;
+    final suffix = device.available
+        ? ''
+        : l10n.settingsGpuDecodeUnavailableSuffix;
     return '${device.name} · $kind$suffix';
   }
 }

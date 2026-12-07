@@ -3,6 +3,10 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../settings/settings_page.dart';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,7 +38,9 @@ class _SaveRejected implements Exception {
 /// enable switch, cron schedule (hand-typed or built by the generator),
 /// multi-select NAS scan directories, live scan state and a manual trigger.
 class ThumbnailScanConfigDialog extends ConsumerStatefulWidget {
-  const ThumbnailScanConfigDialog({super.key});
+  const ThumbnailScanConfigDialog({super.key, this.inline = false});
+
+  final bool inline;
 
   @override
   ConsumerState<ThumbnailScanConfigDialog> createState() =>
@@ -49,6 +55,7 @@ class _ThumbnailScanConfigDialogState
   List<String> _dirs = const [];
   bool _draftInitialized = false;
   bool _dirty = false;
+
   /// A manual trigger request is in flight; the button reads as "running".
   bool _scanning = false;
 
@@ -85,8 +92,10 @@ class _ThumbnailScanConfigDialogState
   Future<void> _loadAndFollowRunning() async {
     await _controller.load();
     if (!mounted) return;
-    final config =
-        ref.read(thumbnailScanConfigControllerProvider).config.valueOrNull;
+    final config = ref
+        .read(thumbnailScanConfigControllerProvider)
+        .config
+        .valueOrNull;
     if (config != null && config.lastRunWorking) {
       _ensurePolling();
     }
@@ -157,15 +166,20 @@ class _ThumbnailScanConfigDialogState
     final l10n = AppLocalizations.of(context);
     if (ok) {
       setState(() => _dirty = false);
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             l10n.thumbnailScanDialogSaved,
             style: ToastStyle.fluent,
             type: ToastType.success,
             category: 'thumbnail-scan-save',
           );
     } else {
-      ref.read(toastManagerProvider.notifier).showToast(
-            _controller.actionError ?? l10n.thumbnailScanDialogSaveFailedGeneric,
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
+            _controller.actionError ??
+                l10n.thumbnailScanDialogSaveFailedGeneric,
             style: ToastStyle.fluent,
             type: ToastType.failed,
             category: 'thumbnail-scan-save',
@@ -186,9 +200,12 @@ class _ThumbnailScanConfigDialogState
     final ok = await _controller.saveDirs(dirs: List<String>.of(_dirs));
     if (!mounted) return false;
     if (!ok) {
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _controller.actionError ??
-                AppLocalizations.of(context).thumbnailScanDialogSaveFailedGeneric,
+                AppLocalizations.of(context)
+                    .thumbnailScanDialogSaveFailedGeneric,
             style: ToastStyle.fluent,
             type: ToastType.failed,
             category: 'thumbnail-scan-save',
@@ -207,7 +224,9 @@ class _ThumbnailScanConfigDialogState
     final state = ref.read(thumbnailScanConfigControllerProvider);
     if (state.isTriggering || _scanning) return;
     if (state.config.valueOrNull?.isBusy == true) {
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             l10n.thumbnailScanDialogAlreadyRunning,
             style: ToastStyle.fluent,
             type: ToastType.warning,
@@ -237,7 +256,9 @@ class _ThumbnailScanConfigDialogState
   bool get _draftSaveable => !_enabled || _dirs.isNotEmpty;
 
   void _toastDirsRequired() {
-    ref.read(toastManagerProvider.notifier).showToast(
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
           AppLocalizations.of(context).thumbnailScanDialogDirsRequired,
           style: ToastStyle.fluent,
           type: ToastType.warning,
@@ -273,8 +294,10 @@ class _ThumbnailScanConfigDialogState
       return List<String>.of(_dirs);
     }
     // Discard: accept the server as the truth and show it again, then scan it.
-    final latest =
-        ref.read(thumbnailScanConfigControllerProvider).config.valueOrNull;
+    final latest = ref
+        .read(thumbnailScanConfigControllerProvider)
+        .config
+        .valueOrNull;
     if (latest != null) {
       setState(() {
         _dirty = false;
@@ -312,12 +335,14 @@ class _ThumbnailScanConfigDialogState
         // permission; the failing file names that folder.
         final path = ThumbnailScanConfigController.scanNotFoundPath(raw);
         toast.showToast(
-            ref.read(thumbnailScanRunWatcherProvider).inaccessibleToastMessage(
-                [_folderOf(path)]),
-            style: ToastStyle.fluent,
-            type: ToastType.failed,
-            duration: const Duration(seconds: 10),
-            category: 'thumbnail-scan-inaccessible');
+          ref.read(thumbnailScanRunWatcherProvider).inaccessibleToastMessage([
+            _folderOf(path),
+          ]),
+          style: ToastStyle.fluent,
+          type: ToastType.failed,
+          duration: const Duration(seconds: 10),
+          category: 'thumbnail-scan-inaccessible',
+        );
         return;
       }
       toast.showToast(
@@ -349,12 +374,16 @@ class _ThumbnailScanConfigDialogState
   }
 
   Future<void> _pickDirs() async {
-    final result = await showDialog<List<String>>(
-      context: context,
-      builder: (_) => NasDirectoryPickerDialog(
-        initialSelection: _dirs.toSet(),
-      ),
-    );
+    final result = widget.inline
+        ? await context.push<List<String>>(
+            SettingsPage.directories.path,
+            extra: _dirs.toSet(),
+          )
+        : await showDialog<List<String>>(
+            context: context,
+            builder: (_) =>
+                NasDirectoryPickerDialog(initialSelection: _dirs.toSet()),
+          );
     if (result == null || !mounted) return;
     setState(() {
       _dirs = result;
@@ -363,11 +392,17 @@ class _ThumbnailScanConfigDialogState
   }
 
   Future<void> _openGenerator() async {
-    final expression = await showDialog<String>(
-      context: context,
-      builder: (_) =>
-          CronGeneratorDialog(initialExpression: _cronController.text.trim()),
-    );
+    final expression = widget.inline
+        ? await context.push<String>(
+            SettingsPage.cron.path,
+            extra: _cronController.text.trim(),
+          )
+        : await showDialog<String>(
+            context: context,
+            builder: (_) => CronGeneratorDialog(
+              initialExpression: _cronController.text.trim(),
+            ),
+          );
     if (expression == null || !mounted) return;
     _cronController.text = expression; // listener marks dirty + previews
   }
@@ -386,7 +421,10 @@ class _ThumbnailScanConfigDialogState
         await _controller.refreshRun(runId);
       }
       await _controller.load();
-      final config = ref.read(thumbnailScanConfigControllerProvider).config.valueOrNull;
+      final config = ref
+          .read(thumbnailScanConfigControllerProvider)
+          .config
+          .valueOrNull;
       // Keep following while either the worker is busy or the run this dialog
       // follows still has sprites left to generate.
       if (config != null && !config.isBusy && !config.lastRunWorking) {
@@ -433,6 +471,7 @@ class _ThumbnailScanConfigDialogState
         : null; // reuse the server snapshot only when the text matches
 
     return AppDialog<void>(
+      inline: widget.inline,
       constraints: const BoxConstraints(
         minWidth: 648,
         maxWidth: 648,
@@ -458,10 +497,7 @@ class _ThumbnailScanConfigDialogState
       content: SizedBox(
         width: 600,
         child: controllerState.config.isLoading && config == null
-            ? const SizedBox(
-                height: 240,
-                child: Center(child: ProgressRing()),
-              )
+            ? const SizedBox(height: 240, child: Center(child: ProgressRing()))
             : SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -496,13 +532,14 @@ class _ThumbnailScanConfigDialogState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.thumbnailScanDialogEnable,
-                  style: FluentTheme.of(context).typography.bodyStrong),
+              Text(
+                l10n.thumbnailScanDialogEnable,
+                style: FluentTheme.of(context).typography.bodyStrong,
+              ),
               Text(
                 l10n.thumbnailScanDialogEnableCaption,
-                style: FluentTheme.of(context).typography.caption?.copyWith(
-                      color: FluentTheme.of(context).inactiveColor,
-                    ),
+                style: FluentTheme.of(context).typography.caption
+                    ?.copyWith(color: FluentTheme.of(context).inactiveColor),
               ),
             ],
           ),
@@ -519,22 +556,27 @@ class _ThumbnailScanConfigDialogState
     );
   }
 
-  Widget _buildCronSection(AppLocalizations l10n, FluentThemeData theme,
-      ThumbnailScanConfig? serverSnapshot) {
+  Widget _buildCronSection(
+    AppLocalizations l10n,
+    FluentThemeData theme,
+    ThumbnailScanConfig? serverSnapshot,
+  ) {
     final cronText = _cronController.text.trim();
     final preview = (_cronCheckedText == cronText) ? _cronPreview : null;
     final description = cronText.isEmpty ? null : describeCron(cronText, l10n);
     final nextRun = (serverSnapshot != null && serverSnapshot.enabled)
         ? serverSnapshot.nextRunTime
         : (preview?.valid == true && preview!.nextRuns.isNotEmpty
-            ? preview.nextRuns.first
-            : null);
+              ? preview.nextRuns.first
+              : null);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(l10n.thumbnailScanDialogCronLabel,
-            style: theme.typography.bodyStrong),
+        Text(
+          l10n.thumbnailScanDialogCronLabel,
+          style: theme.typography.bodyStrong,
+        ),
         const SizedBox(height: 6),
         Row(
           children: [
@@ -571,48 +613,57 @@ class _ThumbnailScanConfigDialogState
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const SizedBox(
-                        width: 12, height: 12, child: ProgressRing(strokeWidth: 2)),
+                      width: 12,
+                      height: 12,
+                      child: ProgressRing(strokeWidth: 2),
+                    ),
                     const SizedBox(width: 6),
-                    Text(l10n.thumbnailScanDialogCronChecking,
-                        style: theme.typography.caption),
+                    Text(
+                      l10n.thumbnailScanDialogCronChecking,
+                      style: theme.typography.caption,
+                    ),
                   ],
                 )
               else if (preview != null && !preview.valid)
                 Text(
                   l10n.thumbnailScanDialogCronInvalid(
-                      preview.error ?? l10n.cronGeneratorInvalid),
-                  style: theme.typography.caption
-                      ?.copyWith(color: Colors.red),
+                    preview.error ?? l10n.cronGeneratorInvalid,
+                  ),
+                  style: theme.typography.caption?.copyWith(color: Colors.red),
                 )
               else if (preview != null && preview.valid)
                 Text(
                   description ?? l10n.thumbnailScanDialogCronCustom,
                   style: theme.typography.caption?.copyWith(
-                        color: Colors.green,
-                      ),
+                    color: Colors.green,
+                  ),
                 ),
               if (nextRun != null)
                 Text(
                   l10n.thumbnailScanDialogCronNextRun(_formatDateTime(nextRun)),
                   style: theme.typography.caption?.copyWith(
-                        color: theme.inactiveColor,
-                      ),
+                    color: theme.inactiveColor,
+                  ),
                 ),
             ],
           ),
         if (preview?.valid == true && preview!.nextRuns.length > 1) ...[
           const SizedBox(height: 6),
           Expander(
-            header: Text(l10n.cronGeneratorNextRuns(preview.nextRuns.length),
-                style: theme.typography.caption),
+            header: Text(
+              l10n.cronGeneratorNextRuns(preview.nextRuns.length),
+              style: theme.typography.caption,
+            ),
             content: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final run in preview.nextRuns)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: Text(_formatDateTime(run),
-                        style: theme.typography.caption),
+                    child: Text(
+                      _formatDateTime(run),
+                      style: theme.typography.caption,
+                    ),
                   ),
               ],
             ),
@@ -663,8 +714,9 @@ class _ThumbnailScanConfigDialogState
         suggestedName: 'fnos-media-acl-fix.sh',
       );
       if (location == null) return;
-      final content =
-          await rootBundle.loadString('assets/scripts/fnos-media-acl-fix.sh');
+      final content = await rootBundle.loadString(
+        'assets/scripts/fnos-media-acl-fix.sh',
+      );
       final file = File(location.path);
       await file.writeAsString(content, flush: true);
       // The saved copy must stay runnable over SSH.
@@ -672,7 +724,9 @@ class _ThumbnailScanConfigDialogState
         await Process.run('chmod', ['+x', file.path]);
       }
       if (!mounted) return;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             l10n.thumbnailScanScriptSavedToast(location.path),
             style: ToastStyle.fluent,
             type: ToastType.success,
@@ -680,7 +734,9 @@ class _ThumbnailScanConfigDialogState
           );
     } catch (e) {
       if (!mounted) return;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             l10n.thumbnailScanScriptSaveFailedToast('$e'),
             style: ToastStyle.fluent,
             type: ToastType.failed,
@@ -698,12 +754,12 @@ class _ThumbnailScanConfigDialogState
       children: [
         Row(
           children: [
-            Text(l10n.thumbnailScanDialogDirsLabel,
-                style: theme.typography.bodyStrong),
-            const SizedBox(width: 6),
-            HoverTip(
-              richMessage: _buildPermHintSpan(l10n, theme),
+            Text(
+              l10n.thumbnailScanDialogDirsLabel,
+              style: theme.typography.bodyStrong,
             ),
+            const SizedBox(width: 6),
+            HoverTip(richMessage: _buildPermHintSpan(l10n, theme)),
             const Spacer(),
             AppButton(
               key: const ValueKey('thumbnail-scan-dirs-pick'),
@@ -716,8 +772,9 @@ class _ThumbnailScanConfigDialogState
         if (_dirs.isEmpty)
           Text(
             l10n.thumbnailScanDialogDirsEmpty,
-            style: theme.typography.caption
-                ?.copyWith(color: theme.inactiveColor),
+            style: theme.typography.caption?.copyWith(
+              color: theme.inactiveColor,
+            ),
           )
         else
           ConstrainedBox(
@@ -740,8 +797,11 @@ class _ThumbnailScanConfigDialogState
                     maxWidth: 320,
                     child: Row(
                       children: [
-                        Image.asset('assets/images/folder.png',
-                            width: 16, height: 16),
+                        Image.asset(
+                          'assets/images/folder.png',
+                          width: 16,
+                          height: 16,
+                        ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: LayoutBuilder(
@@ -750,8 +810,11 @@ class _ThumbnailScanConfigDialogState
                               // Drop parent segments only as far as the row's
                               // actual width requires — and end-ellipsize the
                               // innermost name instead of hiding it.
-                              final text =
-                                  _fitPath(displayPath, constraints.maxWidth, style);
+                              final text = _fitPath(
+                                displayPath,
+                                constraints.maxWidth,
+                                style,
+                              );
                               return Text(
                                 text,
                                 maxLines: 1,
@@ -780,10 +843,14 @@ class _ThumbnailScanConfigDialogState
     );
   }
 
-  Widget _buildStatusCard(AppLocalizations l10n, FluentThemeData theme,
-      ThumbnailScanConfig? config) {
+  Widget _buildStatusCard(
+    AppLocalizations l10n,
+    FluentThemeData theme,
+    ThumbnailScanConfig? config,
+  ) {
     if (config == null) return const SizedBox.shrink();
-    final content = _buildRunProgress(l10n, theme, config) ??
+    final content =
+        _buildRunProgress(l10n, theme, config) ??
         _buildLiveState(l10n, theme, config);
     return Container(
       padding: const EdgeInsets.all(10),
@@ -801,8 +868,11 @@ class _ThumbnailScanConfigDialogState
   /// Unlike the worker's in-memory state (which only exists while this process
   /// is scanning), this survives closing and reopening the dialog, and it
   /// describes generation too — the phase where a scan spends most of its time.
-  Widget? _buildRunProgress(AppLocalizations l10n, FluentThemeData theme,
-      ThumbnailScanConfig config) {
+  Widget? _buildRunProgress(
+    AppLocalizations l10n,
+    FluentThemeData theme,
+    ThumbnailScanConfig config,
+  ) {
     if (config.lastRunId == null || !config.lastRunWorking) return null;
     final String text;
     switch (config.lastPhase) {
@@ -813,7 +883,11 @@ class _ThumbnailScanConfigDialogState
         if (total <= 0) {
           text = l10n.thumbnailScanDialogStatusGeneratingIdle;
         } else if (failed > 0) {
-          text = l10n.thumbnailScanDialogStatusGeneratingFailed(done, total, failed);
+          text = l10n.thumbnailScanDialogStatusGeneratingFailed(
+            done,
+            total,
+            failed,
+          );
         } else {
           text = l10n.thumbnailScanDialogStatusGenerating(done, total);
         }
@@ -822,31 +896,40 @@ class _ThumbnailScanConfigDialogState
         text = count <= 0
             ? l10n.thumbnailScanDialogStatusScanning(count)
             : l10n.thumbnailScanDialogStatusScanningDir(
-                config.currentDir ?? '', count);
+                config.currentDir ?? '',
+                count,
+              );
       default:
         text = l10n.thumbnailScanDialogStatusQueued;
     }
     return Row(
       children: [
         const SizedBox(
-            width: 16, height: 16, child: ProgressRing(strokeWidth: 2.5)),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(text, style: theme.typography.caption),
+          width: 16,
+          height: 16,
+          child: ProgressRing(strokeWidth: 2.5),
         ),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: theme.typography.caption)),
       ],
     );
   }
 
   /// Fallback for a scan this process is driving right now (or none at all).
-  Widget _buildLiveState(AppLocalizations l10n, FluentThemeData theme,
-      ThumbnailScanConfig config) {
+  Widget _buildLiveState(
+    AppLocalizations l10n,
+    FluentThemeData theme,
+    ThumbnailScanConfig config,
+  ) {
     switch (config.scanState) {
       case ThumbnailScanState.running:
         return Row(
           children: [
             const SizedBox(
-                width: 16, height: 16, child: ProgressRing(strokeWidth: 2.5)),
+              width: 16,
+              height: 16,
+              child: ProgressRing(strokeWidth: 2.5),
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -860,33 +943,41 @@ class _ThumbnailScanConfigDialogState
           ],
         );
       case ThumbnailScanState.queued:
-        return Text(l10n.thumbnailScanDialogStatusQueued,
-            style: theme.typography.caption);
+        return Text(
+          l10n.thumbnailScanDialogStatusQueued,
+          style: theme.typography.caption,
+        );
       case ThumbnailScanState.idle:
         return _buildLastRunInfo(l10n, theme, config);
     }
   }
 
-  Widget _buildLastRunInfo(AppLocalizations l10n, FluentThemeData theme,
-      ThumbnailScanConfig config) {
+  Widget _buildLastRunInfo(
+    AppLocalizations l10n,
+    FluentThemeData theme,
+    ThumbnailScanConfig config,
+  ) {
     if (config.lastStatus == ThumbnailScanConfig.lastStatusNever ||
         config.lastRunTime == null) {
-      return Text(l10n.thumbnailScanDialogStatusNever,
-          style:
-              theme.typography.caption?.copyWith(color: theme.inactiveColor));
+      return Text(
+        l10n.thumbnailScanDialogStatusNever,
+        style: theme.typography.caption?.copyWith(color: theme.inactiveColor),
+      );
     }
     final time = _formatDateTime(config.lastRunTime!);
     if (config.lastStatus == ThumbnailScanConfig.lastStatusFailed) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.thumbnailScanDialogStatusLastFailed(time),
-              style: theme.typography.caption
-                  ?.copyWith(color: Colors.red)),
+          Text(
+            l10n.thumbnailScanDialogStatusLastFailed(time),
+            style: theme.typography.caption?.copyWith(color: Colors.red),
+          ),
           if (config.lastError != null && config.lastError!.isNotEmpty)
-            SelectableText(config.lastError!,
-                style: theme.typography.caption
-                    ?.copyWith(color: Colors.red)),
+            SelectableText(
+              config.lastError!,
+              style: theme.typography.caption?.copyWith(color: Colors.red),
+            ),
           if (config.lastRunId != null) ...[
             const SizedBox(height: 4),
             _buildFailureReasonLink(l10n, theme, config.lastRunId!),
@@ -927,7 +1018,10 @@ class _ThumbnailScanConfigDialogState
 
   /// "失败原因" rendered as a link; tapping opens the run's failure detail.
   Widget _buildFailureReasonLink(
-      AppLocalizations l10n, FluentThemeData theme, int runId) {
+    AppLocalizations l10n,
+    FluentThemeData theme,
+    int runId,
+  ) {
     final recognizer = _failureReasonRecognizer ??= TapGestureRecognizer();
     recognizer.onTap = () => _showFailureReasons(runId);
     return Text.rich(
@@ -944,16 +1038,24 @@ class _ThumbnailScanConfigDialogState
   }
 
   Future<void> _showFailureReasons(int runId) async {
+    if (widget.inline) {
+      await context.push<void>('${SettingsPage.failures.path}?run=$runId');
+      return;
+    }
     final l10n = AppLocalizations.of(context);
     await showAppDialog<void>(
       context: context,
       title: l10n.thumbnailScanFailuresDialogTitle,
-      constraints: const BoxConstraints(minWidth: 520, maxWidth: 560, maxHeight: 600),
+      constraints: const BoxConstraints(
+        minWidth: 520,
+        maxWidth: 560,
+        maxHeight: 600,
+      ),
       primaryButtonText: l10n.commonGotIt,
       autoDismiss: true,
       content: SizedBox(
         width: 500,
-        child: _ThumbnailScanFailuresContent(runId: runId),
+        child: ThumbnailScanFailuresContent(runId: runId),
       ),
     );
   }
@@ -965,15 +1067,11 @@ class _ThumbnailScanConfigDialogState
   /// name alone is too wide, its middle is ellipsized while head and tail —
   /// the readable parts — are kept.
   static String _fitPath(String path, double maxWidth, TextStyle? style) {
-    final painter = TextPainter(
-      maxLines: 1,
-      textDirection: TextDirection.ltr,
-    );
+    final painter = TextPainter(maxLines: 1, textDirection: TextDirection.ltr);
     bool fits(String candidate) {
       painter.text = TextSpan(text: candidate, style: style);
       painter.layout(maxWidth: maxWidth);
-      final result = !painter.didExceedMaxLines &&
-          painter.width <= maxWidth;
+      final result = !painter.didExceedMaxLines && painter.width <= maxWidth;
       return result;
     }
 
@@ -984,7 +1082,8 @@ class _ThumbnailScanConfigDialogState
     // then the last one only — the deepest name is never removed.
     String candidate;
     for (var keep = segments.length - 1; keep >= 1; keep--) {
-      candidate = '$prefix${segments.sublist(segments.length - keep).join('/')}';
+      candidate =
+          '$prefix${segments.sublist(segments.length - keep).join('/')}';
       if (fits(candidate)) return candidate;
     }
     // Even `/…/<innermost>` alone does not fit: middle-ellipsize the innermost
@@ -1010,18 +1109,18 @@ class _ThumbnailScanConfigDialogState
 
 /// Body of the failure-reason popup: loads one run's failures on open and
 /// lists each with a humanized description plus its raw server wording.
-class _ThumbnailScanFailuresContent extends ConsumerStatefulWidget {
-  const _ThumbnailScanFailuresContent({required this.runId});
+class ThumbnailScanFailuresContent extends ConsumerStatefulWidget {
+  const ThumbnailScanFailuresContent({super.key, required this.runId});
 
   final int runId;
 
   @override
-  ConsumerState<_ThumbnailScanFailuresContent> createState() =>
+  ConsumerState<ThumbnailScanFailuresContent> createState() =>
       _ThumbnailScanFailuresContentState();
 }
 
 class _ThumbnailScanFailuresContentState
-    extends ConsumerState<_ThumbnailScanFailuresContent> {
+    extends ConsumerState<ThumbnailScanFailuresContent> {
   final ScrollController _scrollController = ScrollController();
   List<ThumbnailScanFailure>? _failures;
 
@@ -1051,16 +1150,15 @@ class _ThumbnailScanFailuresContentState
     final theme = FluentTheme.of(context);
     final failures = _failures;
     if (failures == null) {
-      return const SizedBox(
-        height: 160,
-        child: Center(child: ProgressRing()),
-      );
+      return const SizedBox(height: 160, child: Center(child: ProgressRing()));
     }
     if (failures.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Text(l10n.thumbnailScanFailuresEmpty,
-            style: theme.typography.body),
+        child: Text(
+          l10n.thumbnailScanFailuresEmpty,
+          style: theme.typography.body,
+        ),
       );
     }
     return ConstrainedBox(
@@ -1081,20 +1179,25 @@ class _ThumbnailScanFailuresContentState
             separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final failure = failures[index];
-              final segments = failure.filePath.split('/').where((s) => s.isNotEmpty);
+              final segments = failure.filePath
+                  .split('/')
+                  .where((s) => s.isNotEmpty);
               final name = segments.isEmpty ? failure.filePath : segments.last;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(name, style: theme.typography.bodyStrong),
                   const SizedBox(height: 2),
-                  Text(humanizeThumbnailScanFailure(failure, l10n),
-                      style: theme.typography.body),
+                  Text(
+                    humanizeThumbnailScanFailure(failure, l10n),
+                    style: theme.typography.body,
+                  ),
                   const SizedBox(height: 2),
                   SelectableText(
                     l10n.thumbnailScanFailuresRawErrorLabel(failure.rawError),
-                    style: theme.typography.caption
-                        ?.copyWith(color: theme.inactiveColor),
+                    style: theme.typography.caption?.copyWith(
+                      color: theme.inactiveColor,
+                    ),
                   ),
                 ],
               );

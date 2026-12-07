@@ -1,0 +1,135 @@
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/network/fly_narwhal_client_code.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../providers/fly_narwhal_client_auth.dart';
+import '../../../providers/fly_narwhal_server_capabilities.dart';
+import '../../../providers/providers.dart';
+import '../../settings/settings_page.dart';
+import '../../settings/settings_section.dart';
+import 'widgets/scan_directories_page.dart';
+import 'widgets/changelog_dialog.dart';
+import 'widgets/cron/cron_generator_dialog.dart';
+import 'widgets/danmu_dandan_source_dialog.dart';
+import 'widgets/danmu_fallback_servers_dialog.dart';
+import 'widgets/gpu_decode_config_dialog.dart';
+import 'widgets/shortcut_settings_dialog.dart';
+import 'widgets/smart_skip_config_dialog.dart';
+import 'widgets/ssl_whitelist_dialog.dart';
+import 'widgets/thumbnail_scan_config_dialog.dart';
+
+/// Null means permission/capabilities are still being loaded.
+bool? canOpenSettingsPage(WidgetRef ref, SettingsPage page) {
+  if (page.section != SettingsSection.server) return true;
+  final settings = ref.watch(settingsProvider);
+  if (!settings.flyNarwhalServerEnabled ||
+      settings.flyNarwhalServerBaseUrl.isEmpty ||
+      !ref.watch(flyNarwhalCanWriteServerConfigProvider)) {
+    return false;
+  }
+  if (settings.hasFlyNarwhalAuthCode &&
+      FlyNarwhalClientCode.isFnk2(
+        ref.read(settingsProvider.notifier).getFlyNarwhalAuthCode(),
+      ) &&
+      ref.watch(flyNarwhalClientCodeMetaProvider) == null) {
+    return false;
+  }
+  final capabilities = ref.watch(flyNarwhalServerCapabilitiesProvider);
+  if (capabilities.isLoading) return null;
+  final value = capabilities.valueOrNull;
+  return switch (page) {
+    SettingsPage.thumbnailScan ||
+    SettingsPage.cron ||
+    SettingsPage.directories ||
+    SettingsPage.failures => value?.supportsThumbnailScheduling ?? false,
+    SettingsPage.gpu => value?.supportsGlobalGpuDecode ?? false,
+    _ => value?.supportsModernContract ?? false,
+  };
+}
+
+class SettingsSubpage extends ConsumerWidget {
+  const SettingsSubpage({super.key, required this.page, required this.state});
+
+  final SettingsPage page;
+  final GoRouterState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final allowed = canOpenSettingsPage(ref, page);
+    if (allowed == null) return const Center(child: ProgressRing());
+    if (!allowed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+          context.go(page.section.path);
+        }
+      });
+      return const SizedBox.shrink();
+    }
+    final scan = switch (page) {
+      SettingsPage.cron || SettingsPage.directories || SettingsPage.failures =>
+        ref.watch(thumbnailScanConfigControllerProvider).config.valueOrNull,
+      _ => null,
+    };
+    final extra = state.extra;
+    final runId =
+        int.tryParse(state.uri.queryParameters['run'] ?? '') ?? scan?.lastRunId;
+    final form = switch (page) {
+      SettingsPage.shortcuts => const ShortcutSettingsDialog(inline: true),
+      SettingsPage.smartSkip => const SmartSkipConfigDialog(inline: true),
+      SettingsPage.dandanplay => const DanmuDandanSourceDialog(inline: true),
+      SettingsPage.fallbackServers => const DanmuFallbackServersDialog(
+        inline: true,
+      ),
+      SettingsPage.thumbnailScan => const ThumbnailScanConfigDialog(
+        inline: true,
+      ),
+      SettingsPage.gpu => const GpuDecodeConfigDialog(inline: true),
+      SettingsPage.certificates => const SslWhitelistDialog(inline: true),
+      SettingsPage.changelog => const ChangelogContent(),
+      SettingsPage.cron => CronGeneratorDialog(
+        inline: true,
+        initialExpression: extra is String ? extra : scan?.cron,
+      ),
+      SettingsPage.directories => ScanDirectoriesPage(
+        initialSelection: extra is Set<String>
+            ? extra
+            : scan?.dirs.toSet() ?? const {},
+      ),
+      SettingsPage.failures =>
+        runId == null
+            ? Text(l10n.loadFailedTitle)
+            : ThumbnailScanFailuresContent(runId: runId),
+      SettingsPage.editServer => DanmuFallbackServerEditor(
+        id: state.uri.queryParameters['id'],
+      ),
+    };
+
+    return SingleChildScrollView(
+      key: ValueKey('settings-page-${page.segment}'),
+      padding: const EdgeInsets.fromLTRB(32, 20, 32, 24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                [
+                  page.section.label(l10n),
+                  if (page.parent case final parent?) parent.label(l10n),
+                  page.label(l10n),
+                ].join(' / '),
+                style: FluentTheme.of(context).typography.subtitle,
+              ),
+              const SizedBox(height: 16),
+              form,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

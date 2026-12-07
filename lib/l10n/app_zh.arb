@@ -8,6 +8,10 @@
   "@settingsTitle": {
     "description": "Title of the settings screen."
   },
+  "settingsScanDirectoriesSearch": "搜索扫描目录",
+  "settingsScanDirectoriesCount": "已选 {count} 个目录",
+  "@settingsScanDirectoriesCount": { "placeholders": { "count": { "type": "int" } } },
+  "settingsSearchPlaceholder": "查找设置",
   "settingsSectionAccount": "账号",
   "@settingsSectionAccount": {
     "description": "Settings section header for account-related rows."

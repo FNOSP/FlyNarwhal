@@ -32,47 +32,53 @@ class CardExpanderItem extends StatelessWidget {
     this.padding = const EdgeInsetsDirectional.only(end: 2, top: 2, bottom: 2),
   });
 
-  static const EdgeInsetsDirectional _cardPadding =
-      EdgeInsetsDirectional.all(12);
+  static const EdgeInsetsDirectional _cardPadding = EdgeInsetsDirectional.all(
+    12,
+  );
 
   @override
   Widget build(BuildContext context) {
     final isClickable = onPressed != null;
     final cardChild = ConstrainedBox(
       constraints: BoxConstraints(minHeight: minHeaderHeight),
-      child: _buildBody(context),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stacked =
+              constraints.maxWidth < 480 &&
+              (trailing != null || dropdown != null);
+          return _buildBody(context, stacked: stacked);
+        },
+      ),
     );
 
     return Card(
       padding: isClickable ? EdgeInsets.zero : _cardPadding,
       margin: margin,
+      borderRadius: const BorderRadius.all(Radius.circular(8)),
       child: cardChild,
     );
   }
 
-  Widget _buildBody(BuildContext context) {
+  Widget _buildBody(BuildContext context, {required bool stacked}) {
     final resolvedPadding = padding.resolve(Directionality.of(context));
     final effectivePadding = onPressed == null
         ? resolvedPadding
         // Merge the card inset into the tile so hover can cover the full card.
-        : resolvedPadding.add(_cardPadding.resolve(Directionality.of(context)));
+        : resolvedPadding + _cardPadding.resolve(Directionality.of(context));
 
     final trailingWidgets = <Widget>[
       ?trailing,
       if (dropdown != null) ...[
-        const SizedBox(width: 6),
+        if (!stacked && trailing != null) const SizedBox(width: 6),
         dropdown!,
       ],
     ];
 
     final trailingWidget = trailingWidgets.isEmpty
         ? null
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            children: trailingWidgets,
-          );
+        : Row(mainAxisSize: MainAxisSize.min, children: trailingWidgets);
 
-    return ListTile(
+    final tile = ListTile(
       leading: icon == null
           ? null
           : Transform.translate(
@@ -85,10 +91,28 @@ class CardExpanderItem extends StatelessWidget {
             ),
       title: heading,
       subtitle: caption,
-      trailing: trailingWidget,
+      trailing: stacked ? null : trailingWidget,
       contentPadding: effectivePadding,
       margin: EdgeInsets.zero,
       onPressed: onPressed,
+    );
+    if (!stacked) return tile;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        tile,
+        Padding(
+          padding: EdgeInsets.only(
+            left: effectivePadding.left,
+            right: effectivePadding.right,
+            bottom: 6,
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Wrap(spacing: 6, runSpacing: 6, children: trailingWidgets),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -12,7 +12,9 @@ import '../../../shared/toast.dart';
 /// the fly-narwhal server). Opened from the 「服务器」 section of the settings
 /// page; the server is the single source of truth for these values.
 class SmartSkipConfigDialog extends ConsumerStatefulWidget {
-  const SmartSkipConfigDialog({super.key});
+  const SmartSkipConfigDialog({super.key, this.inline = false});
+
+  final bool inline;
 
   @override
   ConsumerState<SmartSkipConfigDialog> createState() =>
@@ -52,7 +54,9 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
         .save(userGuid);
     if (!mounted) return;
     final saveError = ref.read(smartSkipConfigControllerProvider).saveError;
-    ref.read(toastManagerProvider.notifier).showToast(
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
           ok ? l10n.smartSkipSaved : (saveError ?? l10n.smartSkipSaveFailed),
           type: ok ? ToastType.success : ToastType.failed,
           category: 'smart-skip-config-save',
@@ -80,6 +84,7 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
     final editable = loggedIn && state.loadError == null;
 
     return AppDialog(
+      inline: widget.inline,
       title: l10n.smartSkipConfigTitle,
       constraints: const BoxConstraints(
         minWidth: 520,

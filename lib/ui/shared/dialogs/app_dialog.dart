@@ -132,6 +132,7 @@ class AppDialog<T> extends StatelessWidget {
     this.onClose,
     this.autoDismiss = false,
     this.tertiaryKeepsOpen = false,
+    this.inline = false,
   });
 
   final String title;
@@ -175,6 +176,9 @@ class AppDialog<T> extends StatelessWidget {
   /// dialog keeps showing (e.g. a manual scan trigger).
   final bool tertiaryKeepsOpen;
 
+  /// Uses the same form and actions inside a routed settings page.
+  final bool inline;
+
   @override
   Widget build(BuildContext context) {
     final palette = FluentTheme.of(context).brightness == Brightness.dark
@@ -184,31 +188,71 @@ class AppDialog<T> extends StatelessWidget {
     // secondary(取消)+ primary(确定)为常规确认操作,靠右。
     // The dialog-level [type] keeps its historical meaning: it colours the
     // primary button unless a per-button type is given.
-    final primaryType = primaryButtonType ??
+    final primaryType =
+        primaryButtonType ??
         (type == AppDialogType.danger
             ? AppDialogButtonType.danger
             : AppDialogButtonType.primary);
     final tertiary = _visible(tertiaryButtonText)
-        ? _secondary(context, palette, tertiaryButtonText!, onTertiaryPressed,
-            tertiaryResult, 'tertiary',
+        ? _secondary(
+            context,
+            palette,
+            tertiaryButtonText!,
+            onTertiaryPressed,
+            tertiaryResult,
+            'tertiary',
             colorType: tertiaryButtonType ?? AppDialogButtonType.neutral,
-            keepsOpen: tertiaryKeepsOpen)
+            keepsOpen: tertiaryKeepsOpen,
+          )
         : null;
     final secondary = _visible(secondaryButtonText)
-        ? _secondary(context, palette, secondaryButtonText!, onSecondaryPressed,
-            secondaryResult, 'secondary',
-            colorType: secondaryButtonType ?? AppDialogButtonType.neutral)
+        ? _secondary(
+            context,
+            palette,
+            secondaryButtonText!,
+            onSecondaryPressed,
+            secondaryResult,
+            'secondary',
+            colorType: secondaryButtonType ?? AppDialogButtonType.neutral,
+          )
         : null;
     final primary = _visible(primaryButtonText)
-        ? _primary(context, primaryButtonText!, onPrimaryPressed, primaryResult,
-            primaryType)
+        ? _primary(
+            context,
+            primaryButtonText!,
+            onPrimaryPressed,
+            primaryResult,
+            primaryType,
+          )
         : null;
 
     final hasActions = tertiary != null || secondary != null || primary != null;
 
+    if (inline) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: constraints.maxHeight - 72),
+            child: content,
+          ),
+          if (hasActions) ...[
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 12,
+              runSpacing: 8,
+              children: [?tertiary, ?secondary, ?primary],
+            ),
+          ],
+        ],
+      );
+    }
+
     // A danger dialog defaults to the alert-circle icon; an explicit
     // [titleIcon] always wins, including when a caller needs no icon at all.
-    final effectiveTitleIcon = titleIcon ??
+    final effectiveTitleIcon =
+        titleIcon ??
         (type == AppDialogType.danger
             ? const _DangerAlertIcon(size: 20)
             : null);
@@ -299,10 +343,12 @@ class AppDialog<T> extends StatelessWidget {
     // The filled slot renders the neutral/reference blue unless flagged danger.
     final isDanger = colorType == AppDialogButtonType.danger;
     final base = isDanger ? appDialogDangerColor : appDialogPrimaryColor;
-    final hover =
-        isDanger ? appDialogDangerHoverColor : appDialogPrimaryHoverColor;
-    final pressed =
-        isDanger ? appDialogDangerPressedColor : appDialogPrimaryPressedColor;
+    final hover = isDanger
+        ? appDialogDangerHoverColor
+        : appDialogPrimaryHoverColor;
+    final pressed = isDanger
+        ? appDialogDangerPressedColor
+        : appDialogPrimaryPressedColor;
 
     return AppFilledButton(
       key: const ValueKey('app-dialog-primary'),
@@ -312,8 +358,9 @@ class AppDialog<T> extends StatelessWidget {
           if (states.contains(WidgetState.hovered)) return hover;
           return base;
         }),
-        foregroundColor:
-            const WidgetStatePropertyAll(appDialogOnAccentTextColor),
+        foregroundColor: const WidgetStatePropertyAll(
+          appDialogOnAccentTextColor,
+        ),
         textStyle: const WidgetStatePropertyAll(
           TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
@@ -342,8 +389,7 @@ class AppDialog<T> extends StatelessWidget {
     final isDanger = colorType == AppDialogButtonType.danger;
     // Danger secondary keeps a transparent fill: only the text and border
     // turn red, matching the web's "移除并删除文件".
-    final foreground =
-        isDanger ? appDialogDangerColor : palette.secondaryText;
+    final foreground = isDanger ? appDialogDangerColor : palette.secondaryText;
     final border = isDanger ? appDialogDangerColor : palette.secondaryBorder;
 
     return AppButton(
@@ -387,18 +433,18 @@ class AppDialog<T> extends StatelessWidget {
   }
 
   Widget _label(String text) => ConstrainedBox(
-        // Buttons are content-sized but never narrower than the reference
-        // (88px total = 56px label + 16px padding each side).
-        constraints: const BoxConstraints(minWidth: 56),
-        child: SizedBox(
-          height: 36,
-          child: Align(
-            alignment: Alignment.center,
-            widthFactor: 1.0,
-            child: Text(text),
-          ),
-        ),
-      );
+    // Buttons are content-sized but never narrower than the reference
+    // (88px total = 56px label + 16px padding each side).
+    constraints: const BoxConstraints(minWidth: 56),
+    child: SizedBox(
+      height: 36,
+      child: Align(
+        alignment: Alignment.center,
+        widthFactor: 1.0,
+        child: Text(text),
+      ),
+    ),
+  );
 
   Future<void> _invoke(
     BuildContext context,

@@ -11,7 +11,9 @@ import '../../../../providers/providers.dart';
 import '../../../shared/dialogs/app_dialog.dart';
 
 class ShortcutSettingsDialog extends ConsumerStatefulWidget {
-  const ShortcutSettingsDialog({super.key});
+  const ShortcutSettingsDialog({super.key, this.inline = false});
+
+  final bool inline;
 
   @override
   ConsumerState<ShortcutSettingsDialog> createState() =>
@@ -65,7 +67,8 @@ class _ShortcutSettingsDialogState
     final shortcutKey = ShortcutKeyBinding.fromKeyEvent(event);
     if (shortcutKey == null) return KeyEventResult.handled;
 
-    final currentBinding = _bindings[target.actionId] ??
+    final currentBinding =
+        _bindings[target.actionId] ??
         ref.read(shortcutSettingsStoreProvider).getBinding(target.actionId);
     final updatedBinding = ShortcutBinding(
       primary: shortcutKey,
@@ -96,6 +99,7 @@ class _ShortcutSettingsDialogState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return AppDialog(
+      inline: widget.inline,
       title: l10n.shortcutsTitle,
       constraints: const BoxConstraints(
         minWidth: 520,

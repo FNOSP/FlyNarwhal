@@ -16,6 +16,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTitle => 'Settings';
 
   @override
+  String get settingsScanDirectoriesSearch => 'Find scan folders';
+
+  @override
+  String settingsScanDirectoriesCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get settingsSearchPlaceholder => 'Find settings';
+
+  @override
   String get settingsSectionAccount => 'Account';
 
   @override

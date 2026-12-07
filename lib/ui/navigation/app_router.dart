@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'dart:async';
+
 import '../../tooling/driver_test_mode.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/home_view_model.dart';
@@ -11,6 +13,8 @@ import '../features/media_library/media_library_screen.dart';
 import '../features/folder/folder_screen.dart';
 import '../features/favorites/favorites_screen.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/settings/settings_subpage.dart';
+import '../settings/settings_page.dart';
 import '../settings/settings_section.dart';
 import '../features/movie_detail/movie_detail_screen.dart';
 import '../features/tv_detail/tv_detail_screen.dart';
@@ -26,8 +30,9 @@ import '../shared/support_author_dialog.dart';
 // Driver-only: opens a specific route on launch (e.g. /player/<guid>) so
 // automated verification can bypass hover/tap navigation on static screens.
 // Ignored in production builds.
-const String _driverInitialRoute =
-    String.fromEnvironment('DRIVER_INITIAL_ROUTE');
+const String _driverInitialRoute = String.fromEnvironment(
+  'DRIVER_INITIAL_ROUTE',
+);
 
 /// Re-fetches the home "recently watched" list whenever the fullscreen player
 /// route is exited, so the home page shows the updated playback progress.
@@ -122,19 +127,18 @@ class SupportAuthorPromptObserver extends NavigatorObserver {
         ? WatchTimeTracker.donatedRepromptInterval
         : WatchTimeTracker.laterRepromptInterval;
     final sinceLastPrompt =
-        totalSeconds - prefs.getDonationSupportLastPromptSeconds(
-              userGuid: userGuid,
-            );
+        totalSeconds -
+        prefs.getDonationSupportLastPromptSeconds(userGuid: userGuid);
     final due = prompted
         ? sinceLastPrompt >= repromptInterval.inSeconds
         : totalSeconds >= WatchTimeTracker.supportAuthorThreshold.inSeconds;
     AppTalker.info(
       'SupportAuthor',
       'playerExit userGuid=$userGuid total=${totalSeconds}s '
-      'threshold=${WatchTimeTracker.supportAuthorThreshold.inSeconds}s '
-      'donated=$donated prompted=$prompted '
-      'sinceLastPrompt=${sinceLastPrompt}s '
-      'interval=${repromptInterval.inSeconds}s due=$due',
+          'threshold=${WatchTimeTracker.supportAuthorThreshold.inSeconds}s '
+          'donated=$donated prompted=$prompted '
+          'sinceLastPrompt=${sinceLastPrompt}s '
+          'interval=${repromptInterval.inSeconds}s due=$due',
     );
     if (!due) return;
 
@@ -187,10 +191,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       return isOnLogin ? '/home' : null;
     },
     routes: [
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginScreen(),
-      ),
+      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       // Player route - outside ShellRoute for fullscreen
       GoRoute(
         path: '/player/:guid',
@@ -201,16 +202,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           subtitleGuid: state.uri.queryParameters['subtitle_guid'],
           // `from_beginning=1` skips the server-side resume point and starts at
           // zero, mirroring the web "从头开始播放" menu action.
-          initialPositionMs:
-              state.uri.queryParameters['from_beginning'] == '1' ? 0 : null,
+          initialPositionMs: state.uri.queryParameters['from_beginning'] == '1'
+              ? 0
+              : null,
         ),
       ),
       // IPTV live-channel player route.
       GoRoute(
         path: '/live/:guid',
-        builder: (context, state) => LivePlayerScreen(
-          guid: state.pathParameters['guid'] ?? '',
-        ),
+        builder: (context, state) =>
+            LivePlayerScreen(guid: state.pathParameters['guid'] ?? ''),
       ),
       ShellRoute(
         builder: (context, state, child) {
@@ -243,12 +244,28 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/settings',
-            builder: (context, state) => SettingsScreen(
-              section: SettingsSection.tryParse(
-                state.uri.queryParameters['section'],
-              ),
-            ),
+            redirect: (context, state) =>
+                SettingsSection.fromUri(state.uri)!.path,
           ),
+          for (final section in SettingsSection.values)
+            GoRoute(
+              path: section.path,
+              builder: (context, state) => SettingsScreen(section: section),
+              routes: [
+                for (final page in SettingsPage.values)
+                  if (page.section == section && page.parent == null)
+                    _settingsPageRoute(page),
+              ],
+            ),
+          for (final pattern in [
+            '/settings/:section',
+            '/settings/:section/:page',
+            '/settings/:section/:page/:nested',
+          ])
+            GoRoute(
+              path: pattern,
+              redirect: (context, state) => SettingsSection.account.path,
+            ),
           GoRoute(
             path: '/movie/:guid',
             builder: (context, state) =>
@@ -281,3 +298,12 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+GoRoute _settingsPageRoute(SettingsPage page) => GoRoute(
+  path: page.segment,
+  builder: (context, state) => SettingsSubpage(page: page, state: state),
+  routes: [
+    for (final child in SettingsPage.values)
+      if (child.parent == page) _settingsPageRoute(child),
+  ],
+);

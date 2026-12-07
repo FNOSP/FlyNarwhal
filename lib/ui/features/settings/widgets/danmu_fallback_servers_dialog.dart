@@ -1,5 +1,8 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../settings/settings_page.dart';
 
 import '../../../../data/models/fly_narwhal/index.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -14,7 +17,9 @@ import '../../../shared/toast.dart';
 /// source of truth — every mutation goes through [DanmuSourceConfigController]
 /// and the list reloads afterwards.
 class DanmuFallbackServersDialog extends ConsumerStatefulWidget {
-  const DanmuFallbackServersDialog({super.key});
+  const DanmuFallbackServersDialog({super.key, this.inline = false});
+
+  final bool inline;
 
   @override
   ConsumerState<DanmuFallbackServersDialog> createState() =>
@@ -44,10 +49,13 @@ class _DanmuFallbackServersDialogState
   /// Surfaces a failed mutation as a toast. Errors used to be rendered inline
   /// under the list, which read as a broken row rather than a rejected input.
   void _showActionError() {
-    final message =
-        ref.read(danmuSourceConfigControllerProvider.notifier).actionError;
+    final message = ref
+        .read(danmuSourceConfigControllerProvider.notifier)
+        .actionError;
     if (message == null || message.isEmpty) return;
-    ref.read(toastManagerProvider.notifier).showToast(
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
           message,
           type: ToastType.failed,
           category: 'danmu-source-config',
@@ -61,6 +69,7 @@ class _DanmuFallbackServersDialogState
     final servers = state.config.valueOrNull?.fallbackServers ?? const [];
 
     return AppDialog(
+      inline: widget.inline,
       title: l10n.danmuSourceFallbackDialogTitle,
       constraints: const BoxConstraints(
         minWidth: 520,
@@ -146,10 +155,7 @@ class _DanmuFallbackServersDialogState
                     server.url,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey[100],
-                    ),
+                    style: TextStyle(fontSize: 12, color: Colors.grey[100]),
                   ),
               ],
             ),
@@ -161,9 +167,9 @@ class _DanmuFallbackServersDialogState
             onChanged: isSaving || id == null
                 ? null
                 : (checked) => _toggle(server, checked),
-            content: Text(server.enabled
-                ? l10n.settingsAboutOpen
-                : l10n.settingsAboutClose),
+            content: Text(
+              server.enabled ? l10n.settingsAboutOpen : l10n.settingsAboutClose,
+            ),
           ),
           const SizedBox(width: 4),
           IconButton(
@@ -193,7 +199,9 @@ class _DanmuFallbackServersDialogState
       return;
     }
     if (!mounted) return;
-    ref.read(toastManagerProvider.notifier).showToast(
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
           l10n.danmuSourceSaved,
           type: ToastType.success,
           category: 'danmu-source-config',
@@ -224,7 +232,9 @@ class _DanmuFallbackServersDialogState
       return;
     }
     if (!mounted) return;
-    ref.read(toastManagerProvider.notifier).showToast(
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
           l10n.danmuSourceDeleted,
           type: ToastType.success,
           category: 'danmu-source-config',
@@ -233,17 +243,80 @@ class _DanmuFallbackServersDialogState
 
   /// Add (server == null) or edit sub-dialog with name + url fields.
   Future<void> _openEditor(DanmuFallbackServer? server) async {
-    final l10n = AppLocalizations.of(context);
-    final nameController = TextEditingController(text: server?.name ?? '');
-    final urlController = TextEditingController(text: server?.url ?? '');
-    // onPrimaryPressed lives outside the content builder's scope, so the
-    // inline validation error travels through a notifier instead of
-    // StatefulBuilder's setState. Null means valid; otherwise it holds the
-    // message for the specific failure, since the field has more than one.
-    final urlError = ValueNotifier<String?>(null);
-
-    final saved = await showAppDialog<bool>(
+    if (widget.inline) {
+      await context.push<bool>(
+        Uri(
+          path: SettingsPage.editServer.path,
+          queryParameters: server?.id == null ? null : {'id': '${server!.id}'},
+        ).toString(),
+      );
+      return;
+    }
+    await showDialog<bool>(
       context: context,
+      builder: (_) => _FallbackServerForm(server: server),
+    );
+  }
+}
+
+class DanmuFallbackServerEditor extends ConsumerWidget {
+  const DanmuFallbackServerEditor({super.key, this.id});
+
+  final String? id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (id == null) return const _FallbackServerForm(inline: true);
+    final config = ref.watch(danmuSourceConfigControllerProvider).config;
+    if (config.isLoading) return const Center(child: ProgressRing());
+    for (final server
+        in config.valueOrNull?.fallbackServers ?? <DanmuFallbackServer>[]) {
+      if ('${server.id}' == id) {
+        return _FallbackServerForm(
+          key: ValueKey(id),
+          server: server,
+          inline: true,
+        );
+      }
+    }
+    return Text(AppLocalizations.of(context).loadFailedTitle);
+  }
+}
+
+class _FallbackServerForm extends ConsumerStatefulWidget {
+  const _FallbackServerForm({super.key, this.server, this.inline = false});
+
+  final DanmuFallbackServer? server;
+  final bool inline;
+
+  @override
+  ConsumerState<_FallbackServerForm> createState() =>
+      _FallbackServerFormState();
+}
+
+class _FallbackServerFormState extends ConsumerState<_FallbackServerForm> {
+  late final nameController = TextEditingController(
+    text: widget.server?.name ?? '',
+  );
+  late final urlController = TextEditingController(
+    text: widget.server?.url ?? '',
+  );
+  final urlError = ValueNotifier<String?>(null);
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    urlController.dispose();
+    urlError.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final server = widget.server;
+    return AppDialog<bool>(
+      inline: widget.inline,
       title: server == null
           ? l10n.danmuSourceFallbackAdd
           : l10n.danmuSourceFallbackEdit,
@@ -259,9 +332,7 @@ class _DanmuFallbackServersDialogState
               placeholder: l10n.danmuSourceFallbackNameHint,
               // Faded placeholder (matches the settings page's other fields)
               // so an untouched field doesn't read as already filled.
-              placeholderStyle: TextStyle(
-                color: Colors.grey[130],
-              ),
+              placeholderStyle: TextStyle(color: Colors.grey[130]),
             ),
             const SizedBox(height: 12),
             TextBox(
@@ -316,24 +387,27 @@ class _DanmuFallbackServersDialogState
         if (!ok) {
           // The editor stays open so the value can be corrected; the reason
           // goes to a toast rather than the settings list behind the dialog.
-          if (mounted) _showActionError();
+          if (mounted) {
+            ref
+                .read(toastManagerProvider.notifier)
+                .showToast(
+                  l10n.loadFailedTitle,
+                  type: ToastType.failed,
+                  category: 'danmu-source-config',
+                );
+          }
           return;
         }
         if (!mounted) return;
-        Navigator.of(context, rootNavigator: true).pop(true);
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
+              l10n.danmuSourceSaved,
+              type: ToastType.success,
+              category: 'danmu-source-config',
+            );
+        if (context.mounted) Navigator.of(context).pop(true);
       },
     );
-
-    nameController.dispose();
-    urlController.dispose();
-    urlError.dispose();
-
-    if (saved == true && mounted) {
-      ref.read(toastManagerProvider.notifier).showToast(
-            l10n.danmuSourceSaved,
-            type: ToastType.success,
-            category: 'danmu-source-config',
-          );
-    }
   }
 }

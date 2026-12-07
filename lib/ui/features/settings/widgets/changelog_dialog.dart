@@ -35,8 +35,10 @@ Future<String> _loadChangelogMarkdown() async {
 /// Drops the title/description/comment preamble and the empty `[Unreleased]`
 /// placeholder, keeping only the released-version sections.
 String _stripPreamble(String source) {
-  final match = RegExp(r'^## (?!\[Unreleased\])', multiLine: true)
-      .firstMatch(source);
+  final match = RegExp(
+    r'^## (?!\[Unreleased\])',
+    multiLine: true,
+  ).firstMatch(source);
   return match == null ? '' : source.substring(match.start);
 }
 
@@ -122,4 +124,25 @@ class _ChangelogMarkdownView extends StatelessWidget {
       ),
     );
   }
+}
+
+class ChangelogContent extends StatefulWidget {
+  const ChangelogContent({super.key});
+
+  @override
+  State<ChangelogContent> createState() => _ChangelogContentState();
+}
+
+class _ChangelogContentState extends State<ChangelogContent> {
+  late final _markdown = _loadChangelogMarkdown();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String>(
+    future: _markdown,
+    builder: (context, snapshot) => snapshot.hasData
+        ? _ChangelogMarkdownView(markdown: snapshot.data!)
+        : snapshot.hasError
+        ? Text(AppLocalizations.of(context).loadFailedTitle)
+        : const Center(child: ProgressRing()),
+  );
 }

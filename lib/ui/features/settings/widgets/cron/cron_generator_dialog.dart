@@ -17,7 +17,13 @@ import 'cron_generator_state.dart';
 /// expression, validates it on the server (debounced) and lists the next fire
 /// times. Pops the expression string on 确定, null on cancel.
 class CronGeneratorDialog extends ConsumerStatefulWidget {
-  const CronGeneratorDialog({super.key, this.initialExpression});
+  const CronGeneratorDialog({
+    super.key,
+    this.inline = false,
+    this.initialExpression,
+  });
+
+  final bool inline;
 
   /// Existing expression to reverse-fill; when it contains shapes the
   /// generator cannot represent the dialog resets to the default and says so.
@@ -44,8 +50,9 @@ class _CronGeneratorDialogState extends ConsumerState<CronGeneratorDialog> {
   void initState() {
     super.initState();
     final initial = widget.initialExpression?.trim() ?? '';
-    final parsed =
-        initial.isEmpty ? null : CronGeneratorState.fromExpression(initial);
+    final parsed = initial.isEmpty
+        ? null
+        : CronGeneratorState.fromExpression(initial);
     _showUnparseableNotice = initial.isNotEmpty && parsed == null;
     _state = parsed ?? CronGeneratorState.dailyAt3Am();
     _schedulePreview(immediate: true);
@@ -97,6 +104,7 @@ class _CronGeneratorDialogState extends ConsumerState<CronGeneratorDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return AppDialog<String>(
+      inline: widget.inline,
       constraints: const BoxConstraints(
         minWidth: 720,
         maxWidth: 720,
@@ -127,9 +135,7 @@ class _CronGeneratorDialogState extends ConsumerState<CronGeneratorDialog> {
                 ),
               ),
             Expanded(
-              child: SingleChildScrollView(
-                child: _buildFieldPanel(_tab, l10n),
-              ),
+              child: SingleChildScrollView(child: _buildFieldPanel(_tab, l10n)),
             ),
             const SizedBox(height: 8),
             _buildPreviewBar(l10n),
@@ -141,14 +147,14 @@ class _CronGeneratorDialogState extends ConsumerState<CronGeneratorDialog> {
 
   Widget _buildTabBar(AppLocalizations l10n) {
     String label(CronFieldKind kind) => switch (kind) {
-          CronFieldKind.second => l10n.cronGeneratorTabSecond,
-          CronFieldKind.minute => l10n.cronGeneratorTabMinute,
-          CronFieldKind.hour => l10n.cronGeneratorTabHour,
-          CronFieldKind.dayOfMonth => l10n.cronGeneratorTabDayOfMonth,
-          CronFieldKind.month => l10n.cronGeneratorTabMonth,
-          CronFieldKind.dayOfWeek => l10n.cronGeneratorTabDayOfWeek,
-          CronFieldKind.year => l10n.cronGeneratorTabYear,
-        };
+      CronFieldKind.second => l10n.cronGeneratorTabSecond,
+      CronFieldKind.minute => l10n.cronGeneratorTabMinute,
+      CronFieldKind.hour => l10n.cronGeneratorTabHour,
+      CronFieldKind.dayOfMonth => l10n.cronGeneratorTabDayOfMonth,
+      CronFieldKind.month => l10n.cronGeneratorTabMonth,
+      CronFieldKind.dayOfWeek => l10n.cronGeneratorTabDayOfWeek,
+      CronFieldKind.year => l10n.cronGeneratorTabYear,
+    };
     return Row(
       children: [
         for (final kind in _tabs) ...[
@@ -185,16 +191,28 @@ class _CronGeneratorDialogState extends ConsumerState<CronGeneratorDialog> {
         );
       case CronFieldKind.dayOfMonth:
         return _DayOfMonthPanel(
-            field: field, l10n: l10n, onChanged: (f) => _setField(kind, f));
+          field: field,
+          l10n: l10n,
+          onChanged: (f) => _setField(kind, f),
+        );
       case CronFieldKind.month:
         return _MonthPanel(
-            field: field, l10n: l10n, onChanged: (f) => _setField(kind, f));
+          field: field,
+          l10n: l10n,
+          onChanged: (f) => _setField(kind, f),
+        );
       case CronFieldKind.dayOfWeek:
         return _DayOfWeekPanel(
-            field: field, l10n: l10n, onChanged: (f) => _setField(kind, f));
+          field: field,
+          l10n: l10n,
+          onChanged: (f) => _setField(kind, f),
+        );
       case CronFieldKind.year:
         return _YearPanel(
-            field: field, l10n: l10n, onChanged: (f) => _setField(kind, f));
+          field: field,
+          l10n: l10n,
+          onChanged: (f) => _setField(kind, f),
+        );
     }
   }
 
@@ -207,8 +225,10 @@ class _CronGeneratorDialogState extends ConsumerState<CronGeneratorDialog> {
       children: [
         Row(
           children: [
-            Text(l10n.cronGeneratorPreviewLabel,
-                style: theme.typography.bodyStrong),
+            Text(
+              l10n.cronGeneratorPreviewLabel,
+              style: theme.typography.bodyStrong,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: SelectableText(
@@ -223,18 +243,26 @@ class _CronGeneratorDialogState extends ConsumerState<CronGeneratorDialog> {
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(FluentIcons.skype_circle_check,
-                            color: Colors.green, size: 16),
+                        Icon(
+                          FluentIcons.skype_circle_check,
+                          color: Colors.green,
+                          size: 16,
+                        ),
                         const SizedBox(width: 4),
-                        Text(l10n.cronGeneratorValid,
-                            style: TextStyle(color: Colors.green)),
+                        Text(
+                          l10n.cronGeneratorValid,
+                          style: TextStyle(color: Colors.green),
+                        ),
                       ],
                     )
                   : Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(FluentIcons.error_badge,
-                            color: Colors.red, size: 16),
+                        Icon(
+                          FluentIcons.error_badge,
+                          color: Colors.red,
+                          size: 16,
+                        ),
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
@@ -248,11 +276,15 @@ class _CronGeneratorDialogState extends ConsumerState<CronGeneratorDialog> {
                     ),
           ],
         ),
-        if (preview != null && preview.valid && preview.nextRuns.isNotEmpty) ...[
+        if (preview != null &&
+            preview.valid &&
+            preview.nextRuns.isNotEmpty) ...[
           const SizedBox(height: 6),
           Expander(
-            header: Text(l10n.cronGeneratorNextRuns(preview.nextRuns.length),
-                style: theme.typography.caption),
+            header: Text(
+              l10n.cronGeneratorNextRuns(preview.nextRuns.length),
+              style: theme.typography.caption,
+            ),
             content: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -347,15 +379,15 @@ class _NumberBox extends StatefulWidget {
 }
 
 class _NumberBoxState extends State<_NumberBox> {
-  late final TextEditingController _controller =
-      TextEditingController(text: '${widget.value}');
+  late final TextEditingController _controller = TextEditingController(
+    text: '${widget.value}',
+  );
   late final FocusNode _focusNode = FocusNode();
 
   @override
   void didUpdateWidget(covariant _NumberBox oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_focusNode.hasFocus &&
-        _controller.text != '${widget.value}') {
+    if (!_focusNode.hasFocus && _controller.text != '${widget.value}') {
       _controller.text = '${widget.value}';
     }
   }
@@ -440,7 +472,11 @@ CronFieldState _toggleSpecific(CronFieldState field, int value) {
 /// Wraps a panel's option rows so the radio dots reflect [CronFieldState.type]
 /// and clicking a dot switches the option.
 class _OptionGroup extends StatelessWidget {
-  const _OptionGroup({required this.field, required this.onChanged, required this.child});
+  const _OptionGroup({
+    required this.field,
+    required this.onChanged,
+    required this.child,
+  });
 
   final CronFieldState field;
   final ValueChanged<CronFieldState> onChanged;
@@ -480,9 +516,7 @@ class _TimeLikePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = FluentTheme.of(context);
-    final values = [
-      for (var v = kind.minValue; v <= kind.maxValue; v++) v
-    ];
+    final values = [for (var v = kind.minValue; v <= kind.maxValue; v++) v];
     return _OptionGroup(
       field: field,
       onChanged: onChanged,
@@ -511,7 +545,8 @@ class _TimeLikePanel extends StatelessWidget {
                   min: kind.minValue,
                   max: kind.maxValue,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.range, from: v)),
+                    field.copyWith(type: CronOptionType.range, from: v),
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Text(l10n.cronGeneratorRangeTo),
@@ -522,7 +557,8 @@ class _TimeLikePanel extends StatelessWidget {
                   min: kind.minValue,
                   max: kind.maxValue,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.range, to: v)),
+                    field.copyWith(type: CronOptionType.range, to: v),
+                  ),
                 ),
               ],
             ),
@@ -542,7 +578,8 @@ class _TimeLikePanel extends StatelessWidget {
                   min: kind.minValue,
                   max: kind.maxValue,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.increment, from: v)),
+                    field.copyWith(type: CronOptionType.increment, from: v),
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Text(l10n.cronGeneratorIncrementEvery),
@@ -553,7 +590,8 @@ class _TimeLikePanel extends StatelessWidget {
                   min: 1,
                   max: kind.maxValue,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.increment, step: v)),
+                    field.copyWith(type: CronOptionType.increment, step: v),
+                  ),
                 ),
               ],
             ),
@@ -572,8 +610,10 @@ class _TimeLikePanel extends StatelessWidget {
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(l10n.cronGeneratorAm,
-                            style: theme.typography.caption),
+                        Text(
+                          l10n.cronGeneratorAm,
+                          style: theme.typography.caption,
+                        ),
                         _SpecificGrid(
                           values: values.where((v) => v < 12).toList(),
                           selected: field.specific,
@@ -581,8 +621,10 @@ class _TimeLikePanel extends StatelessWidget {
                           itemWidth: 56,
                         ),
                         const SizedBox(height: 4),
-                        Text(l10n.cronGeneratorPm,
-                            style: theme.typography.caption),
+                        Text(
+                          l10n.cronGeneratorPm,
+                          style: theme.typography.caption,
+                        ),
                         _SpecificGrid(
                           values: values.where((v) => v >= 12).toList(),
                           selected: field.specific,
@@ -607,8 +649,11 @@ class _TimeLikePanel extends StatelessWidget {
 // ── 日 ─────────────────────────────────────────────────────
 
 class _DayOfMonthPanel extends StatelessWidget {
-  const _DayOfMonthPanel(
-      {required this.field, required this.l10n, required this.onChanged});
+  const _DayOfMonthPanel({
+    required this.field,
+    required this.l10n,
+    required this.onChanged,
+  });
 
   final CronFieldState field;
   final AppLocalizations l10n;
@@ -654,7 +699,8 @@ class _DayOfMonthPanel extends StatelessWidget {
                   min: kind.minValue,
                   max: kind.maxValue,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.range, from: v)),
+                    field.copyWith(type: CronOptionType.range, from: v),
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Text(l10n.cronGeneratorRangeTo),
@@ -665,7 +711,8 @@ class _DayOfMonthPanel extends StatelessWidget {
                   min: kind.minValue,
                   max: kind.maxValue,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.range, to: v)),
+                    field.copyWith(type: CronOptionType.range, to: v),
+                  ),
                 ),
               ],
             ),
@@ -685,7 +732,8 @@ class _DayOfMonthPanel extends StatelessWidget {
                   min: kind.minValue,
                   max: kind.maxValue,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.increment, from: v)),
+                    field.copyWith(type: CronOptionType.increment, from: v),
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Text(l10n.cronGeneratorIncrementEvery),
@@ -696,7 +744,8 @@ class _DayOfMonthPanel extends StatelessWidget {
                   min: 1,
                   max: kind.maxValue,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.increment, step: v)),
+                    field.copyWith(type: CronOptionType.increment, step: v),
+                  ),
                 ),
               ],
             ),
@@ -715,8 +764,12 @@ class _DayOfMonthPanel extends StatelessWidget {
                   value: field.from,
                   min: kind.minValue,
                   max: kind.maxValue,
-                  onChanged: (v) => onChanged(field.copyWith(
-                      type: CronOptionType.nearestWeekday, from: v)),
+                  onChanged: (v) => onChanged(
+                    field.copyWith(
+                      type: CronOptionType.nearestWeekday,
+                      from: v,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Text(l10n.cronGeneratorNearestWeekdaySuffix),
@@ -726,8 +779,8 @@ class _DayOfMonthPanel extends StatelessWidget {
           _OptionRow(
             value: CronOptionType.lastDayOfMonth,
             checked: field.type == CronOptionType.lastDayOfMonth,
-            onSelected: () => onChanged(
-                field.copyWith(type: CronOptionType.lastDayOfMonth)),
+            onSelected: () =>
+                onChanged(field.copyWith(type: CronOptionType.lastDayOfMonth)),
             child: Text(l10n.cronGeneratorLastDay),
           ),
           _OptionRow(
@@ -756,8 +809,11 @@ class _DayOfMonthPanel extends StatelessWidget {
 // ── 月 ─────────────────────────────────────────────────────
 
 class _MonthPanel extends StatelessWidget {
-  const _MonthPanel(
-      {required this.field, required this.l10n, required this.onChanged});
+  const _MonthPanel({
+    required this.field,
+    required this.l10n,
+    required this.onChanged,
+  });
 
   final CronFieldState field;
   final AppLocalizations l10n;
@@ -796,7 +852,8 @@ class _MonthPanel extends StatelessWidget {
                   min: kind.minValue,
                   max: kind.maxValue,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.range, from: v)),
+                    field.copyWith(type: CronOptionType.range, from: v),
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Text(l10n.cronGeneratorRangeTo),
@@ -807,7 +864,8 @@ class _MonthPanel extends StatelessWidget {
                   min: kind.minValue,
                   max: kind.maxValue,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.range, to: v)),
+                    field.copyWith(type: CronOptionType.range, to: v),
+                  ),
                 ),
               ],
             ),
@@ -827,7 +885,8 @@ class _MonthPanel extends StatelessWidget {
                   min: kind.minValue,
                   max: kind.maxValue,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.increment, from: v)),
+                    field.copyWith(type: CronOptionType.increment, from: v),
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Text(l10n.cronGeneratorIncrementEvery),
@@ -838,7 +897,8 @@ class _MonthPanel extends StatelessWidget {
                   min: 1,
                   max: kind.maxValue,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.increment, step: v)),
+                    field.copyWith(type: CronOptionType.increment, step: v),
+                  ),
                 ),
               ],
             ),
@@ -870,8 +930,11 @@ class _MonthPanel extends StatelessWidget {
 // ── 周 ─────────────────────────────────────────────────────
 
 class _DayOfWeekPanel extends StatelessWidget {
-  const _DayOfWeekPanel(
-      {required this.field, required this.l10n, required this.onChanged});
+  const _DayOfWeekPanel({
+    required this.field,
+    required this.l10n,
+    required this.onChanged,
+  });
 
   final CronFieldState field;
   final AppLocalizations l10n;
@@ -881,14 +944,14 @@ class _DayOfWeekPanel extends StatelessWidget {
 
   /// Quartz day-of-week numbering: 1=Sunday … 7=Saturday.
   String weekdayName(int value) => switch (value) {
-        1 => l10n.cronWeekdaySun,
-        2 => l10n.cronWeekdayMon,
-        3 => l10n.cronWeekdayTue,
-        4 => l10n.cronWeekdayWed,
-        5 => l10n.cronWeekdayThu,
-        6 => l10n.cronWeekdayFri,
-        _ => l10n.cronWeekdaySat,
-      };
+    1 => l10n.cronWeekdaySun,
+    2 => l10n.cronWeekdayMon,
+    3 => l10n.cronWeekdayTue,
+    4 => l10n.cronWeekdayWed,
+    5 => l10n.cronWeekdayThu,
+    6 => l10n.cronWeekdayFri,
+    _ => l10n.cronWeekdaySat,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -919,7 +982,8 @@ class _DayOfWeekPanel extends StatelessWidget {
                   value: field.from,
                   nameOf: weekdayName,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.range, from: v)),
+                    field.copyWith(type: CronOptionType.range, from: v),
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Text(l10n.cronGeneratorRangeTo),
@@ -929,7 +993,8 @@ class _DayOfWeekPanel extends StatelessWidget {
                   value: field.to,
                   nameOf: weekdayName,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.range, to: v)),
+                    field.copyWith(type: CronOptionType.range, to: v),
+                  ),
                 ),
               ],
             ),
@@ -950,7 +1015,8 @@ class _DayOfWeekPanel extends StatelessWidget {
                   max: 5,
                   width: 48,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.nthWeekday, nth: v)),
+                    field.copyWith(type: CronOptionType.nthWeekday, nth: v),
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Text(l10n.cronGeneratorNthMiddle),
@@ -959,8 +1025,9 @@ class _DayOfWeekPanel extends StatelessWidget {
                   keyId: 'week-nth-day',
                   value: field.from,
                   nameOf: weekdayName,
-                  onChanged: (v) => onChanged(field.copyWith(
-                      type: CronOptionType.nthWeekday, from: v)),
+                  onChanged: (v) => onChanged(
+                    field.copyWith(type: CronOptionType.nthWeekday, from: v),
+                  ),
                 ),
               ],
             ),
@@ -978,8 +1045,9 @@ class _DayOfWeekPanel extends StatelessWidget {
                   keyId: 'week-last-day',
                   value: field.from,
                   nameOf: weekdayName,
-                  onChanged: (v) => onChanged(field.copyWith(
-                      type: CronOptionType.lastWeekday, from: v)),
+                  onChanged: (v) => onChanged(
+                    field.copyWith(type: CronOptionType.lastWeekday, from: v),
+                  ),
                 ),
               ],
             ),
@@ -1041,8 +1109,11 @@ class _WeekdayDropdown extends StatelessWidget {
 // ── 年 ─────────────────────────────────────────────────────
 
 class _YearPanel extends StatelessWidget {
-  const _YearPanel(
-      {required this.field, required this.l10n, required this.onChanged});
+  const _YearPanel({
+    required this.field,
+    required this.l10n,
+    required this.onChanged,
+  });
 
   final CronFieldState field;
   final AppLocalizations l10n;
@@ -1088,7 +1159,8 @@ class _YearPanel extends StatelessWidget {
                   max: kind.maxValue,
                   width: 80,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.range, from: v)),
+                    field.copyWith(type: CronOptionType.range, from: v),
+                  ),
                 ),
                 const SizedBox(width: 6),
                 Text(l10n.cronGeneratorRangeTo),
@@ -1100,7 +1172,8 @@ class _YearPanel extends StatelessWidget {
                   max: kind.maxValue,
                   width: 80,
                   onChanged: (v) => onChanged(
-                      field.copyWith(type: CronOptionType.range, to: v)),
+                    field.copyWith(type: CronOptionType.range, to: v),
+                  ),
                 ),
               ],
             ),
@@ -1109,8 +1182,9 @@ class _YearPanel extends StatelessWidget {
             padding: const EdgeInsets.only(top: 8, left: 30),
             child: Text(
               l10n.cronGeneratorYearHint,
-              style: theme.typography.caption
-                  ?.copyWith(color: theme.inactiveColor),
+              style: theme.typography.caption?.copyWith(
+                color: theme.inactiveColor,
+              ),
             ),
           ),
         ],

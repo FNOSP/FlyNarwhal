@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'dart:async';
 import 'dart:io';
+
 import '../core/config/runtime_configuration.dart';
 import '../core/config/secret_bridge_selector.dart';
 import '../core/constants/app_constants.dart';
@@ -116,9 +118,9 @@ final passwordCipherProvider = Provider<PasswordCipher>((ref) {
 
 final loginHistoryPasswordServiceProvider =
     Provider<LoginHistoryPasswordService>((ref) {
-  final passwordCipher = ref.watch(passwordCipherProvider);
-  return LoginHistoryPasswordService(passwordCipher);
-});
+      final passwordCipher = ref.watch(passwordCipherProvider);
+      return LoginHistoryPasswordService(passwordCipher);
+    });
 
 final authRefreshProvider = StateProvider<int>((ref) => 0);
 
@@ -143,8 +145,8 @@ final sessionStateControllerProvider = Provider<SessionStateController>((ref) {
 final lastNavigationKeyProvider = StateProvider<String?>((ref) => null);
 final navigationStackProvider =
     StateNotifierProvider<NavigationStackNotifier, List<String>>(
-  (ref) => NavigationStackNotifier(),
-);
+      (ref) => NavigationStackNotifier(),
+    );
 
 class NavigationStackNotifier extends StateNotifier<List<String>> {
   NavigationStackNotifier() : super(const []);
@@ -163,6 +165,17 @@ class NavigationStackNotifier extends StateNotifier<List<String>> {
       updated.removeAt(0);
     }
     state = updated;
+  }
+
+  String? leaveSettings() {
+    final updated = [...state];
+    while (updated.isNotEmpty) {
+      final segments = Uri.parse(updated.last).pathSegments;
+      if (segments.isEmpty || segments.first != 'settings') break;
+      updated.removeLast();
+    }
+    state = updated;
+    return updated.isEmpty ? null : updated.last;
   }
 
   String? pop() {
@@ -190,8 +203,9 @@ class CastScrollReturnTarget {
   final String personGuid;
 }
 
-final castScrollReturnTargetProvider =
-    StateProvider<CastScrollReturnTarget?>((ref) => null);
+final castScrollReturnTargetProvider = StateProvider<CastScrollReturnTarget?>(
+  (ref) => null,
+);
 
 final dioClientProvider = Provider<DioClient>((ref) {
   final prefsManager = ref.watch(preferencesManagerProvider);
@@ -243,8 +257,9 @@ final fileRemoteDataSourceProvider = Provider<FileRemoteDataSource>((ref) {
 });
 
 // Subtitle search / download remote data source provider
-final subtitleRemoteDataSourceProvider =
-    Provider<SubtitleRemoteDataSource>((ref) {
+final subtitleRemoteDataSourceProvider = Provider<SubtitleRemoteDataSource>((
+  ref,
+) {
   final dioClient = ref.watch(dioClientProvider);
   return SubtitleRemoteDataSource(dioClient);
 });
@@ -255,8 +270,10 @@ final flyNarwhalSettingsProvider = Provider<FlyNarwhalSettings>((ref) {
   return FlyNarwhalSettings(prefs, userGuid: userGuid);
 });
 
-final Provider<FlyNarwhalRemoteDataSource> flyNarwhalRemoteDataSourceProvider =
-    Provider<FlyNarwhalRemoteDataSource>((ref) {
+final Provider<FlyNarwhalRemoteDataSource>
+flyNarwhalRemoteDataSourceProvider = Provider<FlyNarwhalRemoteDataSource>((
+  ref,
+) {
   final prefsManager = ref.watch(preferencesManagerProvider);
   // Watched so the data source is rebuilt when the connection settings (or the
   // user scope they come from) change; the callbacks below read them live, so
@@ -286,7 +303,9 @@ final Provider<FlyNarwhalRemoteDataSource> flyNarwhalRemoteDataSourceProvider =
         return;
       }
       lastClientVersionToastAt = now;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             message,
             type: ToastType.failed,
             category: 'fly-narwhal-client-version',
@@ -313,7 +332,9 @@ final Provider<FlyNarwhalRemoteDataSource> flyNarwhalRemoteDataSourceProvider =
         ResponseCodes.authCodeLegacyDisabled => l10n.authCodeLegacyDisabled,
         _ => message,
       };
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             localized,
             type: ToastType.failed,
             category: 'fly-narwhal-auth-code',
@@ -355,176 +376,212 @@ String _ensureInstanceId(PreferencesManager prefsManager) {
 }
 
 final smartSkipConfigControllerProvider =
-    StateNotifierProvider<SmartSkipConfigController, SmartSkipConfigState>(
-        (ref) {
-  return SmartSkipConfigController(
-    ref.watch(flyNarwhalRemoteDataSourceProvider),
-    getL10n: () => lookupAppLocalizations(
-      AppLanguage.localeFromValue(ref.read(settingsProvider).language),
-    ),
-  );
-});
+    StateNotifierProvider<SmartSkipConfigController, SmartSkipConfigState>((
+      ref,
+    ) {
+      return SmartSkipConfigController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+        getL10n: () => lookupAppLocalizations(
+          AppLanguage.localeFromValue(ref.read(settingsProvider).language),
+        ),
+      );
+    });
 
 final gpuDecodeConfigControllerProvider =
-    StateNotifierProvider<GpuDecodeConfigController, GpuDecodeConfigState>(
-        (ref) {
-  return GpuDecodeConfigController(ref.watch(flyNarwhalRemoteDataSourceProvider));
-});
+    StateNotifierProvider<GpuDecodeConfigController, GpuDecodeConfigState>((
+      ref,
+    ) {
+      return GpuDecodeConfigController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+      );
+    });
 
 final danmuSourceConfigControllerProvider =
-    StateNotifierProvider<DanmuSourceConfigController, DanmuSourceConfigState>(
-        (ref) {
-  return DanmuSourceConfigController(
-    ref.watch(flyNarwhalRemoteDataSourceProvider),
-    getL10n: () => lookupAppLocalizations(
-      AppLanguage.localeFromValue(ref.read(settingsProvider).language),
-    ),
-  );
-});
+    StateNotifierProvider<DanmuSourceConfigController, DanmuSourceConfigState>((
+      ref,
+    ) {
+      return DanmuSourceConfigController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+        getL10n: () => lookupAppLocalizations(
+          AppLanguage.localeFromValue(ref.read(settingsProvider).language),
+        ),
+      );
+    });
 
 class _ClientVersionCache {
   String value = '';
 }
 
 // 版本头注入是同步的，这里提前把 APP_FULL_VERSION/pubspec 解析结果缓存成字符串。
-final _flyNarwhalClientVersionCacheProvider =
-    Provider<_ClientVersionCache>((ref) {
+final _flyNarwhalClientVersionCacheProvider = Provider<_ClientVersionCache>((
+  ref,
+) {
   final cache = _ClientVersionCache();
-  ref.read(currentAppVersionProvider.future).then((version) {
-    cache.value = version;
-  }).catchError((_) {});
+  ref
+      .read(currentAppVersionProvider.future)
+      .then((version) {
+        cache.value = version;
+      })
+      .catchError((_) {});
   return cache;
 });
 
-final flyNarwhalConnectionTestProvider = StateNotifierProvider<
-    FlyNarwhalConnectionTestNotifier, AsyncValue<String?>>((ref) {
-  final dataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
-  return FlyNarwhalConnectionTestNotifier(
-    dataSource,
-    () => lookupAppLocalizations(
-      AppLanguage.localeFromValue(ref.read(settingsProvider).language),
-    ),
-  );
-});
+final flyNarwhalConnectionTestProvider =
+    StateNotifierProvider<
+      FlyNarwhalConnectionTestNotifier,
+      AsyncValue<String?>
+    >((ref) {
+      final dataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
+      return FlyNarwhalConnectionTestNotifier(
+        dataSource,
+        () => lookupAppLocalizations(
+          AppLanguage.localeFromValue(ref.read(settingsProvider).language),
+        ),
+      );
+    });
 
-final smartAnalysisControllerProvider = StateNotifierProvider<
-    SmartAnalysisController, SmartAnalysisSubmissionState>((ref) {
-  final flyNarwhalDataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
-  final mediaDataSource = ref.watch(mediaRemoteDataSourceProvider);
-  return SmartAnalysisController(
-    flyNarwhalDataSource,
-    mediaDataSource,
-    getL10n: () => lookupAppLocalizations(
-      AppLanguage.localeFromValue(ref.read(settingsProvider).language),
-    ),
-    // These run outside the season page's lifetime (a submission can finish
-    // long after the user navigated away), so they must not resurrect a season
-    // whose page is gone.
-    startSeasonPolling: (seasonGuid) {
-      ref
-          .read(seasonAnalysisStatusControllerProvider.notifier)
-          .startForcedBackgroundPolling(seasonGuid);
-    },
-    // Draw the "准备中" status immediately after PREPARING is accepted,
-    // before the slow episode collection and analyze submission.
-    startSeasonPreparedPolling: (seasonGuid) {
-      ref
-          .read(seasonAnalysisStatusControllerProvider.notifier)
-          .startBackgroundPolling(seasonGuid);
-    },
-    resolveUserGuid: () => ref.read(currentUserGuidProvider),
-    // media/stream probe identifies the client like the player does (md5 of
-    // the login token) when detecting netdisk/STRM media.
-    resolveToken: () => ref.read(preferencesManagerProvider).getToken(),
-    isLegacyLimited: () => ref.read(legacyAuthRestrictedProvider),
-  );
-});
+final smartAnalysisControllerProvider =
+    StateNotifierProvider<
+      SmartAnalysisController,
+      SmartAnalysisSubmissionState
+    >((ref) {
+      final flyNarwhalDataSource = ref.watch(
+        flyNarwhalRemoteDataSourceProvider,
+      );
+      final mediaDataSource = ref.watch(mediaRemoteDataSourceProvider);
+      return SmartAnalysisController(
+        flyNarwhalDataSource,
+        mediaDataSource,
+        getL10n: () => lookupAppLocalizations(
+          AppLanguage.localeFromValue(ref.read(settingsProvider).language),
+        ),
+        // These run outside the season page's lifetime (a submission can finish
+        // long after the user navigated away), so they must not resurrect a season
+        // whose page is gone.
+        startSeasonPolling: (seasonGuid) {
+          ref
+              .read(seasonAnalysisStatusControllerProvider.notifier)
+              .startForcedBackgroundPolling(seasonGuid);
+        },
+        // Draw the "准备中" status immediately after PREPARING is accepted,
+        // before the slow episode collection and analyze submission.
+        startSeasonPreparedPolling: (seasonGuid) {
+          ref
+              .read(seasonAnalysisStatusControllerProvider.notifier)
+              .startBackgroundPolling(seasonGuid);
+        },
+        resolveUserGuid: () => ref.read(currentUserGuidProvider),
+        // media/stream probe identifies the client like the player does (md5 of
+        // the login token) when detecting netdisk/STRM media.
+        resolveToken: () => ref.read(preferencesManagerProvider).getToken(),
+        isLegacyLimited: () => ref.read(legacyAuthRestrictedProvider),
+      );
+    });
 
-final smartAnalysisStatusControllerProvider = StateNotifierProvider<
-    SmartAnalysisStatusController, SmartAnalysisStatusState>((ref) {
-  final dataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
-  final settings = ref.watch(flyNarwhalSettingsProvider);
-  return SmartAnalysisStatusController(dataSource, settings);
-});
+final smartAnalysisStatusControllerProvider =
+    StateNotifierProvider<
+      SmartAnalysisStatusController,
+      SmartAnalysisStatusState
+    >((ref) {
+      final dataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
+      final settings = ref.watch(flyNarwhalSettingsProvider);
+      return SmartAnalysisStatusController(dataSource, settings);
+    });
 
 final smartSkipSettingsControllerProvider =
-    StateNotifierProvider<SmartSkipSettingsController, SmartSkipSettingsState>(
-        (ref) {
-  final controller = SmartSkipSettingsController(
-    ref.watch(preferencesManagerProvider),
-  );
-  ref.listen<AsyncValue<UserInfo?>>(userInfoProvider, (previous, next) {
-    controller.updateUserInfo(next.valueOrNull);
-  }, fireImmediately: true);
-  return controller;
-});
+    StateNotifierProvider<SmartSkipSettingsController, SmartSkipSettingsState>((
+      ref,
+    ) {
+      final controller = SmartSkipSettingsController(
+        ref.watch(preferencesManagerProvider),
+      );
+      ref.listen<AsyncValue<UserInfo?>>(userInfoProvider, (previous, next) {
+        controller.updateUserInfo(next.valueOrNull);
+      }, fireImmediately: true);
+      return controller;
+    });
 
 final skipSwitchesControllerProvider =
     StateNotifierProvider<SkipSwitchesController, SkipSwitchesState>((ref) {
-  final controller = SkipSwitchesController(
-    ref.watch(preferencesManagerProvider),
-  );
-  ref.listen<AsyncValue<UserInfo?>>(userInfoProvider, (previous, next) {
-    controller.updateUserInfo(next.valueOrNull);
-  }, fireImmediately: true);
-  return controller;
-});
+      final controller = SkipSwitchesController(
+        ref.watch(preferencesManagerProvider),
+      );
+      ref.listen<AsyncValue<UserInfo?>>(userInfoProvider, (previous, next) {
+        controller.updateUserInfo(next.valueOrNull);
+      }, fireImmediately: true);
+      return controller;
+    });
 
-final seasonAnalysisStatusControllerProvider = StateNotifierProvider<
-    SeasonAnalysisStatusController,
-    Map<String, SeasonAnalysisStatusEntry>>((ref) {
-  return SeasonAnalysisStatusController(
-    ref.watch(flyNarwhalRemoteDataSourceProvider),
-  );
-});
+final seasonAnalysisStatusControllerProvider =
+    StateNotifierProvider<
+      SeasonAnalysisStatusController,
+      Map<String, SeasonAnalysisStatusEntry>
+    >((ref) {
+      return SeasonAnalysisStatusController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+      );
+    });
 
 final episodeAnalysisControllerProvider =
-    StateNotifierProvider<EpisodeAnalysisController, EpisodeAnalysisState>(
-        (ref) {
-  return EpisodeAnalysisController(
-    ref.watch(flyNarwhalRemoteDataSourceProvider),
-  );
-});
+    StateNotifierProvider<EpisodeAnalysisController, EpisodeAnalysisState>((
+      ref,
+    ) {
+      return EpisodeAnalysisController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+      );
+    });
 
 final thumbnailSpriteCacheProvider = Provider<ThumbnailSpriteCache>((ref) {
   return ThumbnailSpriteCache();
 });
 
-final thumbnailDecodedSheetCacheProvider =
-    Provider<ThumbnailDecodedSheetCache>((ref) {
-  return ThumbnailDecodedSheetCache();
-});
+final thumbnailDecodedSheetCacheProvider = Provider<ThumbnailDecodedSheetCache>(
+  (ref) {
+    return ThumbnailDecodedSheetCache();
+  },
+);
 
-final thumbnailMenuControllerProvider = StateNotifierProvider.family<
-    ThumbnailMenuController, ThumbnailMenuState, String>((ref, guid) {
-  return ThumbnailMenuController(
-    ref.watch(flyNarwhalRemoteDataSourceProvider),
-    ref.watch(flyNarwhalSettingsProvider),
-    guid,
-    isLegacyLimited: () => ref.read(legacyAuthRestrictedProvider),
-  );
-});
+final thumbnailMenuControllerProvider =
+    StateNotifierProvider.family<
+      ThumbnailMenuController,
+      ThumbnailMenuState,
+      String
+    >((ref, guid) {
+      return ThumbnailMenuController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+        ref.watch(flyNarwhalSettingsProvider),
+        guid,
+        isLegacyLimited: () => ref.read(legacyAuthRestrictedProvider),
+      );
+    });
 
-final playerThumbnailControllerProvider = StateNotifierProvider.family<
-    PlayerThumbnailController, ThumbnailMetadata?, String>((ref, mediaGuid) {
-  return PlayerThumbnailController(
-    ref.watch(flyNarwhalRemoteDataSourceProvider),
-    ref.watch(flyNarwhalSettingsProvider),
-    ref.watch(thumbnailSpriteCacheProvider),
-    ref.watch(thumbnailDecodedSheetCacheProvider),
-    mediaGuid,
-  );
-});
+final playerThumbnailControllerProvider =
+    StateNotifierProvider.family<
+      PlayerThumbnailController,
+      ThumbnailMetadata?,
+      String
+    >((ref, mediaGuid) {
+      return PlayerThumbnailController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+        ref.watch(flyNarwhalSettingsProvider),
+        ref.watch(thumbnailSpriteCacheProvider),
+        ref.watch(thumbnailDecodedSheetCacheProvider),
+        mediaGuid,
+      );
+    });
 
-final thumbnailScanConfigControllerProvider = StateNotifierProvider<
-    ThumbnailScanConfigController, ThumbnailScanConfigState>((ref) {
-  return ThumbnailScanConfigController(
-    ref.watch(flyNarwhalRemoteDataSourceProvider),
-    getL10n: () => lookupAppLocalizations(
-      AppLanguage.localeFromValue(ref.read(settingsProvider).language),
-    ),
-  );
-});
+final thumbnailScanConfigControllerProvider =
+    StateNotifierProvider<
+      ThumbnailScanConfigController,
+      ThumbnailScanConfigState
+    >((ref) {
+      return ThumbnailScanConfigController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+        getL10n: () => lookupAppLocalizations(
+          AppLanguage.localeFromValue(ref.read(settingsProvider).language),
+        ),
+      );
+    });
 
 /// Drops the decoded sprite sheets of every live player controller.
 ///
@@ -547,32 +604,30 @@ void dropAllDecodedSpriteSheets(ProviderContainer container) {
 
 final danmakuControllerProvider =
     StateNotifierProvider<DanmakuController, DanmakuState>((ref) {
-  final dataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
-  final settingsManager = ref.watch(playerSettingsManagerProvider);
-  final controller = DanmakuController(
-    dataSource,
-    settingsManager,
-    () {
-      final settings = ref.read(settingsProvider);
-      return settings.flyNarwhalServerEnabled &&
-          settings.flyNarwhalServerBaseUrl.isNotEmpty &&
-          settings.hasFlyNarwhalAuthCode;
-    },
-  );
-  ref.listen<SettingsState>(settingsProvider, (previous, next) {
-    final wasAvailable = previous != null &&
-        previous.flyNarwhalServerEnabled &&
-        previous.flyNarwhalServerBaseUrl.isNotEmpty &&
-        previous.hasFlyNarwhalAuthCode;
-    final isAvailable = next.flyNarwhalServerEnabled &&
-        next.flyNarwhalServerBaseUrl.isNotEmpty &&
-        next.hasFlyNarwhalAuthCode;
-    if (wasAvailable && !isAvailable) {
-      controller.clear();
-    }
-  });
-  return controller;
-});
+      final dataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
+      final settingsManager = ref.watch(playerSettingsManagerProvider);
+      final controller = DanmakuController(dataSource, settingsManager, () {
+        final settings = ref.read(settingsProvider);
+        return settings.flyNarwhalServerEnabled &&
+            settings.flyNarwhalServerBaseUrl.isNotEmpty &&
+            settings.hasFlyNarwhalAuthCode;
+      });
+      ref.listen<SettingsState>(settingsProvider, (previous, next) {
+        final wasAvailable =
+            previous != null &&
+            previous.flyNarwhalServerEnabled &&
+            previous.flyNarwhalServerBaseUrl.isNotEmpty &&
+            previous.hasFlyNarwhalAuthCode;
+        final isAvailable =
+            next.flyNarwhalServerEnabled &&
+            next.flyNarwhalServerBaseUrl.isNotEmpty &&
+            next.hasFlyNarwhalAuthCode;
+        if (wasAvailable && !isAvailable) {
+          controller.clear();
+        }
+      });
+      return controller;
+    });
 
 class SettingsState {
   final bool followSystemTheme;
@@ -640,22 +695,26 @@ class SettingsState {
 
 class SettingsNotifier extends StateNotifier<SettingsState> {
   SettingsNotifier(this._prefs, this._flyNarwhalSettings, {String? userGuid})
-      : _userGuid = PreferencesManager.normalizeGuid(userGuid),
-        super(SettingsState(
+    : _userGuid = PreferencesManager.normalizeGuid(userGuid),
+      super(
+        SettingsState(
           followSystemTheme: _prefs.getFollowSystemTheme(userGuid: userGuid),
           darkMode: _prefs.getDarkMode(userGuid: userGuid),
-          navigationDisplayMode:
-              _prefs.getNavigationDisplayMode(userGuid: userGuid),
+          navigationDisplayMode: _prefs.getNavigationDisplayMode(
+            userGuid: userGuid,
+          ),
           uiFontScale: _prefs.getUiFontScale(userGuid: userGuid),
           language: _prefs.getLanguage(userGuid: userGuid),
           flyNarwhalServerEnabled: _flyNarwhalSettings.enabled,
           flyNarwhalServerBaseUrl: _flyNarwhalSettings.baseUrl?.trim() ?? '',
           hasFlyNarwhalAuthCode:
               _flyNarwhalSettings.authCode?.trim().isNotEmpty ?? false,
-          playerDetailsLiquidGlass:
-              _prefs.getPlayerDetailsLiquidGlass(userGuid: userGuid),
+          playerDetailsLiquidGlass: _prefs.getPlayerDetailsLiquidGlass(
+            userGuid: userGuid,
+          ),
           sslWhitelist: SslTrustManager.instance.persistedEntries.toList(),
-        )) {
+        ),
+      ) {
     // 首次运行（该作用域无语言记录）时固化系统语言推断结果，
     // 使后续系统语言变化不再影响已确定的界面语言。
     if (!_prefs.hasStoredLanguage(userGuid: _userGuid)) {
@@ -745,17 +804,18 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   }
 }
 
-final settingsProvider =
-    StateNotifierProvider<SettingsNotifier, SettingsState>((ref) {
-  final prefs = ref.watch(preferencesManagerProvider);
-  final flyNarwhalSettings = ref.watch(flyNarwhalSettingsProvider);
-  final userGuid = ref.watch(currentUserGuidProvider);
-  return SettingsNotifier(prefs, flyNarwhalSettings, userGuid: userGuid);
-});
+final settingsProvider = StateNotifierProvider<SettingsNotifier, SettingsState>(
+  (ref) {
+    final prefs = ref.watch(preferencesManagerProvider);
+    final flyNarwhalSettings = ref.watch(flyNarwhalSettingsProvider);
+    final userGuid = ref.watch(currentUserGuidProvider);
+    return SettingsNotifier(prefs, flyNarwhalSettings, userGuid: userGuid);
+  },
+);
 
 class UserInfoNotifier extends StateNotifier<AsyncValue<UserInfo?>> {
   UserInfoNotifier(this._prefs, this._dataSource, this._invalidateSession)
-      : super(const AsyncValue.data(null));
+    : super(const AsyncValue.data(null));
 
   final PreferencesManager _prefs;
   final UserRemoteDataSource _dataSource;
@@ -765,7 +825,8 @@ class UserInfoNotifier extends StateNotifier<AsyncValue<UserInfo?>> {
   Future<void> loadUserInfo({bool force = false}) async {
     final token = _prefs.getToken();
     final baseUrl = _prefs.getBaseUrl();
-    final isLoggedIn = token != null &&
+    final isLoggedIn =
+        token != null &&
         token.isNotEmpty &&
         baseUrl != null &&
         baseUrl.isNotEmpty;
@@ -803,14 +864,14 @@ class UserInfoNotifier extends StateNotifier<AsyncValue<UserInfo?>> {
 
 final userInfoProvider =
     StateNotifierProvider<UserInfoNotifier, AsyncValue<UserInfo?>>((ref) {
-  final prefs = ref.watch(preferencesManagerProvider);
-  final dataSource = ref.watch(userRemoteDataSourceProvider);
-  return UserInfoNotifier(
-    prefs,
-    dataSource,
-    ref.read(sessionStateControllerProvider).invalidateSession,
-  );
-});
+      final prefs = ref.watch(preferencesManagerProvider);
+      final dataSource = ref.watch(userRemoteDataSourceProvider);
+      return UserInfoNotifier(
+        prefs,
+        dataSource,
+        ref.read(sessionStateControllerProvider).invalidateSession,
+      );
+    });
 
 const _imageCacheKey = 'fly_narwhal_memory_cache';
 

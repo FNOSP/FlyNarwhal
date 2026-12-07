@@ -13,7 +13,9 @@ import '../../../shared/dialogs/app_dialog.dart';
 /// removal inside the dialog is reflected immediately without the caller having
 /// to rebuild.
 class SslWhitelistDialog extends ConsumerWidget {
-  const SslWhitelistDialog({super.key});
+  const SslWhitelistDialog({super.key, this.inline = false});
+
+  final bool inline;
 
   /// How far the scrollbar is pushed to the right of the scrollable area,
   /// mirroring the shortcut settings dialog so both dialogs look the same.
@@ -23,10 +25,11 @@ class SslWhitelistDialog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final entries = ref.watch(settingsProvider).sslWhitelist;
-    final secondaryTextColor =
-        FluentTheme.of(context).typography.body?.color?.withValues(alpha: 0.7);
+    final secondaryTextColor = FluentTheme.of(context).typography.body?.color
+        ?.withValues(alpha: 0.7);
 
     return AppDialog<bool>(
+      inline: inline,
       title: l10n.sslTrustedTitle,
       constraints: const BoxConstraints(
         minWidth: 420,
@@ -194,20 +197,14 @@ class _HostGroup extends StatelessWidget {
                   width: _fingerprintColumnWidth,
                   child: Text(
                     shortFingerprint(entry.fingerprintSha256),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: secondaryTextColor,
-                    ),
+                    style: TextStyle(fontSize: 11, color: secondaryTextColor),
                   ),
                 ),
                 if (entry.addedAt != null) ...[
                   const SizedBox(width: 12),
                   Text(
                     l10n.sslTrustedAddedAt(_formatAddedAt(entry.addedAt!)),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: secondaryTextColor,
-                    ),
+                    style: TextStyle(fontSize: 11, color: secondaryTextColor),
                   ),
                 ],
               ],

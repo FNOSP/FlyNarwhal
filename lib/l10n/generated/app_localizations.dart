@@ -108,6 +108,24 @@ abstract class AppLocalizations {
   /// **'设置'**
   String get settingsTitle;
 
+  /// No description provided for @settingsScanDirectoriesSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索扫描目录'**
+  String get settingsScanDirectoriesSearch;
+
+  /// No description provided for @settingsScanDirectoriesCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 个目录'**
+  String settingsScanDirectoriesCount(int count);
+
+  /// No description provided for @settingsSearchPlaceholder.
+  ///
+  /// In zh, this message translates to:
+  /// **'查找设置'**
+  String get settingsSearchPlaceholder;
+
   /// Settings section header for account-related rows.
   ///
   /// In zh, this message translates to:

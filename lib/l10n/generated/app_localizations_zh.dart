@@ -16,6 +16,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsTitle => '设置';
 
   @override
+  String get settingsScanDirectoriesSearch => '搜索扫描目录';
+
+  @override
+  String settingsScanDirectoriesCount(int count) {
+    return '已选 $count 个目录';
+  }
+
+  @override
+  String get settingsSearchPlaceholder => '查找设置';
+
+  @override
   String get settingsSectionAccount => '账号';
 
   @override
@@ -3500,6 +3511,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsTitle => '設定';
+
+  @override
+  String get settingsScanDirectoriesSearch => '搜尋掃描目錄';
+
+  @override
+  String settingsScanDirectoriesCount(int count) {
+    return '已選 $count 個目錄';
+  }
+
+  @override
+  String get settingsSearchPlaceholder => '尋找設定';
 
   @override
   String get settingsSectionAccount => '帳號';
