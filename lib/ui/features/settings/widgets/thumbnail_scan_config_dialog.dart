@@ -27,6 +27,7 @@ import '../../../shared/hover_tip.dart';
 import '../../../shared/nas/nas_directory_picker_dialog.dart';
 import '../../../shared/tip_box.dart';
 import '../../../shared/toast.dart';
+import 'card_expander_item.dart';
 import 'cron/cron_description.dart';
 import 'cron/cron_generator_dialog.dart';
 
@@ -478,26 +479,28 @@ class _ThumbnailScanConfigDialogState
         children: [
           if (controllerState.loadError case final error?)
             InfoBar(title: Text(error), severity: InfoBarSeverity.error),
-          SettingsFormSection(
-            children: [
-              _buildEnableRow(l10n),
-              _buildCronSection(l10n, theme, effectiveCron),
-            ],
+          CardExpanderItem(
+            icon: const Icon(FluentIcons.clock),
+            heading: Text(l10n.thumbnailScanDialogEnable),
+            caption: Text(l10n.thumbnailScanDialogEnableCaption),
+            trailing: _buildEnableSwitch(),
+            details: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(42, 8, 2, 2),
+              child: _buildCronSection(l10n, theme, effectiveCron),
+            ),
           ),
-          SettingsFormSection(children: [_buildDirsSection(l10n, theme)]),
-          SettingsFormSection(
-            children: [
-              _buildStatusCard(l10n, theme, config),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: Button(
-                  onPressed: controllerState.isSaving
-                      ? null
-                      : _triggerScanGuarded,
-                  child: Text(l10n.thumbnailScanDialogScanNow),
-                ),
-              ),
-            ],
+          _buildDirsSection(l10n, theme),
+          CardExpanderItem(
+            icon: const Icon(FluentIcons.history),
+            heading: Text(l10n.thumbnailScanDialogStatusTitle),
+            caption: config == null
+                ? null
+                : _buildStatusCard(l10n, theme, config),
+            trailing: Button(
+              key: const ValueKey('thumbnail-scan-now'),
+              onPressed: controllerState.isSaving ? null : _triggerScanGuarded,
+              child: Text(l10n.thumbnailScanDialogScanNow),
+            ),
           ),
           SettingsFormActions(
             primary: FilledButton(
@@ -591,15 +594,19 @@ class _ThumbnailScanConfigDialogState
             ],
           ),
         ),
-        ToggleSwitch(
-          key: const ValueKey('thumbnail-scan-enabled'),
-          checked: _enabled,
-          onChanged: (value) => setState(() {
-            _enabled = value;
-            _dirty = true;
-          }),
-        ),
+        _buildEnableSwitch(),
       ],
+    );
+  }
+
+  Widget _buildEnableSwitch() {
+    return ToggleSwitch(
+      key: const ValueKey('thumbnail-scan-enabled'),
+      checked: _enabled,
+      onChanged: (value) => setState(() {
+        _enabled = value;
+        _dirty = true;
+      }),
     );
   }
 
@@ -617,37 +624,55 @@ class _ThumbnailScanConfigDialogState
               ? preview.nextRuns.first
               : null);
 
+    final label = Text(
+      l10n.thumbnailScanDialogCronLabel,
+      style: theme.typography.bodyStrong,
+    );
+    final controls = Row(
+      children: [
+        Expanded(
+          child: TextBox(
+            key: const ValueKey('thumbnail-scan-cron-input'),
+            controller: _cronController,
+            onChanged: _onCronTextChanged,
+            placeholder: '0 0 3 * * ?',
+            placeholderStyle: TextStyle(
+              color: theme.resources.textFillColorTertiary.withValues(
+                alpha: 0.15,
+              ),
+            ),
+            enabled: _enabled,
+          ),
+        ),
+        const SizedBox(width: 8),
+        AppButton(
+          key: const ValueKey('thumbnail-scan-cron-generate'),
+          onPressed: _enabled ? _openGenerator : null,
+          child: Text(l10n.thumbnailScanDialogCronGenerate),
+        ),
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          l10n.thumbnailScanDialogCronLabel,
-          style: theme.typography.bodyStrong,
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(
-              child: TextBox(
-                key: const ValueKey('thumbnail-scan-cron-input'),
-                controller: _cronController,
-                onChanged: _onCronTextChanged,
-                placeholder: '0 0 3 * * ?',
-                placeholderStyle: TextStyle(
-                  color: theme.resources.textFillColorTertiary.withValues(
-                    alpha: 0.15,
-                  ),
-                ),
-                enabled: _enabled,
-              ),
-            ),
-            const SizedBox(width: 8),
-            AppButton(
-              key: const ValueKey('thumbnail-scan-cron-generate'),
-              onPressed: _enabled ? _openGenerator : null,
-              child: Text(l10n.thumbnailScanDialogCronGenerate),
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (widget.inline &&
+                constraints.maxWidth >= 520 &&
+                MediaQuery.textScalerOf(context).scale(16) <= 20) {
+              return Row(
+                children: [
+                  Expanded(flex: 2, child: label),
+                  const SizedBox(width: 12),
+                  Expanded(flex: 3, child: controls),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [label, const SizedBox(height: 6), controls],
+            );
+          },
         ),
         const SizedBox(height: 6),
         if (cronText.isNotEmpty)
@@ -798,37 +823,38 @@ class _ThumbnailScanConfigDialogState
     // converted to the readable form the movie detail "文件信息" panel uses.
     final authDirs = ref.watch(authorizedDirsProvider).valueOrNull;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Text(
-              l10n.thumbnailScanDialogDirsLabel,
-              style: theme.typography.bodyStrong,
-            ),
-            const SizedBox(width: 6),
-            HoverTip(richMessage: _buildPermHintSpan(l10n, theme)),
-            const Spacer(),
-            AppButton(
-              key: const ValueKey('thumbnail-scan-dirs-pick'),
-              onPressed: _pickDirs,
-              child: Text(l10n.thumbnailScanDialogDirsPick),
-            ),
-          ],
+        CardExpanderItem(
+          navigationKey: const ValueKey('thumbnail-scan-dirs-pick'),
+          margin: widget.inline && _dirs.isEmpty
+              ? const EdgeInsets.only(bottom: 8)
+              : EdgeInsets.zero,
+          icon: const Icon(FluentIcons.folder),
+          heading: Row(
+            children: [
+              Flexible(child: Text(l10n.thumbnailScanDialogDirsLabel)),
+              const SizedBox(width: 6),
+              HoverTip(richMessage: _buildPermHintSpan(l10n, theme)),
+            ],
+          ),
+          caption: Text(
+            _dirs.isEmpty
+                ? l10n.thumbnailScanDialogDirsEmpty
+                : l10n.thumbnailScanDialogDirsPick,
+          ),
+          showsChevron: widget.inline,
+          onPressed: _pickDirs,
         ),
-        const SizedBox(height: 6),
-        if (_dirs.isEmpty)
-          Text(
-            l10n.thumbnailScanDialogDirsEmpty,
-            style: theme.typography.caption?.copyWith(
-              color: theme.inactiveColor,
-            ),
-          )
-        else
+        if (_dirs.isNotEmpty) ...[
+          const SizedBox(height: 6),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 132),
             child: ListView.builder(
               shrinkWrap: true,
+              padding: widget.inline
+                  ? const EdgeInsetsDirectional.fromSTEB(54, 0, 14, 8)
+                  : null,
               itemCount: _dirs.length,
               itemBuilder: (context, index) {
                 final dir = _dirs[index];
@@ -887,6 +913,7 @@ class _ThumbnailScanConfigDialogState
               },
             ),
           ),
+        ],
       ],
     );
   }
@@ -900,6 +927,7 @@ class _ThumbnailScanConfigDialogState
     final content =
         _buildRunProgress(l10n, theme, config) ??
         _buildLiveState(l10n, theme, config);
+    if (widget.inline) return content;
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(

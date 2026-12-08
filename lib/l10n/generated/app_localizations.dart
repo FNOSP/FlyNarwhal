@@ -5842,6 +5842,12 @@ abstract class AppLocalizations {
   /// **'已加入扫描队列'**
   String get thumbnailScanDialogStatusQueued;
 
+  /// No description provided for @thumbnailScanDialogStatusTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描状态'**
+  String get thumbnailScanDialogStatusTitle;
+
   /// Idle state before the first scan.
   ///
   /// In zh, this message translates to:

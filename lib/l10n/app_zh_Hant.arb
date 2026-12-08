@@ -3914,6 +3914,7 @@
   "@thumbnailScanDialogStatusGeneratingFailed": { "description": "Generation phase when some videos failed.", "placeholders": { "done": { "type": "int" }, "total": { "type": "int" }, "failed": { "type": "int" } } },
   "@thumbnailScanDialogStatusGeneratingIdle": { "description": "Generation phase before the first sprite of this run finished." },
   "thumbnailScanDialogStatusQueued": "已加入掃描佇列",
+  "thumbnailScanDialogStatusTitle": "掃描狀態",
   "thumbnailScanDialogStatusNever": "尚未執行過掃描",
   "thumbnailScanDialogStatusLastOk": "上次掃描：{time} · 發現 {scanned} 部影片 · 排入 {queued} 部 · 成功 {generated} 部",
   "thumbnailScanDialogStatusLastOkFailed": "上次掃描：{time} · 發現 {scanned} 部影片 · 排入 {queued} 部 · 成功 {generated} 部 · 失敗 {failed} 部",

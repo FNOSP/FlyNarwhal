@@ -126,57 +126,54 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
         children: [
           if (state.loadError case final error?)
             InfoBar(title: Text(error), severity: InfoBarSeverity.error),
-          SettingsFormSection(
-            children: [
-              CardExpanderItem(
-                heading: Text(l10n.settingsGpuDecodeEnable),
-                caption: Text(l10n.settingsGpuDecodeHelp),
-                trailing: ToggleSwitch(
-                  key: const ValueKey('settings-gpu-decode-enabled'),
-                  checked: config.hwAccelEnabled,
-                  onChanged: editable
-                      ? (value) =>
-                            _update(config.copyWith(hwAccelEnabled: value))
-                      : null,
-                ),
-              ),
-              if (config.hwAccelEnabled) ...[
-                CardExpanderItem(
-                  heading: Text(l10n.settingsGpuDecodePreferred),
-                  trailing: ComboBox<String>(
-                    key: const ValueKey('settings-gpu-decode-selector'),
-                    value: selectedId,
-                    items: [
-                      for (final id in _gpuOptionValues(info, config.hwAccel))
-                        ComboBoxItem(
-                          value: id,
-                          child: Text(_gpuLabel(l10n, info, id)),
-                        ),
-                    ],
-                    onChanged: editable
-                        ? (value) {
-                            if (value != null) {
-                              _update(config.copyWith(hwAccel: value));
-                            }
-                          }
-                        : null,
-                  ),
-                ),
-                CardExpanderItem(
-                  heading: Text(l10n.settingsGpuDecodeCpuFallback),
-                  trailing: ToggleSwitch(
-                    key: const ValueKey('settings-gpu-decode-cpu-fallback'),
-                    checked: config.hwAccelCpuFallback,
-                    onChanged: editable
-                        ? (value) => _update(
-                            config.copyWith(hwAccelCpuFallback: value),
-                          )
-                        : null,
-                  ),
-                ),
-              ],
-            ],
+          CardExpanderItem(
+            icon: const Icon(FluentIcons.video),
+            heading: Text(l10n.settingsGpuDecodeEnable),
+            caption: Text(l10n.settingsGpuDecodeHelp),
+            trailing: ToggleSwitch(
+              key: const ValueKey('settings-gpu-decode-enabled'),
+              checked: config.hwAccelEnabled,
+              onChanged: editable
+                  ? (value) => _update(config.copyWith(hwAccelEnabled: value))
+                  : null,
+            ),
           ),
+          if (config.hwAccelEnabled) ...[
+            CardExpanderItem(
+              icon: const Icon(FluentIcons.devices3),
+              heading: Text(l10n.settingsGpuDecodePreferred),
+              trailing: ComboBox<String>(
+                key: const ValueKey('settings-gpu-decode-selector'),
+                value: selectedId,
+                items: [
+                  for (final id in _gpuOptionValues(info, config.hwAccel))
+                    ComboBoxItem(
+                      value: id,
+                      child: Text(_gpuLabel(l10n, info, id)),
+                    ),
+                ],
+                onChanged: editable
+                    ? (value) {
+                        if (value != null) {
+                          _update(config.copyWith(hwAccel: value));
+                        }
+                      }
+                    : null,
+              ),
+            ),
+            CardExpanderItem(
+              icon: const Icon(FluentIcons.switch_widget),
+              heading: Text(l10n.settingsGpuDecodeCpuFallback),
+              trailing: ToggleSwitch(
+                key: const ValueKey('settings-gpu-decode-cpu-fallback'),
+                checked: config.hwAccelCpuFallback,
+                onChanged: editable
+                    ? (value) =>
+                          _update(config.copyWith(hwAccelCpuFallback: value))
+                    : null,
+              ),
+            ),
+          ],
           SettingsFormActions(
             primary: FilledButton(
               onPressed: editable && state.loadError == null ? _save : null,

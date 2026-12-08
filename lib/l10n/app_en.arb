@@ -3938,6 +3938,7 @@
   "@thumbnailScanDialogStatusGeneratingFailed": { "description": "Generation phase when some videos failed.", "placeholders": { "done": { "type": "int" }, "total": { "type": "int" }, "failed": { "type": "int" } } },
   "@thumbnailScanDialogStatusGeneratingIdle": { "description": "Generation phase before the first sprite of this run finished." },
   "thumbnailScanDialogStatusQueued": "Added to the scan queue",
+  "thumbnailScanDialogStatusTitle": "Scan status",
   "thumbnailScanDialogStatusNever": "No scan has run yet",
   "thumbnailScanDialogStatusLastOk": "Last scan: {time} · {scanned} videos found · {queued} queued · {generated} succeeded",
   "thumbnailScanDialogStatusLastOkFailed": "Last scan: {time} · {scanned} videos found · {queued} queued · {generated} succeeded · {failed} failed",
