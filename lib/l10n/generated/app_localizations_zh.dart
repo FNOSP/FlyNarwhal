@@ -3169,6 +3169,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get thumbnailScanDialogStatusQueued => '已加入扫描队列';
 
   @override
+  String get thumbnailScanDialogStatusTitle => '扫描状态';
+
+  @override
   String get thumbnailScanDialogStatusNever => '尚未执行过扫描';
 
   @override
@@ -6664,6 +6667,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get thumbnailScanDialogStatusQueued => '已加入掃描佇列';
+
+  @override
+  String get thumbnailScanDialogStatusTitle => '掃描狀態';
 
   @override
   String get thumbnailScanDialogStatusNever => '尚未執行過掃描';

@@ -13,7 +13,11 @@ class CardExpanderItem extends StatelessWidget {
 
   final Widget? dropdown;
 
+  final Widget? details;
+
   final VoidCallback? onPressed;
+
+  final bool showNavigationChevron;
 
   final double minHeaderHeight;
 
@@ -30,7 +34,9 @@ class CardExpanderItem extends StatelessWidget {
     this.caption,
     this.trailing,
     this.dropdown,
+    this.details,
     this.onPressed,
+    this.showNavigationChevron = false,
     this.minHeaderHeight = 32,
     this.margin = const EdgeInsets.only(bottom: 8),
     this.padding = const EdgeInsetsDirectional.only(end: 2, top: 2, bottom: 2),
@@ -59,7 +65,13 @@ class CardExpanderItem extends StatelessWidget {
       padding: isClickable ? EdgeInsets.zero : _cardPadding,
       margin: margin,
       borderRadius: const BorderRadius.all(Radius.circular(8)),
-      child: cardChild,
+      child: details == null
+          ? cardChild
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [cardChild, details!],
+            ),
     );
   }
 
@@ -97,7 +109,15 @@ class CardExpanderItem extends StatelessWidget {
             ),
       title: heading,
       subtitle: caption,
-      trailing: stacked ? null : trailingWidget,
+      trailing: showNavigationChevron
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!stacked && trailingWidget != null) trailingWidget,
+                const Icon(FluentIcons.chevron_right, size: 12),
+              ],
+            )
+          : (stacked ? null : trailingWidget),
       contentPadding: effectivePadding,
       margin: EdgeInsets.zero,
       onPressed: onPressed,

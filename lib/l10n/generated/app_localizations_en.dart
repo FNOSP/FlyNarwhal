@@ -3293,6 +3293,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get thumbnailScanDialogStatusQueued => 'Added to the scan queue';
 
   @override
+  String get thumbnailScanDialogStatusTitle => 'Scan status';
+
+  @override
   String get thumbnailScanDialogStatusNever => 'No scan has run yet';
 
   @override
