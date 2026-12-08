@@ -132,7 +132,6 @@ class AppDialog<T> extends StatelessWidget {
     this.onClose,
     this.autoDismiss = false,
     this.tertiaryKeepsOpen = false,
-    this.inline = false,
   });
 
   final String title;
@@ -175,9 +174,6 @@ class AppDialog<T> extends StatelessWidget {
   /// dialog open — for dialogs whose tertiary action starts a process the
   /// dialog keeps showing (e.g. a manual scan trigger).
   final bool tertiaryKeepsOpen;
-
-  /// Uses the same form and actions inside a routed settings page.
-  final bool inline;
 
   @override
   Widget build(BuildContext context) {
@@ -227,27 +223,6 @@ class AppDialog<T> extends StatelessWidget {
         : null;
 
     final hasActions = tertiary != null || secondary != null || primary != null;
-
-    if (inline) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: constraints.maxHeight - 72),
-            child: content,
-          ),
-          if (hasActions) ...[
-            const SizedBox(height: 16),
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 12,
-              runSpacing: 8,
-              children: [?tertiary, ?secondary, ?primary],
-            ),
-          ],
-        ],
-      );
-    }
 
     // A danger dialog defaults to the alert-circle icon; an explicit
     // [titleIcon] always wins, including when a caller needs no icon at all.

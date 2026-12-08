@@ -2,6 +2,8 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 
+import 'settings_form_section.dart';
+
 import '../../../../core/network/ssl/ssl_trust_manager.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../providers/providers.dart';
@@ -28,8 +30,42 @@ class SslWhitelistDialog extends ConsumerWidget {
     final secondaryTextColor = FluentTheme.of(context).typography.body?.color
         ?.withValues(alpha: 0.7);
 
+    if (inline) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (entries.isEmpty)
+            SettingsFormSection(
+              children: [
+                Text(
+                  l10n.sslTrustedEmpty,
+                  key: const ValueKey('settings-ssl-whitelist-empty'),
+                ),
+              ],
+            ),
+          for (final group in _groupByHost(entries))
+            SettingsFormSection(
+              key: ValueKey('settings-ssl-whitelist-host-${group.host}'),
+              children: [
+                _HostGroup(
+                  group: group,
+                  secondaryTextColor: secondaryTextColor,
+                  onRemove: (entry) => _confirmRemove(context, ref, entry),
+                ),
+              ],
+            ),
+          if (entries.isNotEmpty)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Button(
+                onPressed: () => _confirmClear(context, ref),
+                child: Text(l10n.sslTrustedRemoveAll),
+              ),
+            ),
+        ],
+      );
+    }
     return AppDialog<bool>(
-      inline: inline,
       title: l10n.sslTrustedTitle,
       constraints: const BoxConstraints(
         minWidth: 420,

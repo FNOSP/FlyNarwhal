@@ -76,7 +76,10 @@ class ThumbnailScanConfigController
           ? error.substring(scanNotFoundPrefix.length).trim()
           : error.trim();
 
+  int _loadGeneration = 0;
+
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     // Keep the previous values as the loading state's data so a poll or a
     // post-save reload never blanks the dialog (same anti-flash rule as the
     // danmu source config controller).
@@ -90,6 +93,7 @@ class ThumbnailScanConfigController
     );
     try {
       final result = await _dataSource.getThumbnailScanConfig();
+      if (!mounted || generation != _loadGeneration) return;
       result.when(
         success: (smart) {
           final data = smart.data;
@@ -109,6 +113,7 @@ class ThumbnailScanConfigController
         },
       );
     } catch (_) {
+      if (!mounted || generation != _loadGeneration) return;
       state = state.copyWith(loadError: _getL10n().thumbnailScanDialogLoadFailed);
     }
   }
@@ -158,7 +163,7 @@ class ThumbnailScanConfigController
     if (cron.trim().isEmpty) return null;
     try {
       final result = await _dataSource.previewThumbnailCron(cron: cron.trim());
-      return result.when(
+      return await result.when(
         success: (smart) => smart.data,
         failure: (_) => null,
       );
@@ -195,7 +200,7 @@ class ThumbnailScanConfigController
   Future<List<ThumbnailScanFailure>> loadFailures(int runId) async {
     try {
       final result = await _dataSource.getThumbnailScanRunFailures(runId);
-      return result.when(
+      return await result.when(
         success: (smart) => smart.data ?? const [],
         failure: (_) => const [],
       );
@@ -251,9 +256,10 @@ class ThumbnailScanConfigController
       error = fallbackError;
       rawError = rawOnGenericFailure ? fallbackError : null;
     }
+    if (!mounted) return false;
     if (ok) {
-      // The mutation response already carries the fresh snapshot; adopt it
-      // directly and refresh in the background so nextRunTime stays current.
+      // In-flight reads may still contain the snapshot from before the write.
+      _loadGeneration++;
       state = state.copyWith(
         config: AsyncData(saved!),
         isSaving: false,

@@ -1085,17 +1085,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                     caption: Text(
                                       l10n.settingsGeneralShortcutsCaption,
                                     ),
-                                    trailing: AppButton(
-                                      key: const ValueKey(
-                                        'settings-shortcuts-open',
-                                      ),
-                                      child: Text(
-                                        l10n.settingsGeneralCustomize,
-                                      ),
-                                      onPressed: () => context.go(
-                                        SettingsPage.shortcuts.path,
-                                      ),
+                                    navigationKey: const ValueKey(
+                                      'settings-shortcuts-open',
                                     ),
+                                    showsChevron: true,
+                                    onPressed: () =>
+                                        context.go(SettingsPage.shortcuts.path),
                                   ),
                                   CardExpanderItem(
                                     icon: const Icon(FluentIcons.photo),
@@ -1310,16 +1305,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                             caption: Text(
                                               l10n.settingsSmartSkipConfigCaption,
                                             ),
-                                            trailing: AppButton(
-                                              key: const ValueKey(
-                                                'settings-smart-skip-config-open',
-                                              ),
-                                              onPressed: () => context.go(
-                                                SettingsPage.smartSkip.path,
-                                              ),
-                                              child: Text(
-                                                l10n.smartSkipConfigConfigure,
-                                              ),
+                                            navigationKey: const ValueKey(
+                                              'settings-smart-skip-config-open',
+                                            ),
+                                            showsChevron: true,
+                                            onPressed: () => context.go(
+                                              SettingsPage.smartSkip.path,
                                             ),
                                           ),
                                         // Danmu source config endpoints only exist
@@ -1338,16 +1329,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                             caption: Text(
                                               _dandanSourceSummary(l10n),
                                             ),
-                                            trailing: AppButton(
-                                              key: const ValueKey(
-                                                'settings-danmu-dandan-open',
-                                              ),
-                                              onPressed: () => context.go(
-                                                SettingsPage.dandanplay.path,
-                                              ),
-                                              child: Text(
-                                                l10n.danmuSourceConfigure,
-                                              ),
+                                            navigationKey: const ValueKey(
+                                              'settings-danmu-dandan-open',
+                                            ),
+                                            showsChevron: true,
+                                            onPressed: () => context.go(
+                                              SettingsPage.dandanplay.path,
                                             ),
                                           ),
                                           CardExpanderItem(
@@ -1391,18 +1378,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                             caption: Text(
                                               l10n.settingsDanmuFallbackServersCaption,
                                             ),
-                                            trailing: AppButton(
-                                              key: const ValueKey(
-                                                'settings-danmu-fallback-open',
-                                              ),
-                                              onPressed: () => context.go(
-                                                SettingsPage
-                                                    .fallbackServers
-                                                    .path,
-                                              ),
-                                              child: Text(
-                                                l10n.danmuSourceConfigure,
-                                              ),
+                                            navigationKey: const ValueKey(
+                                              'settings-danmu-fallback-open',
+                                            ),
+                                            showsChevron: true,
+                                            onPressed: () => context.go(
+                                              SettingsPage.fallbackServers.path,
                                             ),
                                           ),
                                         ],
@@ -1457,16 +1438,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                             caption: Text(
                                               _thumbnailScanCaption(l10n),
                                             ),
-                                            trailing: AppButton(
-                                              key: const ValueKey(
-                                                'settings-thumbnail-scan-open',
-                                              ),
-                                              onPressed: () => context.go(
-                                                SettingsPage.thumbnailScan.path,
-                                              ),
-                                              child: Text(
-                                                l10n.settingsThumbnailScanConfigure,
-                                              ),
+                                            navigationKey: const ValueKey(
+                                              'settings-thumbnail-scan-open',
+                                            ),
+                                            showsChevron: true,
+                                            onPressed: () => context.go(
+                                              SettingsPage.thumbnailScan.path,
                                             ),
                                           ),
                                         // Global GPU decode: one switch for every
@@ -1510,16 +1487,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                             caption: Text(
                                               _gpuDecodeCaption(l10n),
                                             ),
-                                            trailing: AppButton(
-                                              key: const ValueKey(
-                                                'settings-gpu-decode-open',
-                                              ),
-                                              onPressed: () => context.go(
-                                                SettingsPage.gpu.path,
-                                              ),
-                                              child: Text(
-                                                l10n.smartSkipConfigConfigure,
-                                              ),
+                                            navigationKey: const ValueKey(
+                                              'settings-gpu-decode-open',
+                                            ),
+                                            showsChevron: true,
+                                            onPressed: () => context.go(
+                                              SettingsPage.gpu.path,
                                             ),
                                           ),
                                       ],
@@ -1548,14 +1521,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                               '${settings.sslWhitelist.length}',
                                             ),
                                     ),
-                                    trailing: AppButton(
-                                      key: const ValueKey(
-                                        'settings-ssl-whitelist-open',
-                                      ),
-                                      onPressed: () => context.go(
-                                        SettingsPage.certificates.path,
-                                      ),
-                                      child: Text(l10n.settingsPrivacyManage),
+                                    navigationKey: const ValueKey(
+                                      'settings-ssl-whitelist-open',
+                                    ),
+                                    showsChevron: true,
+                                    onPressed: () => context.go(
+                                      SettingsPage.certificates.path,
                                     ),
                                   ),
                                   CardExpanderItem(
@@ -1585,7 +1556,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                     onPressed: () => showAppDialog<void>(
                                       context: context,
                                       title: l10n.settingsPrivacyStatement,
-                                      content: Text(l10n.settingsPrivacyStatementBody),
+                                      content: Text(
+                                        l10n.settingsPrivacyStatementBody,
+                                      ),
                                       primaryButtonText: l10n.commonGotIt,
                                     ),
                                   ),
@@ -1719,6 +1692,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                   const SupportAuthorItem(),
                                   CardExpanderItem(
                                     key: const ValueKey('settings-changelog'),
+                                    showsChevron: true,
                                     icon: const Icon(FluentIcons.history),
                                     heading: Text(l10n.settingsAboutChangelog),
                                     caption: Text(

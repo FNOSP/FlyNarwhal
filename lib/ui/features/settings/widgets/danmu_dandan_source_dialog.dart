@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'settings_form_section.dart';
+
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -151,8 +153,48 @@ class _DanmuDandanSourceDialogState
         canPreferOfficial && (officialPreferred || !canPreferRelay);
     final relayWins = canPreferRelay && !officialWins;
 
+    if (widget.inline) {
+      if (state.config.isLoading && config == null) {
+        return const Center(child: ProgressRing());
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (state.loadError case final error?)
+            InfoBar(
+              title: Text(_shortError(error)),
+              severity: InfoBarSeverity.error,
+            ),
+          _officialCard(
+            l10n,
+            account,
+            preferred: officialWins,
+            enabled: account.enabled,
+            canPrefer: canPreferOfficial,
+          ),
+          const SizedBox(height: 16),
+          _relayCard(
+            l10n,
+            relay,
+            preferred: relayWins,
+            enabled: relay.enabled,
+            canPrefer: canPreferRelay,
+          ),
+          const SizedBox(height: 20),
+          SettingsFormActions(
+            primary: FilledButton(
+              onPressed: _saveInFlight || state.loadError != null
+                  ? null
+                  : _save,
+              child: Text(
+                _saveInFlight ? l10n.commonLoading : l10n.danmuSourceSave,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return AppDialog(
-      inline: widget.inline,
       title: l10n.danmuDandanDialogTitle,
       constraints: const BoxConstraints(
         minWidth: 560,

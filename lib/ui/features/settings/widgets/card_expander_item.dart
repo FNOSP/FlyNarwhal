@@ -2,6 +2,8 @@ import 'package:fluent_ui/fluent_ui.dart';
 
 class CardExpanderItem extends StatelessWidget {
   final Widget heading;
+  final bool showsChevron;
+  final Key? navigationKey;
 
   final Widget? icon;
 
@@ -22,6 +24,8 @@ class CardExpanderItem extends StatelessWidget {
   const CardExpanderItem({
     super.key,
     required this.heading,
+    this.showsChevron = false,
+    this.navigationKey,
     this.icon,
     this.caption,
     this.trailing,
@@ -68,6 +72,7 @@ class CardExpanderItem extends StatelessWidget {
 
     final trailingWidgets = <Widget>[
       ?trailing,
+      if (showsChevron) const Icon(FluentIcons.chevron_right, size: 12),
       if (dropdown != null) ...[
         if (!stacked && trailing != null) const SizedBox(width: 6),
         dropdown!,
@@ -79,6 +84,7 @@ class CardExpanderItem extends StatelessWidget {
         : Row(mainAxisSize: MainAxisSize.min, children: trailingWidgets);
 
     final tile = ListTile(
+      key: navigationKey,
       leading: icon == null
           ? null
           : Transform.translate(
