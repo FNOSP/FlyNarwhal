@@ -18,6 +18,7 @@ import 'package:system_info2/system_info2.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart' as acrylic;
+import 'package:macos_window_utils/macos_window_utils.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'core/config/config_namespace.dart';
@@ -167,6 +168,9 @@ Future<void> bootstrapApp() async {
       }
 
       await acrylic.Window.initialize();
+      if (Platform.isMacOS) {
+        await WindowManipulator.setMaterial(NSVisualEffectViewMaterial.sidebar);
+      }
 
       if (Platform.isWindows) {
         await acrylic.Window.hideWindowControls();

@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/gestures.dart';
@@ -10,37 +13,48 @@ class ShellGlass extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        stops: [0, dark ? .48 : .42, 1],
-        colors: dark
-            ? const [Color(0xff1b191f), Color(0xff15181d), Color(0xff12191d)]
-            : const [Color(0xfff2ecf9), Color(0xffebf0f8), Color(0xffe1f2f1)],
-      ),
-    ),
-    child: DecoratedBox(
+  Widget build(BuildContext context) {
+    if (!kIsWeb && Platform.isMacOS) {
+      return ColoredBox(
+        color: Color(dark ? 0x14ffffff : 0x66ffffff),
+        child: child,
+      );
+    }
+    return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: RadialGradient(
-          center: const Alignment(-.92, -.92),
-          radius: .66,
-          colors: [Color(dark ? 0x129e7fb2 : 0x2eab8dc6), Colors.transparent],
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          stops: [0, dark ? .48 : .42, 1],
+          colors: dark
+              ? const [Color(0xff1b191f), Color(0xff15181d), Color(0xff12191d)]
+              : const [Color(0xfff2ecf9), Color(0xffebf0f8), Color(0xffe1f2f1)],
         ),
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: RadialGradient(
-            center: const Alignment(.88, .76),
-            radius: .74,
-            colors: [Color(dark ? 0x0b418b91 : 0x1f4cb0aa), Colors.transparent],
+            center: const Alignment(-.92, -.92),
+            radius: .66,
+            colors: [Color(dark ? 0x129e7fb2 : 0x2eab8dc6), Colors.transparent],
           ),
         ),
-        child: child,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(.88, .76),
+              radius: .74,
+              colors: [
+                Color(dark ? 0x0b418b91 : 0x1f4cb0aa),
+                Colors.transparent,
+              ],
+            ),
+          ),
+          child: child,
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class ShellSidebar extends StatefulWidget {
