@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import '../settings_form_section.dart';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -103,8 +105,32 @@ class _CronGeneratorDialogState extends ConsumerState<CronGeneratorDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    if (widget.inline) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_showUnparseableNotice)
+            InfoBar(
+              title: Text(l10n.cronGeneratorUnparseable),
+              severity: InfoBarSeverity.warning,
+            ),
+          SettingsFormSection(
+            children: [_buildTabBar(l10n), _buildFieldPanel(_tab, l10n)],
+          ),
+          SettingsFormSection(
+            title: l10n.cronGeneratorPreviewLabel,
+            children: [_buildPreviewBar(l10n)],
+          ),
+          SettingsFormActions(
+            primary: FilledButton(
+              onPressed: () => Navigator.of(context).pop(_expression),
+              child: Text(l10n.commonConfirm),
+            ),
+          ),
+        ],
+      );
+    }
     return AppDialog<String>(
-      inline: widget.inline,
       constraints: const BoxConstraints(
         minWidth: 720,
         maxWidth: 720,

@@ -1,5 +1,7 @@
 import 'dart:io' show Platform;
 
+import 'settings_form_section.dart';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -98,8 +100,36 @@ class _ShortcutSettingsDialogState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    if (widget.inline) {
+      return Focus(
+        autofocus: true,
+        onKeyEvent: _handleCaptureKeyEvent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsFormSection(
+              children: [
+                Text(l10n.shortcutsTabHelp),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Button(
+                    onPressed: _resetToDefaults,
+                    child: Text(l10n.shortcutsRestoreDefaults),
+                  ),
+                ),
+              ],
+            ),
+            SettingsFormSection(
+              children: [_buildCategorySection(ShortcutCategory.search)],
+            ),
+            SettingsFormSection(
+              children: [_buildCategorySection(ShortcutCategory.playback)],
+            ),
+          ],
+        ),
+      );
+    }
     return AppDialog(
-      inline: widget.inline,
       title: l10n.shortcutsTitle,
       constraints: const BoxConstraints(
         minWidth: 520,

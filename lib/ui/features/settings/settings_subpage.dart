@@ -23,6 +23,11 @@ import 'widgets/thumbnail_scan_config_dialog.dart';
 /// Null means permission/capabilities are still being loaded.
 bool? canOpenSettingsPage(WidgetRef ref, SettingsPage page) {
   if (page.section != SettingsSection.server) return true;
+  // The shell hydrates the authenticated user on a cold settings entry.
+  // Do not reject a deep link based on global settings while that is pending.
+  if (ref.watch(currentUserGuidProvider) == null) {
+    return ref.watch(userInfoProvider).valueOrNull == null ? null : false;
+  }
   final settings = ref.watch(settingsProvider);
   if (!settings.flyNarwhalServerEnabled ||
       settings.flyNarwhalServerBaseUrl.isEmpty ||
@@ -116,20 +121,81 @@ class SettingsSubpage extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                [
-                  page.section.label(l10n),
-                  if (page.parent case final parent?) parent.label(l10n),
-                  page.label(l10n),
-                ].join(' / '),
-                style: FluentTheme.of(context).typography.subtitle,
-              ),
-              const SizedBox(height: 16),
-              form,
+              SettingsBreadcrumb(page: page),
+              const SizedBox(height: 24),
+              if (page == SettingsPage.changelog ||
+                  page == SettingsPage.failures)
+                Card(
+                  borderRadius: const BorderRadius.all(Radius.circular(8)),
+                  child: form,
+                )
+              else
+                form,
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class SettingsBreadcrumb extends StatelessWidget {
+  const SettingsBreadcrumb({super.key, required this.page});
+
+  final SettingsPage page;
+
+  void _navigate(BuildContext context, String path) {
+    final router = GoRouter.of(context);
+    final top = router.routerDelegate.currentConfiguration.last;
+    if (path == page.parentPath &&
+        top is ImperativeRouteMatch &&
+        router.canPop()) {
+      router.pop();
+    } else {
+      router.go(path);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = FluentTheme.of(context);
+    final style = theme.typography.title?.copyWith(
+      fontSize: 26,
+      fontWeight: FontWeight.w600,
+    );
+    final ancestors = [
+      (l10n.settingsTitle, page.section.path),
+      (page.section.label(l10n), page.section.path),
+      if (page.parent case final parent?) (parent.label(l10n), parent.path),
+    ];
+    return Wrap(
+      spacing: 10,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final (index, (label, path)) in ancestors.indexed) ...[
+          HyperlinkButton(
+            key: ValueKey('settings-breadcrumb-$index'),
+            style: const ButtonStyle(
+              padding: WidgetStatePropertyAll(EdgeInsets.zero),
+            ),
+            onPressed: () => _navigate(context, path),
+            child: Text(
+              label,
+              style: style?.copyWith(
+                color: theme.resources.textFillColorSecondary,
+              ),
+            ),
+          ),
+          Icon(
+            FluentIcons.chevron_right,
+            size: 13,
+            color: theme.resources.textFillColorTertiary,
+          ),
+        ],
+        Semantics(header: true, child: Text(page.label(l10n), style: style)),
+      ],
     );
   }
 }

@@ -154,6 +154,7 @@ const String serverReturnedNoVersion = '\u0000no-version';
 /// widgets redraw from whichever probe produced the latest answer.
 final serverVersionProbeProvider =
     FutureProvider<FlyNarwhalServerProbeResult>((ref) async {
+  ref.watch(currentUserGuidProvider);
   return (await _probeServerVersion(ref.container)).toResult();
 });
 

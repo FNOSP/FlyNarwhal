@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'settings_form_section.dart';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -53,7 +55,6 @@ class _ThumbnailScanConfigDialogState
 
   bool _enabled = false;
   List<String> _dirs = const [];
-  bool _draftInitialized = false;
   bool _dirty = false;
 
   /// A manual trigger request is in flight; the button reads as "running".
@@ -80,10 +81,14 @@ class _ThumbnailScanConfigDialogState
     // "modify a provider while the widget tree is building" guard.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final cached = ref
+          .read(thumbnailScanConfigControllerProvider)
+          .config
+          .valueOrNull;
+      if (cached != null && !_dirty) setState(() => _syncDraft(cached));
       _controller.clearActionError();
       unawaited(_loadAndFollowRunning());
     });
-    _cronController.addListener(_onCronTextChanged);
   }
 
   /// Loads the snapshot and, when its newest run is still working, keeps
@@ -105,13 +110,12 @@ class _ThumbnailScanConfigDialogState
   void dispose() {
     _pollTimer?.cancel();
     _cronDebounce?.cancel();
-    _cronController.removeListener(_onCronTextChanged);
     _cronController.dispose();
     _failureReasonRecognizer?.dispose();
     super.dispose();
   }
 
-  void _onCronTextChanged() {
+  void _onCronTextChanged(String _) {
     setState(() => _dirty = true);
     _cronDebounce?.cancel();
     final text = _cronController.text.trim();
@@ -140,12 +144,8 @@ class _ThumbnailScanConfigDialogState
     _enabled = config.enabled;
     _dirs = List<String>.of(config.dirs);
     if (_cronController.text != config.cron) {
-      // Programmatic set: keep the dirty flag off.
-      _cronController.removeListener(_onCronTextChanged);
       _cronController.text = config.cron;
-      _cronController.addListener(_onCronTextChanged);
     }
-    _draftInitialized = true;
   }
 
   /// Saves the draft. Rejects a config the server would refuse anyway (an
@@ -404,7 +404,8 @@ class _ThumbnailScanConfigDialogState
             ),
           );
     if (expression == null || !mounted) return;
-    _cronController.text = expression; // listener marks dirty + previews
+    _cronController.text = expression;
+    _onCronTextChanged(expression);
   }
 
   void _ensurePolling() {
@@ -446,17 +447,15 @@ class _ThumbnailScanConfigDialogState
     final controllerState = ref.watch(thumbnailScanConfigControllerProvider);
     final config = controllerState.config.valueOrNull;
 
-    // Sync draft + polling from every fresh snapshot.
-    if (config != null && !_draftInitialized) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        setState(() => _syncDraft(config));
-      });
-    } else if (config != null && !_dirty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _syncDraft(config);
-      });
-    }
+    ref.listen(thumbnailScanConfigControllerProvider, (previous, next) {
+      final fresh = next.config.valueOrNull;
+      if (fresh == null ||
+          identical(fresh, previous?.config.valueOrNull) ||
+          _dirty) {
+        return;
+      }
+      setState(() => _syncDraft(fresh));
+    });
     if (config?.isBusy == true && _pollTimer == null) {
       _ensurePolling();
     } else if (config?.isBusy == false && _pollTimer != null) {
@@ -470,8 +469,56 @@ class _ThumbnailScanConfigDialogState
         ? config
         : null; // reuse the server snapshot only when the text matches
 
+    if (widget.inline) {
+      if (controllerState.config.isLoading && config == null) {
+        return const Center(child: ProgressRing());
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (controllerState.loadError case final error?)
+            InfoBar(title: Text(error), severity: InfoBarSeverity.error),
+          SettingsFormSection(
+            children: [
+              _buildEnableRow(l10n),
+              _buildCronSection(l10n, theme, effectiveCron),
+            ],
+          ),
+          SettingsFormSection(children: [_buildDirsSection(l10n, theme)]),
+          SettingsFormSection(
+            children: [
+              _buildStatusCard(l10n, theme, config),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Button(
+                  onPressed: controllerState.isSaving
+                      ? null
+                      : _triggerScanGuarded,
+                  child: Text(l10n.thumbnailScanDialogScanNow),
+                ),
+              ),
+            ],
+          ),
+          SettingsFormActions(
+            primary: FilledButton(
+              onPressed: controllerState.isSaving || config == null
+                  ? null
+                  : () async {
+                      if (await _save() && context.mounted) {
+                        Navigator.of(context).pop();
+                      }
+                    },
+              child: Text(
+                controllerState.isSaving
+                    ? l10n.commonLoading
+                    : l10n.smartSkipSave,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return AppDialog<void>(
-      inline: widget.inline,
       constraints: const BoxConstraints(
         minWidth: 648,
         maxWidth: 648,
@@ -584,6 +631,7 @@ class _ThumbnailScanConfigDialogState
               child: TextBox(
                 key: const ValueKey('thumbnail-scan-cron-input'),
                 controller: _cronController,
+                onChanged: _onCronTextChanged,
                 placeholder: '0 0 3 * * ?',
                 placeholderStyle: TextStyle(
                   color: theme.resources.textFillColorTertiary.withValues(

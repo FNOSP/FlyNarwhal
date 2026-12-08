@@ -49,6 +49,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
   bool _isWindowFullScreen = false;
 
   bool _sidebarCollapsed = false;
+  bool _requestedSettingsUserInfo = false;
 
   /// macOS standard "open preferences" shortcut (⌘,).
   static final ShortcutKeyBinding _openSettingsBinding = ShortcutKeyBinding(
@@ -231,6 +232,13 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(navigationStackProvider.notifier).pushPath(currentPath);
+      if (settingsSection == null) {
+        _requestedSettingsUserInfo = false;
+      } else if (!_requestedSettingsUserInfo &&
+          ref.read(currentUserGuidProvider) == null) {
+        _requestedSettingsUserInfo = true;
+        ref.read(userInfoProvider.notifier).loadUserInfo();
+      }
       globalRefreshManager.updateCurrentRoutePath(currentRoutePath);
       // Drop a pending cast-scroll target when the user moves on to an
       // unrelated page instead of returning to the originating detail page.

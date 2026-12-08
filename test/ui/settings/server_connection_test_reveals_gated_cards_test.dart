@@ -20,13 +20,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// keeps running.
 class _FakeServer extends FlyNarwhalRemoteDataSource {
   _FakeServer({required this.version})
-      : super(
-          getToken: () => '',
-          getCookie: () => '',
-          getFnBaseUrl: () => '',
-          getFlyNarwhalBaseUrl: () => '',
-          getAuthCode: () => '',
-        );
+    : super(
+        getToken: () => '',
+        getCookie: () => '',
+        getFnBaseUrl: () => '',
+        getFlyNarwhalBaseUrl: () => '',
+        getAuthCode: () => '',
+      );
 
   String version;
   int versionCalls = 0;
@@ -62,8 +62,9 @@ void main() {
     container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
-        currentUserGuidProvider
-            .overrideWith((ref) => ref.watch(_signedInUserGuidProvider)),
+        currentUserGuidProvider.overrideWith(
+          (ref) => ref.watch(_signedInUserGuidProvider),
+        ),
         flyNarwhalRemoteDataSourceProvider.overrideWithValue(server),
         flyNarwhalServerReleaseDataSourceProvider.overrideWithValue(
           FlyNarwhalServerReleaseDataSource(dio: Dio(), userAgent: 'test'),
@@ -115,20 +116,52 @@ void main() {
       expect(find.text('智能跳过配置'), findsNothing);
 
       server.version = '2.1.0';
-      final testButton =
-          find.byKey(const ValueKey('settings-fly-narwhal-test')).first;
+      final testButton = find
+          .byKey(const ValueKey('settings-fly-narwhal-test'))
+          .first;
       await tester.ensureVisible(testButton);
       await tester.pumpAndSettle();
       await tester.tap(testButton);
       await tester.pumpAndSettle();
 
-      expect(
-        find.textContaining('飞鲸服务端连接成功，当前服务端版本号：2.1.0'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('飞鲸服务端连接成功，当前服务端版本号：2.1.0'), findsOneWidget);
       expect(find.text('智能跳过配置'), findsOneWidget);
       expect(find.text('弹弹play 弹幕源'), findsOneWidget);
       expect(find.text('视频预览图生成'), findsOneWidget);
+    },
+  );
+
+  test(
+    'version probe retries after the settings deep link gains a user',
+    () async {
+      await seedConfiguredServer('http://192.168.31.73:5367');
+      final server = _FakeServer(version: '2.1.0');
+      container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          _signedInUserGuidProvider.overrideWith((ref) => null),
+          currentUserGuidProvider.overrideWith(
+            (ref) => ref.watch(_signedInUserGuidProvider),
+          ),
+          flyNarwhalRemoteDataSourceProvider.overrideWithValue(server),
+        ],
+      );
+      addTearDown(container.dispose);
+      expect(
+        (await container.read(serverVersionProbeProvider.future))
+            .capabilities
+            .versionKnown,
+        isFalse,
+      );
+      expect(server.versionCalls, 0);
+      container.read(_signedInUserGuidProvider.notifier).state = _guid;
+      expect(
+        (await container.read(serverVersionProbeProvider.future))
+            .capabilities
+            .supportsThumbnailScheduling,
+        isTrue,
+      );
+      expect(server.versionCalls, 1);
     },
   );
 
@@ -137,7 +170,9 @@ void main() {
     // must still not be probed — there is no guid to scope the request with.
     await prefs.setBool('fly_narwhal_server_enabled', true);
     await prefs.setString(
-        'fly_narwhal_server_base_url', 'http://192.168.31.73:5367');
+      'fly_narwhal_server_base_url',
+      'http://192.168.31.73:5367',
+    );
     await prefs.setString('fly_narwhal_server_auth_code', 'FN1_TEST');
     final server = _FakeServer(version: '2.1.0');
     container = ProviderContainer(
