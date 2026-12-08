@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'settings_form_section.dart';
-
 import 'package:file_selector/file_selector.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -33,9 +31,6 @@ import 'cron/cron_generator_dialog.dart';
 
 /// Signals AppDialog that the primary action failed: its button handler lets
 /// the error through, which keeps the dialog open.
-class _SaveRejected implements Exception {
-  const _SaveRejected();
-}
 
 /// Configuration dialog of the scheduled thumbnail scan (server >= 2.1.0):
 /// enable switch, cron schedule (hand-typed or built by the generator),
@@ -54,6 +49,8 @@ class _ThumbnailScanConfigDialogState
     extends ConsumerState<ThumbnailScanConfigDialog> {
   final TextEditingController _cronController = TextEditingController();
 
+  final FocusNode _cronFocus = FocusNode();
+  Future<void> _pendingSave = Future<void>.value();
   bool _enabled = false;
   List<String> _dirs = const [];
   bool _dirty = false;
@@ -77,6 +74,7 @@ class _ThumbnailScanConfigDialogState
   @override
   void initState() {
     super.initState();
+    _cronFocus.addListener(_onCronFocusChanged);
     // The controller is synchronous and the dialog's initState runs inside the
     // parent's build phase, so touching its state here would trip Riverpod's
     // "modify a provider while the widget tree is building" guard.
@@ -111,6 +109,7 @@ class _ThumbnailScanConfigDialogState
   void dispose() {
     _pollTimer?.cancel();
     _cronDebounce?.cancel();
+    _cronFocus.dispose();
     _cronController.dispose();
     _failureReasonRecognizer?.dispose();
     super.dispose();
@@ -129,7 +128,7 @@ class _ThumbnailScanConfigDialogState
     _cronChecking = true;
     _cronDebounce = Timer(const Duration(milliseconds: 500), () async {
       final result = await _controller.previewCron(text);
-      if (!mounted) return;
+      if (!mounted || _cronController.text.trim() != text) return;
       setState(() {
         _cronChecking = false;
         _cronCheckedText = text;
@@ -141,86 +140,98 @@ class _ThumbnailScanConfigDialogState
   /// Adopt a freshly loaded snapshot into the draft unless the user has
   /// unsaved edits.
   void _syncDraft(ThumbnailScanConfig config) {
-    if (_dirty) return;
     _enabled = config.enabled;
     _dirs = List<String>.of(config.dirs);
-    if (_cronController.text != config.cron) {
+    if (!_dirty && _cronController.text != config.cron) {
       _cronController.text = config.cron;
     }
   }
 
-  /// Saves the draft. Rejects a config the server would refuse anyway (an
-  /// enabled schedule with no scan folder) with a toast instead of a request,
-  /// so an empty list never reaches the server.
-  Future<bool> _save() async {
-    if (ref.read(thumbnailScanConfigControllerProvider).isSaving) return false;
-    if (!_draftSaveable) {
-      _toastDirsRequired();
-      return false;
+  void _onCronFocusChanged() {
+    if (!_cronFocus.hasFocus && _dirty) {
+      unawaited(_saveChange(cron: _cronController.text.trim()));
     }
-    final ok = await _controller.save(
-      enabled: _enabled,
-      cron: _cronController.text.trim(),
-      dirs: _dirs,
-    );
-    if (!mounted) return false;
+  }
+
+  Future<void> _saveChange({
+    bool? enabled,
+    String? cron,
+    List<String>? dirs,
+    String? removeDir,
+  }) {
+    final controller = _controller;
+    final readState = ProviderScope.containerOf(context, listen: false);
     final l10n = AppLocalizations.of(context);
-    if (ok) {
-      setState(() => _dirty = false);
-      ref
-          .read(toastManagerProvider.notifier)
-          .showToast(
-            l10n.thumbnailScanDialogSaved,
-            style: ToastStyle.fluent,
-            type: ToastType.success,
-            category: 'thumbnail-scan-save',
-          );
-    } else {
-      ref
-          .read(toastManagerProvider.notifier)
-          .showToast(
-            _controller.actionError ??
-                l10n.thumbnailScanDialogSaveFailedGeneric,
-            style: ToastStyle.fluent,
-            type: ToastType.failed,
-            category: 'thumbnail-scan-save',
-          );
-    }
-    return ok;
+    _pendingSave = _pendingSave.then((_) async {
+      final state = readState.read(thumbnailScanConfigControllerProvider);
+      if (!identical(
+        controller,
+        readState.read(thumbnailScanConfigControllerProvider.notifier),
+      )) {
+        return;
+      }
+      final saved = state.config.valueOrNull;
+      if (saved == null) return;
+      final nextEnabled = enabled ?? saved.enabled;
+      final nextDirs = removeDir == null
+          ? dirs ?? saved.dirs
+          : saved.dirs.where((dir) => dir != removeDir).toList();
+      if (nextEnabled && nextDirs.isEmpty) {
+        if (mounted) _toastDirsRequired();
+        return;
+      }
+      if (nextEnabled == saved.enabled &&
+          (cron == null || cron == saved.cron) &&
+          _sameDirs(nextDirs, saved.dirs)) {
+        if (mounted && cron != null && _cronController.text.trim() == cron) {
+          setState(() => _dirty = false);
+        }
+        return;
+      }
+      final ok =
+          (dirs != null || removeDir != null) &&
+              nextDirs.isNotEmpty &&
+              enabled == null &&
+              cron == null
+          ? await controller.saveDirs(dirs: nextDirs)
+          : await controller.save(
+              enabled: nextEnabled,
+              cron: cron ?? saved.cron,
+              dirs: nextDirs,
+            );
+      if (!mounted) return;
+      if (ok) {
+        final current = ref
+            .read(thumbnailScanConfigControllerProvider)
+            .config
+            .valueOrNull;
+        if (current != null) {
+          setState(() {
+            _enabled = current.enabled;
+            _dirs = List<String>.of(current.dirs);
+            if (cron != null && _cronController.text.trim() == cron) {
+              _dirty = false;
+            }
+          });
+        }
+      } else {
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
+              controller.actionError ??
+                  l10n.thumbnailScanDialogSaveFailedGeneric,
+              type: ToastType.failed,
+              category: 'thumbnail-scan-save',
+            );
+      }
+    });
+    return _pendingSave;
   }
 
-  /// Persists only the scan folders for the pending manual scan; the schedule
-  /// fields stay as stored. Returns false (after explaining why) when nothing
-  /// was saved.
-  Future<bool> _saveDirsOnly() async {
-    if (ref.read(thumbnailScanConfigControllerProvider).isSaving) return false;
-    if (_dirs.isEmpty) {
-      _toastDirsRequired();
-      return false;
-    }
-    final ok = await _controller.saveDirs(dirs: List<String>.of(_dirs));
-    if (!mounted) return false;
-    if (!ok) {
-      ref
-          .read(toastManagerProvider.notifier)
-          .showToast(
-            _controller.actionError ??
-                AppLocalizations.of(context)
-                    .thumbnailScanDialogSaveFailedGeneric,
-            style: ToastStyle.fluent,
-            type: ToastType.failed,
-            category: 'thumbnail-scan-save',
-          );
-    }
-    return ok;
-  }
-
-  /// Guard in front of the manual trigger: AppDialog buttons cannot render a
-  /// disabled state, so the preconditions (an idle worker, at least one
-  /// directory) are checked here and explained with a toast. Folder edits the
-  /// user has not saved yet are put to them first, because the scan would
-  /// otherwise silently use the saved list instead of the one on screen.
+  /// Wait for the committed folder list before starting a manual scan.
   Future<void> _triggerScanGuarded() async {
+    await _pendingSave;
+    if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     final state = ref.read(thumbnailScanConfigControllerProvider);
     if (state.isTriggering || _scanning) return;
@@ -235,16 +246,7 @@ class _ThumbnailScanConfigDialogState
           );
       return;
     }
-    if (_dirs.isEmpty) {
-      _toastDirsRequired();
-      return;
-    }
-    final savedDirs = state.config.valueOrNull?.dirs;
-    final scanDirs = savedDirs != null && !_sameDirs(_dirs, savedDirs)
-        ? await _resolveUnsavedDirs(savedDirs)
-        : _dirs;
-    if (!mounted) return;
-    if (scanDirs == null) return;
+    final scanDirs = state.config.valueOrNull?.dirs ?? const <String>[];
     if (scanDirs.isEmpty) {
       _toastDirsRequired();
       return;
@@ -254,7 +256,6 @@ class _ThumbnailScanConfigDialogState
 
   /// An enabled schedule needs at least one folder; the server rejects it too,
   /// so the check happens on this side first.
-  bool get _draftSaveable => !_enabled || _dirs.isNotEmpty;
 
   void _toastDirsRequired() {
     ref
@@ -265,47 +266,6 @@ class _ThumbnailScanConfigDialogState
           type: ToastType.warning,
           category: 'thumbnail-scan-dirs',
         );
-  }
-
-  /// Asks how to resolve unsaved folder edits before scanning: save them, scan
-  /// the saved list instead (the dialog goes back to it), or cancel the scan.
-  /// Null when the user cancelled; an empty list when the saved config has no
-  /// folders to scan.
-  Future<List<String>?> _resolveUnsavedDirs(List<String> savedDirs) async {
-    final l10n = AppLocalizations.of(context);
-    final save = await showAppDialog<bool>(
-      context: context,
-      title: l10n.thumbnailScanDialogUnsavedDirsTitle,
-      content: Text(l10n.thumbnailScanDialogUnsavedDirsMessage),
-      primaryButtonText: l10n.thumbnailScanDialogUnsavedDirsSave,
-      secondaryButtonText: l10n.commonCancel,
-      tertiaryButtonText: l10n.thumbnailScanDialogUnsavedDirsDiscard,
-      tertiaryButtonType: AppDialogButtonType.danger,
-      primaryResult: true,
-      tertiaryResult: false,
-      constraints: const BoxConstraints(minWidth: 420, maxWidth: 460),
-    );
-    if (save == null || !mounted) return null;
-    if (save) {
-      // A manual scan only needs the folders: persist them without the rest of
-      // the draft, so a blank or half-edited cron never blocks the scan. The
-      // folder save explains its own failure; cancel rather than hand an empty
-      // list to the trigger, which would try to scan nothing.
-      if (!await _saveDirsOnly() || !mounted) return null;
-      return List<String>.of(_dirs);
-    }
-    // Discard: accept the server as the truth and show it again, then scan it.
-    final latest = ref
-        .read(thumbnailScanConfigControllerProvider)
-        .config
-        .valueOrNull;
-    if (latest != null) {
-      setState(() {
-        _dirty = false;
-        _syncDraft(latest);
-      });
-    }
-    return List<String>.of(latest?.dirs ?? savedDirs);
   }
 
   static bool _sameDirs(List<String> a, List<String> b) {
@@ -375,21 +335,17 @@ class _ThumbnailScanConfigDialogState
   }
 
   Future<void> _pickDirs() async {
-    final result = widget.inline
-        ? await context.push<List<String>>(
-            SettingsPage.directories.path,
-            extra: _dirs.toSet(),
-          )
-        : await showDialog<List<String>>(
-            context: context,
-            builder: (_) =>
-                NasDirectoryPickerDialog(initialSelection: _dirs.toSet()),
-          );
+    if (widget.inline) {
+      await _pendingSave;
+      if (mounted) await context.push<void>(SettingsPage.directories.path);
+      return;
+    }
+    final result = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => NasDirectoryPickerDialog(initialSelection: _dirs.toSet()),
+    );
     if (result == null || !mounted) return;
-    setState(() {
-      _dirs = result;
-      _dirty = true;
-    });
+    await _saveChange(dirs: result);
   }
 
   Future<void> _openGenerator() async {
@@ -407,6 +363,7 @@ class _ThumbnailScanConfigDialogState
     if (expression == null || !mounted) return;
     _cronController.text = expression;
     _onCronTextChanged(expression);
+    await _saveChange(cron: expression.trim());
   }
 
   void _ensurePolling() {
@@ -450,9 +407,7 @@ class _ThumbnailScanConfigDialogState
 
     ref.listen(thumbnailScanConfigControllerProvider, (previous, next) {
       final fresh = next.config.valueOrNull;
-      if (fresh == null ||
-          identical(fresh, previous?.config.valueOrNull) ||
-          _dirty) {
+      if (fresh == null || identical(fresh, previous?.config.valueOrNull)) {
         return;
       }
       setState(() => _syncDraft(fresh));
@@ -502,22 +457,6 @@ class _ThumbnailScanConfigDialogState
               child: Text(l10n.thumbnailScanDialogScanNow),
             ),
           ),
-          SettingsFormActions(
-            primary: FilledButton(
-              onPressed: controllerState.isSaving || config == null
-                  ? null
-                  : () async {
-                      if (await _save() && context.mounted) {
-                        Navigator.of(context).pop();
-                      }
-                    },
-              child: Text(
-                controllerState.isSaving
-                    ? l10n.commonLoading
-                    : l10n.smartSkipSave,
-              ),
-            ),
-          ),
         ],
       );
     }
@@ -528,16 +467,9 @@ class _ThumbnailScanConfigDialogState
         maxHeight: 720,
       ),
       title: l10n.thumbnailScanDialogTitle,
-      // 确定 saves and closes — only when the save succeeded: a throw from the
-      // callback makes AppDialog skip its pop, so a rejected config stays open
-      // next to its toast. 立即扫描 stays open.
       autoDismiss: true,
       tertiaryKeepsOpen: true,
-      primaryButtonText: l10n.commonConfirm,
-      onPrimaryPressed: () async {
-        if (!await _save()) throw const _SaveRejected();
-      },
-      secondaryButtonText: l10n.commonCancel,
+      secondaryButtonText: l10n.updateActionClose,
       onSecondaryPressed: () {},
       tertiaryButtonText: l10n.thumbnailScanDialogScanNow,
       tertiaryButtonType: _scanning || config?.isBusy == true
@@ -603,10 +535,7 @@ class _ThumbnailScanConfigDialogState
     return ToggleSwitch(
       key: const ValueKey('thumbnail-scan-enabled'),
       checked: _enabled,
-      onChanged: (value) => setState(() {
-        _enabled = value;
-        _dirty = true;
-      }),
+      onChanged: (value) => _saveChange(enabled: value),
     );
   }
 
@@ -634,6 +563,8 @@ class _ThumbnailScanConfigDialogState
           child: TextBox(
             key: const ValueKey('thumbnail-scan-cron-input'),
             controller: _cronController,
+            focusNode: _cronFocus,
+            onTapOutside: (_) => _cronFocus.unfocus(),
             onChanged: _onCronTextChanged,
             placeholder: '0 0 3 * * ?',
             placeholderStyle: TextStyle(
@@ -641,13 +572,13 @@ class _ThumbnailScanConfigDialogState
                 alpha: 0.15,
               ),
             ),
-            enabled: _enabled,
+            enabled: true,
           ),
         ),
         const SizedBox(width: 8),
         AppButton(
           key: const ValueKey('thumbnail-scan-cron-generate'),
-          onPressed: _enabled ? _openGenerator : null,
+          onPressed: _openGenerator,
           child: Text(l10n.thumbnailScanDialogCronGenerate),
         ),
       ],
@@ -901,10 +832,7 @@ class _ThumbnailScanConfigDialogState
                         IconButton(
                           key: ValueKey('thumbnail-scan-dir-remove-$index'),
                           icon: const Icon(FluentIcons.chrome_close, size: 10),
-                          onPressed: () => setState(() {
-                            _dirs = [..._dirs]..removeAt(index);
-                            _dirty = true;
-                          }),
+                          onPressed: () => _saveChange(removeDir: dir),
                         ),
                       ],
                     ),

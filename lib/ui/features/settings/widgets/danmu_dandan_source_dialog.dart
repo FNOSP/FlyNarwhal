@@ -1,14 +1,11 @@
 import 'dart:convert';
 
-import 'settings_form_section.dart';
-
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../data/models/fly_narwhal/index.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../providers/danmu_source_config_controller.dart';
 import '../../../../providers/providers.dart';
 import '../../../shared/app_button.dart';
 import '../../../shared/dialogs/app_dialog.dart';
@@ -56,8 +53,10 @@ class _DanmuDandanSourceDialogState
   final TextEditingController _appSecretController = TextEditingController();
   final TextEditingController _relayUrlController = TextEditingController();
 
-  /// Local copies of the two rows, seeded from the server config once it
-  /// loads. Switches and fields edit these; only Save writes them back.
+  final _appIdFocus = FocusNode();
+  final _appSecretFocus = FocusNode();
+  final _relayUrlFocus = FocusNode();
+  Future<void> _pendingSave = Future<void>.value();
   DandanAccount _draftAccount = const DandanAccount();
   DanmuDandanConfig _draftRelay = const DanmuDandanConfig();
 
@@ -66,12 +65,20 @@ class _DanmuDandanSourceDialogState
   bool _isTestingRelay = false;
   bool _draftSynced = false;
 
-  /// Guards against a second save landing while one is in flight.
-  bool _saveInFlight = false;
-
   @override
   void initState() {
     super.initState();
+    _appIdFocus.addListener(() {
+      if (!_appIdFocus.hasFocus) _save(appId: _appIdController.text.trim());
+    });
+    _appSecretFocus.addListener(() {
+      if (!_appSecretFocus.hasFocus) {
+        _save(appSecret: _appSecretController.text.trim());
+      }
+    });
+    _relayUrlFocus.addListener(() {
+      if (!_relayUrlFocus.hasFocus) _save(url: _relayUrlController.text.trim());
+    });
     // load() flips the provider state on its first line; doing that
     // synchronously in initState throws Riverpod's "modify a provider while
     // the widget tree is building" because the settings screen is already
@@ -104,6 +111,9 @@ class _DanmuDandanSourceDialogState
 
   @override
   void dispose() {
+    _appIdFocus.dispose();
+    _appSecretFocus.dispose();
+    _relayUrlFocus.dispose();
     _appIdController.dispose();
     _appSecretController.dispose();
     _relayUrlController.dispose();
@@ -181,16 +191,6 @@ class _DanmuDandanSourceDialogState
             canPrefer: canPreferRelay,
           ),
           const SizedBox(height: 20),
-          SettingsFormActions(
-            primary: FilledButton(
-              onPressed: _saveInFlight || state.loadError != null
-                  ? null
-                  : _save,
-              child: Text(
-                _saveInFlight ? l10n.commonLoading : l10n.danmuSourceSave,
-              ),
-            ),
-          ),
         ],
       );
     }
@@ -237,9 +237,7 @@ class _DanmuDandanSourceDialogState
                 ),
               ),
       ),
-      primaryButtonText: l10n.commonConfirm,
-      onPrimaryPressed: _save,
-      secondaryButtonText: l10n.commonCancel,
+      secondaryButtonText: l10n.updateActionClose,
     );
   }
 
@@ -258,11 +256,8 @@ class _DanmuDandanSourceDialogState
       canPrefer: canPrefer,
       enableKey: const ValueKey('settings-danmu-official-enable'),
       preferredKey: const ValueKey('settings-danmu-official-preferred'),
-      onEnabledChanged: (value) => setState(
-        () => _draftAccount = _draftAccount.copyWith(enabled: value),
-      ),
-      onPreferredChanged: (value) =>
-          _setDraftPreferred(officialPreferred: value),
+      onEnabledChanged: (value) => _save(officialEnabled: value),
+      onPreferredChanged: (value) => _save(officialPreferred: value),
       test: AppButton(
         key: const ValueKey('settings-danmu-official-test'),
         onPressed: (_isTestingOfficial || !account.enabled)
@@ -278,6 +273,8 @@ class _DanmuDandanSourceDialogState
           TextBox(
             key: const ValueKey('settings-danmu-official-appid'),
             controller: _appIdController,
+            focusNode: _appIdFocus,
+            onTapOutside: (_) => _appIdFocus.unfocus(),
             placeholder: l10n.danmuDandanOfficialAppIdHint,
             placeholderStyle: TextStyle(color: Colors.grey[130]),
           ),
@@ -285,6 +282,8 @@ class _DanmuDandanSourceDialogState
           TextBox(
             key: const ValueKey('settings-danmu-official-secret'),
             controller: _appSecretController,
+            focusNode: _appSecretFocus,
+            onTapOutside: (_) => _appSecretFocus.unfocus(),
             placeholder: l10n.danmuDandanOfficialAppSecretHint,
             placeholderStyle: TextStyle(color: Colors.grey[130]),
             obscureText: !_secretVisible,
@@ -318,10 +317,8 @@ class _DanmuDandanSourceDialogState
       canPrefer: canPrefer,
       enableKey: const ValueKey('settings-danmu-relay-enable'),
       preferredKey: const ValueKey('settings-danmu-relay-preferred'),
-      onEnabledChanged: (value) =>
-          setState(() => _draftRelay = _draftRelay.copyWith(enabled: value)),
-      onPreferredChanged: (value) =>
-          _setDraftPreferred(officialPreferred: !value),
+      onEnabledChanged: (value) => _save(relayEnabled: value),
+      onPreferredChanged: (value) => _save(officialPreferred: !value),
       test: AppButton(
         key: const ValueKey('settings-danmu-relay-test'),
         onPressed: (_isTestingRelay || !relay.enabled) ? null : _testRelay,
@@ -332,6 +329,8 @@ class _DanmuDandanSourceDialogState
       fields: TextBox(
         key: const ValueKey('settings-danmu-relay-url'),
         controller: _relayUrlController,
+        focusNode: _relayUrlFocus,
+        onTapOutside: (_) => _relayUrlFocus.unfocus(),
         placeholder: l10n.danmuDandanRelayUrlHint,
         placeholderStyle: TextStyle(color: Colors.grey[130]),
       ),
@@ -424,87 +423,65 @@ class _DanmuDandanSourceDialogState
 
   /// Moves the "preferred" switch in the draft: whichever row the user picks
   /// takes priority 0 and the other 1, mirroring the server-side pair write.
-  void _setDraftPreferred({required bool officialPreferred}) {
-    setState(() {
-      _draftAccount = _draftAccount.copyWith(
-        priority: officialPreferred ? 0 : 1,
-      );
-      _draftRelay = _draftRelay.copyWith(priority: officialPreferred ? 1 : 0);
-    });
-  }
-
-  /// Applies the draft to the server: the two rows first (each keeping the
-  /// stored priority), then the preference pair when it moved. On success the
-  /// dialog closes; on failure it stays open with the controller's inline
-  /// [DanmuSourceConfigState.actionError].
-  Future<void> _save() async {
-    if (_saveInFlight || !_draftSynced) return;
-    _saveInFlight = true;
-    try {
-      final l10n = AppLocalizations.of(context);
-      final notifier = ref.read(danmuSourceConfigControllerProvider.notifier);
-      final server = ref
+  void _save({
+    String? appId,
+    String? appSecret,
+    String? url,
+    bool? officialEnabled,
+    bool? relayEnabled,
+    bool? officialPreferred,
+  }) {
+    if (!mounted || !_draftSynced) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final notifier = ref.read(danmuSourceConfigControllerProvider.notifier);
+    _pendingSave = _pendingSave.then((_) async {
+      if (!identical(
+        notifier,
+        container.read(danmuSourceConfigControllerProvider.notifier),
+      )) {
+        return;
+      }
+      final state = container.read(danmuSourceConfigControllerProvider);
+      final config = state.config.valueOrNull;
+      if (config == null || state.loadError != null) return;
+      final account = config.dandanAccount;
+      final relay = config.dandan;
+      var ok = true;
+      if (officialPreferred != null) {
+        ok = await notifier.setPreferredDandanSource(
+          officialPreferred: officialPreferred,
+        );
+      } else if ((appId != null && appId != account.appId) ||
+          (appSecret != null && appSecret != account.appSecret) ||
+          (officialEnabled != null && officialEnabled != account.enabled)) {
+        ok = await notifier.saveDandanAccount(
+          account.copyWith(
+            appId: appId,
+            appSecret: appSecret,
+            enabled: officialEnabled,
+          ),
+        );
+      } else if ((url != null && url != relay.url) ||
+          (relayEnabled != null && relayEnabled != relay.enabled)) {
+        ok = await notifier.saveDandanRelay(
+          relay.copyWith(url: url, enabled: relayEnabled),
+        );
+      }
+      if (!mounted) return;
+      if (!ok) {
+        _showActionError();
+        return;
+      }
+      final saved = ref
           .read(danmuSourceConfigControllerProvider)
           .config
           .valueOrNull;
-      final serverAccount = server?.dandanAccount ?? const DandanAccount();
-      final serverRelay = server?.dandan ?? const DanmuDandanConfig();
-
-      final accountCandidate = _draftAccount.copyWith(
-        appId: _appIdController.text.trim(),
-        appSecret: _appSecretController.text.trim(),
-      );
-      final relayCandidate = _draftRelay.copyWith(
-        url: _relayUrlController.text.trim(),
-      );
-
-      var changed = false;
-      if (accountCandidate.appId != serverAccount.appId ||
-          accountCandidate.appSecret != serverAccount.appSecret ||
-          accountCandidate.enabled != serverAccount.enabled) {
-        if (!await notifier.saveDandanAccount(
-          accountCandidate.copyWith(priority: serverAccount.priority),
-        )) {
-          if (mounted) _showActionError();
-          return;
-        }
-        changed = true;
-      }
-      if (relayCandidate.url != serverRelay.url ||
-          relayCandidate.enabled != serverRelay.enabled) {
-        if (!await notifier.saveDandanRelay(
-          relayCandidate.copyWith(priority: serverRelay.priority),
-        )) {
-          if (mounted) _showActionError();
-          return;
-        }
-        changed = true;
-      }
-      if (_draftAccount.priority != serverAccount.priority ||
-          _draftRelay.priority != serverRelay.priority) {
-        if (!await notifier.setPreferredDandanSource(
-          officialPreferred: _draftAccount.priority == 0,
-        )) {
-          if (mounted) _showActionError();
-          return;
-        }
-        changed = true;
-      }
-
-      if (!mounted) return;
-      if (changed) {
-        ref
-            .read(toastManagerProvider.notifier)
-            .showToast(
-              l10n.danmuSourceSaved,
-              type: ToastType.success,
-              category: 'danmu-source-config',
-            );
-      }
-      Navigator.of(context).pop();
-    } finally {
-      _saveInFlight = false;
-    }
+      if (saved == null) return;
+      setState(() {
+        _draftAccount = saved.dandanAccount;
+        _draftRelay = saved.dandan;
+      });
+    });
   }
 
   /// Probes the official open API with the credentials currently typed in —

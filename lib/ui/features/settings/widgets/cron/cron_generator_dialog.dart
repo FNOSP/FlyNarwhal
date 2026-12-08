@@ -123,6 +123,7 @@ class _CronGeneratorDialogState extends ConsumerState<CronGeneratorDialog> {
           ),
           SettingsFormActions(
             primary: FilledButton(
+              key: const ValueKey('cron-generator-apply'),
               onPressed: () => Navigator.of(context).pop(_expression),
               child: Text(l10n.commonConfirm),
             ),

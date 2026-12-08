@@ -67,6 +67,7 @@ class DanmuSourceConfigController
     );
     try {
       final result = await _dataSource.getDanmuSourceConfig();
+      if (!mounted) return;
       result.when(
         success: (smart) {
           state = state.copyWith(
@@ -82,6 +83,7 @@ class DanmuSourceConfigController
         },
       );
     } catch (_) {
+      if (!mounted) return;
       state = state.copyWith(
         config: const AsyncData(DanmuSourceConfig()),
         loadError: _getL10n().danmuSourceLoadFailed,
@@ -147,7 +149,7 @@ class DanmuSourceConfigController
   Future<String?> testDandanAccount(DandanAccount account) async {
     try {
       final result = await _dataSource.testDandanAccount(account: account);
-      return result.when(
+      return await result.when(
         success: (smart) {
           final data = smart.data;
           if (data != null && data['ok'] == true) return null;
@@ -206,8 +208,10 @@ class DanmuSourceConfigController
     } catch (_) {
       error = fallbackError;
     }
+    if (!mounted) return false;
     if (ok) {
       await load();
+      if (!mounted) return false;
       state = state.copyWith(isSaving: false, clearActionError: true);
       return true;
     }

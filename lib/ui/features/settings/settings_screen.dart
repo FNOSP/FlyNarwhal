@@ -53,6 +53,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   final FocusNode _flyNarwhalServerUrlFocusNode = FocusNode();
   final TextEditingController _flyNarwhalServerUrlController =
       TextEditingController();
+  final FocusNode _flyNarwhalAuthFocus = FocusNode();
+  bool _savingFlyNarwhalAuthCode = false;
   final TextEditingController _flyNarwhalAuthCodeController =
       TextEditingController();
   final TextEditingController _updateProxyUrlController =
@@ -107,6 +109,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   @override
   void initState() {
     super.initState();
+    _flyNarwhalServerUrlFocusNode.addListener(_saveServerAddressOnBlur);
+    _flyNarwhalAuthFocus.addListener(() {
+      if (!_flyNarwhalAuthFocus.hasFocus && mounted) _saveFlyNarwhalAuthCode();
+    });
     _flyNarwhalServerUrlController.text = ref
         .read(settingsProvider)
         .flyNarwhalServerBaseUrl;
@@ -137,6 +143,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _flyNarwhalAuthFocus.dispose();
     _flyNarwhalAuthCodeController.dispose();
     _updateProxyUrlController.dispose();
     _flyNarwhalServerUrlController.dispose();
@@ -402,13 +409,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               key: const ValueKey('settings-fly-narwhal-auth-code-input'),
               controller: _flyNarwhalAuthCodeController,
               obscureText: !_isFlyNarwhalAuthCodeVisible,
-              onSubmitted: (_) async {
-                // The dialog lives on the root navigator; pop it after saving.
-                await _saveFlyNarwhalAuthCode();
-                if (context.mounted) {
-                  Navigator.of(context, rootNavigator: true).pop();
-                }
-              },
+              focusNode: _flyNarwhalAuthFocus,
+              onTapOutside: (_) => _flyNarwhalAuthFocus.unfocus(),
               suffix: AppIconButton(
                 icon: Icon(
                   _isFlyNarwhalAuthCodeVisible
@@ -431,10 +433,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           ],
         ),
       ),
-      secondaryButtonText: l10n.commonCancel,
-      primaryButtonText: l10n.commonConfirm,
-      // AppDialog waits for this and then closes itself using its own context.
-      onPrimaryPressed: _saveFlyNarwhalAuthCode,
+      secondaryButtonText: l10n.updateActionClose,
+      onSecondaryPressed: _saveFlyNarwhalAuthCode,
       autoDismiss: true,
       // 授权码约 48 字符，默认 460 宽度放不下；按实测留出约 5 字符余量。
       constraints: const BoxConstraints(
@@ -445,61 +445,77 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     );
   }
 
+  void _saveServerAddressOnBlur() {
+    if (!mounted || _flyNarwhalServerUrlFocusNode.hasFocus) return;
+    final address = _flyNarwhalServerUrlController.text.trim();
+    if (address == ref.read(settingsProvider).flyNarwhalServerBaseUrl) return;
+    ref.read(settingsProvider.notifier).setFlyNarwhalServerBaseUrl(address);
+  }
+
   Future<void> _saveFlyNarwhalAuthCode() async {
     final l10n = AppLocalizations.of(context);
     final code = _flyNarwhalAuthCodeController.text.trim();
     final notifier = ref.read(settingsProvider.notifier);
 
-    // FNK2 codes activate against the server before being saved; FN1 legacy
-    // codes save directly (old servers have no activation endpoint).
-    if (FlyNarwhalClientCode.isFnk2(code)) {
-      final baseUrl = ref.read(settingsProvider).flyNarwhalServerBaseUrl;
-      if (baseUrl.isEmpty) {
-        ref
-            .read(toastManagerProvider.notifier)
-            .showToast(
-              l10n.toastServerCredentialsRequired,
-              type: ToastType.failed,
-            );
-        return;
-      }
-      // Install the new code first so the probe itself signs with Fnauth:
-      // an old server answers 401 (no Fnauth support) → "upgrade the server";
-      // a new server answers the version → proceed to activation. Roll the
-      // previous code back on any failure.
-      final previousCode = notifier.getFlyNarwhalAuthCode();
-      await notifier.setFlyNarwhalAuthCode(code);
-      final probe = await probeFlyNarwhalServer(ref);
-      if (!probe.capabilities.versionKnown) {
-        await notifier.setFlyNarwhalAuthCode(previousCode);
-        if (!mounted) return;
-        ref
-            .read(toastManagerProvider.notifier)
-            .showToast(l10n.authCodeServerTooOld, type: ToastType.failed);
-        return;
-      }
-      final deviceLabel = Platform.localHostname;
-      final error = await activateFlyNarwhalClientCode(
-        ref,
-        code: code,
-        deviceLabel: deviceLabel,
-      );
-      if (!mounted) return;
-      if (error != null) {
-        ref
-            .read(toastManagerProvider.notifier)
-            .showToast(error, type: ToastType.failed);
-        return;
-      }
-      ref
-          .read(toastManagerProvider.notifier)
-          .showToast(l10n.authCodeActivateSuccess, type: ToastType.success);
+    if (_savingFlyNarwhalAuthCode || code == notifier.getFlyNarwhalAuthCode()) {
       return;
     }
+    _savingFlyNarwhalAuthCode = true;
+    try {
+      // FNK2 codes activate against the server before being saved; FN1 legacy
+      // codes save directly (old servers have no activation endpoint).
+      if (FlyNarwhalClientCode.isFnk2(code)) {
+        final baseUrl = ref.read(settingsProvider).flyNarwhalServerBaseUrl;
+        if (baseUrl.isEmpty) {
+          ref
+              .read(toastManagerProvider.notifier)
+              .showToast(
+                l10n.toastServerCredentialsRequired,
+                type: ToastType.failed,
+              );
+          return;
+        }
+        // Install the new code first so the probe itself signs with Fnauth:
+        // an old server answers 401 (no Fnauth support) → "upgrade the server";
+        // a new server answers the version → proceed to activation. Roll the
+        // previous code back on any failure.
+        final previousCode = notifier.getFlyNarwhalAuthCode();
+        await notifier.setFlyNarwhalAuthCode(code);
+        final probe = await probeFlyNarwhalServer(ref);
+        if (!probe.capabilities.versionKnown) {
+          await notifier.setFlyNarwhalAuthCode(previousCode);
+          if (!mounted) return;
+          ref
+              .read(toastManagerProvider.notifier)
+              .showToast(l10n.authCodeServerTooOld, type: ToastType.failed);
+          return;
+        }
+        final deviceLabel = Platform.localHostname;
+        final error = await activateFlyNarwhalClientCode(
+          ref,
+          code: code,
+          deviceLabel: deviceLabel,
+        );
+        if (error != null) await notifier.setFlyNarwhalAuthCode(previousCode);
+        if (!mounted) return;
+        if (error != null) {
+          ref
+              .read(toastManagerProvider.notifier)
+              .showToast(error, type: ToastType.failed);
+          return;
+        }
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(l10n.authCodeActivateSuccess, type: ToastType.success);
+        return;
+      }
 
-    await notifier.setFlyNarwhalAuthCode(code);
-    await ref.read(flyNarwhalSettingsProvider).clearAuthCodeMeta();
-    ref.read(flyNarwhalClientCodeMetaProvider.notifier).state = null;
+      await notifier.setFlyNarwhalAuthCode(code);
+      await ref.read(flyNarwhalSettingsProvider).clearAuthCodeMeta();
+      ref.read(flyNarwhalClientCodeMetaProvider.notifier).state = null;
+    } finally {
+      _savingFlyNarwhalAuthCode = false;
+    }
   }
 
   Future<void> _resetImageCache() async {
@@ -1125,6 +1141,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                       l10n.settingsServerEnableCaption,
                                     ),
                                     trailing: ToggleSwitch(
+                                      key: const ValueKey(
+                                        'settings-fly-narwhal-enabled-switch',
+                                      ),
                                       checked: settings.flyNarwhalServerEnabled,
                                       onChanged: settingsNotifier
                                           .setFlyNarwhalServerEnabled,
@@ -1173,17 +1192,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                                     placeholderStyle: TextStyle(
                                                       color: Colors.grey[130],
                                                     ),
-                                                    onSubmitted: settingsNotifier
-                                                        .setFlyNarwhalServerBaseUrl,
-                                                    onTapOutside: (_) {
-                                                      _flyNarwhalServerUrlFocusNode
-                                                          .unfocus();
-                                                      settingsNotifier
-                                                          .setFlyNarwhalServerBaseUrl(
-                                                            _flyNarwhalServerUrlController
-                                                                .text,
-                                                          );
-                                                    },
+                                                    onTapOutside: (_) =>
+                                                        _flyNarwhalServerUrlFocusNode
+                                                            .unfocus(),
                                                   ),
                                                 ),
                                                 const SizedBox(width: 8),
@@ -1273,6 +1284,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                             _authCodeCaption(l10n, settings),
                                           ),
                                           trailing: AppButton(
+                                            key: const ValueKey(
+                                              'settings-fly-narwhal-auth-code-edit',
+                                            ),
                                             onPressed:
                                                 _openFlyNarwhalAuthCodeDialog,
                                             child: Text(

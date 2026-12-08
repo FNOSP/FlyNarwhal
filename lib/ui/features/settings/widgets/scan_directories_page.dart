@@ -1,44 +1,84 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../../providers/providers.dart';
+import '../../../shared/toast.dart';
 import '../../../shared/nas/nas_directory_picker_dialog.dart';
 
-class ScanDirectoriesPage extends StatefulWidget {
-  const ScanDirectoriesPage({super.key, required this.initialSelection});
-
-  final Set<String> initialSelection;
+class ScanDirectoriesPage extends ConsumerStatefulWidget {
+  const ScanDirectoriesPage({super.key});
 
   @override
-  State<ScanDirectoriesPage> createState() => _ScanDirectoriesPageState();
+  ConsumerState<ScanDirectoriesPage> createState() =>
+      _ScanDirectoriesPageState();
 }
 
-class _ScanDirectoriesPageState extends State<ScanDirectoriesPage> {
-  late Set<String> _selected = {...widget.initialSelection};
+class _ScanDirectoriesPageState extends ConsumerState<ScanDirectoriesPage> {
   String _query = '';
-  bool _edited = false;
 
   @override
-  void didUpdateWidget(covariant ScanDirectoriesPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!_edited) _selected = {...widget.initialSelection};
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ref.read(thumbnailScanConfigControllerProvider).config.valueOrNull ==
+          null) {
+        ref.read(thumbnailScanConfigControllerProvider.notifier).load();
+      }
+    });
   }
 
-  Future<void> _pick() async {
+  Future<void> _pick(Set<String> selection) async {
     final result = await showDialog<List<String>>(
       context: context,
-      builder: (_) => NasDirectoryPickerDialog(initialSelection: _selected),
+      builder: (_) => NasDirectoryPickerDialog(initialSelection: selection),
     );
-    if (result == null || !mounted) return;
-    setState(() {
-      _edited = true;
-      _selected = result.toSet();
-    });
+    if (result != null && mounted) await _save(result);
+  }
+
+  Future<void> _save(List<String> dirs) async {
+    final state = ref.read(thumbnailScanConfigControllerProvider);
+    final config = state.config.valueOrNull;
+    if (config == null || state.isSaving) return;
+    if (dirs.length == config.dirs.length &&
+        dirs.toSet().containsAll(config.dirs)) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final controller = ref.read(thumbnailScanConfigControllerProvider.notifier);
+    if (config.enabled && dirs.isEmpty) {
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
+            l10n.thumbnailScanDialogDirsRequired,
+            type: ToastType.warning,
+            category: 'thumbnail-scan-dirs',
+          );
+      return;
+    }
+    final ok = dirs.isEmpty
+        ? await controller.save(enabled: false, cron: config.cron, dirs: dirs)
+        : await controller.saveDirs(dirs: dirs);
+    if (!ok && mounted) {
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
+            controller.actionError ?? l10n.thumbnailScanDialogSaveFailedGeneric,
+            type: ToastType.failed,
+            category: 'thumbnail-scan-save',
+          );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final visible = _selected.where(
+    final state = ref.watch(thumbnailScanConfigControllerProvider);
+    final config = state.config.valueOrNull;
+    final selected = config?.dirs.toSet() ?? <String>{};
+    final editable = config != null && !state.isSaving;
+    final visible = selected.where(
       (path) => path.toLowerCase().contains(_query),
     );
     return Column(
@@ -56,16 +96,16 @@ class _ScanDirectoriesPageState extends State<ScanDirectoriesPage> {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(l10n.settingsScanDirectoriesCount(_selected.length)),
+            Text(l10n.settingsScanDirectoriesCount(selected.length)),
             Button(
               key: const ValueKey('scan-directories-picker'),
-              onPressed: _pick,
+              onPressed: editable ? () => _pick(selected) : null,
               child: Text(l10n.thumbnailScanDialogDirsPick),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        if (_selected.isEmpty) Text(l10n.thumbnailScanDialogDirsEmpty),
+        if (selected.isEmpty) Text(l10n.thumbnailScanDialogDirsEmpty),
         for (final path in visible)
           Card(
             key: ValueKey('scan-directory-$path'),
@@ -79,25 +119,18 @@ class _ScanDirectoriesPageState extends State<ScanDirectoriesPage> {
                 Tooltip(
                   message: l10n.commonDelete,
                   child: IconButton(
+                    key: ValueKey('scan-directory-remove-$path'),
                     icon: const Icon(FluentIcons.remove),
-                    onPressed: () => setState(() {
-                      _edited = true;
-                      _selected.remove(path);
-                    }),
+                    onPressed: editable
+                        ? () => _save(
+                            selected.where((item) => item != path).toList(),
+                          )
+                        : null,
                   ),
                 ),
               ],
             ),
           ),
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FilledButton(
-            key: const ValueKey('scan-directories-confirm'),
-            onPressed: () => Navigator.of(context).pop(_selected.toList()),
-            child: Text(l10n.commonConfirm),
-          ),
-        ),
       ],
     );
   }
