@@ -82,6 +82,7 @@ class _DanmuFallbackServersDialogState
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: FilledButton(
+              key: const ValueKey('settings-danmu-fallback-add'),
               onPressed: state.isSaving ? null : () => _openEditor(null),
               child: Text(l10n.danmuSourceFallbackAdd),
             ),
@@ -302,7 +303,9 @@ class DanmuFallbackServerEditor extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (id == null) return const _FallbackServerForm(inline: true);
     final config = ref.watch(danmuSourceConfigControllerProvider).config;
-    if (config.isLoading) return const Center(child: ProgressRing());
+    if (config.isLoading && !config.hasValue) {
+      return const Center(child: ProgressRing());
+    }
     for (final server
         in config.valueOrNull?.fallbackServers ?? <DanmuFallbackServer>[]) {
       if ('${server.id}' == id) {
@@ -337,8 +340,109 @@ class _FallbackServerFormState extends ConsumerState<_FallbackServerForm> {
   );
   final urlError = ValueNotifier<String?>(null);
 
+  final _nameFocus = FocusNode();
+  final _urlFocus = FocusNode();
+  late DanmuFallbackServer? _saved = widget.server;
+  Future<void> _pendingSave = Future<void>.value();
+  bool _created = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameFocus.addListener(() {
+      if (!_nameFocus.hasFocus) _enqueueSave(urlField: false);
+    });
+    _urlFocus.addListener(() {
+      if (!_urlFocus.hasFocus) _enqueueSave(urlField: true);
+    });
+  }
+
+  void _enqueueSave({required bool urlField}) {
+    final text = (urlField ? urlController : nameController).text.trim();
+    final newName = nameController.text.trim();
+    _pendingSave = _pendingSave.then((_) async {
+      if (!_created) {
+        await _save(urlField: urlField, text: text, newName: newName);
+      }
+    });
+  }
+
+  Future<void> _save({
+    required bool urlField,
+    required String text,
+    required String newName,
+  }) async {
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    final server = _saved;
+    if (server == null && !urlField) return;
+    final name = (urlField && server != null)
+        ? server.name
+        : urlField
+        ? newName
+        : text;
+    // Mirrors DanmuSourceConfigService.normalizeUrl: the server answers
+    // "url must start with…" then "url host is invalid", so catching both
+    // here saves a round-trip and keeps the failure next to the field.
+    final url = urlField ? text : server!.url;
+    if (server?.url == url && (server?.name ?? '') == (name ?? '')) return;
+    if (url.isEmpty) {
+      urlError.value = l10n.danmuSourceUrlRequired;
+      return;
+    }
+    if (!(url.startsWith('http://') || url.startsWith('https://'))) {
+      urlError.value = l10n.danmuSourceUrlInvalid;
+      return;
+    }
+    if ((Uri.tryParse(url)?.host ?? '').isEmpty) {
+      urlError.value = l10n.danmuSourceUrlMissingHost;
+      return;
+    }
+    final candidate = DanmuFallbackServer(
+      id: server?.id,
+      name: name == null || name.isEmpty ? null : name,
+      url: url,
+      enabled: server?.enabled ?? true,
+    );
+    final ok = await ref
+        .read(danmuSourceConfigControllerProvider.notifier)
+        .saveFallbackServer(candidate);
+    if (!ok) {
+      // The editor stays open so the value can be corrected; the reason
+      // goes to a toast rather than the settings list behind the dialog.
+      if (mounted) {
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
+              l10n.loadFailedTitle,
+              type: ToastType.failed,
+              category: 'danmu-source-config',
+            );
+      }
+      return;
+    }
+    if (!mounted) return;
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
+          l10n.danmuSourceSaved,
+          type: ToastType.success,
+          category: 'danmu-source-config',
+        );
+    if (server == null) {
+      _created = true;
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop(true);
+      }
+    } else {
+      _saved = candidate;
+    }
+  }
+
   @override
   void dispose() {
+    _nameFocus.dispose();
+    _urlFocus.dispose();
     nameController.dispose();
     urlController.dispose();
     urlError.dispose();
@@ -359,6 +463,8 @@ class _FallbackServerFormState extends ConsumerState<_FallbackServerForm> {
           TextBox(
             key: const ValueKey('settings-danmu-fallback-name-input'),
             controller: nameController,
+            focusNode: _nameFocus,
+            onTapOutside: (_) => _nameFocus.unfocus(),
             placeholder: l10n.danmuSourceFallbackNameHint,
             // Faded placeholder (matches the settings page's other fields)
             // so an untouched field doesn't read as already filled.
@@ -369,6 +475,8 @@ class _FallbackServerFormState extends ConsumerState<_FallbackServerForm> {
           TextBox(
             key: const ValueKey('settings-danmu-fallback-url-input'),
             controller: urlController,
+            focusNode: _urlFocus,
+            onTapOutside: (_) => _urlFocus.unfocus(),
             // No placeholder: a pre-typed URL looks filled-in at a glance
             // and invites saving an accidental default.
             onChanged: (_) {
@@ -383,71 +491,12 @@ class _FallbackServerFormState extends ConsumerState<_FallbackServerForm> {
         ],
       ),
     );
-    Future<void> save() async {
-      // Mirrors DanmuSourceConfigService.normalizeUrl: the server answers
-      // "url must start with…" then "url host is invalid", so catching both
-      // here saves a round-trip and keeps the failure next to the field.
-      final url = urlController.text.trim();
-      if (url.isEmpty) {
-        urlError.value = l10n.danmuSourceUrlRequired;
-        return;
-      }
-      if (!(url.startsWith('http://') || url.startsWith('https://'))) {
-        urlError.value = l10n.danmuSourceUrlInvalid;
-        return;
-      }
-      if ((Uri.tryParse(url)?.host ?? '').isEmpty) {
-        urlError.value = l10n.danmuSourceUrlMissingHost;
-        return;
-      }
-      final candidate = DanmuFallbackServer(
-        id: server?.id,
-        name: nameController.text.trim().isEmpty
-            ? null
-            : nameController.text.trim(),
-        url: url,
-        enabled: server?.enabled ?? true,
-      );
-      final ok = await ref
-          .read(danmuSourceConfigControllerProvider.notifier)
-          .saveFallbackServer(candidate);
-      if (!ok) {
-        // The editor stays open so the value can be corrected; the reason
-        // goes to a toast rather than the settings list behind the dialog.
-        if (mounted) {
-          ref
-              .read(toastManagerProvider.notifier)
-              .showToast(
-                l10n.loadFailedTitle,
-                type: ToastType.failed,
-                category: 'danmu-source-config',
-              );
-        }
-        return;
-      }
-      if (!mounted) return;
-      ref
-          .read(toastManagerProvider.notifier)
-          .showToast(
-            l10n.danmuSourceSaved,
-            type: ToastType.success,
-            category: 'danmu-source-config',
-          );
-      if (context.mounted) Navigator.of(context).pop(true);
-    }
 
     if (widget.inline) {
-      final saving = ref.watch(danmuSourceConfigControllerProvider).isSaving;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SettingsFormSection(children: [fields]),
-          SettingsFormActions(
-            primary: FilledButton(
-              onPressed: saving ? null : save,
-              child: Text(saving ? l10n.commonLoading : l10n.danmuSourceSave),
-            ),
-          ),
         ],
       );
     }
@@ -456,10 +505,8 @@ class _FallbackServerFormState extends ConsumerState<_FallbackServerForm> {
           ? l10n.danmuSourceFallbackAdd
           : l10n.danmuSourceFallbackEdit,
       content: fields,
-      secondaryButtonText: l10n.commonCancel,
-      primaryButtonText: l10n.danmuSourceSave,
+      secondaryButtonText: l10n.updateActionClose,
       secondaryResult: false,
-      onPrimaryPressed: save,
     );
   }
 }

@@ -48,15 +48,13 @@ class SmartSkipConfigController extends StateNotifier<SmartSkipConfigState> {
   final FlyNarwhalRemoteDataSource _dataSource;
   final AppLocalizations Function() _getL10n;
 
-  SmartSkipConfigController(this._dataSource,
-      {required this._getL10n})
-      : super(const SmartSkipConfigState());
+  SmartSkipConfigController(this._dataSource, {required this._getL10n})
+    : super(const SmartSkipConfigState());
 
   Future<void> load(String userGuid) async {
     state = state.copyWith(config: const AsyncLoading(), clearLoadError: true);
     try {
-      final result =
-          await _dataSource.getSmartSkipConfig(userGuid: userGuid);
+      final result = await _dataSource.getSmartSkipConfig(userGuid: userGuid);
       result.when(
         success: (smart) {
           state = state.copyWith(
@@ -94,8 +92,9 @@ class SmartSkipConfigController extends StateNotifier<SmartSkipConfigState> {
       result.when(
         success: (info) {
           state = state.copyWith(
-            hardwareAcceleration:
-                AsyncData(info.data ?? const HardwareAccelerationInfo()),
+            hardwareAcceleration: AsyncData(
+              info.data ?? const HardwareAccelerationInfo(),
+            ),
           );
         },
         failure: (failure) {
@@ -111,18 +110,27 @@ class SmartSkipConfigController extends StateNotifier<SmartSkipConfigState> {
     }
   }
 
-  Future<bool> save(String userGuid) async {
-    final current = state.config.valueOrNull;
+  Future<bool> save(String userGuid, {SmartSkipConfig? config}) async {
+    if (state.isSaving) return false;
+    final current = config ?? state.config.valueOrNull;
     if (current == null) return false;
     state = state.copyWith(isSaving: true, clearSaveError: true);
     try {
       final result = await _dataSource.saveSmartSkipConfig(
-        request: SaveSmartSkipConfigRequest(userGuid: userGuid, config: current),
+        request: SaveSmartSkipConfigRequest(
+          userGuid: userGuid,
+          config: current,
+        ),
       );
-      return result.when(
+      if (!mounted) return false;
+      return await result.when(
         success: (smart) {
           if (smart.isSuccess()) {
-            state = state.copyWith(isSaving: false, clearSaveError: true);
+            state = state.copyWith(
+              config: AsyncData(current),
+              isSaving: false,
+              clearSaveError: true,
+            );
             return true;
           }
           state = state.copyWith(isSaving: false, saveError: smart.msg);
@@ -137,7 +145,11 @@ class SmartSkipConfigController extends StateNotifier<SmartSkipConfigState> {
         },
       );
     } catch (_) {
-      state = state.copyWith(isSaving: false, saveError: _getL10n().smartSkipSaveConfigFailed);
+      if (!mounted) return false;
+      state = state.copyWith(
+        isSaving: false,
+        saveError: _getL10n().smartSkipSaveConfigFailed,
+      );
       return false;
     }
   }

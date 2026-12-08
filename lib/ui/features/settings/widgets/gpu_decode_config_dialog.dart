@@ -1,7 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'settings_form_section.dart';
 import 'card_expander_item.dart';
 
 import '../../../../data/models/fly_narwhal/index.dart';
@@ -63,7 +62,9 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(gpuDecodeConfigControllerProvider.notifier).clearActionError();
+      _controller.clearActionError();
+      final state = ref.read(gpuDecodeConfigControllerProvider);
+      if (!state.config.isLoading && !state.isSaving) _controller.load();
       ref
           .read(smartSkipConfigControllerProvider.notifier)
           .loadHardwareAcceleration();
@@ -73,31 +74,38 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
   GpuDecodeConfigController get _controller =>
       ref.read(gpuDecodeConfigControllerProvider.notifier);
 
-  Future<void> _save() async {
-    final l10n = AppLocalizations.of(context);
-    final config = ref
-        .read(gpuDecodeConfigControllerProvider)
-        .config
-        .valueOrNull;
-    if (config == null) return;
-    final ok = await _controller.save(config);
-    if (!mounted) return;
-    final error = ref.read(gpuDecodeConfigControllerProvider).actionError;
-    ref
-        .read(toastManagerProvider.notifier)
-        .showToast(
-          ok
-              ? l10n.settingsGpuDecodeSaved
-              : (error ?? l10n.settingsGpuDecodeSaveFailed),
-          type: ok ? ToastType.success : ToastType.failed,
-          category: 'gpu-decode-config-save',
-        );
-    if (ok) {
-      Navigator.of(context).pop();
-    }
-  }
+  Future<void> _pendingSave = Future<void>.value();
 
-  void _update(GpuDecodeConfig config) => _controller.update(config);
+  void _update(GpuDecodeConfig Function(GpuDecodeConfig) change) {
+    final l10n = AppLocalizations.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final controller = ref.read(gpuDecodeConfigControllerProvider.notifier);
+    _pendingSave = _pendingSave.then((_) async {
+      if (!identical(
+        controller,
+        container.read(gpuDecodeConfigControllerProvider.notifier),
+      )) {
+        return;
+      }
+      final current = container
+          .read(gpuDecodeConfigControllerProvider)
+          .config
+          .valueOrNull;
+      if (current == null) return;
+      final ok = await controller.save(change(current));
+      if (!mounted) return;
+      final error = ref.read(gpuDecodeConfigControllerProvider).actionError;
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
+            ok
+                ? l10n.settingsGpuDecodeSaved
+                : (error ?? l10n.settingsGpuDecodeSaveFailed),
+            type: ok ? ToastType.success : ToastType.failed,
+            category: 'gpu-decode-config-save',
+          );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +118,10 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
         .hardwareAcceleration;
     final info = asyncInfo.valueOrNull;
     final devices = info?.devices ?? const <HardwareAccelerationDevice>[];
-    final editable = !state.isSaving;
+    final editable =
+        state.loadError == null &&
+        state.config.hasValue &&
+        !state.config.isLoading;
     final secondary = theme.typography.caption?.copyWith(
       color: theme.resources.textFillColorSecondary,
     );
@@ -134,7 +145,9 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
               key: const ValueKey('settings-gpu-decode-enabled'),
               checked: config.hwAccelEnabled,
               onChanged: editable
-                  ? (value) => _update(config.copyWith(hwAccelEnabled: value))
+                  ? (value) => _update(
+                      (current) => current.copyWith(hwAccelEnabled: value),
+                    )
                   : null,
             ),
           ),
@@ -148,6 +161,7 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                 items: [
                   for (final id in _gpuOptionValues(info, config.hwAccel))
                     ComboBoxItem(
+                      key: ValueKey('settings-gpu-decode-option-$id'),
                       value: id,
                       child: Text(_gpuLabel(l10n, info, id)),
                     ),
@@ -155,7 +169,9 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                 onChanged: editable
                     ? (value) {
                         if (value != null) {
-                          _update(config.copyWith(hwAccel: value));
+                          _update(
+                            (current) => current.copyWith(hwAccel: value),
+                          );
                         }
                       }
                     : null,
@@ -168,20 +184,14 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                 key: const ValueKey('settings-gpu-decode-cpu-fallback'),
                 checked: config.hwAccelCpuFallback,
                 onChanged: editable
-                    ? (value) =>
-                          _update(config.copyWith(hwAccelCpuFallback: value))
+                    ? (value) => _update(
+                        (current) =>
+                            current.copyWith(hwAccelCpuFallback: value),
+                      )
                     : null,
               ),
             ),
           ],
-          SettingsFormActions(
-            primary: FilledButton(
-              onPressed: editable && state.loadError == null ? _save : null,
-              child: Text(
-                state.isSaving ? l10n.commonLoading : l10n.smartSkipSave,
-              ),
-            ),
-          ),
         ],
       );
     }
@@ -192,9 +202,7 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
         maxWidth: 560,
         maxHeight: 520,
       ),
-      primaryButtonText: l10n.commonConfirm,
-      onPrimaryPressed: editable ? _save : null,
-      secondaryButtonText: l10n.commonCancel,
+      secondaryButtonText: l10n.updateActionClose,
       onSecondaryPressed: () => Navigator.of(context).pop(),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -217,8 +225,9 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                   key: const ValueKey('settings-gpu-decode-enabled'),
                   checked: config.hwAccelEnabled,
                   onChanged: editable
-                      ? (value) =>
-                            _update(config.copyWith(hwAccelEnabled: value))
+                      ? (value) => _update(
+                          (current) => current.copyWith(hwAccelEnabled: value),
+                        )
                       : null,
                 ),
               ],
@@ -257,13 +266,16 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                             config.hwAccel,
                           ))
                             ComboBoxItem(
+                              key: ValueKey('settings-gpu-decode-option-$id'),
                               value: id,
                               child: Text(_gpuLabel(l10n, info, id)),
                             ),
                         ],
                         onChanged: (value) {
                           if (value != null) {
-                            _update(config.copyWith(hwAccel: value));
+                            _update(
+                              (current) => current.copyWith(hwAccel: value),
+                            );
                           }
                         },
                       ),
@@ -283,7 +295,8 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                         checked: config.hwAccelCpuFallback,
                         onChanged: editable
                             ? (value) => _update(
-                                config.copyWith(hwAccelCpuFallback: value),
+                                (current) =>
+                                    current.copyWith(hwAccelCpuFallback: value),
                               )
                             : null,
                       ),

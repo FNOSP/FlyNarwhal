@@ -202,12 +202,6 @@ void main() {
 
     _toggled(tester, 'settings-danmu-relay-enable')!(false);
     await tester.pump();
-    expect(ds.relaySaves, isEmpty,
-        reason: 'switch edits stay in the local draft until Confirm');
-
-    await tester.tap(find.byKey(const ValueKey('app-dialog-primary')).first);
-    await tester.pump();
-
     // Mid-save (the fake data source waits on the gate), every switch must
     // still be enabled.
     expect(ds.relaySaves, hasLength(1));
@@ -224,6 +218,22 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('relay address saves only on blur, once', (tester) async {
+    final ds = await _pump(tester, _bothOn, prefs);
+    final field = find.byKey(const ValueKey('settings-danmu-relay-url'));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, 'https://edited.example/ddp/v1');
+    await tester.pump();
+    expect(ds.relaySaves, isEmpty);
+
+    tester.widget<TextBox>(field).focusNode!.unfocus();
+    await tester.pumpAndSettle();
+    expect(ds.relaySaves, hasLength(1));
+    expect(ds.relaySaves.single.url, 'https://edited.example/ddp/v1');
+    expect(ds.relaySaves.single.enabled, isTrue);
+    expect(find.byKey(const ValueKey('app-dialog-primary')), findsNothing);
+  });
+
   testWidgets('turning the relay off keeps its stored address', (tester) async {
     final ds = await _pump(tester, _bothOn, prefs);
 
@@ -233,10 +243,6 @@ void main() {
     expect(cb, isNotNull, reason: 'relay enable switch must be tappable');
     cb!(false);
     await tester.pump();
-    expect(ds.relaySaves, isEmpty,
-        reason: 'the edit only reaches the server when Confirm is pressed');
-
-    await tester.tap(find.byKey(const ValueKey('app-dialog-primary')).first);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle();
 

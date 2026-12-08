@@ -7,7 +7,6 @@ import 'package:fly_narwhal/data/models/fly_narwhal/index.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/danmu_fallback_servers_dialog.dart';
-import 'package:fly_narwhal/ui/shared/app_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Boots the real DanmuFallbackServersDialog with a scripted data source and
@@ -82,8 +81,7 @@ class _RejectingDataSource extends _FakeDataSource {
 /// twice per dialog (on `AppFilledButton` and the `FilledButton` it wraps), so
 /// the four candidates run list-then-editor. The editor's own button is the
 /// third; this is only called while the editor is open.
-Finder _editorSaveButton() =>
-    find.byKey(const ValueKey('app-dialog-primary')).at(2);
+
 
 Future<SharedPreferences> _prefs() async {
   SharedPreferences.setMockInitialValues({});
@@ -122,10 +120,8 @@ Finder get _urlField =>
 
 /// Invokes the editor's save action. Tapping the nested dialog is unreliable
 /// in widget tests, so the button's own callback is invoked directly.
-Future<void> _tapSave(WidgetTester tester) async {
-  tester.widget<AppFilledButton>(_editorSaveButton()).onPressed!();
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 200));
+Future<void> _blurUrl(WidgetTester tester) async {
+  tester.widget<TextBox>(_urlField).focusNode!.unfocus();
   await tester.pumpAndSettle();
 }
 
@@ -157,7 +153,7 @@ void main() {
     for (final rejected in ['http://', 'not-a-url']) {
       await tester.enterText(_urlField, rejected);
       await tester.pumpAndSettle();
-      await _tapSave(tester);
+      await _blurUrl(tester);
       expect(
         dataSource.saveCalls,
         0,
@@ -176,7 +172,7 @@ void main() {
 
     await tester.enterText(_urlField, 'https://example.invalid');
     await tester.pumpAndSettle();
-    await _tapSave(tester);
+    await _blurUrl(tester);
 
     expect(dataSource.saveCalls, 1);
     expect(find.text(_RejectingDataSource.serverReason), findsNothing);

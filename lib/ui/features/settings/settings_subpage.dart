@@ -98,11 +98,7 @@ class SettingsSubpage extends ConsumerWidget {
         inline: true,
         initialExpression: extra is String ? extra : scan?.cron,
       ),
-      SettingsPage.directories => ScanDirectoriesPage(
-        initialSelection: extra is Set<String>
-            ? extra
-            : scan?.dirs.toSet() ?? const {},
-      ),
+      SettingsPage.directories => const ScanDirectoriesPage(),
       SettingsPage.failures =>
         runId == null
             ? Text(l10n.loadFailedTitle)
