@@ -270,6 +270,18 @@ abstract class AppLocalizations {
   /// **'请选择导航视图布局'**
   String get settingsAppearanceNavStyleCaption;
 
+  /// No description provided for @settingsAppearanceShellFrostedGlass.
+  ///
+  /// In zh, this message translates to:
+  /// **'磨砂玻璃效果'**
+  String get settingsAppearanceShellFrostedGlass;
+
+  /// No description provided for @settingsAppearanceShellFrostedGlassCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'让标题栏和侧边栏使用半透明磨砂背景'**
+  String get settingsAppearanceShellFrostedGlassCaption;
+
   /// Row heading for the playback details panel animation style.
   ///
   /// In zh, this message translates to:

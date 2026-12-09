@@ -87,6 +87,8 @@
   "@settingsAppearanceNavStyleCaption": {
     "description": "Caption for the navigation style row."
   },
+  "settingsAppearanceShellFrostedGlass": "Frosted glass effect",
+  "settingsAppearanceShellFrostedGlassCaption": "Use a translucent background for the title bar and sidebar",
   "settingsAppearanceDetailsLiquidGlass": "Enable liquid glass for the playback details panel",
   "@settingsAppearanceDetailsLiquidGlass": {
     "description": "Row heading for the playback details panel animation style."

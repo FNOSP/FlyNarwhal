@@ -43,6 +43,8 @@ class PreferencesManager {
   static const String _keyDonationSupportLastPromptSeconds =
       'donation_support_last_prompt_seconds';
 
+  static const String _keyShellFrostedGlass = 'shell_frosted_glass';
+
   final SharedPreferences _prefs;
 
   PreferencesManager(this._prefs, {String Function()? languageFallback})
@@ -154,6 +156,19 @@ class PreferencesManager {
 
   Future<void> savePlayerDetailsLiquidGlass(bool value, {String? userGuid}) {
     return _writeBoolScoped(_keyPlayerDetailsLiquidGlass, userGuid, value);
+  }
+
+  bool getShellFrostedGlass({String? userGuid}) {
+    if (normalizeGuid(userGuid) == null) return true;
+    return _readBoolScoped(_keyShellFrostedGlass, userGuid, defaultValue: true);
+  }
+
+  Future<void> saveShellFrostedGlass(
+    bool value, {
+    required String userGuid,
+  }) async {
+    if (normalizeGuid(userGuid) == null) return;
+    await _writeBoolScoped(_keyShellFrostedGlass, userGuid, value);
   }
 
   String getUiFontScale({String? userGuid}) {

@@ -7,16 +7,24 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/gestures.dart';
 
 class ShellGlass extends StatelessWidget {
-  const ShellGlass({super.key, required this.dark, required this.child});
+  const ShellGlass({
+    super.key,
+    required this.dark,
+    required this.frosted,
+    required this.child,
+  });
 
   final bool dark;
+  final bool frosted;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     if (!kIsWeb && Platform.isMacOS) {
       return ColoredBox(
-        color: Color(dark ? 0x14ffffff : 0x66ffffff),
+        color: frosted
+            ? Color(dark ? 0x14ffffff : 0x66ffffff)
+            : Color(dark ? 0xff202020 : 0xfff3f3f3),
         child: child,
       );
     }
@@ -66,6 +74,7 @@ class ShellSidebar extends StatefulWidget {
     required this.groups,
     required this.footer,
     this.settingsHeadings = const {},
+    this.frosted = true,
   });
 
   final bool collapsed;
@@ -74,6 +83,7 @@ class ShellSidebar extends StatefulWidget {
   final List<PaneItemExpander> groups;
   final PaneItem? footer;
   final Map<String, String> settingsHeadings;
+  final bool frosted;
 
   @override
   State<ShellSidebar> createState() => _ShellSidebarState();
@@ -358,7 +368,7 @@ class _ShellSidebarState extends State<ShellSidebar>
         child: DecoratedBox(
           decoration: BoxDecoration(
             gradient:
-                widget.settingsHeadings.isNotEmpty &&
+                (!widget.frosted || widget.settingsHeadings.isNotEmpty) &&
                     !kIsWeb &&
                     Platform.isMacOS &&
                     FluentTheme.of(context).brightness == Brightness.dark

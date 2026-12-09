@@ -683,6 +683,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     final l10n = AppLocalizations.of(context);
     final isDark = FluentTheme.of(context).brightness == Brightness.dark;
     final settings = ref.watch(settingsProvider);
+    final hasUserGuid = ref.watch(currentUserGuidProvider) != null;
     final settingsNotifier = ref.read(settingsProvider.notifier);
     final errorLogExporter = ref.watch(errorLogExporterProvider);
     final userInfoAsync = ref.watch(userInfoProvider);
@@ -1045,6 +1046,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                           ),
                                         ),
                                       ),
+                                      if (Platform.isMacOS)
+                                        CardExpanderItem(
+                                          icon: const Icon(FluentIcons.blur),
+                                          heading: Text(
+                                            l10n.settingsAppearanceShellFrostedGlass,
+                                          ),
+                                          caption: Text(
+                                            l10n.settingsAppearanceShellFrostedGlassCaption,
+                                          ),
+                                          trailing: ToggleSwitch(
+                                            key: const ValueKey(
+                                              'settings-shell-frosted-glass-toggle',
+                                            ),
+                                            checked: settings.shellFrostedGlass,
+                                            onChanged: hasUserGuid
+                                                ? settingsNotifier
+                                                      .setShellFrostedGlass
+                                                : null,
+                                          ),
+                                        ),
                                     ],
                                   ),
                                   GroupedSettingsRows(

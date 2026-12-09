@@ -523,6 +523,15 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
     final isDark = theme.brightness == Brightness.dark;
 
     final isMacOS = !kIsWeb && Platform.isMacOS;
+    final contentBackground = Color(isDark ? 0xff111417 : 0xfff2f5f8);
+    // ScaffoldPage paints its own Mica surface over the shared panel backing.
+    // In solid-shell mode use the panel color there too, not the shell color.
+    final content = isMacOS && !settings.shellFrostedGlass
+        ? FluentTheme(
+            data: theme.copyWith(micaBackgroundColor: contentBackground),
+            child: widget.child,
+          )
+        : widget.child;
 
     void handleNavToggle() =>
         setState(() => _sidebarCollapsed = !_sidebarCollapsed);
@@ -692,6 +701,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
       autofocus: true,
       child: ShellGlass(
         dark: isDark,
+        frosted: settings.shellFrostedGlass,
         child: Column(
           children: [
             titleBarWidget,
@@ -700,6 +710,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ShellSidebar(
+                    frosted: settings.shellFrostedGlass,
                     collapsed: _sidebarCollapsed,
                     selectedKey: settingsSection == null
                         ? effectiveSelectedKey
@@ -737,7 +748,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                         topLeft: Radius.circular(14),
                       ),
                       child: ColoredBox(
-                        color: Color(isDark ? 0xff111417 : 0xfff2f5f8),
+                        color: contentBackground,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -782,7 +793,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                                         ),
                                       ),
                               ),
-                            Expanded(child: widget.child),
+                            Expanded(child: content),
                           ],
                         ),
                       ),

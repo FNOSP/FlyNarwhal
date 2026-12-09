@@ -99,6 +99,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAppearanceNavStyleCaption => '请选择导航视图布局';
 
   @override
+  String get settingsAppearanceShellFrostedGlass => '磨砂玻璃效果';
+
+  @override
+  String get settingsAppearanceShellFrostedGlassCaption => '让标题栏和侧边栏使用半透明磨砂背景';
+
+  @override
   String get settingsAppearanceDetailsLiquidGlass => '播放详细信息面板启用液态玻璃效果';
 
   @override
@@ -3651,6 +3657,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsAppearanceNavStyleCaption => '請選擇導覽檢視版面';
+
+  @override
+  String get settingsAppearanceShellFrostedGlass => '磨砂玻璃效果';
+
+  @override
+  String get settingsAppearanceShellFrostedGlassCaption => '讓標題列和側邊欄使用半透明磨砂背景';
 
   @override
   String get settingsAppearanceDetailsLiquidGlass => '播放詳細資訊面板啟用液態玻璃效果';

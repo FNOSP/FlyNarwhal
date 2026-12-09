@@ -86,6 +86,8 @@
   "@settingsAppearanceNavStyleCaption": {
     "description": "Caption for the navigation style row."
   },
+  "settingsAppearanceShellFrostedGlass": "磨砂玻璃效果",
+  "settingsAppearanceShellFrostedGlassCaption": "讓標題列和側邊欄使用半透明磨砂背景",
   "settingsAppearanceDetailsLiquidGlass": "播放詳細資訊面板啟用液態玻璃效果",
   "@settingsAppearanceDetailsLiquidGlass": {
     "description": "Row heading for the playback details panel animation style."

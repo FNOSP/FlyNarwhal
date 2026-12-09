@@ -104,6 +104,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose the navigation view layout';
 
   @override
+  String get settingsAppearanceShellFrostedGlass => 'Frosted glass effect';
+
+  @override
+  String get settingsAppearanceShellFrostedGlassCaption =>
+      'Use a translucent background for the title bar and sidebar';
+
+  @override
   String get settingsAppearanceDetailsLiquidGlass =>
       'Enable liquid glass for the playback details panel';
 

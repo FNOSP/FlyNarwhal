@@ -639,6 +639,7 @@ class SettingsState {
   final String flyNarwhalServerBaseUrl;
   final bool hasFlyNarwhalAuthCode;
   final bool playerDetailsLiquidGlass;
+  final bool shellFrostedGlass;
   final List<SslTrustEntry> sslWhitelist;
 
   const SettingsState({
@@ -651,6 +652,7 @@ class SettingsState {
     required this.flyNarwhalServerBaseUrl,
     required this.hasFlyNarwhalAuthCode,
     this.playerDetailsLiquidGlass = true,
+    this.shellFrostedGlass = true,
     this.sslWhitelist = const <SslTrustEntry>[],
   });
 
@@ -671,6 +673,7 @@ class SettingsState {
     String? flyNarwhalServerBaseUrl,
     bool? hasFlyNarwhalAuthCode,
     bool? playerDetailsLiquidGlass,
+    bool? shellFrostedGlass,
     List<SslTrustEntry>? sslWhitelist,
   }) {
     return SettingsState(
@@ -688,6 +691,7 @@ class SettingsState {
           hasFlyNarwhalAuthCode ?? this.hasFlyNarwhalAuthCode,
       playerDetailsLiquidGlass:
           playerDetailsLiquidGlass ?? this.playerDetailsLiquidGlass,
+      shellFrostedGlass: shellFrostedGlass ?? this.shellFrostedGlass,
       sslWhitelist: sslWhitelist ?? this.sslWhitelist,
     );
   }
@@ -712,6 +716,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
           playerDetailsLiquidGlass: _prefs.getPlayerDetailsLiquidGlass(
             userGuid: userGuid,
           ),
+          shellFrostedGlass: _prefs.getShellFrostedGlass(userGuid: userGuid),
           sslWhitelist: SslTrustManager.instance.persistedEntries.toList(),
         ),
       ) {
@@ -744,6 +749,13 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   Future<void> setPlayerDetailsLiquidGlass(bool value) async {
     await _prefs.savePlayerDetailsLiquidGlass(value, userGuid: _userGuid);
     state = state.copyWith(playerDetailsLiquidGlass: value);
+  }
+
+  Future<void> setShellFrostedGlass(bool value) async {
+    final userGuid = _userGuid;
+    if (userGuid == null) return;
+    await _prefs.saveShellFrostedGlass(value, userGuid: userGuid);
+    if (mounted) state = state.copyWith(shellFrostedGlass: value);
   }
 
   Future<void> setUiFontScale(String value) async {
