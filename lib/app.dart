@@ -597,11 +597,51 @@ class _UpdateSchedulerHostState extends ConsumerState<_UpdateSchedulerHost>
   }
 }
 
-class MyApp extends ConsumerWidget {
+class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyApp> createState() => _MyAppState();
+}
+
+/// Serializes native appearance updates and suppresses duplicate settings.
+/// Exposed so the asynchronous ordering can be regression-tested without AppKit.
+@visibleForTesting
+class ShellAppearanceSynchronizer {
+  ShellAppearanceSynchronizer(this._apply);
+
+  final Future<void> Function(String mode) _apply;
+  String? _requested;
+  Future<void> _queue = Future<void>.value();
+
+  Future<void> sync(String mode) {
+    if (_requested == mode) return _queue;
+    _requested = mode;
+    _queue = _queue.then((_) async {
+      try {
+        await _apply(mode);
+      } catch (error) {
+        if (_requested == mode) _requested = null;
+        AppTalker.warning(
+          'Window',
+          'Failed to sync native shell appearance: $error',
+        );
+      }
+    });
+    return _queue;
+  }
+}
+
+class _MyAppState extends ConsumerState<MyApp> {
+  late final ShellAppearanceSynchronizer _shellAppearance =
+      ShellAppearanceSynchronizer((mode) async {
+        await _windowChannel.invokeMethod<void>('setShellAppearance', {
+          'mode': mode,
+        });
+      });
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final platformBrightness = MediaQuery.of(context).platformBrightness;
     final isDark = settings.followSystemTheme
@@ -616,8 +656,12 @@ class MyApp extends ConsumerWidget {
     // The app theme follows app settings rather than the system appearance,
     // so the color has to be pushed from here.
     if (!kIsWeb && Platform.isMacOS) {
-      final captionBackground =
-          isDark ? const Color(0xFF202020) : const Color(0xFFF3F3F3);
+      _shellAppearance.sync(
+        settings.followSystemTheme ? 'system' : (isDark ? 'dark' : 'light'),
+      );
+      final captionBackground = isDark
+          ? const Color(0xFF202020)
+          : const Color(0xFFF3F3F3);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         unawaited(
           _windowChannel.invokeMethod('setTopEdgeDimColor', {
@@ -663,8 +707,9 @@ class MyApp extends ConsumerWidget {
           child: _LinuxWindowCornerClip(
             child: _MouseBackNavigationListener(
               router: router,
-              navigationStackNotifier:
-                  ref.read(navigationStackProvider.notifier),
+              navigationStackNotifier: ref.read(
+                navigationStackProvider.notifier,
+              ),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
