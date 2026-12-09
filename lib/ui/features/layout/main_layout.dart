@@ -523,10 +523,10 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
     final isDark = theme.brightness == Brightness.dark;
 
     final isMacOS = !kIsWeb && Platform.isMacOS;
-    final contentBackground = Color(isDark ? 0xff111417 : 0xfff2f5f8);
-    // ScaffoldPage paints its own Mica surface over the shared panel backing.
-    // In solid-shell mode use the panel color there too, not the shell color.
-    final content = isMacOS && !settings.shellFrostedGlass
+    final contentBackground = Color(isDark ? 0xff2f2f30 : 0xfff2f5f8);
+    // ScaffoldPage paints Mica over the panel backing, so keep both surfaces
+    // the same in dark mode and when the macOS shell is solid.
+    final content = isDark || (isMacOS && !settings.shellFrostedGlass)
         ? FluentTheme(
             data: theme.copyWith(micaBackgroundColor: contentBackground),
             child: widget.child,
