@@ -642,6 +642,18 @@ abstract class AppLocalizations {
   /// **'管理'**
   String get settingsPrivacyManage;
 
+  /// No description provided for @settingsPrivacyDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理证书信任，了解设备信息的使用方式。'**
+  String get settingsPrivacyDescription;
+
+  /// No description provided for @settingsPrivacyStatementCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看应用收集和使用硬件信息的说明'**
+  String get settingsPrivacyStatementCaption;
+
   /// Row heading for the privacy statement.
   ///
   /// In zh, this message translates to:

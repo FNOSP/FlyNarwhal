@@ -327,6 +327,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPrivacyManage => 'Manage';
 
   @override
+  String get settingsPrivacyDescription =>
+      'Manage trusted certificates and learn how device information is used.';
+
+  @override
+  String get settingsPrivacyStatementCaption =>
+      'Learn how the app collects and uses hardware information';
+
+  @override
   String get settingsPrivacyStatement => 'Privacy statement';
 
   @override

@@ -300,6 +300,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPrivacyManage => '管理';
 
   @override
+  String get settingsPrivacyDescription => '管理证书信任，了解设备信息的使用方式。';
+
+  @override
+  String get settingsPrivacyStatementCaption => '查看应用收集和使用硬件信息的说明';
+
+  @override
   String get settingsPrivacyStatement => '隐私声明';
 
   @override
@@ -3846,6 +3852,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsPrivacyManage => '管理';
+
+  @override
+  String get settingsPrivacyDescription => '管理憑證信任，瞭解裝置資訊的使用方式。';
+
+  @override
+  String get settingsPrivacyStatementCaption => '查看應用程式收集和使用硬體資訊的說明';
 
   @override
   String get settingsPrivacyStatement => '隱私聲明';

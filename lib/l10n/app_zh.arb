@@ -325,6 +325,8 @@
   "@settingsPrivacyManage": {
     "description": "Button that opens the certificate management dialog."
   },
+  "settingsPrivacyDescription": "管理证书信任，了解设备信息的使用方式。",
+  "settingsPrivacyStatementCaption": "查看应用收集和使用硬件信息的说明",
   "settingsPrivacyStatement": "隐私声明",
   "@settingsPrivacyStatement": {
     "description": "Row heading for the privacy statement."

@@ -304,6 +304,8 @@
   "@settingsPrivacyManage": {
     "description": "Button that opens the certificate management dialog."
   },
+  "settingsPrivacyDescription": "Manage trusted certificates and learn how device information is used.",
+  "settingsPrivacyStatementCaption": "Learn how the app collects and uses hardware information",
   "settingsPrivacyStatement": "Privacy statement",
   "@settingsPrivacyStatement": {
     "description": "Row heading for the privacy statement."

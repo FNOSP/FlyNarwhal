@@ -1567,6 +1567,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                 ],
                                 if (widget.section ==
                                     SettingsSection.privacy) ...[
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 16),
+                                    child: Text(
+                                      l10n.settingsPrivacyDescription,
+                                      style: FluentTheme.of(context)
+                                          .typography
+                                          .caption,
+                                    ),
+                                  ),
                                   GroupedSettingsRows(
                                     children: [
                                       CardExpanderItem(
@@ -1622,7 +1631,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                           l10n.settingsPrivacyStatement,
                                         ),
                                         caption: Text(
-                                          l10n.settingsPrivacyStatement,
+                                          l10n.settingsPrivacyStatementCaption,
                                         ),
                                         onPressed: () => showAppDialog<void>(
                                           context: context,

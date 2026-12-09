@@ -303,6 +303,8 @@
   "@settingsPrivacyManage": {
     "description": "Button that opens the certificate management dialog."
   },
+  "settingsPrivacyDescription": "管理憑證信任，瞭解裝置資訊的使用方式。",
+  "settingsPrivacyStatementCaption": "查看應用程式收集和使用硬體資訊的說明",
   "settingsPrivacyStatement": "隱私聲明",
   "@settingsPrivacyStatement": {
     "description": "Row heading for the privacy statement."
