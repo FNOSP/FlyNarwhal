@@ -61,6 +61,20 @@ class CardExpanderItem extends StatelessWidget {
       ),
     );
 
+    if (_GroupedSettingsRows.of(context)) {
+      final row = details == null
+          ? cardChild
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [cardChild, details!],
+            );
+      return Padding(
+        padding: isClickable ? EdgeInsets.zero : _cardPadding,
+        child: row,
+      );
+    }
+
     return Card(
       padding: isClickable ? EdgeInsets.zero : _cardPadding,
       margin: margin,
@@ -141,4 +155,53 @@ class CardExpanderItem extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Shared settings surface; standalone rows remain cards elsewhere.
+class GroupedSettingsRows extends StatelessWidget {
+  const GroupedSettingsRows({super.key, this.title, required this.children});
+
+  final String? title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title case final label?) ...[
+          Text(label, style: FluentTheme.of(context).typography.caption),
+          const SizedBox(height: 8),
+        ],
+        Card(
+          padding: EdgeInsets.zero,
+          borderRadius: BorderRadius.circular(8),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: _GroupedSettingsRows(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (index, row) in children.indexed) ...[
+                    if (index > 0) const Divider(),
+                    row,
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _GroupedSettingsRows extends InheritedWidget {
+  const _GroupedSettingsRows({required super.child});
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_GroupedSettingsRows>() !=
+      null;
+  @override
+  bool updateShouldNotify(_GroupedSettingsRows oldWidget) => false;
 }

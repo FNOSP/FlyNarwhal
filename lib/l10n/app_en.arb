@@ -4043,5 +4043,21 @@
   "thumbnailScanScriptSavedToast": "Repair script saved: {path}",
   "@thumbnailScanScriptSavedToast": { "placeholders": { "path": { "type": "String" } } },
   "thumbnailScanScriptSaveFailedToast": "Failed to save the repair script: {error}",
-  "@thumbnailScanScriptSaveFailedToast": { "placeholders": { "error": { "type": "String" } } }
+  "@thumbnailScanScriptSaveFailedToast": { "placeholders": { "error": { "type": "String" } } },
+  "settingsGroupClient": "Client",
+  "settingsGroupServiceSecurity": "Services & Security",
+  "settingsGroupAppInfo": "App Information",
+  "settingsGroupConnection": "Connection & Authorization",
+  "settingsGroupAnalysis": "Smart Analysis",
+  "settingsGroupDanmaku": "Danmaku",
+  "settingsGroupPreviewDecode": "Previews & Decoding",
+  "settingsGroupTheme": "Theme",
+  "settingsGroupPlayer": "Player",
+  "cronGeneratorOptionIncrement": "Repeat at interval",
+  "cronGeneratorOptionNthWeekday": "Nth weekday",
+  "cronGeneratorOptionLastWeekday": "Last weekday",
+  "settingsGroupScanSchedule": "Scan Schedule",
+  "settingsGroupManageScanDirectories": "Manage Scan Directories",
+  "settingsScanPermissionRepair": "Directory Permission Repair",
+  "settingsScanExportRepairScript": "Export Repair Script"
 }

@@ -114,6 +114,8 @@ void main() {
       await pumpSettings(tester, server);
 
       expect(find.text('智能跳过配置'), findsNothing);
+      expect(find.text('连接与授权'), findsOneWidget);
+      expect(find.text('智能分析'), findsNothing);
 
       server.version = '2.1.0';
       final testButton = find
@@ -128,6 +130,9 @@ void main() {
       expect(find.text('智能跳过配置'), findsOneWidget);
       expect(find.text('弹弹play 弹幕源'), findsOneWidget);
       expect(find.text('视频预览图生成'), findsOneWidget);
+      expect(find.text('智能分析'), findsOneWidget);
+      expect(find.text('弹幕'), findsOneWidget);
+      expect(find.text('预览图与解码'), findsOneWidget);
     },
   );
 

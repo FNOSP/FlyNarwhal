@@ -681,6 +681,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final isDark = FluentTheme.of(context).brightness == Brightness.dark;
     final settings = ref.watch(settingsProvider);
     final settingsNotifier = ref.read(settingsProvider.notifier);
     final errorLogExporter = ref.watch(errorLogExporterProvider);
@@ -856,314 +857,359 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                               children: [
                                 if (widget.section ==
                                     SettingsSection.account) ...[
-                                  userInfoAsync.when(
-                                    data: (user) {
-                                      if (user == null) {
-                                        return CardExpanderItem(
-                                          icon: const Icon(FluentIcons.contact),
-                                          heading: Text(
-                                            l10n.settingsAccountUnloaded,
-                                          ),
-                                          caption: Text(
-                                            l10n.settingsAccountUnloadedCaption,
-                                          ),
-                                        );
-                                      }
-
-                                      return CardExpanderItem(
-                                        icon: const Icon(FluentIcons.contact),
-                                        heading: Row(
-                                          children: [
-                                            Text(user.username),
-                                            if (user.isAdmin == 1)
-                                              Padding(
-                                                padding: const EdgeInsets.only(
-                                                  left: 8,
-                                                ),
-                                                child: Container(
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal: 6,
-                                                        vertical: 2,
-                                                      ),
-                                                  decoration: BoxDecoration(
-                                                    border: Border.all(
-                                                      color: Colors.blue,
-                                                    ),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          50,
-                                                        ),
-                                                  ),
-                                                  child: Text(
-                                                    l10n.settingsAccountAdminBadge,
-                                                    style: TextStyle(
-                                                      fontSize: 12,
-                                                      color: Colors.blue,
-                                                    ),
-                                                  ),
-                                                ),
+                                  GroupedSettingsRows(
+                                    children: [
+                                      userInfoAsync.when(
+                                        data: (user) {
+                                          if (user == null) {
+                                            return CardExpanderItem(
+                                              icon: const Icon(
+                                                FluentIcons.contact,
                                               ),
-                                          ],
-                                        ),
-                                        caption: const Text('FN_Media'),
-                                      );
-                                    },
-                                    loading: () => CardExpanderItem(
-                                      heading: Row(
-                                        children: [
-                                          const AppLoadingProgressRing(
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Text(l10n.commonUserInfoLoading),
-                                        ],
-                                      ),
-                                    ),
-                                    error: (e, _) => CardExpanderItem(
-                                      icon: const Icon(FluentIcons.error),
-                                      heading: Text(
-                                        l10n.commonUserInfoLoadFailed,
-                                      ),
-                                      caption: Text(e.toString()),
-                                    ),
-                                  ),
-                                  CardExpanderItem(
-                                    key: const ValueKey('settings-logout'),
-                                    icon: const Icon(FluentIcons.sign_out),
-                                    heading: Text(l10n.settingsAccountSignOut),
-                                    caption: Text(
-                                      l10n.settingsAccountSignOutCaption,
-                                    ),
-                                    onPressed: () async {
-                                      final confirmed =
-                                          await showAppDialog<bool>(
-                                            context: context,
-                                            type: AppDialogType.confirmation,
-                                            title: l10n.settingsAccountSignOut,
-                                            content: Text(
-                                              l10n.settingsAccountSignOutConfirm,
+                                              heading: Text(
+                                                l10n.settingsAccountUnloaded,
+                                              ),
+                                              caption: Text(
+                                                l10n.settingsAccountUnloadedCaption,
+                                              ),
+                                            );
+                                          }
+
+                                          return CardExpanderItem(
+                                            icon: const Icon(
+                                              FluentIcons.contact,
                                             ),
-                                            primaryButtonText:
-                                                l10n.commonConfirm,
-                                            secondaryButtonText:
-                                                l10n.commonCancel,
-                                            primaryResult: true,
-                                            secondaryResult: false,
+                                            heading: Row(
+                                              children: [
+                                                Text(user.username),
+                                                if (user.isAdmin == 1)
+                                                  Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                          left: 8,
+                                                        ),
+                                                    child: Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 6,
+                                                            vertical: 2,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        border: Border.all(
+                                                          color: Colors.blue,
+                                                        ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              50,
+                                                            ),
+                                                      ),
+                                                      child: Text(
+                                                        l10n.settingsAccountAdminBadge,
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          color: Colors.blue,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                            caption: const Text('FN_Media'),
                                           );
-                                      if (confirmed != true || !mounted) return;
-
-                                      final dataSource = ref.read(
-                                        userRemoteDataSourceProvider,
-                                      );
-                                      unawaited(
-                                        dataSource.logout().then(
-                                          (_) {},
-                                          onError: (_) {},
+                                        },
+                                        loading: () => CardExpanderItem(
+                                          heading: Row(
+                                            children: [
+                                              const AppLoadingProgressRing(
+                                                size: 18,
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Text(l10n.commonUserInfoLoading),
+                                            ],
+                                          ),
                                         ),
-                                      );
+                                        error: (e, _) => CardExpanderItem(
+                                          icon: const Icon(FluentIcons.error),
+                                          heading: Text(
+                                            l10n.commonUserInfoLoadFailed,
+                                          ),
+                                          caption: Text(e.toString()),
+                                        ),
+                                      ),
+                                      CardExpanderItem(
+                                        key: const ValueKey('settings-logout'),
+                                        icon: const Icon(FluentIcons.sign_out),
+                                        heading: Text(
+                                          l10n.settingsAccountSignOut,
+                                        ),
+                                        caption: Text(
+                                          l10n.settingsAccountSignOutCaption,
+                                        ),
+                                        onPressed: () async {
+                                          final confirmed =
+                                              await showAppDialog<bool>(
+                                                context: context,
+                                                type:
+                                                    AppDialogType.confirmation,
+                                                title:
+                                                    l10n.settingsAccountSignOut,
+                                                content: Text(
+                                                  l10n.settingsAccountSignOutConfirm,
+                                                ),
+                                                primaryButtonText:
+                                                    l10n.commonConfirm,
+                                                secondaryButtonText:
+                                                    l10n.commonCancel,
+                                                primaryResult: true,
+                                                secondaryResult: false,
+                                              );
+                                          if (confirmed != true || !mounted) {
+                                            return;
+                                          }
 
-                                      await ref
-                                          .read(sessionStateControllerProvider)
-                                          .invalidateSession();
-                                    },
+                                          final dataSource = ref.read(
+                                            userRemoteDataSourceProvider,
+                                          );
+                                          unawaited(
+                                            dataSource.logout().then(
+                                              (_) {},
+                                              onError: (_) {},
+                                            ),
+                                          );
+
+                                          await ref
+                                              .read(
+                                                sessionStateControllerProvider,
+                                              )
+                                              .invalidateSession();
+                                        },
+                                      ),
+                                    ],
                                   ),
                                 ],
                                 if (widget.section ==
                                     SettingsSection.appearance) ...[
-                                  CardExpanderItem(
-                                    icon: const Icon(FluentIcons.color),
-                                    heading: Text(
-                                      l10n.settingsAppearanceThemeMode,
-                                    ),
-                                    caption: Text(
-                                      l10n.settingsAppearanceThemeModeCaption,
-                                    ),
-                                    trailing: ToggleSwitch(
-                                      checked: settings.followSystemTheme,
-                                      onChanged: (v) => settingsNotifier
-                                          .setFollowSystemTheme(v),
-                                      content: Text(
-                                        settings.followSystemTheme
-                                            ? l10n.settingsAppearanceFollowSystem
-                                            : l10n.settingsAppearanceManual,
-                                      ),
-                                    ),
+                                  Text(
+                                    l10n.settingsGroupTheme,
+                                    style: FluentTheme.of(context)
+                                        .typography
+                                        .caption,
                                   ),
-                                  _AnimatedVisibility(
-                                    visible: !settings.followSystemTheme,
-                                    child: CardExpanderItem(
-                                      icon: Icon(
-                                        settings.darkMode
-                                            ? FluentIcons.clear_night
-                                            : FluentIcons.brightness,
-                                      ),
-                                      heading: Text(
-                                        l10n.settingsAppearanceColor,
-                                      ),
-                                      caption: Text(
-                                        l10n.settingsAppearanceColorCaption,
-                                      ),
-                                      trailing: ToggleSwitch(
-                                        checked: settings.darkMode,
-                                        onChanged: (v) =>
-                                            settingsNotifier.setDarkMode(v),
-                                        content: Text(
-                                          settings.darkMode
-                                              ? l10n.settingsAppearanceDark
-                                              : l10n.settingsAppearanceLight,
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _ThemePreview(
+                                          dark: false,
+                                          label: l10n.settingsAppearanceLight,
+                                          selected: !isDark,
+                                          onPressed: settings.followSystemTheme
+                                              ? null
+                                              : () => settingsNotifier
+                                                    .setDarkMode(false),
                                         ),
                                       ),
-                                    ),
-                                  ),
-                                  CardExpanderItem(
-                                    icon: const Icon(FluentIcons.blur),
-                                    heading: Text(
-                                      l10n.settingsAppearanceDetailsLiquidGlass,
-                                    ),
-                                    caption: Text(
-                                      l10n.settingsAppearanceDetailsLiquidGlassCaption,
-                                    ),
-                                    trailing: ToggleSwitch(
-                                      key: const ValueKey(
-                                        'settings-player-details-liquid-glass-toggle',
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: _ThemePreview(
+                                          dark: true,
+                                          label: l10n.settingsAppearanceDark,
+                                          selected: isDark,
+                                          onPressed: settings.followSystemTheme
+                                              ? null
+                                              : () => settingsNotifier
+                                                    .setDarkMode(true),
+                                        ),
                                       ),
-                                      checked:
-                                          settings.playerDetailsLiquidGlass,
-                                      onChanged: (v) => settingsNotifier
-                                          .setPlayerDetailsLiquidGlass(v),
-                                    ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  GroupedSettingsRows(
+                                    children: [
+                                      CardExpanderItem(
+                                        icon: const Icon(FluentIcons.color),
+                                        heading: Text(
+                                          l10n.settingsAppearanceThemeMode,
+                                        ),
+                                        caption: Text(
+                                          l10n.settingsAppearanceThemeModeCaption,
+                                        ),
+                                        trailing: ToggleSwitch(
+                                          checked: settings.followSystemTheme,
+                                          onChanged: (v) => settingsNotifier
+                                              .setFollowSystemTheme(v),
+                                          content: Text(
+                                            settings.followSystemTheme
+                                                ? l10n.settingsAppearanceFollowSystem
+                                                : l10n.settingsAppearanceManual,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  GroupedSettingsRows(
+                                    title: l10n.settingsGroupPlayer,
+                                    children: [
+                                      CardExpanderItem(
+                                        icon: const Icon(FluentIcons.blur),
+                                        heading: Text(
+                                          l10n.settingsAppearanceDetailsLiquidGlass,
+                                        ),
+                                        caption: Text(
+                                          l10n.settingsAppearanceDetailsLiquidGlassCaption,
+                                        ),
+                                        trailing: ToggleSwitch(
+                                          key: const ValueKey(
+                                            'settings-player-details-liquid-glass-toggle',
+                                          ),
+                                          checked:
+                                              settings.playerDetailsLiquidGlass,
+                                          onChanged: (v) => settingsNotifier
+                                              .setPlayerDetailsLiquidGlass(v),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                                 if (widget.section ==
                                     SettingsSection.general) ...[
-                                  CardExpanderItem(
-                                    icon: const Icon(
-                                      FluentIcons.locale_language,
-                                    ),
-                                    heading: Text(l10n.settingsLanguageTitle),
-                                    caption: Text(l10n.settingsLanguageCaption),
-                                    trailing: DropDownButton(
-                                      key: const ValueKey(
-                                        'settings-language-dropdown',
-                                      ),
-                                      title: Text(
-                                        AppLanguage.labelFromValue(
-                                          settings.language,
+                                  GroupedSettingsRows(
+                                    children: [
+                                      CardExpanderItem(
+                                        icon: const Icon(
+                                          FluentIcons.locale_language,
+                                        ),
+                                        heading: Text(
+                                          l10n.settingsLanguageTitle,
+                                        ),
+                                        caption: Text(
+                                          l10n.settingsLanguageCaption,
+                                        ),
+                                        trailing: DropDownButton(
+                                          key: const ValueKey(
+                                            'settings-language-dropdown',
+                                          ),
+                                          title: Text(
+                                            AppLanguage.labelFromValue(
+                                              settings.language,
+                                            ),
+                                          ),
+                                          items: AppLanguage.values
+                                              .map(
+                                                (value) => MenuFlyoutItem(
+                                                  text: Text(
+                                                    AppLanguage.labelFromValue(
+                                                      value,
+                                                    ),
+                                                  ),
+                                                  onPressed: () =>
+                                                      settingsNotifier
+                                                          .setLanguage(value),
+                                                ),
+                                              )
+                                              .toList(),
                                         ),
                                       ),
-                                      items: AppLanguage.values
-                                          .map(
-                                            (value) => MenuFlyoutItem(
-                                              text: Text(
-                                                AppLanguage.labelFromValue(
-                                                  value,
-                                                ),
-                                              ),
-                                              onPressed: () => settingsNotifier
-                                                  .setLanguage(value),
-                                            ),
-                                          )
-                                          .toList(),
-                                    ),
-                                  ),
-                                  CardExpanderItem(
-                                    key: _fontScaleRowKey,
-                                    icon: const Icon(FluentIcons.font_size),
-                                    heading: Text(l10n.settingsGeneralFontSize),
-                                    caption: Text(
-                                      l10n.settingsGeneralFontSizeCaption,
-                                    ),
-                                    trailing: SegmentedSlider<String>(
-                                      key: const ValueKey(
-                                        'settings-ui-font-scale',
-                                      ),
-                                      values: UiFontScale.values,
-                                      selected: settings.uiFontScale,
-                                      labelBuilder: (value) =>
-                                          UiFontScale.labelFromValue(
-                                            value,
-                                            l10n,
+                                      CardExpanderItem(
+                                        key: _fontScaleRowKey,
+                                        icon: const Icon(FluentIcons.font_size),
+                                        heading: Text(
+                                          l10n.settingsGeneralFontSize,
+                                        ),
+                                        caption: Text(
+                                          l10n.settingsGeneralFontSizeCaption,
+                                        ),
+                                        trailing: SegmentedSlider<String>(
+                                          key: const ValueKey(
+                                            'settings-ui-font-scale',
                                           ),
-                                      onChanged: (value) => _applyUiFontScale(
-                                        settingsNotifier,
-                                        value,
+                                          values: UiFontScale.values,
+                                          selected: settings.uiFontScale,
+                                          labelBuilder: (value) =>
+                                              UiFontScale.labelFromValue(
+                                                value,
+                                                l10n,
+                                              ),
+                                          onChanged: (value) =>
+                                              _applyUiFontScale(
+                                                settingsNotifier,
+                                                value,
+                                              ),
+                                        ),
                                       ),
-                                    ),
-                                  ),
-                                  CardExpanderItem(
-                                    icon: const Icon(
-                                      FluentIcons.keyboard_classic,
-                                    ),
-                                    heading: Text(
-                                      l10n.settingsGeneralShortcuts,
-                                    ),
-                                    caption: Text(
-                                      l10n.settingsGeneralShortcutsCaption,
-                                    ),
-                                    navigationKey: const ValueKey(
-                                      'settings-shortcuts-open',
-                                    ),
-                                    showsChevron: true,
-                                    onPressed: () =>
-                                        context.go(SettingsPage.shortcuts.path),
-                                  ),
-                                  CardExpanderItem(
-                                    icon: const Icon(FluentIcons.photo),
-                                    heading: Text(
-                                      l10n.settingsGeneralResetImageCache,
-                                    ),
-                                    caption: Text(
-                                      l10n.settingsGeneralResetImageCacheCaption,
-                                    ),
-                                    trailing: AppButton(
-                                      key: const ValueKey(
-                                        'settings-reset-image-cache',
+                                      CardExpanderItem(
+                                        icon: const Icon(
+                                          FluentIcons.keyboard_classic,
+                                        ),
+                                        heading: Text(
+                                          l10n.settingsGeneralShortcuts,
+                                        ),
+                                        caption: Text(
+                                          l10n.settingsGeneralShortcutsCaption,
+                                        ),
+                                        navigationKey: const ValueKey(
+                                          'settings-shortcuts-open',
+                                        ),
+                                        showsChevron: true,
+                                        onPressed: () => context.go(
+                                          SettingsPage.shortcuts.path,
+                                        ),
                                       ),
-                                      onPressed: _isResettingImageCache
-                                          ? null
-                                          : _resetImageCache,
-                                      child: Text(
-                                        l10n.settingsGeneralResetImageCacheButton,
+                                      CardExpanderItem(
+                                        icon: const Icon(FluentIcons.photo),
+                                        heading: Text(
+                                          l10n.settingsGeneralResetImageCache,
+                                        ),
+                                        caption: Text(
+                                          l10n.settingsGeneralResetImageCacheCaption,
+                                        ),
+                                        trailing: AppButton(
+                                          key: const ValueKey(
+                                            'settings-reset-image-cache',
+                                          ),
+                                          onPressed: _isResettingImageCache
+                                              ? null
+                                              : _resetImageCache,
+                                          child: Text(
+                                            l10n.settingsGeneralResetImageCacheButton,
+                                          ),
+                                        ),
                                       ),
-                                    ),
+                                    ],
                                   ),
                                 ],
                                 if (widget.section ==
                                     SettingsSection.server) ...[
-                                  CardExpanderItem(
-                                    key: const ValueKey(
-                                      'settings-fly-narwhal-enabled',
-                                    ),
-                                    icon: const Icon(FluentIcons.server),
-                                    heading: Text(l10n.settingsServerEnable),
-                                    caption: Text(
-                                      l10n.settingsServerEnableCaption,
-                                    ),
-                                    trailing: ToggleSwitch(
-                                      key: const ValueKey(
-                                        'settings-fly-narwhal-enabled-switch',
+                                  GroupedSettingsRows(
+                                    title: l10n.settingsGroupConnection,
+                                    children: [
+                                      CardExpanderItem(
+                                        key: const ValueKey(
+                                          'settings-fly-narwhal-enabled',
+                                        ),
+                                        icon: const Icon(FluentIcons.server),
+                                        heading: Text(
+                                          l10n.settingsServerEnable,
+                                        ),
+                                        caption: Text(
+                                          l10n.settingsServerEnableCaption,
+                                        ),
+                                        trailing: ToggleSwitch(
+                                          key: const ValueKey(
+                                            'settings-fly-narwhal-enabled-switch',
+                                          ),
+                                          checked:
+                                              settings.flyNarwhalServerEnabled,
+                                          onChanged: settingsNotifier
+                                              .setFlyNarwhalServerEnabled,
+                                          content: Text(
+                                            settings.flyNarwhalServerEnabled
+                                                ? l10n.settingsAboutOpen
+                                                : l10n.settingsAboutClose,
+                                          ),
+                                        ),
                                       ),
-                                      checked: settings.flyNarwhalServerEnabled,
-                                      onChanged: settingsNotifier
-                                          .setFlyNarwhalServerEnabled,
-                                      content: Text(
-                                        settings.flyNarwhalServerEnabled
-                                            ? l10n.settingsAboutOpen
-                                            : l10n.settingsAboutClose,
-                                      ),
-                                    ),
-                                  ),
-                                  if (settings.flyNarwhalServerEnabled &&
-                                      !canWriteServerConfig)
-                                    InfoBar(
-                                      title: Text(l10n.authCodeReadOnly),
-                                      severity: InfoBarSeverity.info,
-                                    ),
-                                  _AnimatedVisibility(
-                                    visible: settings.flyNarwhalServerEnabled,
-                                    child: Column(
-                                      children: [
+                                      if (settings.flyNarwhalServerEnabled) ...[
                                         CardExpanderItem(
                                           key: const ValueKey(
                                             'settings-fly-narwhal-url',
@@ -1294,115 +1340,122 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                             ),
                                           ),
                                         ),
-                                        // Servers below 2.0.0 analyze segments but
-                                        // expose no config API, so this card would
-                                        // open onto a failing request. Read-only
-                                        // codes hide it entirely.
-                                        if ((ref
-                                                    .watch(
-                                                      flyNarwhalServerCapabilitiesProvider,
-                                                    )
-                                                    .valueOrNull
-                                                    ?.supportsModernContract ??
-                                                false) &&
-                                            canWriteServerConfig)
-                                          CardExpanderItem(
-                                            key: const ValueKey(
-                                              'settings-fly-narwhal-smart-skip-config',
-                                            ),
-                                            icon: const Icon(
-                                              FluentIcons.auto_enhance_on,
-                                            ),
-                                            heading: Text(
-                                              l10n.playerSettingsSmartSkipConfig,
-                                            ),
-                                            caption: Text(
-                                              l10n.settingsSmartSkipConfigCaption,
-                                            ),
-                                            navigationKey: const ValueKey(
-                                              'settings-smart-skip-config-open',
-                                            ),
-                                            showsChevron: true,
-                                            onPressed: () => context.go(
-                                              SettingsPage.smartSkip.path,
-                                            ),
+                                      ],
+                                    ],
+                                  ),
+                                  if (settings.flyNarwhalServerEnabled &&
+                                      !canWriteServerConfig)
+                                    InfoBar(
+                                      title: Text(l10n.authCodeReadOnly),
+                                      severity: InfoBarSeverity.info,
+                                    ),
+                                  if (settings.flyNarwhalServerEnabled &&
+                                      supportsModernContract) ...[
+                                    GroupedSettingsRows(
+                                      title: l10n.settingsGroupAnalysis,
+                                      children: [
+                                        CardExpanderItem(
+                                          key: const ValueKey(
+                                            'settings-fly-narwhal-smart-skip-config',
                                           ),
-                                        // Danmu source config endpoints only exist
-                                        // on servers 2.0.0 or newer.
-                                        if (supportsModernContract) ...[
-                                          CardExpanderItem(
-                                            key: const ValueKey(
-                                              'settings-fly-narwhal-dandan-source',
-                                            ),
-                                            icon: const Icon(
-                                              FluentIcons.comment,
-                                            ),
-                                            heading: Text(
-                                              l10n.settingsDanmuDandanSource,
-                                            ),
-                                            caption: Text(
-                                              _dandanSourceSummary(l10n),
-                                            ),
-                                            navigationKey: const ValueKey(
-                                              'settings-danmu-dandan-open',
-                                            ),
-                                            showsChevron: true,
-                                            onPressed: () => context.go(
-                                              SettingsPage.dandanplay.path,
-                                            ),
+                                          icon: const Icon(
+                                            FluentIcons.auto_enhance_on,
                                           ),
-                                          CardExpanderItem(
-                                            key: const ValueKey(
-                                              'settings-fly-narwhal-fallback-servers',
-                                            ),
-                                            icon: Builder(
-                                              builder: (context) {
-                                                final iconColor = IconTheme.of(
-                                                  context,
-                                                ).color;
-                                                return Transform.scale(
-                                                  scale: 1.25,
-                                                  child: SvgPicture.asset(
-                                                    'assets/icons/fluent/danmaku_line.svg',
-                                                    width: 16,
-                                                    height: 16,
-                                                    colorFilter:
-                                                        iconColor == null
-                                                        ? null
-                                                        : ColorFilter.mode(
-                                                            iconColor,
-                                                            BlendMode.srcIn,
-                                                          ),
-                                                  ),
-                                                );
-                                              },
-                                            ),
-                                            heading: Row(
-                                              children: [
-                                                Text(
-                                                  l10n.settingsDanmuFallbackServers,
+                                          heading: Text(
+                                            l10n.playerSettingsSmartSkipConfig,
+                                          ),
+                                          caption: Text(
+                                            l10n.settingsSmartSkipConfigCaption,
+                                          ),
+                                          navigationKey: const ValueKey(
+                                            'settings-smart-skip-config-open',
+                                          ),
+                                          showsChevron: true,
+                                          onPressed: () => context.go(
+                                            SettingsPage.smartSkip.path,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    GroupedSettingsRows(
+                                      title: l10n.settingsGroupDanmaku,
+                                      children: [
+                                        CardExpanderItem(
+                                          key: const ValueKey(
+                                            'settings-fly-narwhal-dandan-source',
+                                          ),
+                                          icon: const Icon(FluentIcons.comment),
+                                          heading: Text(
+                                            l10n.settingsDanmuDandanSource,
+                                          ),
+                                          caption: Text(
+                                            _dandanSourceSummary(l10n),
+                                          ),
+                                          navigationKey: const ValueKey(
+                                            'settings-danmu-dandan-open',
+                                          ),
+                                          showsChevron: true,
+                                          onPressed: () => context.go(
+                                            SettingsPage.dandanplay.path,
+                                          ),
+                                        ),
+                                        CardExpanderItem(
+                                          key: const ValueKey(
+                                            'settings-fly-narwhal-fallback-servers',
+                                          ),
+                                          icon: Builder(
+                                            builder: (context) {
+                                              final iconColor = IconTheme.of(
+                                                context,
+                                              ).color;
+                                              return Transform.scale(
+                                                scale: 1.25,
+                                                child: SvgPicture.asset(
+                                                  'assets/icons/fluent/danmaku_line.svg',
+                                                  width: 16,
+                                                  height: 16,
+                                                  colorFilter: iconColor == null
+                                                      ? null
+                                                      : ColorFilter.mode(
+                                                          iconColor,
+                                                          BlendMode.srcIn,
+                                                        ),
                                                 ),
-                                                const SizedBox(width: 6),
-                                                HoverTip(
-                                                  tipText: l10n
-                                                      .settingsDanmuFallbackServersHelp,
-                                                ),
-                                              ],
-                                            ),
-                                            caption: Text(
-                                              l10n.settingsDanmuFallbackServersCaption,
-                                            ),
-                                            navigationKey: const ValueKey(
-                                              'settings-danmu-fallback-open',
-                                            ),
-                                            showsChevron: true,
-                                            onPressed: () => context.go(
-                                              SettingsPage.fallbackServers.path,
-                                            ),
+                                              );
+                                            },
                                           ),
-                                        ],
-                                        // The scheduled thumbnail scan endpoints
-                                        // only exist on servers 2.1.0 or newer.
+                                          heading: Row(
+                                            children: [
+                                              Text(
+                                                l10n.settingsDanmuFallbackServers,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              HoverTip(
+                                                tipText: l10n
+                                                    .settingsDanmuFallbackServersHelp,
+                                              ),
+                                            ],
+                                          ),
+                                          caption: Text(
+                                            l10n.settingsDanmuFallbackServersCaption,
+                                          ),
+                                          navigationKey: const ValueKey(
+                                            'settings-danmu-fallback-open',
+                                          ),
+                                          showsChevron: true,
+                                          onPressed: () => context.go(
+                                            SettingsPage.fallbackServers.path,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                  if (settings.flyNarwhalServerEnabled &&
+                                      (supportsThumbnailScheduling ||
+                                          supportsGlobalGpuDecode))
+                                    GroupedSettingsRows(
+                                      title: l10n.settingsGroupPreviewDecode,
+                                      children: [
                                         if (supportsThumbnailScheduling)
                                           CardExpanderItem(
                                             key: const ValueKey(
@@ -1511,130 +1564,142 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                           ),
                                       ],
                                     ),
-                                  ),
                                 ],
                                 if (widget.section ==
                                     SettingsSection.privacy) ...[
-                                  CardExpanderItem(
-                                    key: const ValueKey(
-                                      'settings-ssl-whitelist',
-                                    ),
-                                    // `currentColor` in an SVG does not read
-                                    // IconTheme, so match the neighbouring Fluent
-                                    // icons explicitly or the stroke renders in a
-                                    // different shade.
-                                    icon: SemiIcons.sslCertificate(
-                                      size: 18,
-                                      color: IconTheme.of(context).color,
-                                    ),
-                                    heading: Text(l10n.settingsPrivacySslTitle),
-                                    caption: Text(
-                                      settings.sslWhitelist.isEmpty
-                                          ? l10n.settingsPrivacySslCaption
-                                          : l10n.settingsPrivacySslTrustedCount(
-                                              '${settings.sslWhitelist.length}',
-                                            ),
-                                    ),
-                                    navigationKey: const ValueKey(
-                                      'settings-ssl-whitelist-open',
-                                    ),
-                                    showsChevron: true,
-                                    onPressed: () => context.go(
-                                      SettingsPage.certificates.path,
-                                    ),
-                                  ),
-                                  CardExpanderItem(
-                                    icon: Builder(
-                                      builder: (context) {
-                                        final iconColor = IconTheme.of(context)
-                                            .color;
-                                        return SvgPicture.asset(
-                                          'assets/images/statement.svg',
-                                          width: 16,
-                                          height: 16,
-                                          colorFilter: iconColor == null
-                                              ? null
-                                              : ColorFilter.mode(
-                                                  iconColor,
-                                                  BlendMode.srcIn,
+                                  GroupedSettingsRows(
+                                    children: [
+                                      CardExpanderItem(
+                                        key: const ValueKey(
+                                          'settings-ssl-whitelist',
+                                        ),
+                                        // `currentColor` in an SVG does not read
+                                        // IconTheme, so match the neighbouring Fluent
+                                        // icons explicitly or the stroke renders in a
+                                        // different shade.
+                                        icon: SemiIcons.sslCertificate(
+                                          size: 18,
+                                          color: IconTheme.of(context).color,
+                                        ),
+                                        heading: Text(
+                                          l10n.settingsPrivacySslTitle,
+                                        ),
+                                        caption: Text(
+                                          settings.sslWhitelist.isEmpty
+                                              ? l10n.settingsPrivacySslCaption
+                                              : l10n.settingsPrivacySslTrustedCount(
+                                                  '${settings.sslWhitelist.length}',
                                                 ),
-                                        );
-                                      },
-                                    ),
-                                    heading: Text(
-                                      l10n.settingsPrivacyStatement,
-                                    ),
-                                    caption: Text(
-                                      l10n.settingsPrivacyStatement,
-                                    ),
-                                    onPressed: () => showAppDialog<void>(
-                                      context: context,
-                                      title: l10n.settingsPrivacyStatement,
-                                      content: Text(
-                                        l10n.settingsPrivacyStatementBody,
+                                        ),
+                                        navigationKey: const ValueKey(
+                                          'settings-ssl-whitelist-open',
+                                        ),
+                                        showsChevron: true,
+                                        onPressed: () => context.go(
+                                          SettingsPage.certificates.path,
+                                        ),
                                       ),
-                                      primaryButtonText: l10n.commonGotIt,
-                                    ),
+                                      CardExpanderItem(
+                                        icon: Builder(
+                                          builder: (context) {
+                                            final iconColor = IconTheme.of(
+                                              context,
+                                            ).color;
+                                            return SvgPicture.asset(
+                                              'assets/images/statement.svg',
+                                              width: 16,
+                                              height: 16,
+                                              colorFilter: iconColor == null
+                                                  ? null
+                                                  : ColorFilter.mode(
+                                                      iconColor,
+                                                      BlendMode.srcIn,
+                                                    ),
+                                            );
+                                          },
+                                        ),
+                                        heading: Text(
+                                          l10n.settingsPrivacyStatement,
+                                        ),
+                                        caption: Text(
+                                          l10n.settingsPrivacyStatement,
+                                        ),
+                                        onPressed: () => showAppDialog<void>(
+                                          context: context,
+                                          title: l10n.settingsPrivacyStatement,
+                                          content: Text(
+                                            l10n.settingsPrivacyStatementBody,
+                                          ),
+                                          primaryButtonText: l10n.commonGotIt,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                                 if (widget.section ==
                                     SettingsSection.about) ...[
-                                  CardExpanderItem(
-                                    key: const ValueKey(
-                                      'settings-check-update',
-                                    ),
-                                    icon: const Icon(FluentIcons.info),
-                                    heading: Row(
-                                      children: [
-                                        Text(l10n.settingsAboutVersion),
-                                        if (updateState.hasUpdateBadge) ...[
-                                          const SizedBox(width: 6),
-                                          const SharedUpdateBadge(
-                                            key: ValueKey(
-                                              'settings-update-badge',
-                                            ),
+                                  GroupedSettingsRows(
+                                    children: [
+                                      CardExpanderItem(
+                                        key: const ValueKey(
+                                          'settings-check-update',
+                                        ),
+                                        icon: const Icon(FluentIcons.info),
+                                        heading: Row(
+                                          children: [
+                                            Text(l10n.settingsAboutVersion),
+                                            if (updateState.hasUpdateBadge) ...[
+                                              const SizedBox(width: 6),
+                                              const SharedUpdateBadge(
+                                                key: ValueKey(
+                                                  'settings-update-badge',
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        caption: currentVersionAsync.when(
+                                          data: (version) => Text(version),
+                                          loading: () => Text(
+                                            l10n.settingsAboutVersionLoading,
                                           ),
-                                        ],
-                                      ],
-                                    ),
-                                    caption: currentVersionAsync.when(
-                                      data: (version) => Text(version),
-                                      loading: () => Text(
-                                        l10n.settingsAboutVersionLoading,
+                                          error: (error, _) => Text(
+                                            l10n.settingsAboutVersionUnavailable,
+                                          ),
+                                        ),
+                                        trailing: AppButton(
+                                          key: const ValueKey(
+                                            'settings-check-update-button',
+                                          ),
+                                          onPressed:
+                                              updateState.phase ==
+                                                  UpdatePhase.checking
+                                              ? null
+                                              : () {
+                                                  showUpdateDialog(context);
+                                                  ref
+                                                      .read(
+                                                        updateControllerProvider
+                                                            .notifier,
+                                                      )
+                                                      .checkForUpdates(
+                                                        isManual: true,
+                                                      );
+                                                },
+                                          child:
+                                              updateState.phase ==
+                                                  UpdatePhase.checking
+                                              ? const SizedBox(
+                                                  width: 18,
+                                                  height: 18,
+                                                  child: ProgressRing(),
+                                                )
+                                              : Text(
+                                                  l10n.settingsAboutCheckUpdate,
+                                                ),
+                                        ),
                                       ),
-                                      error: (error, _) => Text(
-                                        l10n.settingsAboutVersionUnavailable,
-                                      ),
-                                    ),
-                                    trailing: AppButton(
-                                      key: const ValueKey(
-                                        'settings-check-update-button',
-                                      ),
-                                      onPressed:
-                                          updateState.phase ==
-                                              UpdatePhase.checking
-                                          ? null
-                                          : () {
-                                              showUpdateDialog(context);
-                                              ref
-                                                  .read(
-                                                    updateControllerProvider
-                                                        .notifier,
-                                                  )
-                                                  .checkForUpdates(
-                                                    isManual: true,
-                                                  );
-                                            },
-                                      child:
-                                          updateState.phase ==
-                                              UpdatePhase.checking
-                                          ? const SizedBox(
-                                              width: 18,
-                                              height: 18,
-                                              child: ProgressRing(),
-                                            )
-                                          : Text(l10n.settingsAboutCheckUpdate),
-                                    ),
+                                    ],
                                   ),
                                   SettingsUpdateControls(
                                     settings: updateSettings,
@@ -1704,64 +1769,78 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                     },
                                   ),
                                   const SupportAuthorItem(),
-                                  CardExpanderItem(
-                                    key: const ValueKey('settings-changelog'),
-                                    showsChevron: true,
-                                    icon: const Icon(FluentIcons.history),
-                                    heading: Text(l10n.settingsAboutChangelog),
-                                    caption: Text(
-                                      l10n.settingsAboutChangelogCaption,
-                                    ),
-                                    onPressed: () =>
-                                        context.go(SettingsPage.changelog.path),
+                                  GroupedSettingsRows(
+                                    children: [
+                                      CardExpanderItem(
+                                        key: const ValueKey(
+                                          'settings-changelog',
+                                        ),
+                                        showsChevron: true,
+                                        icon: const Icon(FluentIcons.history),
+                                        heading: Text(
+                                          l10n.settingsAboutChangelog,
+                                        ),
+                                        caption: Text(
+                                          l10n.settingsAboutChangelogCaption,
+                                        ),
+                                        onPressed: () => context.go(
+                                          SettingsPage.changelog.path,
+                                        ),
+                                      ),
+                                      if (canExportLogs)
+                                        CardExpanderItem(
+                                          key: const ValueKey(
+                                            'settings-log-export',
+                                          ),
+                                          icon: const Icon(
+                                            FluentIcons.download,
+                                          ),
+                                          heading: Text(
+                                            l10n.settingsAboutExportLogs,
+                                          ),
+                                          caption: Text(
+                                            l10n.settingsAboutExportLogsCaption,
+                                          ),
+                                          trailing: Row(
+                                            children: [
+                                              DropDownButton(
+                                                key: const ValueKey(
+                                                  'settings-log-date-dropdown',
+                                                ),
+                                                title: Text(
+                                                  _selectedLogDate ?? '',
+                                                ),
+                                                items: _availableLogDates
+                                                    .map(
+                                                      (date) => MenuFlyoutItem(
+                                                        text: Text(date),
+                                                        onPressed: () {
+                                                          setState(() {
+                                                            _selectedLogDate =
+                                                                date;
+                                                          });
+                                                        },
+                                                      ),
+                                                    )
+                                                    .toList(),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              AppButton(
+                                                key: const ValueKey(
+                                                  'settings-log-export-button',
+                                                ),
+                                                onPressed: _isExportingLogs
+                                                    ? null
+                                                    : _exportErrorLogs,
+                                                child: Text(
+                                                  l10n.settingsAboutExport,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                    ],
                                   ),
-                                  if (canExportLogs)
-                                    CardExpanderItem(
-                                      key: const ValueKey(
-                                        'settings-log-export',
-                                      ),
-                                      icon: const Icon(FluentIcons.download),
-                                      heading: Text(
-                                        l10n.settingsAboutExportLogs,
-                                      ),
-                                      caption: Text(
-                                        l10n.settingsAboutExportLogsCaption,
-                                      ),
-                                      trailing: Row(
-                                        children: [
-                                          DropDownButton(
-                                            key: const ValueKey(
-                                              'settings-log-date-dropdown',
-                                            ),
-                                            title: Text(_selectedLogDate ?? ''),
-                                            items: _availableLogDates
-                                                .map(
-                                                  (date) => MenuFlyoutItem(
-                                                    text: Text(date),
-                                                    onPressed: () {
-                                                      setState(() {
-                                                        _selectedLogDate = date;
-                                                      });
-                                                    },
-                                                  ),
-                                                )
-                                                .toList(),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          AppButton(
-                                            key: const ValueKey(
-                                              'settings-log-export-button',
-                                            ),
-                                            onPressed: _isExportingLogs
-                                                ? null
-                                                : _exportErrorLogs,
-                                            child: Text(
-                                              l10n.settingsAboutExport,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
                                 ],
                               ],
                             ),
@@ -1978,6 +2057,101 @@ class _HorizontalSpace extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _maxWidth),
           child: SizedBox(width: double.infinity, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemePreview extends StatelessWidget {
+  const _ThemePreview({
+    required this.dark,
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+  });
+  final bool dark;
+  final String label;
+  final bool selected;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final panel = Color(dark ? 0xff1b1e26 : 0xfff8f8fb);
+    final detail = Color(dark ? 0xff383e50 : 0xffdedfe8);
+    return Semantics(
+      selected: selected,
+      child: Button(
+        key: ValueKey('settings-theme-${dark ? 'dark' : 'light'}'),
+        onPressed: onPressed,
+        style: ButtonStyle(
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: selected
+                  ? BorderSide(color: theme.accentColor, width: 2)
+                  : BorderSide.none,
+            ),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(5),
+                child: SizedBox(
+                  height: 70,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: ColoredBox(
+                          color: detail,
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: ColoredBox(
+                                color: theme.accentColor,
+                                child: const SizedBox(width: 26, height: 4),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 5,
+                        child: ColoredBox(
+                          color: panel,
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (var i = 0; i < 3; i++) ...[
+                                  if (i > 0) const SizedBox(height: 4),
+                                  SizedBox(
+                                    height: 5,
+                                    child: ColoredBox(color: detail),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(label),
+          ],
         ),
       ),
     );

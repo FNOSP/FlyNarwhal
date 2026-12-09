@@ -1,7 +1,12 @@
+import 'package:fly_narwhal/ui/features/layout/shell_sidebar.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/ui/features/settings/settings_subpage.dart';
 import 'package:fly_narwhal/ui/settings/settings_page.dart';
+import 'package:fly_narwhal/ui/features/settings/widgets/cron/cron_generator_dialog.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
@@ -49,5 +54,77 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('settings-breadcrumb-1')));
     await tester.pumpAndSettle();
     expect(find.text('category route'), findsOneWidget);
+  });
+  testWidgets('inline Cron keeps rules and conditional parameters apart', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        child: FluentApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const ScaffoldPage(
+            content: SingleChildScrollView(
+              child: CronGeneratorDialog(
+                inline: true,
+                initialExpression: '* 0 3 * * ?',
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final options = find.byKey(const ValueKey('settings-cron-options'));
+    final gap = find.byKey(const ValueKey('settings-cron-rule-gap'));
+    expect(options, findsOneWidget);
+    expect(gap, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('cron-radio-range')));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(gap).height, 12);
+    expect(tester.getTopLeft(gap).dy, tester.getBottomLeft(options).dy);
+  });
+  testWidgets('settings sidebar groups preserve navigation in both widths', (
+    tester,
+  ) async {
+    var activated = false;
+    Widget app(bool collapsed) => FluentApp(
+      home: ScaffoldPage(
+        content: Align(
+          alignment: Alignment.centerLeft,
+          child: ShellSidebar(
+            collapsed: collapsed,
+            selectedKey: 'settings-server',
+            primary: [
+              PaneItem(
+                key: const ValueKey('settings-server'),
+                icon: const Icon(FluentIcons.server),
+                title: const Text('Server'),
+                body: const SizedBox.shrink(),
+                onTap: () => activated = true,
+              ),
+            ],
+            groups: const [],
+            footer: null,
+            settingsHeadings: const {'settings-server': 'Services & Security'},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app(false));
+    expect(
+      find.byKey(const ValueKey('settings-server-group-heading')),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(app(true));
+    await tester.pumpAndSettle();
+    expect(find.text('Services & Security'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('settings-server')));
+    expect(activated, isTrue);
+    await tester.pump(const Duration(milliseconds: 150));
   });
 }

@@ -6391,6 +6391,102 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'保存修复脚本失败：{error}'**
   String thumbnailScanScriptSaveFailedToast(String error);
+
+  /// No description provided for @settingsGroupClient.
+  ///
+  /// In zh, this message translates to:
+  /// **'客户端'**
+  String get settingsGroupClient;
+
+  /// No description provided for @settingsGroupServiceSecurity.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务与安全'**
+  String get settingsGroupServiceSecurity;
+
+  /// No description provided for @settingsGroupAppInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用信息'**
+  String get settingsGroupAppInfo;
+
+  /// No description provided for @settingsGroupConnection.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接与授权'**
+  String get settingsGroupConnection;
+
+  /// No description provided for @settingsGroupAnalysis.
+  ///
+  /// In zh, this message translates to:
+  /// **'智能分析'**
+  String get settingsGroupAnalysis;
+
+  /// No description provided for @settingsGroupDanmaku.
+  ///
+  /// In zh, this message translates to:
+  /// **'弹幕'**
+  String get settingsGroupDanmaku;
+
+  /// No description provided for @settingsGroupPreviewDecode.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图与解码'**
+  String get settingsGroupPreviewDecode;
+
+  /// No description provided for @settingsGroupTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题'**
+  String get settingsGroupTheme;
+
+  /// No description provided for @settingsGroupPlayer.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放器'**
+  String get settingsGroupPlayer;
+
+  /// No description provided for @cronGeneratorOptionIncrement.
+  ///
+  /// In zh, this message translates to:
+  /// **'按间隔重复'**
+  String get cronGeneratorOptionIncrement;
+
+  /// No description provided for @cronGeneratorOptionNthWeekday.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 N 个星期'**
+  String get cronGeneratorOptionNthWeekday;
+
+  /// No description provided for @cronGeneratorOptionLastWeekday.
+  ///
+  /// In zh, this message translates to:
+  /// **'最后一个星期'**
+  String get cronGeneratorOptionLastWeekday;
+
+  /// No description provided for @settingsGroupScanSchedule.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描计划'**
+  String get settingsGroupScanSchedule;
+
+  /// No description provided for @settingsGroupManageScanDirectories.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理扫描目录'**
+  String get settingsGroupManageScanDirectories;
+
+  /// No description provided for @settingsScanPermissionRepair.
+  ///
+  /// In zh, this message translates to:
+  /// **'目录权限修复'**
+  String get settingsScanPermissionRepair;
+
+  /// No description provided for @settingsScanExportRepairScript.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出修复脚本'**
+  String get settingsScanExportRepairScript;
 }
 
 class _AppLocalizationsDelegate

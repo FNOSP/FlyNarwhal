@@ -3636,4 +3636,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String thumbnailScanScriptSaveFailedToast(String error) {
     return 'Failed to save the repair script: $error';
   }
+
+  @override
+  String get settingsGroupClient => 'Client';
+
+  @override
+  String get settingsGroupServiceSecurity => 'Services & Security';
+
+  @override
+  String get settingsGroupAppInfo => 'App Information';
+
+  @override
+  String get settingsGroupConnection => 'Connection & Authorization';
+
+  @override
+  String get settingsGroupAnalysis => 'Smart Analysis';
+
+  @override
+  String get settingsGroupDanmaku => 'Danmaku';
+
+  @override
+  String get settingsGroupPreviewDecode => 'Previews & Decoding';
+
+  @override
+  String get settingsGroupTheme => 'Theme';
+
+  @override
+  String get settingsGroupPlayer => 'Player';
+
+  @override
+  String get cronGeneratorOptionIncrement => 'Repeat at interval';
+
+  @override
+  String get cronGeneratorOptionNthWeekday => 'Nth weekday';
+
+  @override
+  String get cronGeneratorOptionLastWeekday => 'Last weekday';
+
+  @override
+  String get settingsGroupScanSchedule => 'Scan Schedule';
+
+  @override
+  String get settingsGroupManageScanDirectories => 'Manage Scan Directories';
+
+  @override
+  String get settingsScanPermissionRepair => 'Directory Permission Repair';
+
+  @override
+  String get settingsScanExportRepairScript => 'Export Repair Script';
 }

@@ -1,6 +1,8 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../data/utils/fn_data_convertor.dart';
+import '../../../../providers/file_providers.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../providers/providers.dart';
 import '../../../shared/toast.dart';
@@ -78,32 +80,50 @@ class _ScanDirectoriesPageState extends ConsumerState<ScanDirectoriesPage> {
     final config = state.config.valueOrNull;
     final selected = config?.dirs.toSet() ?? <String>{};
     final editable = config != null && !state.isSaving;
+    final authDirs = ref.watch(authorizedDirsProvider).valueOrNull;
+    String displayPath(String path) =>
+        FnDataConvertor.formatFileLocation(path, authDirs: authDirs);
     final visible = selected.where(
-      (path) => path.toLowerCase().contains(_query),
+      (path) =>
+          path.toLowerCase().contains(_query) ||
+          displayPath(path).toLowerCase().contains(_query),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextBox(
-          key: const ValueKey('scan-directories-search'),
-          placeholder: l10n.settingsScanDirectoriesSearch,
-          onChanged: (value) =>
-              setState(() => _query = value.trim().toLowerCase()),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 12,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(l10n.settingsScanDirectoriesCount(selected.length)),
-            Button(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final search = TextBox(
+              key: const ValueKey('scan-directories-search'),
+              prefix: const Padding(
+                padding: EdgeInsetsDirectional.only(start: 10),
+                child: Icon(FluentIcons.search, size: 14),
+              ),
+              placeholder: l10n.settingsScanDirectoriesSearch,
+              onChanged: (value) =>
+                  setState(() => _query = value.trim().toLowerCase()),
+            );
+            final add = FilledButton(
               key: const ValueKey('scan-directories-picker'),
               onPressed: editable ? () => _pick(selected) : null,
               child: Text(l10n.thumbnailScanDialogDirsPick),
-            ),
-          ],
+            );
+            return constraints.maxWidth < 380
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [search, const SizedBox(height: 8), add],
+                  )
+                : Row(
+                    children: [
+                      Expanded(child: search),
+                      const SizedBox(width: 12),
+                      add,
+                    ],
+                  );
+          },
         ),
+        const SizedBox(height: 12),
+        Text(l10n.settingsScanDirectoriesCount(selected.length)),
         const SizedBox(height: 12),
         if (selected.isEmpty) Text(l10n.thumbnailScanDialogDirsEmpty),
         for (final path in visible)
@@ -115,7 +135,7 @@ class _ScanDirectoriesPageState extends ConsumerState<ScanDirectoriesPage> {
               children: [
                 const Icon(FluentIcons.folder),
                 const SizedBox(width: 12),
-                Expanded(child: Text(path)),
+                Expanded(child: Text(displayPath(path))),
                 Tooltip(
                   message: l10n.commonDelete,
                   child: IconButton(

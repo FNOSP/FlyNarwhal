@@ -65,6 +65,7 @@ class ShellSidebar extends StatefulWidget {
     required this.primary,
     required this.groups,
     required this.footer,
+    this.settingsHeadings = const {},
   });
 
   final bool collapsed;
@@ -72,6 +73,7 @@ class ShellSidebar extends StatefulWidget {
   final List<PaneItem> primary;
   final List<PaneItemExpander> groups;
   final PaneItem? footer;
+  final Map<String, String> settingsHeadings;
 
   @override
   State<ShellSidebar> createState() => _ShellSidebarState();
@@ -353,45 +355,100 @@ class _ShellSidebarState extends State<ShellSidebar>
             ],
           ),
         ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-          child: Column(
-            children: [
-              for (final item in widget.primary)
-                _item(item, compact: widget.collapsed),
-              Expanded(
-                child: ListView(
-                  primary: false,
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  children: [
-                    for (final (index, group) in widget.groups.indexed) ...[
-                      if (index != 0 && !widget.collapsed) const Divider(),
-                      if (widget.collapsed)
-                        Center(
-                          child: _CompactGroup(
-                            key: _anchors.putIfAbsent(
-                              index,
-                              GlobalKey<_CompactGroupState>.new,
-                            ),
-                            alternateAt: (position) =>
-                                _targetAt(position, index),
-                            trigger: (onTap) => KeyedSubtree(
-                              key: ValueKey('sidebar-group-$index'),
-                              child: _item(group, compact: true, onTap: onTap),
-                            ),
-                            content: (dismiss) =>
-                                groupContent(group, dismiss: dismiss),
-                          ),
-                        )
-                      else
-                        groupContent(group),
-                    ],
-                  ],
-                ),
-              ),
-              if (widget.footer != null)
-                _item(widget.footer!, compact: widget.collapsed),
-            ],
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient:
+                widget.settingsHeadings.isNotEmpty &&
+                    !kIsWeb &&
+                    Platform.isMacOS &&
+                    FluentTheme.of(context).brightness == Brightness.dark
+                ? const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: [0.42, 1],
+                    colors: [Color(0x001c4c46), Color(0x241c4c46)],
+                  )
+                : null,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+            child: Column(
+              children: [
+                if (widget.settingsHeadings.isEmpty)
+                  for (final item in widget.primary)
+                    _item(item, compact: widget.collapsed),
+                if (widget.settingsHeadings.isNotEmpty)
+                  Expanded(
+                    child: ListView(
+                      key: const ValueKey('settings-sidebar-menu'),
+                      padding: EdgeInsets.zero,
+                      children: [
+                        for (final item in widget.primary) ...[
+                          if (!widget.collapsed)
+                            if (item.key case ValueKey<String>(
+                              value: final key,
+                            ))
+                              if (widget.settingsHeadings[key]
+                                  case final heading?)
+                                Padding(
+                                  key: ValueKey('$key-group-heading'),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    12,
+                                    12,
+                                    4,
+                                  ),
+                                  child: Text(
+                                    heading,
+                                    style: FluentTheme.of(context)
+                                        .typography
+                                        .caption,
+                                  ),
+                                ),
+                          _item(item, compact: widget.collapsed),
+                        ],
+                      ],
+                    ),
+                  ),
+                if (widget.settingsHeadings.isEmpty)
+                  Expanded(
+                    child: ListView(
+                      primary: false,
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      children: [
+                        for (final (index, group) in widget.groups.indexed) ...[
+                          if (index != 0 && !widget.collapsed) const Divider(),
+                          if (widget.collapsed)
+                            Center(
+                              child: _CompactGroup(
+                                key: _anchors.putIfAbsent(
+                                  index,
+                                  GlobalKey<_CompactGroupState>.new,
+                                ),
+                                alternateAt: (position) =>
+                                    _targetAt(position, index),
+                                trigger: (onTap) => KeyedSubtree(
+                                  key: ValueKey('sidebar-group-$index'),
+                                  child: _item(
+                                    group,
+                                    compact: true,
+                                    onTap: onTap,
+                                  ),
+                                ),
+                                content: (dismiss) =>
+                                    groupContent(group, dismiss: dismiss),
+                              ),
+                            )
+                          else
+                            groupContent(group),
+                        ],
+                      ],
+                    ),
+                  ),
+                if (widget.footer != null)
+                  _item(widget.footer!, compact: widget.collapsed),
+              ],
+            ),
           ),
         ),
       ),

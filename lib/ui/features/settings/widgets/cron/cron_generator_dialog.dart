@@ -114,9 +114,9 @@ class _CronGeneratorDialogState extends ConsumerState<CronGeneratorDialog> {
               title: Text(l10n.cronGeneratorUnparseable),
               severity: InfoBarSeverity.warning,
             ),
-          SettingsFormSection(
-            children: [_buildTabBar(l10n), _buildFieldPanel(_tab, l10n)],
-          ),
+          _buildTabBar(l10n),
+          const SizedBox(height: 12),
+          _InlineCronOptions(child: _buildFieldPanel(_tab, l10n)),
           SettingsFormSection(
             title: l10n.cronGeneratorPreviewLabel,
             children: [_buildPreviewBar(l10n)],
@@ -498,19 +498,45 @@ CronFieldState _toggleSpecific(CronFieldState field, int value) {
 
 /// Wraps a panel's option rows so the radio dots reflect [CronFieldState.type]
 /// and clicking a dot switches the option.
+class _InlineCronOptions extends InheritedWidget {
+  const _InlineCronOptions({required super.child});
+
+  @override
+  bool updateShouldNotify(_InlineCronOptions oldWidget) => false;
+}
+
 class _OptionGroup extends StatelessWidget {
   const _OptionGroup({
     required this.field,
     required this.onChanged,
-    required this.child,
+    required this.items,
   });
 
   final CronFieldState field;
   final ValueChanged<CronFieldState> onChanged;
-  final Widget child;
+  final List<Widget> items;
 
   @override
   Widget build(BuildContext context) {
+    final inline =
+        context.dependOnInheritedWidgetOfExactType<_InlineCronOptions>() !=
+        null;
+    final l10n = AppLocalizations.of(context);
+    final options = items.whereType<_OptionRow>().toList();
+    final selected = options.where((option) => option.checked).firstOrNull;
+    final extras = items.where((item) => item is! _OptionRow).toList();
+    String label(_OptionRow option) => switch (option.value) {
+      CronOptionType.every ||
+      CronOptionType.unspecified ||
+      CronOptionType.lastDayOfMonth => (option.child as Text).data ?? '',
+      CronOptionType.range => l10n.cronGeneratorRangePrefix,
+      CronOptionType.increment => l10n.cronGeneratorOptionIncrement,
+      CronOptionType.specific => l10n.cronGeneratorSpecific,
+      CronOptionType.nearestWeekday => l10n.cronGeneratorNearestWeekdayPrefix,
+      CronOptionType.nthWeekday => l10n.cronGeneratorOptionNthWeekday,
+      CronOptionType.lastWeekday => l10n.cronGeneratorOptionLastWeekday,
+    };
+    final parameter = selected?.child;
     return RadioGroup<CronOptionType>(
       groupValue: field.type,
       onChanged: (type) {
@@ -518,7 +544,62 @@ class _OptionGroup extends StatelessWidget {
           onChanged(field.copyWith(type: type));
         }
       },
-      child: child,
+      child: !inline
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: items,
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  key: const ValueKey('settings-cron-options'),
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final option in options)
+                      Card(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 2,
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                        child: SizedBox(
+                          width: 144,
+                          child: _OptionRow(
+                            value: option.value,
+                            checked: option.checked,
+                            onSelected: option.onSelected,
+                            child: Text(label(option)),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                if ((parameter != null && parameter is! Text) ||
+                    extras.isNotEmpty) ...[
+                  const SizedBox(
+                    key: ValueKey('settings-cron-rule-gap'),
+                    height: 12,
+                  ),
+                  SettingsFormSection(
+                    children: [
+                      if (parameter is Row)
+                        Wrap(
+                          spacing: 4,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: parameter.children,
+                        )
+                      else if (parameter != null && parameter is! Text)
+                        parameter,
+                      ...extras,
+                    ],
+                  ),
+                ] else
+                  const SizedBox(height: 16),
+              ],
+            ),
     );
   }
 }
@@ -547,128 +628,125 @@ class _TimeLikePanel extends StatelessWidget {
     return _OptionGroup(
       field: field,
       onChanged: onChanged,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _OptionRow(
-            value: CronOptionType.every,
-            checked: field.type == CronOptionType.every,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.every)),
-            child: Text(l10n.cronGeneratorEvery),
-          ),
-          _OptionRow(
-            value: CronOptionType.range,
-            checked: field.type == CronOptionType.range,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.range)),
-            child: Row(
-              children: [
-                Text(l10n.cronGeneratorRangePrefix),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: '${kind.name}-range-from',
-                  value: field.from,
-                  min: kind.minValue,
-                  max: kind.maxValue,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.range, from: v),
-                  ),
+      items: [
+        _OptionRow(
+          value: CronOptionType.every,
+          checked: field.type == CronOptionType.every,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.every)),
+          child: Text(l10n.cronGeneratorEvery),
+        ),
+        _OptionRow(
+          value: CronOptionType.range,
+          checked: field.type == CronOptionType.range,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.range)),
+          child: Row(
+            children: [
+              Text(l10n.cronGeneratorRangePrefix),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: '${kind.name}-range-from',
+                value: field.from,
+                min: kind.minValue,
+                max: kind.maxValue,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.range, from: v),
                 ),
-                const SizedBox(width: 6),
-                Text(l10n.cronGeneratorRangeTo),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: '${kind.name}-range-to',
-                  value: field.to,
-                  min: kind.minValue,
-                  max: kind.maxValue,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.range, to: v),
-                  ),
+              ),
+              const SizedBox(width: 6),
+              Text(l10n.cronGeneratorRangeTo),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: '${kind.name}-range-to',
+                value: field.to,
+                min: kind.minValue,
+                max: kind.maxValue,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.range, to: v),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          _OptionRow(
-            value: CronOptionType.increment,
-            checked: field.type == CronOptionType.increment,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.increment)),
-            child: Row(
-              children: [
-                Text(l10n.cronGeneratorIncrementPrefix),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: '${kind.name}-inc-from',
-                  value: field.from,
-                  min: kind.minValue,
-                  max: kind.maxValue,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.increment, from: v),
-                  ),
+        ),
+        _OptionRow(
+          value: CronOptionType.increment,
+          checked: field.type == CronOptionType.increment,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.increment)),
+          child: Row(
+            children: [
+              Text(l10n.cronGeneratorIncrementPrefix),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: '${kind.name}-inc-from',
+                value: field.from,
+                min: kind.minValue,
+                max: kind.maxValue,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.increment, from: v),
                 ),
-                const SizedBox(width: 6),
-                Text(l10n.cronGeneratorIncrementEvery),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: '${kind.name}-inc-step',
-                  value: field.step,
-                  min: 1,
-                  max: kind.maxValue,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.increment, step: v),
-                  ),
+              ),
+              const SizedBox(width: 6),
+              Text(l10n.cronGeneratorIncrementEvery),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: '${kind.name}-inc-step',
+                value: field.step,
+                min: 1,
+                max: kind.maxValue,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.increment, step: v),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          _OptionRow(
-            value: CronOptionType.specific,
-            checked: field.type == CronOptionType.specific,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.specific)),
-            child: Text(l10n.cronGeneratorSpecific),
+        ),
+        _OptionRow(
+          value: CronOptionType.specific,
+          checked: field.type == CronOptionType.specific,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.specific)),
+          child: Text(l10n.cronGeneratorSpecific),
+        ),
+        if (field.type == CronOptionType.specific)
+          Padding(
+            padding: const EdgeInsets.only(left: 30, top: 4),
+            child: amPmGroups
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.cronGeneratorAm,
+                        style: theme.typography.caption,
+                      ),
+                      _SpecificGrid(
+                        values: values.where((v) => v < 12).toList(),
+                        selected: field.specific,
+                        onToggle: (v) => onChanged(_toggleSpecific(field, v)),
+                        itemWidth: 56,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.cronGeneratorPm,
+                        style: theme.typography.caption,
+                      ),
+                      _SpecificGrid(
+                        values: values.where((v) => v >= 12).toList(),
+                        selected: field.specific,
+                        onToggle: (v) => onChanged(_toggleSpecific(field, v)),
+                        itemWidth: 56,
+                      ),
+                    ],
+                  )
+                : _SpecificGrid(
+                    values: values,
+                    selected: field.specific,
+                    onToggle: (v) => onChanged(_toggleSpecific(field, v)),
+                    itemWidth: 56,
+                  ),
           ),
-          if (field.type == CronOptionType.specific)
-            Padding(
-              padding: const EdgeInsets.only(left: 30, top: 4),
-              child: amPmGroups
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.cronGeneratorAm,
-                          style: theme.typography.caption,
-                        ),
-                        _SpecificGrid(
-                          values: values.where((v) => v < 12).toList(),
-                          selected: field.specific,
-                          onToggle: (v) => onChanged(_toggleSpecific(field, v)),
-                          itemWidth: 56,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          l10n.cronGeneratorPm,
-                          style: theme.typography.caption,
-                        ),
-                        _SpecificGrid(
-                          values: values.where((v) => v >= 12).toList(),
-                          selected: field.specific,
-                          onToggle: (v) => onChanged(_toggleSpecific(field, v)),
-                          itemWidth: 56,
-                        ),
-                      ],
-                    )
-                  : _SpecificGrid(
-                      values: values,
-                      selected: field.specific,
-                      onToggle: (v) => onChanged(_toggleSpecific(field, v)),
-                      itemWidth: 56,
-                    ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -694,141 +772,135 @@ class _DayOfMonthPanel extends StatelessWidget {
     return _OptionGroup(
       field: field,
       onChanged: onChanged,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _OptionRow(
-            value: CronOptionType.every,
-            checked: field.type == CronOptionType.every,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.every)),
-            child: Text(l10n.cronGeneratorEveryDay),
-          ),
-          _OptionRow(
-            value: CronOptionType.unspecified,
-            checked: field.type == CronOptionType.unspecified,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.unspecified)),
-            child: Text(l10n.cronGeneratorUnspecified),
-          ),
-          _OptionRow(
-            value: CronOptionType.range,
-            checked: field.type == CronOptionType.range,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.range)),
-            child: Row(
-              children: [
-                Text(l10n.cronGeneratorRangePrefix),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: 'day-range-from',
-                  value: field.from,
-                  min: kind.minValue,
-                  max: kind.maxValue,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.range, from: v),
-                  ),
+      items: [
+        _OptionRow(
+          value: CronOptionType.every,
+          checked: field.type == CronOptionType.every,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.every)),
+          child: Text(l10n.cronGeneratorEveryDay),
+        ),
+        _OptionRow(
+          value: CronOptionType.unspecified,
+          checked: field.type == CronOptionType.unspecified,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.unspecified)),
+          child: Text(l10n.cronGeneratorUnspecified),
+        ),
+        _OptionRow(
+          value: CronOptionType.range,
+          checked: field.type == CronOptionType.range,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.range)),
+          child: Row(
+            children: [
+              Text(l10n.cronGeneratorRangePrefix),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: 'day-range-from',
+                value: field.from,
+                min: kind.minValue,
+                max: kind.maxValue,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.range, from: v),
                 ),
-                const SizedBox(width: 6),
-                Text(l10n.cronGeneratorRangeTo),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: 'day-range-to',
-                  value: field.to,
-                  min: kind.minValue,
-                  max: kind.maxValue,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.range, to: v),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _OptionRow(
-            value: CronOptionType.increment,
-            checked: field.type == CronOptionType.increment,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.increment)),
-            child: Row(
-              children: [
-                Text(l10n.cronGeneratorIncrementPrefix),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: 'day-inc-from',
-                  value: field.from,
-                  min: kind.minValue,
-                  max: kind.maxValue,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.increment, from: v),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(l10n.cronGeneratorIncrementEvery),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: 'day-inc-step',
-                  value: field.step,
-                  min: 1,
-                  max: kind.maxValue,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.increment, step: v),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _OptionRow(
-            value: CronOptionType.nearestWeekday,
-            checked: field.type == CronOptionType.nearestWeekday,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.nearestWeekday)),
-            child: Row(
-              children: [
-                Text(l10n.cronGeneratorNearestWeekdayPrefix),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: 'day-work',
-                  value: field.from,
-                  min: kind.minValue,
-                  max: kind.maxValue,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(
-                      type: CronOptionType.nearestWeekday,
-                      from: v,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(l10n.cronGeneratorNearestWeekdaySuffix),
-              ],
-            ),
-          ),
-          _OptionRow(
-            value: CronOptionType.lastDayOfMonth,
-            checked: field.type == CronOptionType.lastDayOfMonth,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.lastDayOfMonth)),
-            child: Text(l10n.cronGeneratorLastDay),
-          ),
-          _OptionRow(
-            value: CronOptionType.specific,
-            checked: field.type == CronOptionType.specific,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.specific)),
-            child: Text(l10n.cronGeneratorSpecific),
-          ),
-          if (field.type == CronOptionType.specific)
-            Padding(
-              padding: const EdgeInsets.only(left: 30, top: 4),
-              child: _SpecificGrid(
-                values: _days,
-                selected: field.specific,
-                onToggle: (v) => onChanged(_toggleSpecific(field, v)),
-                itemWidth: 56,
               ),
+              const SizedBox(width: 6),
+              Text(l10n.cronGeneratorRangeTo),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: 'day-range-to',
+                value: field.to,
+                min: kind.minValue,
+                max: kind.maxValue,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.range, to: v),
+                ),
+              ),
+            ],
+          ),
+        ),
+        _OptionRow(
+          value: CronOptionType.increment,
+          checked: field.type == CronOptionType.increment,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.increment)),
+          child: Row(
+            children: [
+              Text(l10n.cronGeneratorIncrementPrefix),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: 'day-inc-from',
+                value: field.from,
+                min: kind.minValue,
+                max: kind.maxValue,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.increment, from: v),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(l10n.cronGeneratorIncrementEvery),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: 'day-inc-step',
+                value: field.step,
+                min: 1,
+                max: kind.maxValue,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.increment, step: v),
+                ),
+              ),
+            ],
+          ),
+        ),
+        _OptionRow(
+          value: CronOptionType.nearestWeekday,
+          checked: field.type == CronOptionType.nearestWeekday,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.nearestWeekday)),
+          child: Row(
+            children: [
+              Text(l10n.cronGeneratorNearestWeekdayPrefix),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: 'day-work',
+                value: field.from,
+                min: kind.minValue,
+                max: kind.maxValue,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.nearestWeekday, from: v),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(l10n.cronGeneratorNearestWeekdaySuffix),
+            ],
+          ),
+        ),
+        _OptionRow(
+          value: CronOptionType.lastDayOfMonth,
+          checked: field.type == CronOptionType.lastDayOfMonth,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.lastDayOfMonth)),
+          child: Text(l10n.cronGeneratorLastDay),
+        ),
+        _OptionRow(
+          value: CronOptionType.specific,
+          checked: field.type == CronOptionType.specific,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.specific)),
+          child: Text(l10n.cronGeneratorSpecific),
+        ),
+        if (field.type == CronOptionType.specific)
+          Padding(
+            padding: const EdgeInsets.only(left: 30, top: 4),
+            child: _SpecificGrid(
+              values: _days,
+              selected: field.specific,
+              onToggle: (v) => onChanged(_toggleSpecific(field, v)),
+              itemWidth: 56,
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
@@ -854,102 +926,99 @@ class _MonthPanel extends StatelessWidget {
     return _OptionGroup(
       field: field,
       onChanged: onChanged,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _OptionRow(
-            value: CronOptionType.every,
-            checked: field.type == CronOptionType.every,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.every)),
-            child: Text(l10n.cronGeneratorEveryMonth),
-          ),
-          _OptionRow(
-            value: CronOptionType.range,
-            checked: field.type == CronOptionType.range,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.range)),
-            child: Row(
-              children: [
-                Text(l10n.cronGeneratorRangePrefix),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: 'month-range-from',
-                  value: field.from,
-                  min: kind.minValue,
-                  max: kind.maxValue,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.range, from: v),
-                  ),
+      items: [
+        _OptionRow(
+          value: CronOptionType.every,
+          checked: field.type == CronOptionType.every,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.every)),
+          child: Text(l10n.cronGeneratorEveryMonth),
+        ),
+        _OptionRow(
+          value: CronOptionType.range,
+          checked: field.type == CronOptionType.range,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.range)),
+          child: Row(
+            children: [
+              Text(l10n.cronGeneratorRangePrefix),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: 'month-range-from',
+                value: field.from,
+                min: kind.minValue,
+                max: kind.maxValue,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.range, from: v),
                 ),
-                const SizedBox(width: 6),
-                Text(l10n.cronGeneratorRangeTo),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: 'month-range-to',
-                  value: field.to,
-                  min: kind.minValue,
-                  max: kind.maxValue,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.range, to: v),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _OptionRow(
-            value: CronOptionType.increment,
-            checked: field.type == CronOptionType.increment,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.increment)),
-            child: Row(
-              children: [
-                Text(l10n.cronGeneratorIncrementPrefix),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: 'month-inc-from',
-                  value: field.from,
-                  min: kind.minValue,
-                  max: kind.maxValue,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.increment, from: v),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(l10n.cronGeneratorIncrementEvery),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: 'month-inc-step',
-                  value: field.step,
-                  min: 1,
-                  max: kind.maxValue,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.increment, step: v),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _OptionRow(
-            value: CronOptionType.specific,
-            checked: field.type == CronOptionType.specific,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.specific)),
-            child: Text(l10n.cronGeneratorSpecific),
-          ),
-          if (field.type == CronOptionType.specific)
-            Padding(
-              padding: const EdgeInsets.only(left: 30, top: 4),
-              child: _SpecificGrid(
-                values: _months,
-                selected: field.specific,
-                onToggle: (v) => onChanged(_toggleSpecific(field, v)),
-                itemWidth: 72,
-                labels: (v) => l10n.cronGeneratorMonthN(v),
               ),
+              const SizedBox(width: 6),
+              Text(l10n.cronGeneratorRangeTo),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: 'month-range-to',
+                value: field.to,
+                min: kind.minValue,
+                max: kind.maxValue,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.range, to: v),
+                ),
+              ),
+            ],
+          ),
+        ),
+        _OptionRow(
+          value: CronOptionType.increment,
+          checked: field.type == CronOptionType.increment,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.increment)),
+          child: Row(
+            children: [
+              Text(l10n.cronGeneratorIncrementPrefix),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: 'month-inc-from',
+                value: field.from,
+                min: kind.minValue,
+                max: kind.maxValue,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.increment, from: v),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(l10n.cronGeneratorIncrementEvery),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: 'month-inc-step',
+                value: field.step,
+                min: 1,
+                max: kind.maxValue,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.increment, step: v),
+                ),
+              ),
+            ],
+          ),
+        ),
+        _OptionRow(
+          value: CronOptionType.specific,
+          checked: field.type == CronOptionType.specific,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.specific)),
+          child: Text(l10n.cronGeneratorSpecific),
+        ),
+        if (field.type == CronOptionType.specific)
+          Padding(
+            padding: const EdgeInsets.only(left: 30, top: 4),
+            child: _SpecificGrid(
+              values: _months,
+              selected: field.specific,
+              onToggle: (v) => onChanged(_toggleSpecific(field, v)),
+              itemWidth: 72,
+              labels: (v) => l10n.cronGeneratorMonthN(v),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
@@ -985,120 +1054,117 @@ class _DayOfWeekPanel extends StatelessWidget {
     return _OptionGroup(
       field: field,
       onChanged: onChanged,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _OptionRow(
-            value: CronOptionType.unspecified,
-            checked: field.type == CronOptionType.unspecified,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.unspecified)),
-            child: Text(l10n.cronGeneratorUnspecified),
-          ),
-          _OptionRow(
-            value: CronOptionType.range,
-            checked: field.type == CronOptionType.range,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.range)),
-            child: Row(
-              children: [
-                Text(l10n.cronGeneratorRangePrefix),
-                const SizedBox(width: 6),
-                _WeekdayDropdown(
-                  keyId: 'week-range-from',
-                  value: field.from,
-                  nameOf: weekdayName,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.range, from: v),
-                  ),
+      items: [
+        _OptionRow(
+          value: CronOptionType.unspecified,
+          checked: field.type == CronOptionType.unspecified,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.unspecified)),
+          child: Text(l10n.cronGeneratorUnspecified),
+        ),
+        _OptionRow(
+          value: CronOptionType.range,
+          checked: field.type == CronOptionType.range,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.range)),
+          child: Row(
+            children: [
+              Text(l10n.cronGeneratorRangePrefix),
+              const SizedBox(width: 6),
+              _WeekdayDropdown(
+                keyId: 'week-range-from',
+                value: field.from,
+                nameOf: weekdayName,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.range, from: v),
                 ),
-                const SizedBox(width: 6),
-                Text(l10n.cronGeneratorRangeTo),
-                const SizedBox(width: 6),
-                _WeekdayDropdown(
-                  keyId: 'week-range-to',
-                  value: field.to,
-                  nameOf: weekdayName,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.range, to: v),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _OptionRow(
-            value: CronOptionType.nthWeekday,
-            checked: field.type == CronOptionType.nthWeekday,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.nthWeekday)),
-            child: Row(
-              children: [
-                Text(l10n.cronGeneratorNthPrefix),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: 'week-nth',
-                  value: field.nth,
-                  min: 1,
-                  max: 5,
-                  width: 48,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.nthWeekday, nth: v),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Text(l10n.cronGeneratorNthMiddle),
-                const SizedBox(width: 6),
-                _WeekdayDropdown(
-                  keyId: 'week-nth-day',
-                  value: field.from,
-                  nameOf: weekdayName,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.nthWeekday, from: v),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _OptionRow(
-            value: CronOptionType.lastWeekday,
-            checked: field.type == CronOptionType.lastWeekday,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.lastWeekday)),
-            child: Row(
-              children: [
-                Text(l10n.cronGeneratorLastWeekdayPrefix),
-                const SizedBox(width: 6),
-                _WeekdayDropdown(
-                  keyId: 'week-last-day',
-                  value: field.from,
-                  nameOf: weekdayName,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.lastWeekday, from: v),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _OptionRow(
-            value: CronOptionType.specific,
-            checked: field.type == CronOptionType.specific,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.specific)),
-            child: Text(l10n.cronGeneratorSpecific),
-          ),
-          if (field.type == CronOptionType.specific)
-            Padding(
-              padding: const EdgeInsets.only(left: 30, top: 4),
-              child: _SpecificGrid(
-                values: _weekdays,
-                selected: field.specific,
-                onToggle: (v) => onChanged(_toggleSpecific(field, v)),
-                itemWidth: 88,
-                labels: weekdayName,
               ),
+              const SizedBox(width: 6),
+              Text(l10n.cronGeneratorRangeTo),
+              const SizedBox(width: 6),
+              _WeekdayDropdown(
+                keyId: 'week-range-to',
+                value: field.to,
+                nameOf: weekdayName,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.range, to: v),
+                ),
+              ),
+            ],
+          ),
+        ),
+        _OptionRow(
+          value: CronOptionType.nthWeekday,
+          checked: field.type == CronOptionType.nthWeekday,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.nthWeekday)),
+          child: Row(
+            children: [
+              Text(l10n.cronGeneratorNthPrefix),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: 'week-nth',
+                value: field.nth,
+                min: 1,
+                max: 5,
+                width: 48,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.nthWeekday, nth: v),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(l10n.cronGeneratorNthMiddle),
+              const SizedBox(width: 6),
+              _WeekdayDropdown(
+                keyId: 'week-nth-day',
+                value: field.from,
+                nameOf: weekdayName,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.nthWeekday, from: v),
+                ),
+              ),
+            ],
+          ),
+        ),
+        _OptionRow(
+          value: CronOptionType.lastWeekday,
+          checked: field.type == CronOptionType.lastWeekday,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.lastWeekday)),
+          child: Row(
+            children: [
+              Text(l10n.cronGeneratorLastWeekdayPrefix),
+              const SizedBox(width: 6),
+              _WeekdayDropdown(
+                keyId: 'week-last-day',
+                value: field.from,
+                nameOf: weekdayName,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.lastWeekday, from: v),
+                ),
+              ),
+            ],
+          ),
+        ),
+        _OptionRow(
+          value: CronOptionType.specific,
+          checked: field.type == CronOptionType.specific,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.specific)),
+          child: Text(l10n.cronGeneratorSpecific),
+        ),
+        if (field.type == CronOptionType.specific)
+          Padding(
+            padding: const EdgeInsets.only(left: 30, top: 4),
+            child: _SpecificGrid(
+              values: _weekdays,
+              selected: field.specific,
+              onToggle: (v) => onChanged(_toggleSpecific(field, v)),
+              itemWidth: 88,
+              labels: weekdayName,
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
@@ -1153,69 +1219,66 @@ class _YearPanel extends StatelessWidget {
     return _OptionGroup(
       field: field,
       onChanged: onChanged,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _OptionRow(
-            value: CronOptionType.unspecified,
-            checked: field.type == CronOptionType.unspecified,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.unspecified)),
-            child: Text(l10n.cronGeneratorYearUnspecified),
-          ),
-          _OptionRow(
-            value: CronOptionType.every,
-            checked: field.type == CronOptionType.every,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.every)),
-            child: Text(l10n.cronGeneratorEveryYear),
-          ),
-          _OptionRow(
-            value: CronOptionType.range,
-            checked: field.type == CronOptionType.range,
-            onSelected: () =>
-                onChanged(field.copyWith(type: CronOptionType.range)),
-            child: Row(
-              children: [
-                Text(l10n.cronGeneratorRangePrefix),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: 'year-range-from',
-                  value: field.from,
-                  min: kind.minValue,
-                  max: kind.maxValue,
-                  width: 80,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.range, from: v),
-                  ),
+      items: [
+        _OptionRow(
+          value: CronOptionType.unspecified,
+          checked: field.type == CronOptionType.unspecified,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.unspecified)),
+          child: Text(l10n.cronGeneratorYearUnspecified),
+        ),
+        _OptionRow(
+          value: CronOptionType.every,
+          checked: field.type == CronOptionType.every,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.every)),
+          child: Text(l10n.cronGeneratorEveryYear),
+        ),
+        _OptionRow(
+          value: CronOptionType.range,
+          checked: field.type == CronOptionType.range,
+          onSelected: () =>
+              onChanged(field.copyWith(type: CronOptionType.range)),
+          child: Row(
+            children: [
+              Text(l10n.cronGeneratorRangePrefix),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: 'year-range-from',
+                value: field.from,
+                min: kind.minValue,
+                max: kind.maxValue,
+                width: 80,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.range, from: v),
                 ),
-                const SizedBox(width: 6),
-                Text(l10n.cronGeneratorRangeTo),
-                const SizedBox(width: 6),
-                _NumberBox(
-                  keyId: 'year-range-to',
-                  value: field.to,
-                  min: kind.minValue,
-                  max: kind.maxValue,
-                  width: 80,
-                  onChanged: (v) => onChanged(
-                    field.copyWith(type: CronOptionType.range, to: v),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 8, left: 30),
-            child: Text(
-              l10n.cronGeneratorYearHint,
-              style: theme.typography.caption?.copyWith(
-                color: theme.inactiveColor,
               ),
+              const SizedBox(width: 6),
+              Text(l10n.cronGeneratorRangeTo),
+              const SizedBox(width: 6),
+              _NumberBox(
+                keyId: 'year-range-to',
+                value: field.to,
+                min: kind.minValue,
+                max: kind.maxValue,
+                width: 80,
+                onChanged: (v) => onChanged(
+                  field.copyWith(type: CronOptionType.range, to: v),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 8, left: 30),
+          child: Text(
+            l10n.cronGeneratorYearHint,
+            style: theme.typography.caption?.copyWith(
+              color: theme.inactiveColor,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

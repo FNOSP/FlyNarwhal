@@ -118,7 +118,15 @@ class SettingsSubpage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SettingsBreadcrumb(page: page),
-              const SizedBox(height: 24),
+              const SizedBox(height: 12),
+              Semantics(
+                header: true,
+                child: Text(
+                  page.label(l10n),
+                  style: FluentTheme.of(context).typography.title,
+                ),
+              ),
+              const SizedBox(height: 20),
               if (page == SettingsPage.changelog ||
                   page == SettingsPage.failures)
                 Card(
@@ -156,8 +164,8 @@ class SettingsBreadcrumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = FluentTheme.of(context);
-    final style = theme.typography.title?.copyWith(
-      fontSize: 26,
+    final style = theme.typography.caption?.copyWith(
+      fontSize: 13,
       fontWeight: FontWeight.w600,
     );
     final ancestors = [
@@ -190,7 +198,7 @@ class SettingsBreadcrumb extends StatelessWidget {
             color: theme.resources.textFillColorTertiary,
           ),
         ],
-        Semantics(header: true, child: Text(page.label(l10n), style: style)),
+        Text(page.label(l10n), style: style),
       ],
     );
   }

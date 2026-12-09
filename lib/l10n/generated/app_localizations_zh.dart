@@ -3503,6 +3503,54 @@ class AppLocalizationsZh extends AppLocalizations {
   String thumbnailScanScriptSaveFailedToast(String error) {
     return '保存修复脚本失败：$error';
   }
+
+  @override
+  String get settingsGroupClient => '客户端';
+
+  @override
+  String get settingsGroupServiceSecurity => '服务与安全';
+
+  @override
+  String get settingsGroupAppInfo => '应用信息';
+
+  @override
+  String get settingsGroupConnection => '连接与授权';
+
+  @override
+  String get settingsGroupAnalysis => '智能分析';
+
+  @override
+  String get settingsGroupDanmaku => '弹幕';
+
+  @override
+  String get settingsGroupPreviewDecode => '预览图与解码';
+
+  @override
+  String get settingsGroupTheme => '主题';
+
+  @override
+  String get settingsGroupPlayer => '播放器';
+
+  @override
+  String get cronGeneratorOptionIncrement => '按间隔重复';
+
+  @override
+  String get cronGeneratorOptionNthWeekday => '第 N 个星期';
+
+  @override
+  String get cronGeneratorOptionLastWeekday => '最后一个星期';
+
+  @override
+  String get settingsGroupScanSchedule => '扫描计划';
+
+  @override
+  String get settingsGroupManageScanDirectories => '管理扫描目录';
+
+  @override
+  String get settingsScanPermissionRepair => '目录权限修复';
+
+  @override
+  String get settingsScanExportRepairScript => '导出修复脚本';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -7002,4 +7050,52 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String thumbnailScanScriptSaveFailedToast(String error) {
     return '保存修復腳本失敗：$error';
   }
+
+  @override
+  String get settingsGroupClient => '用戶端';
+
+  @override
+  String get settingsGroupServiceSecurity => '服務與安全';
+
+  @override
+  String get settingsGroupAppInfo => '應用程式資訊';
+
+  @override
+  String get settingsGroupConnection => '連線與授權';
+
+  @override
+  String get settingsGroupAnalysis => '智慧分析';
+
+  @override
+  String get settingsGroupDanmaku => '彈幕';
+
+  @override
+  String get settingsGroupPreviewDecode => '預覽圖與解碼';
+
+  @override
+  String get settingsGroupTheme => '主題';
+
+  @override
+  String get settingsGroupPlayer => '播放器';
+
+  @override
+  String get cronGeneratorOptionIncrement => '按間隔重複';
+
+  @override
+  String get cronGeneratorOptionNthWeekday => '第 N 個星期';
+
+  @override
+  String get cronGeneratorOptionLastWeekday => '最後一個星期';
+
+  @override
+  String get settingsGroupScanSchedule => '掃描排程';
+
+  @override
+  String get settingsGroupManageScanDirectories => '管理掃描目錄';
+
+  @override
+  String get settingsScanPermissionRepair => '目錄權限修復';
+
+  @override
+  String get settingsScanExportRepairScript => '匯出修復指令碼';
 }
