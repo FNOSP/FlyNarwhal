@@ -434,28 +434,69 @@ class _ThumbnailScanConfigDialogState
         children: [
           if (controllerState.loadError case final error?)
             InfoBar(title: Text(error), severity: InfoBarSeverity.error),
-          CardExpanderItem(
-            icon: const Icon(FluentIcons.clock),
-            heading: Text(l10n.thumbnailScanDialogEnable),
-            caption: Text(l10n.thumbnailScanDialogEnableCaption),
-            trailing: _buildEnableSwitch(),
-            details: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(42, 8, 2, 2),
-              child: _buildCronSection(l10n, theme, effectiveCron),
-            ),
+          GroupedSettingsRows(
+            title: l10n.settingsGroupScanSchedule,
+            children: [
+              CardExpanderItem(
+                icon: const Icon(FluentIcons.clock),
+                heading: Text(l10n.thumbnailScanDialogEnable),
+                caption: Text(l10n.thumbnailScanDialogEnableCaption),
+                trailing: _buildEnableSwitch(),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: _buildCronSection(l10n, theme, effectiveCron),
+              ),
+            ],
           ),
-          _buildDirsSection(l10n, theme),
-          CardExpanderItem(
-            icon: const Icon(FluentIcons.history),
-            heading: Text(l10n.thumbnailScanDialogStatusTitle),
-            caption: config == null
-                ? null
-                : _buildStatusCard(l10n, theme, config),
-            trailing: Button(
-              key: const ValueKey('thumbnail-scan-now'),
-              onPressed: controllerState.isSaving ? null : _triggerScanGuarded,
-              child: Text(l10n.thumbnailScanDialogScanNow),
-            ),
+          GroupedSettingsRows(
+            title: l10n.thumbnailScanDialogDirsLabel,
+            children: [
+              CardExpanderItem(
+                navigationKey: const ValueKey('thumbnail-scan-dirs-pick'),
+                icon: const Icon(FluentIcons.folder),
+                heading: Row(
+                  children: [
+                    Flexible(
+                      child: Text(l10n.settingsGroupManageScanDirectories),
+                    ),
+                    const SizedBox(width: 6),
+                    HoverTip(richMessage: _buildPermHintSpan(l10n, theme)),
+                  ],
+                ),
+                caption: Text(l10n.settingsScanDirectoriesCount(_dirs.length)),
+                showsChevron: true,
+                onPressed: _pickDirs,
+              ),
+              CardExpanderItem(
+                icon: const Icon(FluentIcons.permissions),
+                heading: Text(l10n.settingsScanPermissionRepair),
+                trailing: Button(
+                  key: const ValueKey('thumbnail-scan-export-repair-script'),
+                  onPressed: _saveAclFixScript,
+                  child: Text(l10n.settingsScanExportRepairScript),
+                ),
+              ),
+            ],
+          ),
+          GroupedSettingsRows(
+            title: l10n.thumbnailScanDialogStatusTitle,
+            children: [
+              CardExpanderItem(
+                icon: const Icon(FluentIcons.history),
+                heading: Text(l10n.thumbnailScanDialogStatusTitle),
+                caption: config == null
+                    ? null
+                    : _buildStatusCard(l10n, theme, config),
+                trailing: Button(
+                  key: const ValueKey('thumbnail-scan-now'),
+                  onPressed: controllerState.isSaving
+                      ? null
+                      : _triggerScanGuarded,
+                  child: Text(l10n.thumbnailScanDialogScanNow),
+                ),
+              ),
+            ],
           ),
         ],
       );

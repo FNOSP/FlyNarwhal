@@ -304,6 +304,8 @@
   "@settingsPrivacyManage": {
     "description": "Button that opens the certificate management dialog."
   },
+  "settingsPrivacyDescription": "Manage trusted certificates and learn how device information is used.",
+  "settingsPrivacyStatementCaption": "Learn how the app collects and uses hardware information",
   "settingsPrivacyStatement": "Privacy statement",
   "@settingsPrivacyStatement": {
     "description": "Row heading for the privacy statement."
@@ -4043,5 +4045,21 @@
   "thumbnailScanScriptSavedToast": "Repair script saved: {path}",
   "@thumbnailScanScriptSavedToast": { "placeholders": { "path": { "type": "String" } } },
   "thumbnailScanScriptSaveFailedToast": "Failed to save the repair script: {error}",
-  "@thumbnailScanScriptSaveFailedToast": { "placeholders": { "error": { "type": "String" } } }
+  "@thumbnailScanScriptSaveFailedToast": { "placeholders": { "error": { "type": "String" } } },
+  "settingsGroupClient": "Client",
+  "settingsGroupServiceSecurity": "Services & Security",
+  "settingsGroupAppInfo": "App Information",
+  "settingsGroupConnection": "Connection & Authorization",
+  "settingsGroupAnalysis": "Smart Analysis",
+  "settingsGroupDanmaku": "Danmaku",
+  "settingsGroupPreviewDecode": "Previews & Decoding",
+  "settingsGroupTheme": "Theme",
+  "settingsGroupPlayer": "Player",
+  "cronGeneratorOptionIncrement": "Repeat at interval",
+  "cronGeneratorOptionNthWeekday": "Nth weekday",
+  "cronGeneratorOptionLastWeekday": "Last weekday",
+  "settingsGroupScanSchedule": "Scan Schedule",
+  "settingsGroupManageScanDirectories": "Manage Scan Directories",
+  "settingsScanPermissionRepair": "Directory Permission Repair",
+  "settingsScanExportRepairScript": "Export Repair Script"
 }

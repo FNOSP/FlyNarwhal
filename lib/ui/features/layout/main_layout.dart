@@ -704,13 +704,21 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                     selectedKey: settingsSection == null
                         ? effectiveSelectedKey
                         : "settings-${settingsSection.name}",
+                    settingsHeadings: settingsSection == null
+                        ? const {}
+                        : {
+                            'settings-appearance': l10n.settingsGroupClient,
+                            'settings-server':
+                                l10n.settingsGroupServiceSecurity,
+                            'settings-about': l10n.settingsGroupAppInfo,
+                          },
                     primary: settingsSection == null
                         ? paneItems.take(2).cast<PaneItem>().toList()
                         : [
                             for (final section in SettingsSection.values)
                               PaneItem(
                                 key: ValueKey('settings-${section.name}'),
-                                icon: Icon(section.icon),
+                                icon: Icon(section.icon, size: 16),
                                 title: Text(section.label(l10n)),
                                 body: const SizedBox.shrink(),
                                 onTap: () => context.go(section.path),

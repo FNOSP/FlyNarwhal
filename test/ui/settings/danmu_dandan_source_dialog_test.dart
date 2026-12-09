@@ -1,3 +1,5 @@
+import 'package:fly_narwhal/ui/features/settings/widgets/card_expander_item.dart';
+
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
@@ -17,15 +19,15 @@ import 'package:fly_narwhal/ui/features/settings/widgets/danmu_dandan_source_dia
 /// a source that is off cannot be preferred.
 class _FakeDataSource extends FlyNarwhalRemoteDataSource {
   _FakeDataSource(this._config)
-      : super(
-          getToken: () => '',
-          getCookie: () => '',
-          getFnBaseUrl: () => 'http://localhost:5365',
-          getFlyNarwhalBaseUrl: () => 'http://localhost:5365',
-          getFlyNarwhalServerEnabled: () => true,
-          getAuthCode: () => '',
-          getClientVersion: () => '9.9.9',
-        );
+    : super(
+        getToken: () => '',
+        getCookie: () => '',
+        getFnBaseUrl: () => 'http://localhost:5365',
+        getFlyNarwhalBaseUrl: () => 'http://localhost:5365',
+        getFlyNarwhalServerEnabled: () => true,
+        getAuthCode: () => '',
+        getClientVersion: () => '9.9.9',
+      );
 
   final DanmuSourceConfig _config;
 
@@ -38,14 +40,16 @@ class _FakeDataSource extends FlyNarwhalRemoteDataSource {
 
   @override
   Future<ApiResult<SmartAnalysisResult<DanmuSourceConfig>>>
-      getDanmuSourceConfig() async {
+  getDanmuSourceConfig() async {
     await Future<void>.delayed(const Duration(milliseconds: 50));
-    return Success(SmartAnalysisResult(
-      code: 200,
-      msg: 'Success',
-      data: _config,
-      success: true,
-    ));
+    return Success(
+      SmartAnalysisResult(
+        code: 200,
+        msg: 'Success',
+        data: _config,
+        success: true,
+      ),
+    );
   }
 
   @override
@@ -55,8 +59,9 @@ class _FakeDataSource extends FlyNarwhalRemoteDataSource {
     relaySaves.add(dandan);
     final gate = relaySaveGate;
     if (gate != null) await gate.future;
-    return const Success(SmartAnalysisResult(
-      code: 200, msg: 'Success', data: '', success: true));
+    return const Success(
+      SmartAnalysisResult(code: 200, msg: 'Success', data: '', success: true),
+    );
   }
 }
 
@@ -86,7 +91,11 @@ const _bothOn = DanmuSourceConfig(
 );
 
 Future<_FakeDataSource> _pump(
-    WidgetTester tester, DanmuSourceConfig config, SharedPreferences prefs) async {
+  WidgetTester tester,
+  DanmuSourceConfig config,
+  SharedPreferences prefs, {
+  bool inline = false,
+}) async {
   final ds = _FakeDataSource(config);
   await tester.pumpWidget(
     ProviderScope(
@@ -94,11 +103,15 @@ Future<_FakeDataSource> _pump(
         sharedPreferencesProvider.overrideWithValue(prefs),
         flyNarwhalRemoteDataSourceProvider.overrideWithValue(ds),
       ],
-      child: const FluentApp(
-        locale: Locale('zh'),
+      child: FluentApp(
+        locale: const Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ScaffoldPage(content: DanmuDandanSourceDialog()),
+        home: ScaffoldPage(
+          content: SingleChildScrollView(
+            child: DanmuDandanSourceDialog(inline: inline),
+          ),
+        ),
       ),
     ),
   );
@@ -133,6 +146,23 @@ void main() {
     expect(find.byType(ProgressRing), findsNothing);
   });
 
+  testWidgets('inline settings groups the source controls and fields', (
+    tester,
+  ) async {
+    await _pump(tester, _bothOn, prefs, inline: true);
+    final groups = find.byType(GroupedSettingsRows);
+    expect(groups, findsNWidgets(2));
+    expect(
+      find.descendant(of: groups, matching: find.byType(ToggleSwitch)),
+      findsNWidgets(4),
+    );
+    expect(
+      find.descendant(of: groups, matching: find.byType(TextBox)),
+      findsNWidgets(3),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('preferred follows the stored priority', (tester) async {
     await _pump(tester, _bothOn, prefs);
 
@@ -141,15 +171,19 @@ void main() {
     expect(_isOn(tester, 'settings-danmu-relay-preferred'), isFalse);
   });
 
-  testWidgets('a source that is off cannot be set as preferred', (tester) async {
+  testWidgets('a source that is off cannot be set as preferred', (
+    tester,
+  ) async {
     // Relay is off, so its preferred switch must be disabled — the user cannot
     // prefer a channel that is not in use.
     await _pump(tester, _officialOnly, prefs);
 
-    expect(_toggled(tester, 'settings-danmu-official-preferred'),
-        isNotNull);
-    expect(_toggled(tester, 'settings-danmu-relay-preferred'), isNull,
-        reason: 'preferred must be greyed out while the relay is off');
+    expect(_toggled(tester, 'settings-danmu-official-preferred'), isNotNull);
+    expect(
+      _toggled(tester, 'settings-danmu-relay-preferred'),
+      isNull,
+      reason: 'preferred must be greyed out while the relay is off',
+    );
     expect(_isOn(tester, 'settings-danmu-relay-enable'), isFalse);
   });
 
@@ -159,13 +193,13 @@ void main() {
 
     expect(_isOn(tester, 'settings-danmu-official-enable'), isTrue);
     expect(_isOn(tester, 'settings-danmu-relay-enable'), isTrue);
-    expect(_toggled(tester, 'settings-danmu-official-enable'),
-        isNotNull);
+    expect(_toggled(tester, 'settings-danmu-official-enable'), isNotNull);
     expect(_toggled(tester, 'settings-danmu-relay-enable'), isNotNull);
   });
 
-  testWidgets('a stale preference on a disabled source moves to the live one',
-      (tester) async {
+  testWidgets('a stale preference on a disabled source moves to the live one', (
+    tester,
+  ) async {
     // Relay holds priority 0 but is switched off: the server skips it, so the
     // official channel is what actually gets searched. The switches must show
     // that rather than the stale stored priority.
@@ -187,8 +221,11 @@ void main() {
       prefs,
     );
 
-    expect(_isOn(tester, 'settings-danmu-official-preferred'), isTrue,
-        reason: 'the only enabled source is the one actually searched first');
+    expect(
+      _isOn(tester, 'settings-danmu-official-preferred'),
+      isTrue,
+      reason: 'the only enabled source is the one actually searched first',
+    );
     expect(_isOn(tester, 'settings-danmu-relay-preferred'), isFalse);
   });
 
@@ -209,8 +246,11 @@ void main() {
       'settings-danmu-official-enable',
       'settings-danmu-relay-enable',
     ]) {
-      expect(_toggled(tester, key), isNotNull,
-          reason: '$key must stay interactive while a save is in flight');
+      expect(
+        _toggled(tester, key),
+        isNotNull,
+        reason: '$key must stay interactive while a save is in flight',
+      );
     }
 
     ds.relaySaveGate!.complete();
@@ -249,8 +289,11 @@ void main() {
     expect(ds.relaySaves, hasLength(1));
     final saved = ds.relaySaves.single;
     expect(saved.enabled, isFalse);
-    expect(saved.url, 'https://relay.example/ddp/v1',
-        reason: 'the address must survive the switch being turned off');
+    expect(
+      saved.url,
+      'https://relay.example/ddp/v1',
+      reason: 'the address must survive the switch being turned off',
+    );
   });
 }
 

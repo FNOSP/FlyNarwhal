@@ -414,6 +414,49 @@ class MainFlutterWindow: NSWindow {
       binaryMessenger: messenger)
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
+      case "setShellAppearance":
+        guard let mode = (call.arguments as? [String: Any])?["mode"] as? String,
+              ["light", "dark", "system"].contains(mode) else {
+          result(FlutterError(code: "INVALID_ARGS", message: "Invalid appearance mode.", details: nil))
+          return
+        }
+        // Set only the native effect view, not the window or Flutter view.
+        // Overriding an ancestor can feed the selected appearance back into
+        // Flutter's platformBrightness, breaking the follow-system setting.
+        guard let effect = self?.contentViewController?.view as? NSVisualEffectView else {
+          result(FlutterError(code: "NO_EFFECT_VIEW", message: "Native glass view is not ready.", details: nil))
+          return
+        }
+        switch mode {
+        case "light": effect.appearance = NSAppearance(named: .aqua)
+        case "dark": effect.appearance = NSAppearance(named: .darkAqua)
+        default: effect.appearance = nil
+        }
+        result(nil)
+#if DEBUG
+      case "debugShellAppearance":
+        guard let window = self,
+              let effect = window.contentViewController?.view as? NSVisualEffectView else {
+          result(FlutterError(code: "NO_EFFECT_VIEW", message: "Native glass view is not ready.", details: nil))
+          return
+        }
+        func appearanceName(_ appearance: NSAppearance) -> String {
+          switch appearance.bestMatch(from: [.aqua, .darkAqua]) {
+          case .darkAqua: return "dark"
+          case .aqua: return "light"
+          default: return "unknown"
+          }
+        }
+        result([
+          "effect": appearanceName(effect.effectiveAppearance),
+          "window": appearanceName(window.effectiveAppearance),
+          "app": appearanceName(NSApp.effectiveAppearance),
+          "explicit": effect.appearance == nil ? "system" : appearanceName(effect.appearance!),
+          "material": effect.material.rawValue,
+          "appOverride": NSApp.appearance != nil,
+          "windowOverride": window.appearance != nil,
+        ])
+#endif
       case "setWindowMovable":
         // Toggled from Dart while the pointer hovers/leaves the caption
         // search box: macOS keeps the native title bar drag strip active

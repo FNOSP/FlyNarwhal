@@ -325,6 +325,8 @@
   "@settingsPrivacyManage": {
     "description": "Button that opens the certificate management dialog."
   },
+  "settingsPrivacyDescription": "管理证书信任，了解设备信息的使用方式。",
+  "settingsPrivacyStatementCaption": "查看应用收集和使用硬件信息的说明",
   "settingsPrivacyStatement": "隐私声明",
   "@settingsPrivacyStatement": {
     "description": "Row heading for the privacy statement."
@@ -4303,5 +4305,21 @@
   "thumbnailScanScriptSavedToast": "修复脚本已保存：{path}",
   "@thumbnailScanScriptSavedToast": { "description": "Toast after the repair script was saved via the file picker.", "placeholders": { "path": { "type": "String" } } },
   "thumbnailScanScriptSaveFailedToast": "保存修复脚本失败：{error}",
-  "@thumbnailScanScriptSaveFailedToast": { "description": "Toast when saving the repair script failed.", "placeholders": { "error": { "type": "String" } } }
+  "@thumbnailScanScriptSaveFailedToast": { "description": "Toast when saving the repair script failed.", "placeholders": { "error": { "type": "String" } } },
+  "settingsGroupClient": "客户端",
+  "settingsGroupServiceSecurity": "服务与安全",
+  "settingsGroupAppInfo": "应用信息",
+  "settingsGroupConnection": "连接与授权",
+  "settingsGroupAnalysis": "智能分析",
+  "settingsGroupDanmaku": "弹幕",
+  "settingsGroupPreviewDecode": "预览图与解码",
+  "settingsGroupTheme": "主题",
+  "settingsGroupPlayer": "播放器",
+  "cronGeneratorOptionIncrement": "按间隔重复",
+  "cronGeneratorOptionNthWeekday": "第 N 个星期",
+  "cronGeneratorOptionLastWeekday": "最后一个星期",
+  "settingsGroupScanSchedule": "扫描计划",
+  "settingsGroupManageScanDirectories": "管理扫描目录",
+  "settingsScanPermissionRepair": "目录权限修复",
+  "settingsScanExportRepairScript": "导出修复脚本"
 }

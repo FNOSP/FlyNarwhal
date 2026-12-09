@@ -1,3 +1,5 @@
+import 'card_expander_item.dart';
+
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -182,7 +184,6 @@ class _DanmuDandanSourceDialogState
             enabled: account.enabled,
             canPrefer: canPreferOfficial,
           ),
-          const SizedBox(height: 16),
           _relayCard(
             l10n,
             relay,
@@ -267,9 +268,9 @@ class _DanmuDandanSourceDialogState
           _isTestingOfficial ? l10n.danmuDandanTesting : l10n.danmuDandanTest,
         ),
       ),
-      fields: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      fields: [
+        _sourceField(
+          l10n.danmuDandanOfficialAppIdHint,
           TextBox(
             key: const ValueKey('settings-danmu-official-appid'),
             controller: _appIdController,
@@ -278,7 +279,9 @@ class _DanmuDandanSourceDialogState
             placeholder: l10n.danmuDandanOfficialAppIdHint,
             placeholderStyle: TextStyle(color: Colors.grey[130]),
           ),
-          const SizedBox(height: 8),
+        ),
+        _sourceField(
+          l10n.danmuDandanOfficialAppSecretHint,
           TextBox(
             key: const ValueKey('settings-danmu-official-secret'),
             controller: _appSecretController,
@@ -292,13 +295,9 @@ class _DanmuDandanSourceDialogState
               onPressed: () => setState(() => _secretVisible = !_secretVisible),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            l10n.danmuDandanOfficialHint,
-            style: TextStyle(fontSize: 12, color: Colors.grey[130]),
-          ),
-        ],
-      ),
+        ),
+      ],
+      hint: l10n.danmuDandanOfficialHint,
     );
   }
 
@@ -326,16 +325,28 @@ class _DanmuDandanSourceDialogState
           _isTestingRelay ? l10n.danmuDandanTesting : l10n.danmuDandanTest,
         ),
       ),
-      fields: TextBox(
-        key: const ValueKey('settings-danmu-relay-url'),
-        controller: _relayUrlController,
-        focusNode: _relayUrlFocus,
-        onTapOutside: (_) => _relayUrlFocus.unfocus(),
-        placeholder: l10n.danmuDandanRelayUrlHint,
-        placeholderStyle: TextStyle(color: Colors.grey[130]),
-      ),
+      fields: [
+        _sourceField(
+          'URL',
+          TextBox(
+            key: const ValueKey('settings-danmu-relay-url'),
+            controller: _relayUrlController,
+            focusNode: _relayUrlFocus,
+            onTapOutside: (_) => _relayUrlFocus.unfocus(),
+            placeholder: l10n.danmuDandanRelayUrlHint,
+            placeholderStyle: TextStyle(color: Colors.grey[130]),
+          ),
+        ),
+      ],
     );
   }
+
+  Widget _sourceField(String label, Widget input) => widget.inline
+      ? CardExpanderItem(
+          heading: Text(label),
+          trailing: SizedBox(width: 280, child: input),
+        )
+      : input;
 
   /// One source card: heading, caption, the two switches, the fields and the
   /// connectivity test button.
@@ -350,9 +361,55 @@ class _DanmuDandanSourceDialogState
     required ValueChanged<bool> onEnabledChanged,
     required ValueChanged<bool> onPreferredChanged,
     required Widget test,
-    required Widget fields,
+    required List<Widget> fields,
+    String? hint,
   }) {
     final l10n = AppLocalizations.of(context);
+    if (widget.inline) {
+      return GroupedSettingsRows(
+        title: heading,
+        children: [
+          CardExpanderItem(
+            heading: Text(l10n.danmuDandanEnable),
+            caption: Text(caption),
+            trailing: ToggleSwitch(
+              key: enableKey,
+              checked: enabled,
+              onChanged: onEnabledChanged,
+            ),
+          ),
+          CardExpanderItem(
+            heading: Text(l10n.danmuDandanPreferred),
+            caption: Text(
+              canPrefer
+                  ? l10n.danmuDandanPreferredTooltip
+                  : l10n.danmuDandanPreferredNeedsEnable,
+            ),
+            trailing: ToggleSwitch(
+              key: preferredKey,
+              checked: preferred,
+              onChanged: canPrefer ? onPreferredChanged : null,
+            ),
+          ),
+          ...fields,
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                hint,
+                style: FluentTheme.of(context).typography.caption,
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: test,
+            ),
+          ),
+        ],
+      );
+    }
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -404,7 +461,14 @@ class _DanmuDandanSourceDialogState
             ],
           ),
           const SizedBox(height: 12),
-          fields,
+          for (final (index, field) in fields.indexed) ...[
+            if (index > 0) const SizedBox(height: 8),
+            field,
+          ],
+          if (hint != null) ...[
+            const SizedBox(height: 8),
+            Text(hint, style: TextStyle(fontSize: 12, color: Colors.grey[130])),
+          ],
           const SizedBox(height: 12),
           Align(alignment: Alignment.centerLeft, child: test),
         ],
