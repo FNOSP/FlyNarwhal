@@ -1,0 +1,390 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+
+import '../../../core/config/appearance_theme.dart';
+
+/// Shared static surface recipe for the main shell and settings swatches.
+class AppearanceBackground extends StatelessWidget {
+  const AppearanceBackground({
+    super.key,
+    required this.theme,
+    required this.dark,
+    this.content = false,
+    required this.child,
+  });
+
+  final AppearanceTheme theme;
+  final bool dark;
+  final bool content;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final (shell, ground) =
+        _palettes[(theme, dark)] ?? _palettes[(theme, true)]!;
+    return CustomPaint(
+      painter: _SurfacePainter(content ? ground : shell),
+      child: child,
+    );
+  }
+}
+
+class _SurfacePainter extends CustomPainter {
+  const _SurfacePainter(this.layers);
+  final List<_Layer> layers;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    for (final layer in layers) {
+      layer.paint(canvas, rect);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SurfacePainter oldDelegate) =>
+      layers != oldDelegate.layers;
+}
+
+abstract interface class _Layer {
+  void paint(Canvas canvas, Rect rect);
+}
+
+class _Solid implements _Layer {
+  const _Solid(this.color);
+  final int color;
+  @override
+  void paint(Canvas canvas, Rect rect) =>
+      canvas.drawRect(rect, Paint()..color = Color(color));
+}
+
+Offset _direction(double degrees) {
+  final radians = degrees * math.pi / 180;
+  return Offset(math.sin(radians), -math.cos(radians));
+}
+
+class _Linear implements _Layer {
+  const _Linear(this.degrees, this.colors, this.stops);
+  final double degrees;
+  final List<int> colors;
+  final List<double> stops;
+  @override
+  void paint(Canvas canvas, Rect rect) {
+    final d = _direction(degrees);
+    final half = (d.dx.abs() * rect.width + d.dy.abs() * rect.height) / 2;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          rect.center - d * half,
+          rect.center + d * half,
+          colors.map(Color.new).toList(),
+          stops,
+        ),
+    );
+  }
+}
+
+class _Glow implements _Layer {
+  const _Glow(this.x, this.y, this.stop, this.color);
+  final double x, y, stop;
+  final int color;
+  @override
+  void paint(Canvas canvas, Rect rect) {
+    // CSS-style elliptical falloff to the farthest corner.
+    final rx = math.max(x.abs(), (1 - x).abs()) * math.sqrt2 * stop;
+    final ry = math.max(y.abs(), (1 - y).abs()) * math.sqrt2 * stop;
+    canvas.save();
+    canvas.clipRect(rect);
+    canvas.translate(rect.width * x, rect.height * y);
+    canvas.scale(rect.width * rx, rect.height * ry);
+    canvas.drawRect(
+      const Rect.fromLTRB(-1, -1, 1, 1),
+      Paint()
+        ..shader = ui.Gradient.radial(Offset.zero, 1, [
+          Color(color),
+          Color(color & 0x00ffffff),
+        ]),
+    );
+    canvas.restore();
+  }
+}
+
+class _Stripe implements _Layer {
+  const _Stripe(this.degrees, this.color, this.width, this.period);
+  final double degrees, width, period;
+  final int color;
+  @override
+  void paint(Canvas canvas, Rect rect) {
+    final d = _direction(degrees);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          d * period,
+          [
+            Color(color),
+            Color(color),
+            const Color(0x00000000),
+            const Color(0x00000000),
+          ],
+          [0, width / period, width / period, 1],
+          TileMode.repeated,
+        ),
+    );
+  }
+}
+
+enum _Texture implements _Layer {
+  grain,
+  contours;
+
+  static final _grainTile = _makeGrainTile();
+
+  static ui.Picture _makeGrainTile() {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final noise = math.Random(9);
+    for (final color in [const Color(0x14ffffff), const Color(0x20000000)]) {
+      canvas.drawPoints(
+        ui.PointMode.points,
+        List.generate(
+          18000,
+          (_) => Offset(noise.nextDouble() * 192, noise.nextDouble() * 192),
+        ),
+        Paint()
+          ..color = color
+          ..strokeWidth = .8,
+      );
+    }
+    return recorder.endRecording();
+  }
+
+  @override
+  void paint(Canvas canvas, Rect rect) {
+    canvas.save();
+    canvas.clipRect(rect);
+    if (this == grain) {
+      for (var y = 0.0; y < rect.height; y += 192) {
+        for (var x = 0.0; x < rect.width; x += 192) {
+          canvas.save();
+          canvas.translate(x, y);
+          canvas.drawPicture(_grainTile);
+          canvas.restore();
+        }
+      }
+    } else {
+      final scale = math.max(rect.width / 540, rect.height / 264);
+      canvas.translate(
+        (rect.width - 540 * scale) / 2,
+        (rect.height - 264 * scale) / 2,
+      );
+      canvas.scale(scale);
+      final paint = Paint()
+        ..color = const Color(0x3dffb38e)
+        ..strokeWidth = .85
+        ..style = PaintingStyle.stroke;
+      for (var y = -24.0; y < 287; y += 11) {
+        canvas.drawPath(
+          Path()
+            ..moveTo(-85, y)
+            ..quadraticBezierTo(70, y - 92, 185, y)
+            ..quadraticBezierTo(300, y + 92, 455, y)
+            ..quadraticBezierTo(610, y - 92, 725, y),
+          paint,
+        );
+      }
+    }
+    canvas.restore();
+  }
+}
+
+const _palettes = <(AppearanceTheme, bool), (List<_Layer>, List<_Layer>)>{
+  (AppearanceTheme.frostedGlass, true): (
+    [
+      _Solid(0xff384348),
+      _Glow(0.48, 0.8, 0.57, 0xffc5ae64),
+      _Glow(0.0, 0.3, 0.59, 0xff579b91),
+      _Linear(180, [0xd025292b, 0xca262b2e], [0.0, 1.0]),
+    ],
+    [_Solid(0xff2d2d2d)],
+  ),
+  (AppearanceTheme.frostedGlass, false): (
+    [
+      _Solid(0xffe2e8e7),
+      _Glow(0.48, 0.8, 0.57, 0xffded097),
+      _Glow(0.0, 0.3, 0.59, 0xff7ec9be),
+      _Linear(180, [0xd4eeeeec, 0xd0e7efec], [0.0, 1.0]),
+    ],
+    [_Solid(0xfff6f6f7)],
+  ),
+  (AppearanceTheme.carbon, true): (
+    [
+      _Linear(180.0, [0xff222326, 0xff18191b], [0.0, 1.0]),
+    ],
+    [_Solid(0xff121315), _Glow(0.52, -0.25, 0.7, 0xff2a2c30)],
+  ),
+  (AppearanceTheme.carbon, false): (
+    [
+      _Linear(180.0, [0xffefefed, 0xffe2e2e0], [0.0, 1.0]),
+    ],
+    [_Solid(0xffeeefef), _Glow(0.52, -0.25, 0.74, 0xffffffff)],
+  ),
+  (AppearanceTheme.amber, true): (
+    [
+      _Linear(165.0, [0xff30261f, 0xff211c1b], [0.0, 0.72]),
+    ],
+    [
+      _Solid(0xff1c191a),
+      _Glow(0.99, 0.9, 0.6, 0xff342521),
+      _Glow(0.19, 0.01, 0.57, 0xff4c3021),
+    ],
+  ),
+  (AppearanceTheme.ice, true): (
+    [
+      _Linear(155.0, [0xff20333f, 0xff13202a], [0.0, 0.78]),
+    ],
+    [
+      _Solid(0xff111923),
+      _Glow(0.05, 1.03, 0.55, 0xff1d373d),
+      _Glow(0.93, 0.04, 0.57, 0xff294759),
+    ],
+  ),
+  (AppearanceTheme.jade, true): (
+    [
+      _Linear(160.0, [0xff222f27, 0xff263a2f], [0.0, 1.0]),
+    ],
+    [
+      _Solid(0xff141d19),
+      _Glow(0.9, -0.25, 0.6, 0xff34392c),
+      _Glow(0.01, 1.03, 0.68, 0xff2a4636),
+    ],
+  ),
+  (AppearanceTheme.velvet, true): (
+    [
+      _Solid(0xff310f1c),
+      _Stripe(93.0, 0x06ffffff, 2.0, 13.0),
+      _Glow(0.08, 0.02, 0.56, 0xff652235),
+    ],
+    [
+      _Linear(145.0, [0xff28131d, 0xff180e16, 0xff331322], [0.0, 0.68, 1.0]),
+      _Glow(1.0, 0.02, 0.62, 0xff632337),
+    ],
+  ),
+  (AppearanceTheme.prism, true): (
+    [
+      _Linear(
+        125.0,
+        [0xff10314e, 0xff154457, 0xff101c30, 0xff112638],
+        [0.04, 0.28, 0.43, 1.0],
+      ),
+    ],
+    [
+      _Solid(0xff101d30),
+      _Glow(0.98, 0.1, 0.62, 0xff174e67),
+      _Linear(
+        127.0,
+        [0x00000000, 0x2530b9db, 0x0730b9db, 0x00000000],
+        [0.25, 0.38, 0.47, 0.55],
+      ),
+    ],
+  ),
+  (AppearanceTheme.film, true): (
+    [
+      _Linear(160.0, [0xff4e291b, 0xff251c1a, 0xff38201b], [0.0, 0.55, 1.0]),
+      _Glow(0.02, 0.98, 0.46, 0xff87371a),
+    ],
+    [
+      _Solid(0xff241a19),
+      _Glow(1.05, 0.0, 0.47, 0xff79401e),
+      _Glow(1.02, 1.01, 0.53, 0xffb2441e),
+    ],
+  ),
+  (AppearanceTheme.emulsion, true): (
+    [
+      _Solid(0xff19251e),
+      _Stripe(0.0, 0x07d8f9b3, 1.0, 6.0),
+      _Glow(0.01, 0.94, 0.53, 0xff355225),
+    ],
+    [
+      _Solid(0xff15241d),
+      _Glow(0.84, 0.91, 0.62, 0xff394e20),
+      _Stripe(0.0, 0x09d8f9b3, 1.0, 6.0),
+    ],
+  ),
+  (AppearanceTheme.grit, true): (
+    [_Solid(0xff202226), _Glow(0.1, -0.1, 0.62, 0xff454950), _Texture.grain],
+    [
+      _Solid(0xff161719),
+      _Glow(0.92, 0.03, 0.65, 0xff36383c),
+      _Texture.grain,
+      _Linear(180, [0x40181b21, 0x4c181b21], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.relief, true): (
+    [
+      _Solid(0xff382029),
+      _Glow(0.13, 0.95, 0.64, 0xff78402f),
+      _Linear(135.0, [0x00000000, 0x99382029], [0.05, 0.74]),
+      _Texture.contours,
+    ],
+    [
+      _Solid(0xff241a23),
+      _Glow(1.0, 0.92, 0.63, 0xff633023),
+      _Texture.contours,
+      _Linear(180, [0x40181b21, 0x4c181b21], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.foil, true): (
+    [
+      _Linear(133.0, [0xff504023, 0xff24231e, 0xff463b27], [0.0, 0.42, 1.0]),
+      _Stripe(54.0, 0x18000000, 1.0, 9.0),
+      _Stripe(126.0, 0x1bffe8ab, 1.0, 5.0),
+    ],
+    [
+      _Solid(0xff22211e),
+      _Glow(0.98, -0.08, 0.63, 0xff564528),
+      _Stripe(54.0, 0x18000000, 1.0, 9.0),
+      _Stripe(126.0, 0x1bffe8ab, 1.0, 5.0),
+      _Linear(180, [0x40181b21, 0x4c181b21], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.aurora, true): (
+    [
+      _Solid(0xff101c28),
+      _Glow(0.04, 0.82, 0.41, 0xff123457),
+      _Glow(0.05, 0.16, 0.4, 0xff155747),
+    ],
+    [_Solid(0xff111923), _Glow(1.0, 0.0, 0.53, 0xff1a3243)],
+  ),
+  (AppearanceTheme.amethyst, true): (
+    [
+      _Linear(120.0, [0xff16121c, 0xff101015], [0.0, 0.68]),
+      _Glow(0.11, 0.96, 0.47, 0xff1b1425),
+      _Glow(-0.06, 0.09, 0.49, 0xff21172c),
+    ],
+    [
+      _Linear(155.0, [0xff141119, 0xff101014], [0.0, 0.76]),
+      _Glow(1.0, 0.0, 0.62, 0xff1b1424),
+    ],
+  ),
+  (AppearanceTheme.damask, true): (
+    [
+      _Solid(0xff28191e),
+      _Glow(0.0, 0.0, 0.74, 0xff67382f),
+      _Stripe(29.0, 0x16ffd4b7, 2.0, 9.0),
+      _Stripe(151.0, 0x1fe18678, 2.0, 7.0),
+    ],
+    [
+      _Solid(0xff3b2428),
+      _Stripe(29.0, 0x16ffd4b7, 2.0, 9.0),
+      _Stripe(151.0, 0x1fe18678, 2.0, 7.0),
+      _Linear(90.0, [0xe020161d, 0x8020161d], [0.0, 1.0]),
+      _Glow(1.08, 0.95, 0.66, 0x886c372b),
+    ],
+  ),
+};

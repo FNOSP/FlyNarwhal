@@ -171,6 +171,29 @@ class PreferencesManager {
     await _writeBoolScoped(_keyShellFrostedGlass, userGuid, value);
   }
 
+  String? getAppearanceTheme(String? guid) =>
+      _readAppearanceValue('appearance_theme', guid);
+
+  bool hadFrostedGlassEnabled(String? guid) {
+    final scope = normalizeGuid(guid);
+    return scope != null &&
+        _prefs.getBool('$scope::$_keyShellFrostedGlass') == true;
+  }
+
+  String? getAppearanceMode(String theme, String? guid) =>
+      _readAppearanceValue('appearance_mode_$theme', guid);
+
+  String? _readAppearanceValue(String key, String? guid) {
+    final scope = normalizeGuid(guid);
+    return scope == null ? null : _prefs.getString('$scope::$key');
+  }
+
+  Future<void> saveAppearanceTheme(String value, String guid) =>
+      _writeStringScoped('appearance_theme', guid, value);
+
+  Future<void> saveAppearanceMode(String theme, String value, String guid) =>
+      _writeStringScoped('appearance_mode_$theme', guid, value);
+
   String getUiFontScale({String? userGuid}) {
     return _readStringScoped(
       _keyUiFontScale,

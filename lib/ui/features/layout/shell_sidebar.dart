@@ -75,6 +75,7 @@ class ShellSidebar extends StatefulWidget {
     required this.footer,
     this.settingsHeadings = const {},
     this.frosted = true,
+    this.useLegacyTint = true,
   });
 
   final bool collapsed;
@@ -83,6 +84,7 @@ class ShellSidebar extends StatefulWidget {
   final List<PaneItemExpander> groups;
   final PaneItem? footer;
   final Map<String, String> settingsHeadings;
+  final bool useLegacyTint;
   final bool frosted;
 
   @override
@@ -368,7 +370,8 @@ class _ShellSidebarState extends State<ShellSidebar>
         child: DecoratedBox(
           decoration: BoxDecoration(
             gradient:
-                (!widget.frosted || widget.settingsHeadings.isNotEmpty) &&
+                widget.useLegacyTint &&
+                    (!widget.frosted || widget.settingsHeadings.isNotEmpty) &&
                     !kIsWeb &&
                     Platform.isMacOS &&
                     FluentTheme.of(context).brightness == Brightness.dark

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'dart:io';
 
+import '../core/config/appearance_theme.dart';
 import '../core/config/runtime_configuration.dart';
 import '../core/config/secret_bridge_selector.dart';
 import '../core/constants/app_constants.dart';
@@ -640,6 +641,23 @@ class SettingsState {
   final bool hasFlyNarwhalAuthCode;
   final bool playerDetailsLiquidGlass;
   final bool shellFrostedGlass;
+  final AppearanceTheme appearanceTheme;
+  final AppearanceMode? carbonMode;
+  final AppearanceMode? frostedMode;
+
+  AppearanceMode modeFor(AppearanceTheme theme) {
+    if (!theme.supportsMode) return AppearanceMode.dark;
+    final legacyMode = followSystemTheme
+        ? AppearanceMode.system
+        : darkMode
+        ? AppearanceMode.dark
+        : AppearanceMode.light;
+    return (theme == AppearanceTheme.frostedGlass ? frostedMode : carbonMode) ??
+        legacyMode;
+  }
+
+  AppearanceMode get appearanceMode => modeFor(appearanceTheme);
+
   final List<SslTrustEntry> sslWhitelist;
 
   const SettingsState({
@@ -653,6 +671,9 @@ class SettingsState {
     required this.hasFlyNarwhalAuthCode,
     this.playerDetailsLiquidGlass = true,
     this.shellFrostedGlass = true,
+    this.appearanceTheme = AppearanceTheme.carbon,
+    this.carbonMode,
+    this.frostedMode,
     this.sslWhitelist = const <SslTrustEntry>[],
   });
 
@@ -674,6 +695,9 @@ class SettingsState {
     bool? hasFlyNarwhalAuthCode,
     bool? playerDetailsLiquidGlass,
     bool? shellFrostedGlass,
+    AppearanceTheme? appearanceTheme,
+    AppearanceMode? carbonMode,
+    AppearanceMode? frostedMode,
     List<SslTrustEntry>? sslWhitelist,
   }) {
     return SettingsState(
@@ -692,6 +716,9 @@ class SettingsState {
       playerDetailsLiquidGlass:
           playerDetailsLiquidGlass ?? this.playerDetailsLiquidGlass,
       shellFrostedGlass: shellFrostedGlass ?? this.shellFrostedGlass,
+      appearanceTheme: appearanceTheme ?? this.appearanceTheme,
+      carbonMode: carbonMode ?? this.carbonMode,
+      frostedMode: frostedMode ?? this.frostedMode,
       sslWhitelist: sslWhitelist ?? this.sslWhitelist,
     );
   }
@@ -717,6 +744,21 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
             userGuid: userGuid,
           ),
           shellFrostedGlass: _prefs.getShellFrostedGlass(userGuid: userGuid),
+          appearanceTheme: AppearanceTheme.resolve(
+            _prefs.getAppearanceTheme(userGuid),
+            macOS: supportsFrostedGlass,
+            legacyGlass: _prefs.hadFrostedGlassEnabled(userGuid),
+          ),
+          carbonMode: _loadAppearanceMode(
+            _prefs,
+            AppearanceTheme.carbon,
+            userGuid,
+          ),
+          frostedMode: _loadAppearanceMode(
+            _prefs,
+            AppearanceTheme.frostedGlass,
+            userGuid,
+          ),
           sslWhitelist: SslTrustManager.instance.persistedEntries.toList(),
         ),
       ) {
@@ -730,6 +772,38 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   final PreferencesManager _prefs;
   final FlyNarwhalSettings _flyNarwhalSettings;
   final String? _userGuid;
+
+  static AppearanceMode? _loadAppearanceMode(
+    PreferencesManager prefs,
+    AppearanceTheme theme,
+    String? guid,
+  ) {
+    final stored = prefs.getAppearanceMode(theme.name, guid);
+    return AppearanceMode.values
+        .where((mode) => mode.name == stored)
+        .firstOrNull;
+  }
+
+  Future<void> setAppearanceTheme(AppearanceTheme theme) async {
+    final guid = _userGuid;
+    if (guid == null ||
+        !AppearanceTheme.available(macOS: supportsFrostedGlass)
+            .contains(theme)) {
+      return;
+    }
+    state = state.copyWith(appearanceTheme: theme);
+    await _prefs.saveAppearanceTheme(theme.name, guid);
+  }
+
+  Future<void> setAppearanceMode(AppearanceMode mode) async {
+    final guid = _userGuid;
+    final theme = state.appearanceTheme;
+    if (guid == null || !theme.supportsMode) return;
+    state = theme == AppearanceTheme.frostedGlass
+        ? state.copyWith(frostedMode: mode)
+        : state.copyWith(carbonMode: mode);
+    await _prefs.saveAppearanceMode(theme.name, mode.name, guid);
+  }
 
   Future<void> setFollowSystemTheme(bool value) async {
     await _prefs.saveFollowSystemTheme(value, userGuid: _userGuid);

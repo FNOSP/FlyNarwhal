@@ -72,7 +72,7 @@
   "@settingsAppearanceThemeMode": {
     "description": "Row heading for the theme mode setting."
   },
-  "settingsAppearanceThemeModeCaption": "是否跟随系统主题",
+  "settingsAppearanceThemeModeCaption": "切换浅色、深色，或跟随系统外观",
   "@settingsAppearanceThemeModeCaption": {
     "description": "Caption for the theme mode row."
   },
@@ -4323,5 +4323,23 @@
   "settingsGroupScanSchedule": "扫描计划",
   "settingsGroupManageScanDirectories": "管理扫描目录",
   "settingsScanPermissionRepair": "目录权限修复",
-  "settingsScanExportRepairScript": "导出修复脚本"
+  "settingsScanExportRepairScript": "导出修复脚本",
+  "settingsThemeDefault": "默认",
+  "settingsThemeGlass": "磨砂玻璃",
+  "settingsThemeAmber": "琥珀光晕",
+  "settingsThemeIce": "冰蓝雾面",
+  "settingsThemeJade": "松林暗场",
+  "settingsThemeVelvet": "红幕绒影",
+  "settingsThemePrism": "棱镜折光",
+  "settingsThemeFilm": "胶片漏光",
+  "settingsThemeEmulsion": "磷光暗房",
+  "settingsThemeGrit": "炭砂银幕",
+  "settingsThemeRelief": "赤砂等高线",
+  "settingsThemeFoil": "斜纹金属",
+  "settingsThemeAurora": "极光流绸",
+  "settingsThemeAmethyst": "紫晶夜幕",
+  "settingsThemeDamask": "赤绢织纹",
+  "settingsThemeDarkOnly": "仅深色",
+  "settingsThemeFlexible": "深浅可切换",
+  "settingsThemeMacOnly": "仅 macOS"
 }

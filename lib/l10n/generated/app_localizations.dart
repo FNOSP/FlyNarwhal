@@ -219,7 +219,7 @@ abstract class AppLocalizations {
   /// Caption for the theme mode row.
   ///
   /// In zh, this message translates to:
-  /// **'是否跟随系统主题'**
+  /// **'切换浅色、深色，或跟随系统外观'**
   String get settingsAppearanceThemeModeCaption;
 
   /// Theme switch label when following the system theme.
@@ -6511,6 +6511,114 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'导出修复脚本'**
   String get settingsScanExportRepairScript;
+
+  /// No description provided for @settingsThemeDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认'**
+  String get settingsThemeDefault;
+
+  /// No description provided for @settingsThemeGlass.
+  ///
+  /// In zh, this message translates to:
+  /// **'磨砂玻璃'**
+  String get settingsThemeGlass;
+
+  /// No description provided for @settingsThemeAmber.
+  ///
+  /// In zh, this message translates to:
+  /// **'琥珀光晕'**
+  String get settingsThemeAmber;
+
+  /// No description provided for @settingsThemeIce.
+  ///
+  /// In zh, this message translates to:
+  /// **'冰蓝雾面'**
+  String get settingsThemeIce;
+
+  /// No description provided for @settingsThemeJade.
+  ///
+  /// In zh, this message translates to:
+  /// **'松林暗场'**
+  String get settingsThemeJade;
+
+  /// No description provided for @settingsThemeVelvet.
+  ///
+  /// In zh, this message translates to:
+  /// **'红幕绒影'**
+  String get settingsThemeVelvet;
+
+  /// No description provided for @settingsThemePrism.
+  ///
+  /// In zh, this message translates to:
+  /// **'棱镜折光'**
+  String get settingsThemePrism;
+
+  /// No description provided for @settingsThemeFilm.
+  ///
+  /// In zh, this message translates to:
+  /// **'胶片漏光'**
+  String get settingsThemeFilm;
+
+  /// No description provided for @settingsThemeEmulsion.
+  ///
+  /// In zh, this message translates to:
+  /// **'磷光暗房'**
+  String get settingsThemeEmulsion;
+
+  /// No description provided for @settingsThemeGrit.
+  ///
+  /// In zh, this message translates to:
+  /// **'炭砂银幕'**
+  String get settingsThemeGrit;
+
+  /// No description provided for @settingsThemeRelief.
+  ///
+  /// In zh, this message translates to:
+  /// **'赤砂等高线'**
+  String get settingsThemeRelief;
+
+  /// No description provided for @settingsThemeFoil.
+  ///
+  /// In zh, this message translates to:
+  /// **'斜纹金属'**
+  String get settingsThemeFoil;
+
+  /// No description provided for @settingsThemeAurora.
+  ///
+  /// In zh, this message translates to:
+  /// **'极光流绸'**
+  String get settingsThemeAurora;
+
+  /// No description provided for @settingsThemeAmethyst.
+  ///
+  /// In zh, this message translates to:
+  /// **'紫晶夜幕'**
+  String get settingsThemeAmethyst;
+
+  /// No description provided for @settingsThemeDamask.
+  ///
+  /// In zh, this message translates to:
+  /// **'赤绢织纹'**
+  String get settingsThemeDamask;
+
+  /// No description provided for @settingsThemeDarkOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅深色'**
+  String get settingsThemeDarkOnly;
+
+  /// No description provided for @settingsThemeFlexible.
+  ///
+  /// In zh, this message translates to:
+  /// **'深浅可切换'**
+  String get settingsThemeFlexible;
+
+  /// No description provided for @settingsThemeMacOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅 macOS'**
+  String get settingsThemeMacOnly;
 }
 
 class _AppLocalizationsDelegate

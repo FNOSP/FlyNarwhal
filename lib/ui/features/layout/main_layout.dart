@@ -1,3 +1,6 @@
+import '../../../core/config/appearance_theme.dart';
+import 'appearance_background.dart';
+
 import 'dart:io' show Platform;
 
 import 'package:fluent_ui/fluent_ui.dart';
@@ -523,15 +526,15 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
     final isDark = theme.brightness == Brightness.dark;
 
     final isMacOS = !kIsWeb && Platform.isMacOS;
+    final appearance = settings.appearanceTheme;
+    final frosted = appearance == AppearanceTheme.frostedGlass;
     final contentBackground = Color(isDark ? 0xff2f2f30 : 0xfff2f5f8);
-    // ScaffoldPage paints Mica over the panel backing, so keep both surfaces
-    // the same in dark mode and when the macOS shell is solid.
-    final content = isDark || (isMacOS && !settings.shellFrostedGlass)
-        ? FluentTheme(
-            data: theme.copyWith(micaBackgroundColor: contentBackground),
-            child: widget.child,
-          )
-        : widget.child;
+    final content = FluentTheme(
+      data: theme.copyWith(
+        micaBackgroundColor: frosted ? contentBackground : Colors.transparent,
+      ),
+      child: widget.child,
+    );
 
     void handleNavToggle() =>
         setState(() => _sidebarCollapsed = !_sidebarCollapsed);
@@ -699,9 +702,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
     return Focus(
       focusNode: _shortcutFocusNode,
       autofocus: true,
-      child: ShellGlass(
+      child: _AppearanceSurface(
+        appearance: appearance,
         dark: isDark,
-        frosted: settings.shellFrostedGlass,
         child: Column(
           children: [
             titleBarWidget,
@@ -710,7 +713,8 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ShellSidebar(
-                    frosted: settings.shellFrostedGlass,
+                    frosted: frosted,
+                    useLegacyTint: frosted,
                     collapsed: _sidebarCollapsed,
                     selectedKey: settingsSection == null
                         ? effectiveSelectedKey
@@ -747,8 +751,11 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                       borderRadius: const BorderRadius.only(
                         topLeft: Radius.circular(14),
                       ),
-                      child: ColoredBox(
-                        color: contentBackground,
+                      child: _AppearanceSurface(
+                        appearance: appearance,
+                        dark: isDark,
+                        content: true,
+                        glassContentColor: contentBackground,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -805,6 +812,35 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _AppearanceSurface extends StatelessWidget {
+  const _AppearanceSurface({
+    required this.appearance,
+    required this.dark,
+    this.content = false,
+    this.glassContentColor,
+    required this.child,
+  });
+  final AppearanceTheme appearance;
+  final bool dark, content;
+  final Color? glassContentColor;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (appearance == AppearanceTheme.frostedGlass) {
+      return content
+          ? ColoredBox(color: glassContentColor!, child: child)
+          : ShellGlass(dark: dark, frosted: true, child: child);
+    }
+    return AppearanceBackground(
+      theme: appearance,
+      dark: dark,
+      content: content,
+      child: child,
     );
   }
 }

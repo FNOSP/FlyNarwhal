@@ -1,0 +1,134 @@
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/core/config/appearance_theme.dart';
+import 'package:fly_narwhal/data/storage/fly_narwhal_settings.dart';
+import 'package:fly_narwhal/data/storage/preferences_manager.dart';
+import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
+import 'package:fly_narwhal/providers/providers.dart';
+import 'package:fly_narwhal/ui/features/settings/appearance_theme_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('catalog hides macOS-only glass and resolves invalid stored values', () {
+    expect(AppearanceTheme.available(macOS: true), hasLength(15));
+    final other = AppearanceTheme.available(macOS: false);
+    expect(other, hasLength(14));
+    expect(other, isNot(contains(AppearanceTheme.frostedGlass)));
+    expect(
+      AppearanceTheme.resolve('frostedGlass', macOS: false, legacyGlass: true),
+      AppearanceTheme.carbon,
+    );
+    expect(
+      AppearanceTheme.resolve('missing', macOS: true, legacyGlass: true),
+      AppearanceTheme.carbon,
+    );
+    expect(AppearanceMode.system.isDark(Brightness.dark), isTrue);
+    expect(AppearanceMode.system.isDark(Brightness.light), isFalse);
+  });
+
+  test(
+    'theme and independent modes survive reopening in the same account',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      SharedPreferences.setMockInitialValues({
+        'alice::shell_frosted_glass': true,
+        'alice::dark_mode': false,
+      });
+      final storage = await SharedPreferences.getInstance();
+      final prefs = PreferencesManager(storage, languageFallback: () => 'en');
+      SettingsNotifier open([String? guid]) {
+        final notifier = SettingsNotifier(
+          prefs,
+          FlyNarwhalSettings(storage),
+          userGuid: guid,
+        );
+        addTearDown(notifier.dispose);
+        return notifier;
+      }
+
+      final alice = open(' alice ');
+      expect(alice.state.appearanceTheme, AppearanceTheme.frostedGlass);
+      expect(alice.state.appearanceMode, AppearanceMode.light);
+      await alice.setAppearanceMode(AppearanceMode.system);
+      await alice.setAppearanceTheme(AppearanceTheme.carbon);
+      await alice.setAppearanceMode(AppearanceMode.light);
+      await alice.setAppearanceTheme(AppearanceTheme.amethyst);
+      await alice.setAppearanceMode(AppearanceMode.light);
+      expect(alice.state.appearanceMode, AppearanceMode.dark);
+      final reopened = open('alice');
+      expect(reopened.state.appearanceTheme, AppearanceTheme.amethyst);
+      expect(reopened.state.appearanceMode, AppearanceMode.dark);
+      await reopened.setAppearanceTheme(AppearanceTheme.carbon);
+      expect(reopened.state.appearanceMode, AppearanceMode.light);
+      await reopened.setAppearanceTheme(AppearanceTheme.frostedGlass);
+      expect(reopened.state.appearanceMode, AppearanceMode.system);
+      expect(open('bob').state.appearanceTheme, AppearanceTheme.carbon);
+      await open().setAppearanceTheme(AppearanceTheme.amethyst);
+      expect(storage.containsKey('appearance_theme'), isFalse);
+    },
+  );
+
+  testWidgets(
+    'non-macOS settings show no glass card and hide modes for dark themes',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      try {
+        const settings = SettingsState(
+          followSystemTheme: true,
+          darkMode: false,
+          navigationDisplayMode: 'LeftCompact',
+          uiFontScale: 'default',
+          language: 'en',
+          flyNarwhalServerEnabled: false,
+          flyNarwhalServerBaseUrl: '',
+          hasFlyNarwhalAuthCode: false,
+        );
+        var current = settings;
+        await tester.pumpWidget(
+          FluentApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: StatefulBuilder(
+              builder: (context, setState) => SingleChildScrollView(
+                child: AppearanceThemePicker(
+                  settings: current,
+                  enabled: true,
+                  onThemeChanged: (theme) => setState(
+                    () => current = current.copyWith(appearanceTheme: theme),
+                  ),
+                  onModeChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('settings-appearance-theme-frostedGlass')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('settings-appearance-mode')),
+          findsOneWidget,
+        );
+        final amber = find.byKey(
+          const ValueKey('settings-appearance-theme-amber'),
+        );
+        await tester.tap(amber);
+        await tester.pumpAndSettle();
+        expect(current.appearanceMode, AppearanceMode.dark);
+        expect(
+          find.byKey(const ValueKey('settings-appearance-mode')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    },
+  );
+}

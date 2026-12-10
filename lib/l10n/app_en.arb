@@ -51,7 +51,7 @@
   "@settingsAppearanceThemeMode": {
     "description": "Row heading for the theme mode setting."
   },
-  "settingsAppearanceThemeModeCaption": "Whether to follow the system theme",
+  "settingsAppearanceThemeModeCaption": "Choose light, dark, or follow the system appearance",
   "@settingsAppearanceThemeModeCaption": {
     "description": "Caption for the theme mode row."
   },
@@ -4063,5 +4063,23 @@
   "settingsGroupScanSchedule": "Scan Schedule",
   "settingsGroupManageScanDirectories": "Manage Scan Directories",
   "settingsScanPermissionRepair": "Directory Permission Repair",
-  "settingsScanExportRepairScript": "Export Repair Script"
+  "settingsScanExportRepairScript": "Export Repair Script",
+  "settingsThemeDefault": "Default",
+  "settingsThemeGlass": "Frosted glass",
+  "settingsThemeAmber": "Amber glow",
+  "settingsThemeIce": "Ice blue haze",
+  "settingsThemeJade": "Pine shadows",
+  "settingsThemeVelvet": "Velvet curtain",
+  "settingsThemePrism": "Prism refraction",
+  "settingsThemeFilm": "Film light leak",
+  "settingsThemeEmulsion": "Phosphor darkroom",
+  "settingsThemeGrit": "Charcoal grain",
+  "settingsThemeRelief": "Red sand contours",
+  "settingsThemeFoil": "Brushed metal",
+  "settingsThemeAurora": "Aurora silk",
+  "settingsThemeAmethyst": "Amethyst night",
+  "settingsThemeDamask": "Crimson weave",
+  "settingsThemeDarkOnly": "Dark only",
+  "settingsThemeFlexible": "Light / dark",
+  "settingsThemeMacOnly": "macOS only"
 }

@@ -1,0 +1,286 @@
+import 'package:fluent_ui/fluent_ui.dart';
+
+import '../../../core/config/appearance_theme.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../providers/providers.dart';
+import '../layout/appearance_background.dart';
+import 'widgets/card_expander_item.dart';
+
+class AppearanceThemePicker extends StatelessWidget {
+  const AppearanceThemePicker({
+    super.key,
+    required this.settings,
+    required this.enabled,
+    required this.onThemeChanged,
+    required this.onModeChanged,
+  });
+
+  final SettingsState settings;
+  final bool enabled;
+  final ValueChanged<AppearanceTheme> onThemeChanged;
+  final ValueChanged<AppearanceMode> onModeChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final ui = FluentTheme.of(context);
+    final platform = MediaQuery.platformBrightnessOf(context);
+    final chosen = settings.appearanceTheme;
+    String modeName(AppearanceMode mode) => switch (mode) {
+      AppearanceMode.light => l10n.settingsAppearanceLight,
+      AppearanceMode.dark => l10n.settingsAppearanceDark,
+      AppearanceMode.system => l10n.settingsAppearanceFollowSystem,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                l10n.settingsGroupTheme,
+                style: ui.typography.caption,
+              ),
+            ),
+            Text(
+              chosen.supportsMode
+                  ? modeName(settings.appearanceMode)
+                  : l10n.settingsThemeDarkOnly,
+              style: ui.typography.caption,
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 8.0;
+            final columns = ((constraints.maxWidth + gap) / 132).floor().clamp(
+              1,
+              5,
+            );
+            final width =
+                (constraints.maxWidth - (columns - 1) * gap) / columns;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final theme in AppearanceTheme.available(
+                  macOS: supportsFrostedGlass,
+                ))
+                  SizedBox(
+                    width: width,
+                    child: _ThemeCard(
+                      theme: theme,
+                      dark: settings.modeFor(theme).isDark(platform),
+                      selected: chosen == theme,
+                      onPressed: enabled ? () => onThemeChanged(theme) : null,
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        if (chosen.supportsMode) ...[
+          const SizedBox(height: 12),
+          GroupedSettingsRows(
+            children: [
+              CardExpanderItem(
+                key: const ValueKey('settings-appearance-mode'),
+                icon: const Icon(FluentIcons.color),
+                heading: Text(l10n.settingsAppearanceThemeMode),
+                caption: Text(l10n.settingsAppearanceThemeModeCaption),
+                trailing: Wrap(
+                  spacing: 4,
+                  children: [
+                    for (final mode in AppearanceMode.values)
+                      Semantics(
+                        selected: settings.appearanceMode == mode,
+                        child: Button(
+                          key: ValueKey(
+                            'settings-appearance-mode-${mode.name}',
+                          ),
+                          onPressed: enabled ? () => onModeChanged(mode) : null,
+                          style: ButtonStyle(
+                            shape: WidgetStatePropertyAll(
+                              RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(5),
+                                side: settings.appearanceMode == mode
+                                    ? BorderSide(color: ui.accentColor)
+                                    : BorderSide.none,
+                              ),
+                            ),
+                          ),
+                          child: Text(modeName(mode)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ThemeCard extends StatelessWidget {
+  const _ThemeCard({
+    required this.theme,
+    required this.dark,
+    required this.selected,
+    this.onPressed,
+  });
+  final AppearanceTheme theme;
+  final bool dark, selected;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final ui = FluentTheme.of(context);
+    final label = switch (theme) {
+      AppearanceTheme.carbon => l10n.settingsThemeDefault,
+      AppearanceTheme.frostedGlass => l10n.settingsThemeGlass,
+      AppearanceTheme.amber => l10n.settingsThemeAmber,
+      AppearanceTheme.ice => l10n.settingsThemeIce,
+      AppearanceTheme.jade => l10n.settingsThemeJade,
+      AppearanceTheme.velvet => l10n.settingsThemeVelvet,
+      AppearanceTheme.prism => l10n.settingsThemePrism,
+      AppearanceTheme.film => l10n.settingsThemeFilm,
+      AppearanceTheme.emulsion => l10n.settingsThemeEmulsion,
+      AppearanceTheme.grit => l10n.settingsThemeGrit,
+      AppearanceTheme.relief => l10n.settingsThemeRelief,
+      AppearanceTheme.foil => l10n.settingsThemeFoil,
+      AppearanceTheme.aurora => l10n.settingsThemeAurora,
+      AppearanceTheme.amethyst => l10n.settingsThemeAmethyst,
+      AppearanceTheme.damask => l10n.settingsThemeDamask,
+    };
+    final badge = switch (theme) {
+      AppearanceTheme.carbon => l10n.settingsThemeFlexible,
+      AppearanceTheme.frostedGlass => l10n.settingsThemeMacOnly,
+      _ => l10n.settingsThemeDarkOnly,
+    };
+    return Semantics(
+      selected: selected,
+      child: Button(
+        key: ValueKey('settings-appearance-theme-${theme.name}'),
+        onPressed: onPressed,
+        style: ButtonStyle(
+          padding: const WidgetStatePropertyAll(EdgeInsets.all(5)),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(9),
+              side: BorderSide(
+                color: selected
+                    ? ui.accentColor
+                    : ui.inactiveColor.withValues(alpha: .28),
+                width: selected ? 2 : 1,
+              ),
+            ),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(5),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: AppearanceBackground(
+                    theme: theme,
+                    dark: dark,
+                    child: LayoutBuilder(
+                      builder: (context, size) => Stack(
+                        children: [
+                          Positioned(
+                            left: size.maxWidth * .25,
+                            top: size.maxHeight * .18,
+                            right: 0,
+                            bottom: 0,
+                            child: ClipRRect(
+                              borderRadius: const BorderRadius.only(
+                                topLeft: Radius.circular(5),
+                              ),
+                              child: AppearanceBackground(
+                                theme: theme,
+                                dark: dark,
+                                content: true,
+                                child: FractionallySizedBox(
+                                  widthFactor: .83,
+                                  heightFactor: .52,
+                                  child: Column(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceEvenly,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      for (var i = 0; i < 4; i++)
+                                        SizedBox(
+                                          height: size.maxHeight * .043,
+                                          child: const ColoredBox(
+                                            color: Color(0x589098a7),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: size.maxWidth * .07,
+                            top: size.maxHeight * .25,
+                            width: size.maxWidth * .11,
+                            height: size.maxHeight * .07,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: ui.accentColor,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 5),
+            LayoutBuilder(
+              builder: (context, box) {
+                final name = Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.start,
+                  style: ui.typography.bodyStrong,
+                );
+                final detail = Text(
+                  badge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ui.typography.caption,
+                );
+                return box.maxWidth < 146
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [name, detail],
+                      )
+                    : Row(
+                        children: [
+                          Expanded(child: name),
+                          const SizedBox(width: 4),
+                          Flexible(child: detail),
+                        ],
+                      );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

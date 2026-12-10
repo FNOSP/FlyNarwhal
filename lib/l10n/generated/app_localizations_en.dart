@@ -76,7 +76,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAppearanceThemeModeCaption =>
-      'Whether to follow the system theme';
+      'Choose light, dark, or follow the system appearance';
 
   @override
   String get settingsAppearanceFollowSystem => 'Follow system';
@@ -3699,4 +3699,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsScanExportRepairScript => 'Export Repair Script';
+
+  @override
+  String get settingsThemeDefault => 'Default';
+
+  @override
+  String get settingsThemeGlass => 'Frosted glass';
+
+  @override
+  String get settingsThemeAmber => 'Amber glow';
+
+  @override
+  String get settingsThemeIce => 'Ice blue haze';
+
+  @override
+  String get settingsThemeJade => 'Pine shadows';
+
+  @override
+  String get settingsThemeVelvet => 'Velvet curtain';
+
+  @override
+  String get settingsThemePrism => 'Prism refraction';
+
+  @override
+  String get settingsThemeFilm => 'Film light leak';
+
+  @override
+  String get settingsThemeEmulsion => 'Phosphor darkroom';
+
+  @override
+  String get settingsThemeGrit => 'Charcoal grain';
+
+  @override
+  String get settingsThemeRelief => 'Red sand contours';
+
+  @override
+  String get settingsThemeFoil => 'Brushed metal';
+
+  @override
+  String get settingsThemeAurora => 'Aurora silk';
+
+  @override
+  String get settingsThemeAmethyst => 'Amethyst night';
+
+  @override
+  String get settingsThemeDamask => 'Crimson weave';
+
+  @override
+  String get settingsThemeDarkOnly => 'Dark only';
+
+  @override
+  String get settingsThemeFlexible => 'Light / dark';
+
+  @override
+  String get settingsThemeMacOnly => 'macOS only';
 }

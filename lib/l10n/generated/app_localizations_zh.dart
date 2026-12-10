@@ -72,7 +72,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAppearanceThemeMode => '主题模式';
 
   @override
-  String get settingsAppearanceThemeModeCaption => '是否跟随系统主题';
+  String get settingsAppearanceThemeModeCaption => '切换浅色、深色，或跟随系统外观';
 
   @override
   String get settingsAppearanceFollowSystem => '跟随系统';
@@ -3563,6 +3563,60 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsScanExportRepairScript => '导出修复脚本';
+
+  @override
+  String get settingsThemeDefault => '默认';
+
+  @override
+  String get settingsThemeGlass => '磨砂玻璃';
+
+  @override
+  String get settingsThemeAmber => '琥珀光晕';
+
+  @override
+  String get settingsThemeIce => '冰蓝雾面';
+
+  @override
+  String get settingsThemeJade => '松林暗场';
+
+  @override
+  String get settingsThemeVelvet => '红幕绒影';
+
+  @override
+  String get settingsThemePrism => '棱镜折光';
+
+  @override
+  String get settingsThemeFilm => '胶片漏光';
+
+  @override
+  String get settingsThemeEmulsion => '磷光暗房';
+
+  @override
+  String get settingsThemeGrit => '炭砂银幕';
+
+  @override
+  String get settingsThemeRelief => '赤砂等高线';
+
+  @override
+  String get settingsThemeFoil => '斜纹金属';
+
+  @override
+  String get settingsThemeAurora => '极光流绸';
+
+  @override
+  String get settingsThemeAmethyst => '紫晶夜幕';
+
+  @override
+  String get settingsThemeDamask => '赤绢织纹';
+
+  @override
+  String get settingsThemeDarkOnly => '仅深色';
+
+  @override
+  String get settingsThemeFlexible => '深浅可切换';
+
+  @override
+  String get settingsThemeMacOnly => '仅 macOS';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3632,7 +3686,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsAppearanceThemeMode => '佈景模式';
 
   @override
-  String get settingsAppearanceThemeModeCaption => '是否跟隨系統佈景';
+  String get settingsAppearanceThemeModeCaption => '切換淺色、深色，或跟隨系統外觀';
 
   @override
   String get settingsAppearanceFollowSystem => '跟隨系統';
@@ -7122,4 +7176,58 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsScanExportRepairScript => '匯出修復指令碼';
+
+  @override
+  String get settingsThemeDefault => '預設';
+
+  @override
+  String get settingsThemeGlass => '霧面玻璃';
+
+  @override
+  String get settingsThemeAmber => '琥珀光暈';
+
+  @override
+  String get settingsThemeIce => '冰藍霧面';
+
+  @override
+  String get settingsThemeJade => '松林暗場';
+
+  @override
+  String get settingsThemeVelvet => '紅幕絨影';
+
+  @override
+  String get settingsThemePrism => '稜鏡折光';
+
+  @override
+  String get settingsThemeFilm => '底片漏光';
+
+  @override
+  String get settingsThemeEmulsion => '磷光暗房';
+
+  @override
+  String get settingsThemeGrit => '炭砂銀幕';
+
+  @override
+  String get settingsThemeRelief => '赤砂等高線';
+
+  @override
+  String get settingsThemeFoil => '斜紋金屬';
+
+  @override
+  String get settingsThemeAurora => '極光流綢';
+
+  @override
+  String get settingsThemeAmethyst => '紫晶夜幕';
+
+  @override
+  String get settingsThemeDamask => '赤絹織紋';
+
+  @override
+  String get settingsThemeDarkOnly => '僅深色';
+
+  @override
+  String get settingsThemeFlexible => '深淺可切換';
+
+  @override
+  String get settingsThemeMacOnly => '僅 macOS';
 }
