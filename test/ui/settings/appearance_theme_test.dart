@@ -13,10 +13,23 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('catalog hides macOS-only glass and resolves invalid stored values', () {
-    expect(AppearanceTheme.available(macOS: true), hasLength(33));
+    expect(AppearanceTheme.available(macOS: true), hasLength(38));
     final other = AppearanceTheme.available(macOS: false);
-    expect(other, hasLength(32));
+    expect(other, hasLength(37));
     expect(other, isNot(contains(AppearanceTheme.frostedGlass)));
+    final catalog = AppearanceTheme.available(macOS: true).toList();
+    expect(catalog.sublist(10, 15), [
+      AppearanceTheme.pantoneRoseSerenity,
+      AppearanceTheme.pantonePeach,
+      AppearanceTheme.pantonePeri,
+      AppearanceTheme.pantoneMocha,
+      AppearanceTheme.pantoneAqua,
+    ]);
+    expect(catalog[15], AppearanceTheme.candySolidMint);
+    for (final theme in catalog.where((t) => t.isPosterInspired)) {
+      expect(theme.isFixedLight, isTrue);
+      expect(theme.supportsMode, isFalse);
+    }
     expect(
       AppearanceTheme.resolve('frostedGlass', macOS: false, legacyGlass: true),
       AppearanceTheme.carbon,
@@ -79,6 +92,12 @@ void main() {
       expect(restored.state.appearanceMode, AppearanceMode.light);
       await restored.setAppearanceTheme(AppearanceTheme.morandiRose);
       expect(restored.state.appearanceMode, AppearanceMode.dark);
+      await restored.setAppearanceTheme(AppearanceTheme.pantoneRoseSerenity);
+      expect(restored.state.appearanceMode, AppearanceMode.light);
+      expect(
+        open('alice').state.appearanceTheme,
+        AppearanceTheme.pantoneRoseSerenity,
+      );
       expect(open('bob').state.appearanceTheme, AppearanceTheme.carbon);
       await open().setAppearanceTheme(AppearanceTheme.amethyst);
       expect(storage.containsKey('appearance_theme'), isFalse);

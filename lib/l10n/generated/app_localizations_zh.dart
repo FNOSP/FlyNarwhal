@@ -3680,6 +3680,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsThemePageNext => '下一页';
+
+  @override
+  String get settingsThemePantoneRoseSerenity => '粉蓝织梦';
+
+  @override
+  String get settingsThemePantonePeach => '桃绒晨光';
+
+  @override
+  String get settingsThemePantonePeri => '长春花幻蓝';
+
+  @override
+  String get settingsThemePantoneMocha => '慕斯暖棕';
+
+  @override
+  String get settingsThemePantoneAqua => '晴海水光';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -7356,4 +7371,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsThemePageNext => '下一頁';
+
+  @override
+  String get settingsThemePantoneRoseSerenity => '粉藍織夢';
+
+  @override
+  String get settingsThemePantonePeach => '桃絨晨光';
+
+  @override
+  String get settingsThemePantonePeri => '長春花幻藍';
+
+  @override
+  String get settingsThemePantoneMocha => '慕斯暖棕';
+
+  @override
+  String get settingsThemePantoneAqua => '晴海水光';
 }

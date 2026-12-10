@@ -3816,4 +3816,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsThemePageNext => 'Next';
+
+  @override
+  String get settingsThemePantoneRoseSerenity => 'Rose and serenity';
+
+  @override
+  String get settingsThemePantonePeach => 'Peach dawn';
+
+  @override
+  String get settingsThemePantonePeri => 'Periwinkle blue';
+
+  @override
+  String get settingsThemePantoneMocha => 'Mocha warmth';
+
+  @override
+  String get settingsThemePantoneAqua => 'Aqua shimmer';
 }

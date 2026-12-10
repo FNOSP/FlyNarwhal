@@ -601,4 +601,52 @@ const _palettes = <(AppearanceTheme, bool), (List<_Layer>, List<_Layer>)>{
       _Linear(145.0, [0xffeee5dc, 0xffe4d8cc], [0.0, 0.9]),
     ],
   ),
+  (AppearanceTheme.pantonePeach, false): (
+    [
+      _Linear(135, [0xffEFA17E, 0xffF8C4A8, 0xffFCE4D3], [0.0, 0.48, 1.0]),
+    ],
+    [
+      _Linear(145, [0xffFBE4D7, 0xffF8D3C0], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.pantonePeri, false): (
+    [
+      _Linear(135, [0xff7986C5, 0xffA4AFE0, 0xffD9DFF5], [0.0, 0.48, 1.0]),
+    ],
+    [
+      _Linear(145, [0xffE0E6F7, 0xffC8D2EF], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.pantoneMocha, false): (
+    [
+      _Linear(135, [0xffA88271, 0xffC9AA99, 0xffE8D5C5], [0.0, 0.48, 1.0]),
+    ],
+    [
+      _Linear(145, [0xffEFDFD2, 0xffDFC6B7], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.pantoneAqua, false): (
+    [
+      _Linear(135, [0xff63BAC0, 0xff94D9D9, 0xffD0F1EA], [0.0, 0.48, 1.0]),
+    ],
+    [
+      _Linear(145, [0xffD6F1EE, 0xffB7E4E2], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.pantoneRoseSerenity, false): (
+    [
+      _Linear(
+        135,
+        [0xffF7CAC9, 0xffE9C1D0, 0xffC7B7D4, 0xff92A8D1],
+        [0.0, 0.23, 0.53, 1.0],
+      ),
+    ],
+    [
+      _Linear(
+        135,
+        [0xffF7CAC9, 0xffEBC4D2, 0xffCBBBD8, 0xff92A8D1],
+        [0.0, 0.22, 0.54, 1.0],
+      ),
+    ],
+  ),
 };

@@ -69,7 +69,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
             Text(
               chosen.supportsMode
                   ? modeName(settings.appearanceMode)
-                  : chosen.isCandy
+                  : chosen.isFixedLight
                   ? l10n.settingsThemeFixed
                   : l10n.settingsThemeDarkOnly,
               style: ui.typography.caption,
@@ -194,6 +194,12 @@ class _ThemeCard extends StatelessWidget {
       AppearanceTheme.morandiClay => l10n.settingsThemeMorandiClay,
       AppearanceTheme.morandiTeal => l10n.settingsThemeMorandiTeal,
       AppearanceTheme.morandiTaupe => l10n.settingsThemeMorandiTaupe,
+      AppearanceTheme.pantoneRoseSerenity =>
+        l10n.settingsThemePantoneRoseSerenity,
+      AppearanceTheme.pantonePeach => l10n.settingsThemePantonePeach,
+      AppearanceTheme.pantonePeri => l10n.settingsThemePantonePeri,
+      AppearanceTheme.pantoneMocha => l10n.settingsThemePantoneMocha,
+      AppearanceTheme.pantoneAqua => l10n.settingsThemePantoneAqua,
       AppearanceTheme.candySolidMint => l10n.settingsThemeCandySolidMint,
       AppearanceTheme.candySolidLime => l10n.settingsThemeCandySolidLime,
       AppearanceTheme.candySolidCream => l10n.settingsThemeCandySolidCream,
@@ -222,7 +228,7 @@ class _ThemeCard extends StatelessWidget {
       AppearanceTheme.carbon => l10n.settingsThemeFlexible,
       AppearanceTheme.frostedGlass => l10n.settingsThemeMacOnly,
       _ when theme.supportsMode => l10n.settingsThemeFlexible,
-      _ when theme.isCandy => l10n.settingsThemeFixed,
+      _ when theme.isFixedLight => l10n.settingsThemeFixed,
       _ => l10n.settingsThemeDarkOnly,
     };
     return Semantics(

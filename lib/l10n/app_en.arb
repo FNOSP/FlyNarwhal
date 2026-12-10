@@ -4102,5 +4102,10 @@
   "settingsThemeCandyGradTaro": "Taro mint · gradient",
   "settingsThemeFixed": "Fixed colors",
   "settingsThemePagePrevious": "Previous",
-  "settingsThemePageNext": "Next"
+  "settingsThemePageNext": "Next",
+  "settingsThemePantoneRoseSerenity": "Rose and serenity",
+  "settingsThemePantonePeach": "Peach dawn",
+  "settingsThemePantonePeri": "Periwinkle blue",
+  "settingsThemePantoneMocha": "Mocha warmth",
+  "settingsThemePantoneAqua": "Aqua shimmer"
 }

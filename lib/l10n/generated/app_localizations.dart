@@ -6745,6 +6745,36 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'下一页'**
   String get settingsThemePageNext;
+
+  /// No description provided for @settingsThemePantoneRoseSerenity.
+  ///
+  /// In zh, this message translates to:
+  /// **'粉蓝织梦'**
+  String get settingsThemePantoneRoseSerenity;
+
+  /// No description provided for @settingsThemePantonePeach.
+  ///
+  /// In zh, this message translates to:
+  /// **'桃绒晨光'**
+  String get settingsThemePantonePeach;
+
+  /// No description provided for @settingsThemePantonePeri.
+  ///
+  /// In zh, this message translates to:
+  /// **'长春花幻蓝'**
+  String get settingsThemePantonePeri;
+
+  /// No description provided for @settingsThemePantoneMocha.
+  ///
+  /// In zh, this message translates to:
+  /// **'慕斯暖棕'**
+  String get settingsThemePantoneMocha;
+
+  /// No description provided for @settingsThemePantoneAqua.
+  ///
+  /// In zh, this message translates to:
+  /// **'晴海水光'**
+  String get settingsThemePantoneAqua;
 }
 
 class _AppLocalizationsDelegate
