@@ -6619,6 +6619,132 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'仅 macOS'**
   String get settingsThemeMacOnly;
+
+  /// No description provided for @settingsThemeMorandiRose.
+  ///
+  /// In zh, this message translates to:
+  /// **'玫瑰灰雾'**
+  String get settingsThemeMorandiRose;
+
+  /// No description provided for @settingsThemeMorandiBlue.
+  ///
+  /// In zh, this message translates to:
+  /// **'雾海灰蓝'**
+  String get settingsThemeMorandiBlue;
+
+  /// No description provided for @settingsThemeMorandiSage.
+  ///
+  /// In zh, this message translates to:
+  /// **'鼠尾草绿'**
+  String get settingsThemeMorandiSage;
+
+  /// No description provided for @settingsThemeMorandiMauve.
+  ///
+  /// In zh, this message translates to:
+  /// **'暮色灰紫'**
+  String get settingsThemeMorandiMauve;
+
+  /// No description provided for @settingsThemeMorandiCream.
+  ///
+  /// In zh, this message translates to:
+  /// **'奶油黄昏'**
+  String get settingsThemeMorandiCream;
+
+  /// No description provided for @settingsThemeMorandiClay.
+  ///
+  /// In zh, this message translates to:
+  /// **'陶土余温'**
+  String get settingsThemeMorandiClay;
+
+  /// No description provided for @settingsThemeMorandiTeal.
+  ///
+  /// In zh, this message translates to:
+  /// **'静谧灰青'**
+  String get settingsThemeMorandiTeal;
+
+  /// No description provided for @settingsThemeMorandiTaupe.
+  ///
+  /// In zh, this message translates to:
+  /// **'浅咖薄暮'**
+  String get settingsThemeMorandiTaupe;
+
+  /// No description provided for @settingsThemeCandySolidMint.
+  ///
+  /// In zh, this message translates to:
+  /// **'青绿 · 单色'**
+  String get settingsThemeCandySolidMint;
+
+  /// No description provided for @settingsThemeCandySolidLime.
+  ///
+  /// In zh, this message translates to:
+  /// **'黄绿 · 单色'**
+  String get settingsThemeCandySolidLime;
+
+  /// No description provided for @settingsThemeCandySolidCream.
+  ///
+  /// In zh, this message translates to:
+  /// **'奶油黄 · 单色'**
+  String get settingsThemeCandySolidCream;
+
+  /// No description provided for @settingsThemeCandySolidCoral.
+  ///
+  /// In zh, this message translates to:
+  /// **'珊瑚粉 · 单色'**
+  String get settingsThemeCandySolidCoral;
+
+  /// No description provided for @settingsThemeCandySolidTaro.
+  ///
+  /// In zh, this message translates to:
+  /// **'香芋紫 · 单色'**
+  String get settingsThemeCandySolidTaro;
+
+  /// No description provided for @settingsThemeCandyGradMint.
+  ///
+  /// In zh, this message translates to:
+  /// **'青绿黄绿 · 渐变'**
+  String get settingsThemeCandyGradMint;
+
+  /// No description provided for @settingsThemeCandyGradLime.
+  ///
+  /// In zh, this message translates to:
+  /// **'奶油黄绿 · 渐变'**
+  String get settingsThemeCandyGradLime;
+
+  /// No description provided for @settingsThemeCandyGradCream.
+  ///
+  /// In zh, this message translates to:
+  /// **'珊瑚奶黄 · 渐变'**
+  String get settingsThemeCandyGradCream;
+
+  /// No description provided for @settingsThemeCandyGradCoral.
+  ///
+  /// In zh, this message translates to:
+  /// **'香芋珊瑚 · 渐变'**
+  String get settingsThemeCandyGradCoral;
+
+  /// No description provided for @settingsThemeCandyGradTaro.
+  ///
+  /// In zh, this message translates to:
+  /// **'香芋青绿 · 渐变'**
+  String get settingsThemeCandyGradTaro;
+
+  /// No description provided for @settingsThemeFixed.
+  ///
+  /// In zh, this message translates to:
+  /// **'固定配色'**
+  String get settingsThemeFixed;
+
+  /// No description provided for @settingsThemePagePrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一页'**
+  String get settingsThemePagePrevious;
+
+  /// No description provided for @settingsThemePageNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一页'**
+  String get settingsThemePageNext;
 }
 
 class _AppLocalizationsDelegate

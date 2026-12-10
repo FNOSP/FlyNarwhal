@@ -644,9 +644,13 @@ class SettingsState {
   final AppearanceTheme appearanceTheme;
   final AppearanceMode? carbonMode;
   final AppearanceMode? frostedMode;
+  final Map<AppearanceTheme, AppearanceMode> themeModes;
 
   AppearanceMode modeFor(AppearanceTheme theme) {
-    if (!theme.supportsMode) return AppearanceMode.dark;
+    if (!theme.supportsMode) {
+      return theme.isFixedLight ? AppearanceMode.light : AppearanceMode.dark;
+    }
+    if (theme.isMorandi) return themeModes[theme] ?? AppearanceMode.system;
     final legacyMode = followSystemTheme
         ? AppearanceMode.system
         : darkMode
@@ -674,6 +678,7 @@ class SettingsState {
     this.appearanceTheme = AppearanceTheme.carbon,
     this.carbonMode,
     this.frostedMode,
+    this.themeModes = const {},
     this.sslWhitelist = const <SslTrustEntry>[],
   });
 
@@ -698,6 +703,7 @@ class SettingsState {
     AppearanceTheme? appearanceTheme,
     AppearanceMode? carbonMode,
     AppearanceMode? frostedMode,
+    Map<AppearanceTheme, AppearanceMode>? themeModes,
     List<SslTrustEntry>? sslWhitelist,
   }) {
     return SettingsState(
@@ -719,6 +725,7 @@ class SettingsState {
       appearanceTheme: appearanceTheme ?? this.appearanceTheme,
       carbonMode: carbonMode ?? this.carbonMode,
       frostedMode: frostedMode ?? this.frostedMode,
+      themeModes: themeModes ?? this.themeModes,
       sslWhitelist: sslWhitelist ?? this.sslWhitelist,
     );
   }
@@ -759,6 +766,12 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
             AppearanceTheme.frostedGlass,
             userGuid,
           ),
+          themeModes: {
+            for (final theme in AppearanceTheme.values.where(
+              (t) => t.isMorandi,
+            ))
+              theme: ?_loadAppearanceMode(_prefs, theme, userGuid),
+          },
           sslWhitelist: SslTrustManager.instance.persistedEntries.toList(),
         ),
       ) {
@@ -799,7 +812,9 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     final guid = _userGuid;
     final theme = state.appearanceTheme;
     if (guid == null || !theme.supportsMode) return;
-    state = theme == AppearanceTheme.frostedGlass
+    state = theme.isMorandi
+        ? state.copyWith(themeModes: {...state.themeModes, theme: mode})
+        : theme == AppearanceTheme.frostedGlass
         ? state.copyWith(frostedMode: mode)
         : state.copyWith(carbonMode: mode);
     await _prefs.saveAppearanceMode(theme.name, mode.name, guid);

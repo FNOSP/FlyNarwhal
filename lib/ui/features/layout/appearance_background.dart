@@ -387,4 +387,218 @@ const _palettes = <(AppearanceTheme, bool), (List<_Layer>, List<_Layer>)>{
       _Glow(1.08, 0.95, 0.66, 0x886c372b),
     ],
   ),
+  (AppearanceTheme.morandiRose, true): (
+    [
+      _Linear(155.0, [0xff544448, 0xff332d32], [0.0, 0.77]),
+      _Glow(0.07, 0.07, 0.57, 0xff755b60),
+    ],
+    [
+      _Linear(145.0, [0xff282326, 0xff1e1c20], [0.0, 0.8]),
+      _Glow(0.98, 0.0, 0.6, 0xff554247),
+    ],
+  ),
+  (AppearanceTheme.morandiBlue, true): (
+    [
+      _Linear(155.0, [0xff435460, 0xff29343d], [0.0, 0.78]),
+      _Glow(0.08, 0.04, 0.58, 0xff617484),
+    ],
+    [
+      _Linear(145.0, [0xff202b33, 0xff1b2229], [0.0, 0.8]),
+      _Glow(0.97, 0.01, 0.61, 0xff41515f),
+    ],
+  ),
+  (AppearanceTheme.morandiSage, true): (
+    [
+      _Linear(155.0, [0xff4b594e, 0xff303a32], [0.0, 0.77]),
+      _Glow(0.07, 0.04, 0.56, 0xff717c6c),
+    ],
+    [
+      _Linear(145.0, [0xff252d28, 0xff1c231f], [0.0, 0.8]),
+      _Glow(0.98, 0.01, 0.6, 0xff48574b),
+    ],
+  ),
+  (AppearanceTheme.morandiMauve, true): (
+    [
+      _Linear(155.0, [0xff544c59, 0xff343039], [0.0, 0.78]),
+      _Glow(0.08, 0.04, 0.57, 0xff756b7b),
+    ],
+    [
+      _Linear(145.0, [0xff2a252d, 0xff201d23], [0.0, 0.8]),
+      _Glow(0.98, 0.0, 0.61, 0xff514858),
+    ],
+  ),
+  (AppearanceTheme.morandiCream, true): (
+    [
+      _Linear(155.0, [0xff625c49, 0xff39372e], [0.0, 0.8]),
+      _Glow(0.04, 0.04, 0.58, 0xff716b50),
+    ],
+    [
+      _Linear(145.0, [0xff292820, 0xff1d1d1a], [0.0, 0.8]),
+      _Glow(0.97, 0.0, 0.6, 0xff514c3b),
+    ],
+  ),
+  (AppearanceTheme.morandiClay, true): (
+    [
+      _Linear(155.0, [0xff685047, 0xff382f2d], [0.0, 0.79]),
+      _Glow(0.07, 0.05, 0.57, 0xff9b7564),
+    ],
+    [
+      _Linear(145.0, [0xff2b2523, 0xff201d1d], [0.0, 0.8]),
+      _Glow(0.98, 0.01, 0.6, 0xff59463f),
+    ],
+  ),
+  (AppearanceTheme.morandiTeal, true): (
+    [
+      _Linear(155.0, [0xff435e5c, 0xff293b3c], [0.0, 0.79]),
+      _Glow(0.07, 0.05, 0.57, 0xff668782),
+    ],
+    [
+      _Linear(145.0, [0xff202c2d, 0xff1a2224], [0.0, 0.8]),
+      _Glow(0.98, 0.01, 0.6, 0xff385451),
+    ],
+  ),
+  (AppearanceTheme.morandiTaupe, true): (
+    [
+      _Linear(155.0, [0xff61574d, 0xff36322f], [0.0, 0.79]),
+      _Glow(0.07, 0.05, 0.57, 0xff897b6e),
+    ],
+    [
+      _Linear(145.0, [0xff292622, 0xff1f1d1b], [0.0, 0.8]),
+      _Glow(0.98, 0.01, 0.6, 0xff504740),
+    ],
+  ),
+  (AppearanceTheme.candySolidMint, false): (
+    [_Solid(0xff86E3CE)],
+    [
+      _Linear(135.0, [0xffB6EEE2, 0xffB6EEE2], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.candySolidLime, false): (
+    [_Solid(0xffD0E6A5)],
+    [
+      _Linear(135.0, [0xffE3F0C9, 0xffE3F0C9], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.candySolidCream, false): (
+    [_Solid(0xffFFDD94)],
+    [
+      _Linear(135.0, [0xffFFEBBF, 0xffFFEBBF], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.candySolidCoral, false): (
+    [_Solid(0xffFA897B)],
+    [
+      _Linear(135.0, [0xffFCB8B0, 0xffFCB8B0], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.candySolidTaro, false): (
+    [_Solid(0xffCCABD8)],
+    [
+      _Linear(135.0, [0xffE0CDE8, 0xffE0CDE8], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.candyGradMint, false): (
+    [
+      _Linear(135.0, [0xff86E3CE, 0xffD0E6A5], [0.0, 1.0]),
+    ],
+    [
+      _Linear(135.0, [0xffB6EEE2, 0xffE3F0C9], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.candyGradLime, false): (
+    [
+      _Linear(135.0, [0xffFFDD94, 0xffD0E6A5], [0.0, 1.0]),
+    ],
+    [
+      _Linear(135.0, [0xffFFEBBF, 0xffE3F0C9], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.candyGradCream, false): (
+    [
+      _Linear(135.0, [0xffFA897B, 0xffFFDD94], [0.0, 1.0]),
+    ],
+    [
+      _Linear(135.0, [0xffFCB8B0, 0xffFFEBBF], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.candyGradCoral, false): (
+    [
+      _Linear(135.0, [0xffCCABD8, 0xffFA897B], [0.0, 1.0]),
+    ],
+    [
+      _Linear(135.0, [0xffE0CDE8, 0xffFCB8B0], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.candyGradTaro, false): (
+    [
+      _Linear(135.0, [0xffCCABD8, 0xff86E3CE], [0.0, 1.0]),
+    ],
+    [
+      _Linear(135.0, [0xffE0CDE8, 0xffB6EEE2], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.morandiRose, false): (
+    [
+      _Linear(155.0, [0xffd2afb5, 0xffc39da6], [0.0, 0.85]),
+    ],
+    [
+      _Linear(145.0, [0xfff0dce0, 0xffe6cdd2], [0.0, 0.9]),
+    ],
+  ),
+  (AppearanceTheme.morandiBlue, false): (
+    [
+      _Linear(155.0, [0xffa8c1d1, 0xff91adbf], [0.0, 0.85]),
+    ],
+    [
+      _Linear(145.0, [0xffdfebf1, 0xffcedfe8], [0.0, 0.9]),
+    ],
+  ),
+  (AppearanceTheme.morandiSage, false): (
+    [
+      _Linear(155.0, [0xffb5cab0, 0xff9eb79b], [0.0, 0.85]),
+    ],
+    [
+      _Linear(145.0, [0xffe2edde, 0xffd3e3cf], [0.0, 0.9]),
+    ],
+  ),
+  (AppearanceTheme.morandiMauve, false): (
+    [
+      _Linear(155.0, [0xffc8b6d0, 0xffb9a5c3], [0.0, 0.85]),
+    ],
+    [
+      _Linear(145.0, [0xffece2ef, 0xffe1d5e8], [0.0, 0.9]),
+    ],
+  ),
+  (AppearanceTheme.morandiCream, false): (
+    [
+      _Linear(155.0, [0xffddc99a, 0xffccb884], [0.0, 0.85]),
+    ],
+    [
+      _Linear(145.0, [0xfff6eccf, 0xffeee0bc], [0.0, 0.9]),
+    ],
+  ),
+  (AppearanceTheme.morandiClay, false): (
+    [
+      _Linear(155.0, [0xffd9b3a0, 0xffc79e8c], [0.0, 0.85]),
+    ],
+    [
+      _Linear(145.0, [0xfff1ded3, 0xffead2c5], [0.0, 0.9]),
+    ],
+  ),
+  (AppearanceTheme.morandiTeal, false): (
+    [
+      _Linear(155.0, [0xffa3c8c0, 0xff8cb7ae], [0.0, 0.85]),
+    ],
+    [
+      _Linear(145.0, [0xffdbede9, 0xffcbe3de], [0.0, 0.9]),
+    ],
+  ),
+  (AppearanceTheme.morandiTaupe, false): (
+    [
+      _Linear(155.0, [0xffcdbbad, 0xffbca99a], [0.0, 0.85]),
+    ],
+    [
+      _Linear(145.0, [0xffeee5dc, 0xffe4d8cc], [0.0, 0.9]),
+    ],
+  ),
 };

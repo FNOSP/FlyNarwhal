@@ -6,6 +6,24 @@ bool get supportsFrostedGlass =>
 enum AppearanceTheme {
   carbon,
   frostedGlass,
+  morandiRose,
+  morandiBlue,
+  morandiSage,
+  morandiMauve,
+  morandiCream,
+  morandiClay,
+  morandiTeal,
+  morandiTaupe,
+  candySolidMint,
+  candySolidLime,
+  candySolidCream,
+  candySolidCoral,
+  candySolidTaro,
+  candyGradMint,
+  candyGradLime,
+  candyGradCream,
+  candyGradCoral,
+  candyGradTaro,
   amber,
   ice,
   jade,
@@ -20,7 +38,10 @@ enum AppearanceTheme {
   amethyst,
   damask;
 
-  bool get supportsMode => this == carbon || this == frostedGlass;
+  bool get isMorandi => name.startsWith('morandi');
+  bool get isCandy => name.startsWith('candy');
+  bool get supportsMode => this == carbon || this == frostedGlass || isMorandi;
+  bool get isFixedLight => isCandy;
 
   static Iterable<AppearanceTheme> available({required bool macOS}) =>
       values.where((theme) => macOS || theme != frostedGlass);

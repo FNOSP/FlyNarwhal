@@ -3753,4 +3753,67 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsThemeMacOnly => 'macOS only';
+
+  @override
+  String get settingsThemeMorandiRose => 'Rose mist';
+
+  @override
+  String get settingsThemeMorandiBlue => 'Misty blue';
+
+  @override
+  String get settingsThemeMorandiSage => 'Sage green';
+
+  @override
+  String get settingsThemeMorandiMauve => 'Mauve dusk';
+
+  @override
+  String get settingsThemeMorandiCream => 'Cream dusk';
+
+  @override
+  String get settingsThemeMorandiClay => 'Warm clay';
+
+  @override
+  String get settingsThemeMorandiTeal => 'Quiet teal';
+
+  @override
+  String get settingsThemeMorandiTaupe => 'Taupe dusk';
+
+  @override
+  String get settingsThemeCandySolidMint => 'Mint · solid';
+
+  @override
+  String get settingsThemeCandySolidLime => 'Lime · solid';
+
+  @override
+  String get settingsThemeCandySolidCream => 'Cream · solid';
+
+  @override
+  String get settingsThemeCandySolidCoral => 'Coral · solid';
+
+  @override
+  String get settingsThemeCandySolidTaro => 'Taro · solid';
+
+  @override
+  String get settingsThemeCandyGradMint => 'Mint lime · gradient';
+
+  @override
+  String get settingsThemeCandyGradLime => 'Cream lime · gradient';
+
+  @override
+  String get settingsThemeCandyGradCream => 'Coral cream · gradient';
+
+  @override
+  String get settingsThemeCandyGradCoral => 'Taro coral · gradient';
+
+  @override
+  String get settingsThemeCandyGradTaro => 'Taro mint · gradient';
+
+  @override
+  String get settingsThemeFixed => 'Fixed colors';
+
+  @override
+  String get settingsThemePagePrevious => 'Previous';
+
+  @override
+  String get settingsThemePageNext => 'Next';
 }

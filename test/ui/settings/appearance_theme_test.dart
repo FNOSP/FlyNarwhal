@@ -13,9 +13,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('catalog hides macOS-only glass and resolves invalid stored values', () {
-    expect(AppearanceTheme.available(macOS: true), hasLength(15));
+    expect(AppearanceTheme.available(macOS: true), hasLength(33));
     final other = AppearanceTheme.available(macOS: false);
-    expect(other, hasLength(14));
+    expect(other, hasLength(32));
     expect(other, isNot(contains(AppearanceTheme.frostedGlass)));
     expect(
       AppearanceTheme.resolve('frostedGlass', macOS: false, legacyGlass: true),
@@ -66,6 +66,19 @@ void main() {
       expect(reopened.state.appearanceMode, AppearanceMode.light);
       await reopened.setAppearanceTheme(AppearanceTheme.frostedGlass);
       expect(reopened.state.appearanceMode, AppearanceMode.system);
+      await reopened.setAppearanceTheme(AppearanceTheme.morandiBlue);
+      expect(reopened.state.appearanceMode, AppearanceMode.system);
+      await reopened.setAppearanceMode(AppearanceMode.light);
+      await reopened.setAppearanceTheme(AppearanceTheme.morandiRose);
+      await reopened.setAppearanceMode(AppearanceMode.dark);
+      await reopened.setAppearanceTheme(AppearanceTheme.candySolidMint);
+      expect(reopened.state.appearanceMode, AppearanceMode.light);
+      final restored = open('alice');
+      expect(restored.state.appearanceTheme, AppearanceTheme.candySolidMint);
+      await restored.setAppearanceTheme(AppearanceTheme.morandiBlue);
+      expect(restored.state.appearanceMode, AppearanceMode.light);
+      await restored.setAppearanceTheme(AppearanceTheme.morandiRose);
+      expect(restored.state.appearanceMode, AppearanceMode.dark);
       expect(open('bob').state.appearanceTheme, AppearanceTheme.carbon);
       await open().setAppearanceTheme(AppearanceTheme.amethyst);
       expect(storage.containsKey('appearance_theme'), isFalse);
@@ -115,6 +128,13 @@ void main() {
           find.byKey(const ValueKey('settings-appearance-mode')),
           findsOneWidget,
         );
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('settings-theme-page-next')),
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('settings-theme-page-next')),
+        );
+        await tester.pumpAndSettle();
         final amber = find.byKey(
           const ValueKey('settings-appearance-theme-amber'),
         );

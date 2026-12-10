@@ -3617,6 +3617,69 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsThemeMacOnly => '仅 macOS';
+
+  @override
+  String get settingsThemeMorandiRose => '玫瑰灰雾';
+
+  @override
+  String get settingsThemeMorandiBlue => '雾海灰蓝';
+
+  @override
+  String get settingsThemeMorandiSage => '鼠尾草绿';
+
+  @override
+  String get settingsThemeMorandiMauve => '暮色灰紫';
+
+  @override
+  String get settingsThemeMorandiCream => '奶油黄昏';
+
+  @override
+  String get settingsThemeMorandiClay => '陶土余温';
+
+  @override
+  String get settingsThemeMorandiTeal => '静谧灰青';
+
+  @override
+  String get settingsThemeMorandiTaupe => '浅咖薄暮';
+
+  @override
+  String get settingsThemeCandySolidMint => '青绿 · 单色';
+
+  @override
+  String get settingsThemeCandySolidLime => '黄绿 · 单色';
+
+  @override
+  String get settingsThemeCandySolidCream => '奶油黄 · 单色';
+
+  @override
+  String get settingsThemeCandySolidCoral => '珊瑚粉 · 单色';
+
+  @override
+  String get settingsThemeCandySolidTaro => '香芋紫 · 单色';
+
+  @override
+  String get settingsThemeCandyGradMint => '青绿黄绿 · 渐变';
+
+  @override
+  String get settingsThemeCandyGradLime => '奶油黄绿 · 渐变';
+
+  @override
+  String get settingsThemeCandyGradCream => '珊瑚奶黄 · 渐变';
+
+  @override
+  String get settingsThemeCandyGradCoral => '香芋珊瑚 · 渐变';
+
+  @override
+  String get settingsThemeCandyGradTaro => '香芋青绿 · 渐变';
+
+  @override
+  String get settingsThemeFixed => '固定配色';
+
+  @override
+  String get settingsThemePagePrevious => '上一页';
+
+  @override
+  String get settingsThemePageNext => '下一页';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -7230,4 +7293,67 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsThemeMacOnly => '僅 macOS';
+
+  @override
+  String get settingsThemeMorandiRose => '玫瑰灰霧';
+
+  @override
+  String get settingsThemeMorandiBlue => '霧海灰藍';
+
+  @override
+  String get settingsThemeMorandiSage => '鼠尾草綠';
+
+  @override
+  String get settingsThemeMorandiMauve => '暮色灰紫';
+
+  @override
+  String get settingsThemeMorandiCream => '奶油黃昏';
+
+  @override
+  String get settingsThemeMorandiClay => '陶土餘溫';
+
+  @override
+  String get settingsThemeMorandiTeal => '靜謐灰青';
+
+  @override
+  String get settingsThemeMorandiTaupe => '淺咖薄暮';
+
+  @override
+  String get settingsThemeCandySolidMint => '青綠 · 單色';
+
+  @override
+  String get settingsThemeCandySolidLime => '黃綠 · 單色';
+
+  @override
+  String get settingsThemeCandySolidCream => '奶油黃 · 單色';
+
+  @override
+  String get settingsThemeCandySolidCoral => '珊瑚粉 · 單色';
+
+  @override
+  String get settingsThemeCandySolidTaro => '香芋紫 · 單色';
+
+  @override
+  String get settingsThemeCandyGradMint => '青綠黃綠 · 漸層';
+
+  @override
+  String get settingsThemeCandyGradLime => '奶油黃綠 · 漸層';
+
+  @override
+  String get settingsThemeCandyGradCream => '珊瑚奶黃 · 漸層';
+
+  @override
+  String get settingsThemeCandyGradCoral => '香芋珊瑚 · 漸層';
+
+  @override
+  String get settingsThemeCandyGradTaro => '香芋青綠 · 漸層';
+
+  @override
+  String get settingsThemeFixed => '固定配色';
+
+  @override
+  String get settingsThemePagePrevious => '上一頁';
+
+  @override
+  String get settingsThemePageNext => '下一頁';
 }

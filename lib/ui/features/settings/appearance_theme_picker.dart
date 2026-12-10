@@ -6,7 +6,7 @@ import '../../../providers/providers.dart';
 import '../layout/appearance_background.dart';
 import 'widgets/card_expander_item.dart';
 
-class AppearanceThemePicker extends StatelessWidget {
+class AppearanceThemePicker extends StatefulWidget {
   const AppearanceThemePicker({
     super.key,
     required this.settings,
@@ -21,7 +21,31 @@ class AppearanceThemePicker extends StatelessWidget {
   final ValueChanged<AppearanceMode> onModeChanged;
 
   @override
+  State<AppearanceThemePicker> createState() => _AppearanceThemePickerState();
+}
+
+class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
+  int page = 0;
+
+  @override
+  void didUpdateWidget(covariant AppearanceThemePicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.settings.appearanceTheme != widget.settings.appearanceTheme) {
+      final themes = AppearanceTheme.available(macOS: supportsFrostedGlass)
+          .toList();
+      page = themes.indexOf(widget.settings.appearanceTheme) ~/ 15;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final settings = widget.settings;
+    final enabled = widget.enabled;
+    final onThemeChanged = widget.onThemeChanged;
+    final onModeChanged = widget.onModeChanged;
+    final themes = AppearanceTheme.available(macOS: supportsFrostedGlass)
+        .toList();
+    final pages = (themes.length / 15).ceil();
     final l10n = AppLocalizations.of(context);
     final ui = FluentTheme.of(context);
     final platform = MediaQuery.platformBrightnessOf(context);
@@ -45,6 +69,8 @@ class AppearanceThemePicker extends StatelessWidget {
             Text(
               chosen.supportsMode
                   ? modeName(settings.appearanceMode)
+                  : chosen.isCandy
+                  ? l10n.settingsThemeFixed
                   : l10n.settingsThemeDarkOnly,
               style: ui.typography.caption,
             ),
@@ -64,9 +90,7 @@ class AppearanceThemePicker extends StatelessWidget {
               spacing: gap,
               runSpacing: gap,
               children: [
-                for (final theme in AppearanceTheme.available(
-                  macOS: supportsFrostedGlass,
-                ))
+                for (final theme in themes.skip(page * 15).take(15))
                   SizedBox(
                     width: width,
                     child: _ThemeCard(
@@ -79,6 +103,26 @@ class AppearanceThemePicker extends StatelessWidget {
               ],
             );
           },
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Button(
+              key: const ValueKey('settings-theme-page-previous'),
+              onPressed: page > 0 ? () => setState(() => page--) : null,
+              child: Text(l10n.settingsThemePagePrevious),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text('${page + 1} / $pages'),
+            ),
+            Button(
+              key: const ValueKey('settings-theme-page-next'),
+              onPressed: page + 1 < pages ? () => setState(() => page++) : null,
+              child: Text(l10n.settingsThemePageNext),
+            ),
+          ],
         ),
         if (chosen.supportsMode) ...[
           const SizedBox(height: 12),
@@ -142,6 +186,24 @@ class _ThemeCard extends StatelessWidget {
     final label = switch (theme) {
       AppearanceTheme.carbon => l10n.settingsThemeDefault,
       AppearanceTheme.frostedGlass => l10n.settingsThemeGlass,
+      AppearanceTheme.morandiRose => l10n.settingsThemeMorandiRose,
+      AppearanceTheme.morandiBlue => l10n.settingsThemeMorandiBlue,
+      AppearanceTheme.morandiSage => l10n.settingsThemeMorandiSage,
+      AppearanceTheme.morandiMauve => l10n.settingsThemeMorandiMauve,
+      AppearanceTheme.morandiCream => l10n.settingsThemeMorandiCream,
+      AppearanceTheme.morandiClay => l10n.settingsThemeMorandiClay,
+      AppearanceTheme.morandiTeal => l10n.settingsThemeMorandiTeal,
+      AppearanceTheme.morandiTaupe => l10n.settingsThemeMorandiTaupe,
+      AppearanceTheme.candySolidMint => l10n.settingsThemeCandySolidMint,
+      AppearanceTheme.candySolidLime => l10n.settingsThemeCandySolidLime,
+      AppearanceTheme.candySolidCream => l10n.settingsThemeCandySolidCream,
+      AppearanceTheme.candySolidCoral => l10n.settingsThemeCandySolidCoral,
+      AppearanceTheme.candySolidTaro => l10n.settingsThemeCandySolidTaro,
+      AppearanceTheme.candyGradMint => l10n.settingsThemeCandyGradMint,
+      AppearanceTheme.candyGradLime => l10n.settingsThemeCandyGradLime,
+      AppearanceTheme.candyGradCream => l10n.settingsThemeCandyGradCream,
+      AppearanceTheme.candyGradCoral => l10n.settingsThemeCandyGradCoral,
+      AppearanceTheme.candyGradTaro => l10n.settingsThemeCandyGradTaro,
       AppearanceTheme.amber => l10n.settingsThemeAmber,
       AppearanceTheme.ice => l10n.settingsThemeIce,
       AppearanceTheme.jade => l10n.settingsThemeJade,
@@ -159,6 +221,8 @@ class _ThemeCard extends StatelessWidget {
     final badge = switch (theme) {
       AppearanceTheme.carbon => l10n.settingsThemeFlexible,
       AppearanceTheme.frostedGlass => l10n.settingsThemeMacOnly,
+      _ when theme.supportsMode => l10n.settingsThemeFlexible,
+      _ when theme.isCandy => l10n.settingsThemeFixed,
       _ => l10n.settingsThemeDarkOnly,
     };
     return Semantics(
