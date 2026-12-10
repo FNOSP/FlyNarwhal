@@ -3831,4 +3831,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsThemePantoneAqua => 'Aqua shimmer';
+
+  @override
+  String get settingsCustomThemes => 'Custom themes';
+
+  @override
+  String get settingsCustomThemesCaption =>
+      'Choose local images as backgrounds. Images are not uploaded.';
+
+  @override
+  String get settingsCustomAdd => 'Choose local images';
+
+  @override
+  String get settingsCustomImportError =>
+      'Could not read the image. Choose a valid image.';
+
+  @override
+  String get settingsCustomBlur => 'Background blur';
+
+  @override
+  String get settingsCustomBlurCaption =>
+      'Adjusts the background image, not the text.';
 }

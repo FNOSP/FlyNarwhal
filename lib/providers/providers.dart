@@ -5,6 +5,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:file_selector/file_selector.dart';
+import 'package:uuid/uuid.dart';
+
 import 'dart:io';
 
 import '../core/config/appearance_theme.dart';
@@ -630,6 +636,56 @@ final danmakuControllerProvider =
       return controller;
     });
 
+class CustomAppearance {
+  const CustomAppearance({
+    required this.id,
+    required this.path,
+    required this.name,
+    this.blur = 50,
+    this.mode = AppearanceMode.system,
+  });
+  final String id, path, name;
+  final double blur;
+  final AppearanceMode mode;
+  CustomAppearance copyWith({double? blur, AppearanceMode? mode}) =>
+      CustomAppearance(
+        id: id,
+        path: path,
+        name: name,
+        blur: blur ?? this.blur,
+        mode: mode ?? this.mode,
+      );
+  Map<String, Object> toJson() => {
+    'id': id,
+    'path': path,
+    'name': name,
+    'blur': blur,
+    'mode': mode.name,
+  };
+  static List<CustomAppearance> decode(String? input) {
+    if (input == null) return [];
+    try {
+      return (jsonDecode(input) as List)
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (x) => CustomAppearance(
+              id: x['id'] as String,
+              path: x['path'] as String,
+              name: x['name'] as String,
+              blur: ((x['blur'] as num?)?.toDouble() ?? 50).clamp(0, 100),
+              mode: AppearanceMode.fromStored(
+                x['mode'] as String?,
+                AppearanceMode.system,
+              ),
+            ),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+}
+
 class SettingsState {
   final bool followSystemTheme;
   final bool darkMode;
@@ -642,11 +698,18 @@ class SettingsState {
   final bool playerDetailsLiquidGlass;
   final bool shellFrostedGlass;
   final AppearanceTheme appearanceTheme;
+  final List<CustomAppearance> customThemes;
+  final String? selectedCustomId;
+  CustomAppearance? get selectedCustom =>
+      customThemes.where((x) => x.id == selectedCustomId).firstOrNull;
   final AppearanceMode? carbonMode;
   final AppearanceMode? frostedMode;
   final Map<AppearanceTheme, AppearanceMode> themeModes;
 
   AppearanceMode modeFor(AppearanceTheme theme) {
+    if (theme == AppearanceTheme.custom) {
+      return selectedCustom?.mode ?? AppearanceMode.system;
+    }
     if (!theme.supportsMode) {
       return theme.isFixedLight ? AppearanceMode.light : AppearanceMode.dark;
     }
@@ -676,6 +739,8 @@ class SettingsState {
     this.playerDetailsLiquidGlass = true,
     this.shellFrostedGlass = true,
     this.appearanceTheme = AppearanceTheme.carbon,
+    this.customThemes = const [],
+    this.selectedCustomId,
     this.carbonMode,
     this.frostedMode,
     this.themeModes = const {},
@@ -701,6 +766,8 @@ class SettingsState {
     bool? playerDetailsLiquidGlass,
     bool? shellFrostedGlass,
     AppearanceTheme? appearanceTheme,
+    List<CustomAppearance>? customThemes,
+    String? selectedCustomId,
     AppearanceMode? carbonMode,
     AppearanceMode? frostedMode,
     Map<AppearanceTheme, AppearanceMode>? themeModes,
@@ -723,6 +790,8 @@ class SettingsState {
           playerDetailsLiquidGlass ?? this.playerDetailsLiquidGlass,
       shellFrostedGlass: shellFrostedGlass ?? this.shellFrostedGlass,
       appearanceTheme: appearanceTheme ?? this.appearanceTheme,
+      customThemes: customThemes ?? this.customThemes,
+      selectedCustomId: selectedCustomId ?? this.selectedCustomId,
       carbonMode: carbonMode ?? this.carbonMode,
       frostedMode: frostedMode ?? this.frostedMode,
       themeModes: themeModes ?? this.themeModes,
@@ -751,11 +820,11 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
             userGuid: userGuid,
           ),
           shellFrostedGlass: _prefs.getShellFrostedGlass(userGuid: userGuid),
-          appearanceTheme: AppearanceTheme.resolve(
-            _prefs.getAppearanceTheme(userGuid),
-            macOS: supportsFrostedGlass,
-            legacyGlass: _prefs.hadFrostedGlassEnabled(userGuid),
+          appearanceTheme: _initialAppearance(_prefs, userGuid),
+          customThemes: CustomAppearance.decode(
+            _prefs.getCustomThemes(userGuid),
           ),
+          selectedCustomId: _prefs.getSelectedCustomTheme(userGuid),
           carbonMode: _loadAppearanceMode(
             _prefs,
             AppearanceTheme.carbon,
@@ -786,6 +855,34 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   final FlyNarwhalSettings _flyNarwhalSettings;
   final String? _userGuid;
 
+  static AppearanceTheme _initialAppearance(
+    PreferencesManager prefs,
+    String? guid,
+  ) {
+    final theme = AppearanceTheme.resolve(
+      prefs.getAppearanceTheme(guid),
+      macOS: supportsFrostedGlass,
+      legacyGlass: prefs.hadFrostedGlassEnabled(guid),
+    );
+    if (theme == AppearanceTheme.custom) {
+      final selected = prefs.getSelectedCustomTheme(guid);
+      if (!CustomAppearance.decode(prefs.getCustomThemes(guid))
+          .any((x) => x.id == selected)) {
+        return AppearanceTheme.carbon;
+      }
+    }
+    return theme;
+  }
+
+  Future<void> _customWrites = Future.value();
+  Future<void> _saveCustomThemes(String guid, List<CustomAppearance> themes) {
+    final encoded = jsonEncode(themes.map((x) => x.toJson()).toList());
+    _customWrites = _customWrites
+        .catchError((_) {})
+        .then((_) => _prefs.saveCustomThemes(encoded, guid));
+    return _customWrites;
+  }
+
   static AppearanceMode? _loadAppearanceMode(
     PreferencesManager prefs,
     AppearanceTheme theme,
@@ -797,6 +894,8 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         .firstOrNull;
   }
 
+  Future<void> _appearanceWrites = Future.value();
+
   Future<void> setAppearanceTheme(AppearanceTheme theme) async {
     final guid = _userGuid;
     if (guid == null ||
@@ -805,19 +904,87 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
       return;
     }
     state = state.copyWith(appearanceTheme: theme);
-    await _prefs.saveAppearanceTheme(theme.name, guid);
+    _appearanceWrites = _appearanceWrites
+        .catchError((_) {})
+        .then((_) => _prefs.saveAppearanceTheme(theme.name, guid));
+    await _appearanceWrites;
   }
 
   Future<void> setAppearanceMode(AppearanceMode mode) async {
     final guid = _userGuid;
     final theme = state.appearanceTheme;
     if (guid == null || !theme.supportsMode) return;
+    if (theme == AppearanceTheme.custom) {
+      final current = state.selectedCustom;
+      if (current == null) return;
+      await _updateCustom(current.copyWith(mode: mode));
+      return;
+    }
     state = theme.isMorandi
         ? state.copyWith(themeModes: {...state.themeModes, theme: mode})
         : theme == AppearanceTheme.frostedGlass
         ? state.copyWith(frostedMode: mode)
         : state.copyWith(carbonMode: mode);
     await _prefs.saveAppearanceMode(theme.name, mode.name, guid);
+  }
+
+  Future<void> _updateCustom(CustomAppearance value) async {
+    final guid = _userGuid;
+    if (guid == null) return;
+    final themes = [
+      for (final x in state.customThemes)
+        if (x.id == value.id) value else x,
+    ];
+    state = state.copyWith(customThemes: themes);
+    await _saveCustomThemes(guid, themes);
+  }
+
+  Future<void> setCustomBlur(double value) async {
+    final theme = state.selectedCustom;
+    if (theme != null) {
+      await _updateCustom(theme.copyWith(blur: value.clamp(0, 100)));
+    }
+  }
+
+  Future<void> selectCustomTheme(String id) async {
+    final guid = _userGuid;
+    if (guid == null || !state.customThemes.any((x) => x.id == id)) return;
+    state = state.copyWith(
+      appearanceTheme: AppearanceTheme.custom,
+      selectedCustomId: id,
+    );
+    _appearanceWrites = _appearanceWrites.catchError((_) {}).then((_) async {
+      await _prefs.saveSelectedCustomTheme(id, guid);
+      await _prefs.saveAppearanceTheme(AppearanceTheme.custom.name, guid);
+    });
+    await _appearanceWrites;
+  }
+
+  Future<void> addCustomImages(List<XFile> files) async {
+    final guid = _userGuid;
+    if (guid == null) return;
+    final dir = Directory(
+      p.join(
+        (await getApplicationSupportDirectory()).path,
+        'appearance_images',
+      ),
+    );
+    await dir.create(recursive: true);
+    for (final file in files) {
+      final bytes = await file.readAsBytes();
+      final codec = await ui.instantiateImageCodec(bytes);
+      codec.dispose();
+      final id = const Uuid().v4();
+      final path = p.join(dir.path, id);
+      await File(path).writeAsBytes(bytes, flush: true);
+      if (!mounted) return;
+      final theme = CustomAppearance(id: id, path: path, name: file.name);
+      final themes = [...state.customThemes, theme];
+      state = state.copyWith(customThemes: themes);
+      await _saveCustomThemes(guid, themes);
+      if (!mounted) return;
+      await selectCustomTheme(id);
+    }
   }
 
   Future<void> setFollowSystemTheme(bool value) async {

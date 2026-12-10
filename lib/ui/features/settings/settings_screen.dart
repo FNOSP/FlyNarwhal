@@ -994,6 +994,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                   AppearanceThemePicker(
                                     settings: settings,
                                     enabled: hasUserGuid,
+                                    onAddImages:
+                                        settingsNotifier.addCustomImages,
+                                    onSelectImage:
+                                        settingsNotifier.selectCustomTheme,
+                                    onBlurChanged:
+                                        settingsNotifier.setCustomBlur,
                                     onThemeChanged:
                                         settingsNotifier.setAppearanceTheme,
                                     onModeChanged:

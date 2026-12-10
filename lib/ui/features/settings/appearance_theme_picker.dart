@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../../core/config/appearance_theme.dart';
@@ -13,12 +16,18 @@ class AppearanceThemePicker extends StatefulWidget {
     required this.enabled,
     required this.onThemeChanged,
     required this.onModeChanged,
+    required this.onAddImages,
+    required this.onSelectImage,
+    required this.onBlurChanged,
   });
 
   final SettingsState settings;
   final bool enabled;
   final ValueChanged<AppearanceTheme> onThemeChanged;
   final ValueChanged<AppearanceMode> onModeChanged;
+  final Future<void> Function(List<XFile>) onAddImages;
+  final ValueChanged<String> onSelectImage;
+  final ValueChanged<double> onBlurChanged;
 
   @override
   State<AppearanceThemePicker> createState() => _AppearanceThemePickerState();
@@ -26,6 +35,8 @@ class AppearanceThemePicker extends StatefulWidget {
 
 class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
   int page = 0;
+  int customPage = 0;
+  String? importError;
 
   @override
   void didUpdateWidget(covariant AppearanceThemePicker oldWidget) {
@@ -33,7 +44,22 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
     if (oldWidget.settings.appearanceTheme != widget.settings.appearanceTheme) {
       final themes = AppearanceTheme.available(macOS: supportsFrostedGlass)
           .toList();
-      page = themes.indexOf(widget.settings.appearanceTheme) ~/ 15;
+      final index = themes.indexOf(widget.settings.appearanceTheme);
+      if (index >= 0) page = index ~/ 15;
+    }
+    if (oldWidget.settings.selectedCustomId !=
+            widget.settings.selectedCustomId ||
+        oldWidget.settings.appearanceTheme != widget.settings.appearanceTheme) {
+      if (widget.settings.appearanceTheme == AppearanceTheme.custom) {
+        final index = widget.settings.customThemes.indexWhere(
+          (x) => x.id == widget.settings.selectedCustomId,
+        );
+        if (index >= 0) customPage = index ~/ 15;
+      }
+    }
+    final customPages = (widget.settings.customThemes.length / 15).ceil();
+    if (customPage >= customPages) {
+      customPage = customPages > 0 ? customPages - 1 : 0;
     }
   }
 
@@ -124,6 +150,166 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
             ),
           ],
         ),
+        const SizedBox(height: 22),
+        Text(l10n.settingsCustomThemes, style: ui.typography.caption),
+        const SizedBox(height: 8),
+        Text(
+          importError ?? l10n.settingsCustomThemesCaption,
+          style: ui.typography.caption,
+        ),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 8.0;
+            final columns = ((constraints.maxWidth + gap) / 132).floor().clamp(
+              1,
+              5,
+            );
+            final width =
+                (constraints.maxWidth - (columns - 1) * gap) / columns;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                SizedBox(
+                  width: width,
+                  child: Button(
+                    key: const ValueKey('settings-custom-add'),
+                    onPressed: enabled
+                        ? () async {
+                            try {
+                              const group = XTypeGroup(
+                                label: 'Images',
+                                extensions: [
+                                  'jpg',
+                                  'jpeg',
+                                  'png',
+                                  'webp',
+                                  'gif',
+                                  'bmp',
+                                ],
+                              );
+                              final files = await openFiles(
+                                acceptedTypeGroups: [group],
+                              );
+                              if (files.isNotEmpty) {
+                                await widget.onAddImages(files);
+                              }
+                              if (mounted) setState(() => importError = null);
+                            } catch (_) {
+                              if (mounted) {
+                                setState(
+                                  () => importError =
+                                      l10n.settingsCustomImportError,
+                                );
+                              }
+                            }
+                          }
+                        : null,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AspectRatio(
+                          aspectRatio: 16 / 9,
+                          child: Center(child: Icon(FluentIcons.add, size: 28)),
+                        ),
+                        Text(
+                          l10n.settingsCustomAdd,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                for (final image
+                    in settings.customThemes.skip(customPage * 15).take(15))
+                  SizedBox(
+                    width: width,
+                    child: Semantics(
+                      selected:
+                          chosen == AppearanceTheme.custom &&
+                          settings.selectedCustomId == image.id,
+                      child: Button(
+                        key: ValueKey('settings-custom-image-${image.id}'),
+                        onPressed: enabled
+                            ? () => widget.onSelectImage(image.id)
+                            : null,
+                        style: ButtonStyle(
+                          shape: WidgetStatePropertyAll(
+                            RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(9),
+                              side: BorderSide(
+                                color:
+                                    chosen == AppearanceTheme.custom &&
+                                        settings.selectedCustomId == image.id
+                                    ? ui.accentColor
+                                    : ui.inactiveColor.withValues(alpha: .28),
+                                width:
+                                    chosen == AppearanceTheme.custom &&
+                                        settings.selectedCustomId == image.id
+                                    ? 2
+                                    : 1,
+                              ),
+                            ),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(5),
+                              child: AspectRatio(
+                                aspectRatio: 16 / 9,
+                                child: Image.file(
+                                  File(image.path),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Center(
+                                    child: Icon(FluentIcons.warning),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              image.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        if (settings.customThemes.length > 15)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Button(
+                key: const ValueKey('settings-custom-prev'),
+                onPressed: customPage > 0
+                    ? () => setState(() => customPage--)
+                    : null,
+                child: Text(l10n.settingsThemePagePrevious),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  '${customPage + 1} / ${(settings.customThemes.length / 15).ceil()}',
+                ),
+              ),
+              Button(
+                key: const ValueKey('settings-custom-next'),
+                onPressed: (customPage + 1) * 15 < settings.customThemes.length
+                    ? () => setState(() => customPage++)
+                    : null,
+                child: Text(l10n.settingsThemePageNext),
+              ),
+            ],
+          ),
         if (chosen.supportsMode) ...[
           const SizedBox(height: 12),
           GroupedSettingsRows(
@@ -163,6 +349,37 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
             ],
           ),
         ],
+        if (chosen == AppearanceTheme.custom &&
+            settings.selectedCustom != null) ...[
+          const SizedBox(height: 12),
+          GroupedSettingsRows(
+            children: [
+              CardExpanderItem(
+                key: const ValueKey('settings-custom-blur-row'),
+                icon: const Icon(FluentIcons.blur),
+                heading: Text(l10n.settingsCustomBlur),
+                caption: Text(l10n.settingsCustomBlurCaption),
+                trailing: SizedBox(
+                  width: 220,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Slider(
+                          key: const ValueKey('settings-custom-blur'),
+                          min: 0,
+                          max: 100,
+                          value: settings.selectedCustom!.blur,
+                          onChanged: enabled ? widget.onBlurChanged : null,
+                        ),
+                      ),
+                      Text('${settings.selectedCustom!.blur.round()}%'),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -184,6 +401,7 @@ class _ThemeCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final ui = FluentTheme.of(context);
     final label = switch (theme) {
+      AppearanceTheme.custom => l10n.settingsCustomThemes,
       AppearanceTheme.carbon => l10n.settingsThemeDefault,
       AppearanceTheme.frostedGlass => l10n.settingsThemeGlass,
       AppearanceTheme.morandiRose => l10n.settingsThemeMorandiRose,

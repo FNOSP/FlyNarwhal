@@ -1,7 +1,9 @@
+import 'dart:ui' as ui;
+
 import '../../../core/config/appearance_theme.dart';
 import 'appearance_background.dart';
 
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -705,6 +707,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
       child: _AppearanceSurface(
         appearance: appearance,
         dark: isDark,
+        custom: settings.selectedCustom,
         child: Column(
           children: [
             titleBarWidget,
@@ -754,6 +757,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                       child: _AppearanceSurface(
                         appearance: appearance,
                         dark: isDark,
+                        custom: settings.selectedCustom,
                         content: true,
                         glassContentColor: contentBackground,
                         child: Column(
@@ -822,15 +826,53 @@ class _AppearanceSurface extends StatelessWidget {
     required this.dark,
     this.content = false,
     this.glassContentColor,
+    this.custom,
     required this.child,
   });
   final AppearanceTheme appearance;
   final bool dark, content;
   final Color? glassContentColor;
+  final CustomAppearance? custom;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    if (appearance == AppearanceTheme.custom) {
+      if (content) {
+        return ColoredBox(
+          color: dark ? const Color(0x5615191f) : const Color(0x55f6f6f7),
+          child: child,
+        );
+      }
+      final image = custom;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(
+            color: dark ? const Color(0xff15191f) : const Color(0xfff6f6f7),
+          ),
+          if (image != null)
+            ClipRect(
+              child: ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(
+                  sigmaX: image.blur * .32,
+                  sigmaY: image.blur * .32,
+                  tileMode: TileMode.decal,
+                ),
+                child: Image.file(
+                  File(image.path),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox.expand(),
+                ),
+              ),
+            ),
+          ColoredBox(
+            color: dark ? const Color(0xc915191f) : const Color(0xcbf6f6f7),
+          ),
+          child,
+        ],
+      );
+    }
     if (appearance == AppearanceTheme.frostedGlass) {
       return content
           ? ColoredBox(color: glassContentColor!, child: child)

@@ -6775,6 +6775,42 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'晴海水光'**
   String get settingsThemePantoneAqua;
+
+  /// No description provided for @settingsCustomThemes.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义主题'**
+  String get settingsCustomThemes;
+
+  /// No description provided for @settingsCustomThemesCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择本机图片作为背景，图片不会上传。'**
+  String get settingsCustomThemesCaption;
+
+  /// No description provided for @settingsCustomAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择本机图片'**
+  String get settingsCustomAdd;
+
+  /// No description provided for @settingsCustomImportError.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片读取失败，请选择有效图片。'**
+  String get settingsCustomImportError;
+
+  /// No description provided for @settingsCustomBlur.
+  ///
+  /// In zh, this message translates to:
+  /// **'背景模糊'**
+  String get settingsCustomBlur;
+
+  /// No description provided for @settingsCustomBlurCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'只调整背景图片，不影响文字。'**
+  String get settingsCustomBlurCaption;
 }
 
 class _AppLocalizationsDelegate

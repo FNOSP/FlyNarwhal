@@ -4,6 +4,7 @@ bool get supportsFrostedGlass =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
 
 enum AppearanceTheme {
+  custom,
   carbon,
   frostedGlass,
   morandiRose,
@@ -46,17 +47,19 @@ enum AppearanceTheme {
   bool get isMorandi => name.startsWith('morandi');
   bool get isCandy => name.startsWith('candy');
   bool get isPosterInspired => name.startsWith('pantone');
-  bool get supportsMode => this == carbon || this == frostedGlass || isMorandi;
+  bool get supportsMode =>
+      this == carbon || this == frostedGlass || isMorandi || this == custom;
   bool get isFixedLight => isCandy || isPosterInspired;
 
-  static Iterable<AppearanceTheme> available({required bool macOS}) =>
-      values.where((theme) => macOS || theme != frostedGlass);
+  static Iterable<AppearanceTheme> available({required bool macOS}) => values
+      .where((theme) => theme != custom && (macOS || theme != frostedGlass));
 
   static AppearanceTheme resolve(
     String? value, {
     required bool macOS,
     required bool legacyGlass,
   }) {
+    if (value == custom.name) return custom;
     if (value == null && macOS && legacyGlass) return frostedGlass;
     return available(macOS: macOS)
         .firstWhere((theme) => theme.name == value, orElse: () => carbon);

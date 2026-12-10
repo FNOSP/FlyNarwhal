@@ -4069,5 +4069,11 @@
   "settingsThemePantonePeach": "桃絨晨光",
   "settingsThemePantonePeri": "長春花幻藍",
   "settingsThemePantoneMocha": "慕斯暖棕",
-  "settingsThemePantoneAqua": "晴海水光"
+  "settingsThemePantoneAqua": "晴海水光",
+  "settingsCustomThemes": "自訂主題",
+  "settingsCustomThemesCaption": "選擇本機圖片作為背景，圖片不會上傳。",
+  "settingsCustomAdd": "選擇本機圖片",
+  "settingsCustomImportError": "圖片讀取失敗，請選擇有效圖片。",
+  "settingsCustomBlur": "背景模糊",
+  "settingsCustomBlurCaption": "只調整背景圖片，不影響文字。"
 }

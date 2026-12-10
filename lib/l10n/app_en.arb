@@ -4107,5 +4107,11 @@
   "settingsThemePantonePeach": "Peach dawn",
   "settingsThemePantonePeri": "Periwinkle blue",
   "settingsThemePantoneMocha": "Mocha warmth",
-  "settingsThemePantoneAqua": "Aqua shimmer"
+  "settingsThemePantoneAqua": "Aqua shimmer",
+  "settingsCustomThemes": "Custom themes",
+  "settingsCustomThemesCaption": "Choose local images as backgrounds. Images are not uploaded.",
+  "settingsCustomAdd": "Choose local images",
+  "settingsCustomImportError": "Could not read the image. Choose a valid image.",
+  "settingsCustomBlur": "Background blur",
+  "settingsCustomBlurCaption": "Adjusts the background image, not the text."
 }

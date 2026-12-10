@@ -3695,6 +3695,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsThemePantoneAqua => '晴海水光';
+
+  @override
+  String get settingsCustomThemes => '自定义主题';
+
+  @override
+  String get settingsCustomThemesCaption => '选择本机图片作为背景，图片不会上传。';
+
+  @override
+  String get settingsCustomAdd => '选择本机图片';
+
+  @override
+  String get settingsCustomImportError => '图片读取失败，请选择有效图片。';
+
+  @override
+  String get settingsCustomBlur => '背景模糊';
+
+  @override
+  String get settingsCustomBlurCaption => '只调整背景图片，不影响文字。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -7386,4 +7404,22 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsThemePantoneAqua => '晴海水光';
+
+  @override
+  String get settingsCustomThemes => '自訂主題';
+
+  @override
+  String get settingsCustomThemesCaption => '選擇本機圖片作為背景，圖片不會上傳。';
+
+  @override
+  String get settingsCustomAdd => '選擇本機圖片';
+
+  @override
+  String get settingsCustomImportError => '圖片讀取失敗，請選擇有效圖片。';
+
+  @override
+  String get settingsCustomBlur => '背景模糊';
+
+  @override
+  String get settingsCustomBlurCaption => '只調整背景圖片，不影響文字。';
 }

@@ -104,6 +104,73 @@ void main() {
     },
   );
 
+  test('custom theme is scoped and retains blur and tone', () async {
+    SharedPreferences.setMockInitialValues({
+      'alice::appearance_theme': 'custom',
+      'alice::custom_theme_selected': 'first',
+      'alice::custom_themes': '[{"id":"first","path":"/tmp/image.jpg","name":"image.jpg","blur":50,"mode":"system"}]',
+    });
+    final store = await SharedPreferences.getInstance();
+    final prefs = PreferencesManager(store, languageFallback: () => 'en');
+    SettingsNotifier open(String id) =>
+        SettingsNotifier(prefs, FlyNarwhalSettings(store), userGuid: id);
+    final alice = open('alice');
+    addTearDown(alice.dispose);
+    expect(alice.state.appearanceTheme, AppearanceTheme.custom);
+    expect(alice.state.selectedCustom!.blur, 50);
+    expect(alice.state.appearanceMode, AppearanceMode.system);
+    await alice.setCustomBlur(85);
+    await alice.setAppearanceMode(AppearanceMode.light);
+    final reopened = open('alice');
+    addTearDown(reopened.dispose);
+    expect(reopened.state.selectedCustom!.blur, 85);
+    expect(reopened.state.appearanceMode, AppearanceMode.light);
+    final bob = open('bob');
+    addTearDown(bob.dispose);
+    expect(bob.state.customThemes, isEmpty);
+    expect(bob.state.appearanceTheme, AppearanceTheme.carbon);
+  });
+
+  test('custom images retain independent settings and selection', () async {
+    SharedPreferences.setMockInitialValues({
+      'alice::appearance_theme': 'custom',
+      'alice::custom_theme_selected': 'first',
+      'alice::custom_themes':
+          '[{"id":"first","path":"/tmp/first.jpg","name":"first.jpg"},'
+          '{"id":"second","path":"/tmp/second.jpg","name":"second.jpg"}]',
+    });
+    final store = await SharedPreferences.getInstance();
+    final prefs = PreferencesManager(store, languageFallback: () => 'en');
+    final settings = SettingsNotifier(
+      prefs,
+      FlyNarwhalSettings(store),
+      userGuid: 'alice',
+    );
+    addTearDown(settings.dispose);
+    expect(settings.state.selectedCustom!.blur, 50);
+    expect(settings.state.appearanceMode, AppearanceMode.system);
+    await settings.setCustomBlur(5);
+    await settings.setAppearanceMode(AppearanceMode.dark);
+    await settings.selectCustomTheme('second');
+    expect(settings.state.selectedCustom!.blur, 50);
+    expect(settings.state.appearanceMode, AppearanceMode.system);
+    await settings.setAppearanceMode(AppearanceMode.light);
+    await settings.selectCustomTheme('first');
+    expect(settings.state.selectedCustom!.blur, 5);
+    expect(settings.state.appearanceMode, AppearanceMode.dark);
+    final reopened = SettingsNotifier(
+      prefs,
+      FlyNarwhalSettings(store),
+      userGuid: 'alice',
+    );
+    addTearDown(reopened.dispose);
+    expect(reopened.state.selectedCustomId, 'first');
+    expect(reopened.state.selectedCustom!.blur, 5);
+    expect(reopened.state.appearanceMode, AppearanceMode.dark);
+    await reopened.selectCustomTheme('second');
+    expect(reopened.state.appearanceMode, AppearanceMode.light);
+  });
+
   testWidgets(
     'non-macOS settings show no glass card and hide modes for dark themes',
     (tester) async {
@@ -133,6 +200,9 @@ void main() {
                     () => current = current.copyWith(appearanceTheme: theme),
                   ),
                   onModeChanged: (_) {},
+                  onAddImages: (_) async {},
+                  onSelectImage: (_) {},
+                  onBlurChanged: (_) {},
                 ),
               ),
             ),
