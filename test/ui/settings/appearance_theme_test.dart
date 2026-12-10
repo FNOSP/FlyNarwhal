@@ -4,6 +4,7 @@ import 'package:fly_narwhal/data/storage/fly_narwhal_settings.dart';
 import 'package:fly_narwhal/data/storage/preferences_manager.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/providers/providers.dart';
+import 'package:fly_narwhal/ui/features/layout/appearance_background.dart';
 import 'package:fly_narwhal/ui/features/settings/appearance_theme_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,33 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('every built-in background renders in either brightness', (
+    tester,
+  ) async {
+    for (final theme in AppearanceTheme.available(macOS: true)) {
+      for (final dark in [false, true]) {
+        for (final content in [false, true]) {
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: AppearanceBackground(
+                theme: theme,
+                dark: dark,
+                content: content,
+                child: const SizedBox.expand(),
+              ),
+            ),
+          );
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: '$theme $dark $content',
+          );
+        }
+      }
+    }
+  });
 
   test('catalog hides macOS-only glass and resolves invalid stored values', () {
     expect(AppearanceTheme.available(macOS: true), hasLength(38));

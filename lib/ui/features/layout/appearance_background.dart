@@ -23,7 +23,7 @@ class AppearanceBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (shell, ground) =
-        _palettes[(theme, dark)] ?? _palettes[(theme, true)]!;
+        _palettes[(theme, dark)] ?? _palettes[(theme, !dark)]!;
     return CustomPaint(
       painter: _SurfacePainter(content ? ground : shell),
       child: child,
