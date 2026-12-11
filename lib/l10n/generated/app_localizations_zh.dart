@@ -3713,6 +3713,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsCustomBlurCaption => '只调整背景图片，不影响文字。';
+
+  @override
+  String get settingsCustomOpacity => '前景色透明度';
+
+  @override
+  String get settingsCustomOpacityCaption => '调整覆盖在图片上的主题色强度。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -7422,4 +7428,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsCustomBlurCaption => '只調整背景圖片，不影響文字。';
+
+  @override
+  String get settingsCustomOpacity => '前景色透明度';
+
+  @override
+  String get settingsCustomOpacityCaption => '調整覆蓋在圖片上的主題色強度。';
 }

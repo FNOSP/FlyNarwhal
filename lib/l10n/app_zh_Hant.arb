@@ -4075,5 +4075,7 @@
   "settingsCustomAdd": "選擇本機圖片",
   "settingsCustomImportError": "圖片讀取失敗，請選擇有效圖片。",
   "settingsCustomBlur": "背景模糊",
-  "settingsCustomBlurCaption": "只調整背景圖片，不影響文字。"
+  "settingsCustomBlurCaption": "只調整背景圖片，不影響文字。",
+  "settingsCustomOpacity": "前景色透明度",
+  "settingsCustomOpacityCaption": "調整覆蓋在圖片上的主題色強度。"
 }

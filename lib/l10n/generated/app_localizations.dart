@@ -6811,6 +6811,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'只调整背景图片，不影响文字。'**
   String get settingsCustomBlurCaption;
+
+  /// No description provided for @settingsCustomOpacity.
+  ///
+  /// In zh, this message translates to:
+  /// **'前景色透明度'**
+  String get settingsCustomOpacity;
+
+  /// No description provided for @settingsCustomOpacityCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整覆盖在图片上的主题色强度。'**
+  String get settingsCustomOpacityCaption;
 }
 
 class _AppLocalizationsDelegate

@@ -4113,5 +4113,7 @@
   "settingsCustomAdd": "Choose local images",
   "settingsCustomImportError": "Could not read the image. Choose a valid image.",
   "settingsCustomBlur": "Background blur",
-  "settingsCustomBlurCaption": "Adjusts the background image, not the text."
+  "settingsCustomBlurCaption": "Adjusts the background image, not the text.",
+  "settingsCustomOpacity": "Foreground opacity",
+  "settingsCustomOpacityCaption": "Adjust the strength of the color over the image."
 }

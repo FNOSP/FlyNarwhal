@@ -3852,4 +3852,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsCustomBlurCaption =>
       'Adjusts the background image, not the text.';
+
+  @override
+  String get settingsCustomOpacity => 'Foreground opacity';
+
+  @override
+  String get settingsCustomOpacityCaption =>
+      'Adjust the strength of the color over the image.';
 }

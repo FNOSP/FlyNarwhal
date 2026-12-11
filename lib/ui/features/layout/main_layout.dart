@@ -526,6 +526,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
     final effectiveSelectedKey = selectedKey ?? lastSelectedKey;
     final theme = FluentTheme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final customToneDark = settings.appearanceMode.isDark(
+      MediaQuery.platformBrightnessOf(context),
+    );
 
     final isMacOS = !kIsWeb && Platform.isMacOS;
     final appearance = settings.appearanceTheme;
@@ -706,7 +709,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
       autofocus: true,
       child: _AppearanceSurface(
         appearance: appearance,
-        dark: isDark,
+        dark: appearance == AppearanceTheme.custom ? customToneDark : isDark,
         custom: settings.selectedCustom,
         child: Column(
           children: [
@@ -756,7 +759,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                       ),
                       child: _AppearanceSurface(
                         appearance: appearance,
-                        dark: isDark,
+                        dark: appearance == AppearanceTheme.custom
+                            ? customToneDark
+                            : isDark,
                         custom: settings.selectedCustom,
                         content: true,
                         glassContentColor: contentBackground,
@@ -840,7 +845,7 @@ class _AppearanceSurface extends StatelessWidget {
     if (appearance == AppearanceTheme.custom) {
       if (content) {
         return ColoredBox(
-          color: dark ? const Color(0x5615191f) : const Color(0x55f6f6f7),
+          color: dark ? const Color(0xe6333947) : const Color(0xe6fafbff),
           child: child,
         );
       }
@@ -867,7 +872,11 @@ class _AppearanceSurface extends StatelessWidget {
               ),
             ),
           ColoredBox(
-            color: dark ? const Color(0xc915191f) : const Color(0xcbf6f6f7),
+            color: (dark ? const Color(0xff15191f) : const Color(0xfff6f6f7))
+                .withValues(alpha: (custom?.opacity ?? 50) / 100),
+          ),
+          ColoredBox(
+            color: dark ? const Color(0xb810141c) : const Color(0xb8c3cad8),
           ),
           child,
         ],

@@ -635,18 +635,16 @@ const _palettes = <(AppearanceTheme, bool), (List<_Layer>, List<_Layer>)>{
   ),
   (AppearanceTheme.pantoneRoseSerenity, false): (
     [
-      _Linear(
-        135,
-        [0xffF7CAC9, 0xffE9C1D0, 0xffC7B7D4, 0xff92A8D1],
-        [0.0, 0.23, 0.53, 1.0],
-      ),
+      _Solid(0xff92A8D1),
+      _Glow(0.85, 0.10, 0.58, 0xffB2C4E3),
+      _Glow(0.72, 0.84, 0.52, 0x99E3C3D5),
+      _Glow(0.18, 0.30, 0.58, 0xe0EEC9D4),
     ],
     [
-      _Linear(
-        135,
-        [0xffF7CAC9, 0xffEBC4D2, 0xffCBBBD8, 0xff92A8D1],
-        [0.0, 0.22, 0.54, 1.0],
-      ),
+      _Solid(0xff9BAFD5),
+      _Glow(0.85, 0.08, 0.60, 0xffB8C9E5),
+      _Glow(0.70, 0.85, 0.51, 0x8fE3C3D5),
+      _Glow(0.16, 0.30, 0.55, 0xd4EEC9D4),
     ],
   ),
 };

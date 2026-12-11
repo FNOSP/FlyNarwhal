@@ -642,24 +642,30 @@ class CustomAppearance {
     required this.path,
     required this.name,
     this.blur = 50,
+    this.opacity = 50,
     this.mode = AppearanceMode.system,
   });
   final String id, path, name;
-  final double blur;
+  final double blur, opacity;
   final AppearanceMode mode;
-  CustomAppearance copyWith({double? blur, AppearanceMode? mode}) =>
-      CustomAppearance(
-        id: id,
-        path: path,
-        name: name,
-        blur: blur ?? this.blur,
-        mode: mode ?? this.mode,
-      );
+  CustomAppearance copyWith({
+    double? blur,
+    double? opacity,
+    AppearanceMode? mode,
+  }) => CustomAppearance(
+    id: id,
+    path: path,
+    name: name,
+    blur: blur ?? this.blur,
+    opacity: opacity ?? this.opacity,
+    mode: mode ?? this.mode,
+  );
   Map<String, Object> toJson() => {
     'id': id,
     'path': path,
     'name': name,
     'blur': blur,
+    'opacity': opacity,
     'mode': mode.name,
   };
   static List<CustomAppearance> decode(String? input) {
@@ -673,6 +679,7 @@ class CustomAppearance {
               path: x['path'] as String,
               name: x['name'] as String,
               blur: ((x['blur'] as num?)?.toDouble() ?? 50).clamp(0, 100),
+              opacity: ((x['opacity'] as num?)?.toDouble() ?? 50).clamp(0, 100),
               mode: AppearanceMode.fromStored(
                 x['mode'] as String?,
                 AppearanceMode.system,
@@ -943,6 +950,13 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     final theme = state.selectedCustom;
     if (theme != null) {
       await _updateCustom(theme.copyWith(blur: value.clamp(0, 100)));
+    }
+  }
+
+  Future<void> setCustomOpacity(double value) async {
+    final theme = state.selectedCustom;
+    if (theme != null) {
+      await _updateCustom(theme.copyWith(opacity: value.clamp(0, 100)));
     }
   }
 

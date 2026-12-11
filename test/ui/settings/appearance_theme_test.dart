@@ -176,12 +176,16 @@ void main() {
     );
     addTearDown(settings.dispose);
     expect(settings.state.selectedCustom!.blur, 50);
+    expect(settings.state.selectedCustom!.opacity, 50);
     expect(settings.state.appearanceMode, AppearanceMode.system);
+    await settings.setCustomOpacity(20);
     await settings.setCustomBlur(5);
     await settings.setAppearanceMode(AppearanceMode.dark);
     await settings.selectCustomTheme('second');
     expect(settings.state.selectedCustom!.blur, 50);
+    expect(settings.state.selectedCustom!.opacity, 50);
     expect(settings.state.appearanceMode, AppearanceMode.system);
+    await settings.setCustomOpacity(80);
     await settings.setAppearanceMode(AppearanceMode.light);
     await settings.selectCustomTheme('first');
     expect(settings.state.selectedCustom!.blur, 5);
@@ -194,8 +198,10 @@ void main() {
     addTearDown(reopened.dispose);
     expect(reopened.state.selectedCustomId, 'first');
     expect(reopened.state.selectedCustom!.blur, 5);
+    expect(reopened.state.selectedCustom!.opacity, 20);
     expect(reopened.state.appearanceMode, AppearanceMode.dark);
     await reopened.selectCustomTheme('second');
+    expect(reopened.state.selectedCustom!.opacity, 80);
     expect(reopened.state.appearanceMode, AppearanceMode.light);
   });
 
@@ -231,6 +237,7 @@ void main() {
                   onAddImages: (_) async {},
                   onSelectImage: (_) {},
                   onBlurChanged: (_) {},
+                  onOpacityChanged: (_) {},
                 ),
               ),
             ),

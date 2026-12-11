@@ -19,6 +19,7 @@ class AppearanceThemePicker extends StatefulWidget {
     required this.onAddImages,
     required this.onSelectImage,
     required this.onBlurChanged,
+    required this.onOpacityChanged,
   });
 
   final SettingsState settings;
@@ -28,6 +29,7 @@ class AppearanceThemePicker extends StatefulWidget {
   final Future<void> Function(List<XFile>) onAddImages;
   final ValueChanged<String> onSelectImage;
   final ValueChanged<double> onBlurChanged;
+  final ValueChanged<double> onOpacityChanged;
 
   @override
   State<AppearanceThemePicker> createState() => _AppearanceThemePickerState();
@@ -206,12 +208,33 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                             }
                           }
                         : null,
+                    style: ButtonStyle(
+                      shape: WidgetStatePropertyAll(
+                        RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(9),
+                          side: BorderSide(
+                            color: ui.inactiveColor.withValues(alpha: .28),
+                          ),
+                        ),
+                      ),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         AspectRatio(
                           aspectRatio: 16 / 9,
-                          child: Center(child: Icon(FluentIcons.add, size: 28)),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: ui.inactiveColor.withValues(alpha: .04),
+                              borderRadius: BorderRadius.circular(5),
+                              border: Border.all(
+                                color: ui.inactiveColor.withValues(alpha: .28),
+                              ),
+                            ),
+                            child: const Center(
+                              child: Icon(FluentIcons.add, size: 28),
+                            ),
+                          ),
                         ),
                         Text(
                           l10n.settingsCustomAdd,
@@ -373,6 +396,29 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                         ),
                       ),
                       Text('${settings.selectedCustom!.blur.round()}%'),
+                    ],
+                  ),
+                ),
+              ),
+              CardExpanderItem(
+                key: const ValueKey('settings-custom-opacity-row'),
+                icon: const Icon(FluentIcons.color),
+                heading: Text(l10n.settingsCustomOpacity),
+                caption: Text(l10n.settingsCustomOpacityCaption),
+                trailing: SizedBox(
+                  width: 220,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Slider(
+                          key: const ValueKey('settings-custom-opacity'),
+                          min: 0,
+                          max: 100,
+                          value: settings.selectedCustom!.opacity,
+                          onChanged: enabled ? widget.onOpacityChanged : null,
+                        ),
+                      ),
+                      Text('${settings.selectedCustom!.opacity.round()}%'),
                     ],
                   ),
                 ),
