@@ -492,14 +492,14 @@ class _UpdateSchedulerHostState extends ConsumerState<_UpdateSchedulerHost>
     // (settings -> data source) are invalidated when the user guid arrives,
     // and a cached probe would carry the previous (unscoped) authorization
     // code — which the server rejects.
-    ref.invalidate(serverVersionProbeProvider);
-    await ref.read(serverVersionProbeProvider.future);
+    final probe = await ref.refresh(serverVersionProbeProvider.future);
+    if (!mounted || !probe.capabilities.versionKnown) return;
+
+    final version = await ref
+        .read(flyNarwhalServerUpdateAvailableProvider.notifier)
+        .check(probe.capabilities.rawVersion);
     if (!mounted) return;
-    showServerUpdateAvailableToast(
-      ref,
-      l10n,
-      ref.read(flyNarwhalServerUpdateAvailableProvider),
-    );
+    showServerUpdateAvailableToast(ref, l10n, version);
   }
 
   /// True once the launch server check has been started this session.
