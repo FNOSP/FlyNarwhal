@@ -233,7 +233,9 @@ void main() {
                   onThemeChanged: (theme) => setState(
                     () => current = current.copyWith(appearanceTheme: theme),
                   ),
-                  onModeChanged: (_) {},
+                  onModeChanged: (mode) => setState(
+                    () => current = current.copyWith(carbonMode: mode),
+                  ),
                   onAddImages: (_) async {},
                   onSelectImage: (_) {},
                   onBlurChanged: (_) {},
@@ -248,10 +250,23 @@ void main() {
           find.byKey(const ValueKey('settings-appearance-theme-frostedGlass')),
           findsNothing,
         );
-        expect(
-          find.byKey(const ValueKey('settings-appearance-mode')),
-          findsOneWidget,
+        final slider = find.byKey(
+          const ValueKey('settings-appearance-mode-slider'),
         );
+        await tester.ensureVisible(slider);
+        final l10n = AppLocalizations.of(tester.element(slider));
+        final labels = {
+          AppearanceMode.light: l10n.settingsAppearanceLight,
+          AppearanceMode.dark: l10n.settingsAppearanceDark,
+          AppearanceMode.system: l10n.settingsAppearanceFollowSystem,
+        };
+        for (final entry in labels.entries) {
+          await tester.tap(
+            find.descendant(of: slider, matching: find.text(entry.value)),
+          );
+          await tester.pumpAndSettle();
+          expect(current.appearanceMode, entry.key);
+        }
         await tester.ensureVisible(
           find.byKey(const ValueKey('settings-theme-page-next')),
         );

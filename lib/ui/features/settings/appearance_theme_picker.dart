@@ -8,6 +8,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/providers.dart';
 import '../layout/appearance_background.dart';
 import 'widgets/card_expander_item.dart';
+import 'widgets/segmented_slider.dart';
 
 class AppearanceThemePicker extends StatefulWidget {
   const AppearanceThemePicker({
@@ -352,31 +353,12 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                 icon: const Icon(FluentIcons.color),
                 heading: Text(l10n.settingsAppearanceThemeMode),
                 caption: Text(l10n.settingsAppearanceThemeModeCaption),
-                trailing: Wrap(
-                  spacing: 4,
-                  children: [
-                    for (final mode in AppearanceMode.values)
-                      Semantics(
-                        selected: settings.appearanceMode == mode,
-                        child: Button(
-                          key: ValueKey(
-                            'settings-appearance-mode-${mode.name}',
-                          ),
-                          onPressed: enabled ? () => onModeChanged(mode) : null,
-                          style: ButtonStyle(
-                            shape: WidgetStatePropertyAll(
-                              RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(5),
-                                side: settings.appearanceMode == mode
-                                    ? BorderSide(color: ui.accentColor)
-                                    : BorderSide.none,
-                              ),
-                            ),
-                          ),
-                          child: Text(modeName(mode)),
-                        ),
-                      ),
-                  ],
+                trailing: SegmentedSlider<AppearanceMode>(
+                  key: const ValueKey('settings-appearance-mode-slider'),
+                  values: AppearanceMode.values,
+                  selected: settings.appearanceMode,
+                  labelBuilder: modeName,
+                  onChanged: enabled ? onModeChanged : null,
                 ),
               ),
             ],
