@@ -598,18 +598,17 @@ class _ThemeCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: ui.typography.caption,
                 );
-                return box.maxWidth < 146
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [name, detail],
-                      )
-                    : Row(
-                        children: [
-                          Expanded(child: name),
-                          const SizedBox(width: 4),
-                          Flexible(child: detail),
-                        ],
-                      );
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(child: name),
+                    const SizedBox(width: 4),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                      child: detail,
+                    ),
+                  ],
+                );
               },
             ),
           ],
