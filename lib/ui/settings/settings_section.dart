@@ -10,8 +10,8 @@ import '../../l10n/generated/app_localizations.dart';
 /// section header in the settings page.
 enum SettingsSection {
   account,
-  appearance,
   general,
+  appearance,
   server,
   privacy,
   about;

@@ -728,7 +728,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                     settingsHeadings: settingsSection == null
                         ? const {}
                         : {
-                            'settings-appearance': l10n.settingsGroupClient,
+                            'settings-general': l10n.settingsGroupClient,
                             'settings-server':
                                 l10n.settingsGroupServiceSecurity,
                             'settings-about': l10n.settingsGroupAppInfo,
