@@ -209,6 +209,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                           }
                         : null,
                     style: ButtonStyle(
+                      padding: const WidgetStatePropertyAll(EdgeInsets.all(5)),
                       shape: WidgetStatePropertyAll(
                         RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(9),
@@ -236,10 +237,13 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                             ),
                           ),
                         ),
+                        const SizedBox(height: 5),
                         Text(
                           l10n.settingsCustomAdd,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: ui.typography.bodyStrong,
                         ),
                       ],
                     ),
@@ -259,6 +263,9 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                             ? () => widget.onSelectImage(image.id)
                             : null,
                         style: ButtonStyle(
+                          padding: const WidgetStatePropertyAll(
+                            EdgeInsets.all(5),
+                          ),
                           shape: WidgetStatePropertyAll(
                             RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(9),
@@ -293,10 +300,13 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                                 ),
                               ),
                             ),
+                            const SizedBox(height: 5),
                             Text(
                               image.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: ui.typography.bodyStrong,
                             ),
                           ],
                         ),

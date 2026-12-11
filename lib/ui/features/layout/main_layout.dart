@@ -845,7 +845,8 @@ class _AppearanceSurface extends StatelessWidget {
     if (appearance == AppearanceTheme.custom) {
       if (content) {
         return ColoredBox(
-          color: dark ? const Color(0xe6333947) : const Color(0xe6fafbff),
+          color: (dark ? const Color(0xff333947) : const Color(0xfffafbff))
+              .withValues(alpha: 0.5 + 0.5 * (custom?.opacity ?? 50) / 100),
           child: child,
         );
       }
@@ -873,10 +874,7 @@ class _AppearanceSurface extends StatelessWidget {
             ),
           ColoredBox(
             color: (dark ? const Color(0xff15191f) : const Color(0xfff6f6f7))
-                .withValues(alpha: (custom?.opacity ?? 50) / 100),
-          ),
-          ColoredBox(
-            color: dark ? const Color(0xb810141c) : const Color(0xb8c3cad8),
+                .withValues(alpha: 0.2 + 0.8 * (custom?.opacity ?? 50) / 100),
           ),
           child,
         ],
