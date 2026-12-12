@@ -681,7 +681,13 @@ class _MyAppState extends ConsumerState<MyApp> {
       theme: FluentThemeData(
         brightness: isDark ? Brightness.dark : Brightness.light,
         accentColor: switch (settings.appearanceTheme) {
-          AppearanceTheme.starryNight => const Color(
+          AppearanceTheme.waterLilies => const Color(
+            0xfff9c5d1,
+          ).toAccentColor(),
+          AppearanceTheme.almondBlossom => const Color(
+            0xff006258,
+          ).toAccentColor(),
+          AppearanceTheme.rhone || AppearanceTheme.starryNight => const Color(
             0xffffda78,
           ).toAccentColor(),
           AppearanceTheme.impressionSunrise => const Color(

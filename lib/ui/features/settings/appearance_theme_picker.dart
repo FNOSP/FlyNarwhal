@@ -446,15 +446,14 @@ class _ThemeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final ui = FluentTheme.of(context);
-    final scene = switch (theme) {
-      AppearanceTheme.starryNight => PaintingScene.starry,
-      AppearanceTheme.impressionSunrise => PaintingScene.sunrise,
-      _ => null,
-    };
+    final scene = PaintingScene.forTheme(theme);
     final label = switch (theme) {
       AppearanceTheme.custom => l10n.settingsCustomThemes,
       AppearanceTheme.carbon => l10n.settingsThemeDefault,
       AppearanceTheme.frostedGlass => l10n.settingsThemeGlass,
+      AppearanceTheme.rhone => l10n.settingsThemeRhone,
+      AppearanceTheme.waterLilies => l10n.settingsThemeWaterLilies,
+      AppearanceTheme.almondBlossom => l10n.settingsThemeAlmondBlossom,
       AppearanceTheme.starryNight => l10n.settingsThemeStarryNight,
       AppearanceTheme.impressionSunrise => l10n.settingsThemeImpressionSunrise,
       AppearanceTheme.morandiRose => l10n.settingsThemeMorandiRose,
@@ -540,7 +539,7 @@ class _ThemeCard extends StatelessWidget {
                       ? Image.asset(
                           scene.asset,
                           fit: BoxFit.cover,
-                          alignment: scene == PaintingScene.sunrise
+                          alignment: scene != PaintingScene.starry
                               ? Alignment.center
                               : Alignment.topCenter,
                         )

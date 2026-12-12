@@ -112,6 +112,9 @@ flutter:
   generate: true
   uses-material-design: true
   shaders:
+    - assets/shaders/rhone.frag
+    - assets/shaders/water_lilies.frag
+    - assets/shaders/almond_blossom.frag
     - assets/shaders/starry_night.frag
     - assets/shaders/impression_sunrise.frag
   assets:

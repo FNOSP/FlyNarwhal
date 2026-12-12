@@ -7,6 +7,9 @@ enum AppearanceTheme {
   custom,
   carbon,
   frostedGlass,
+  rhone,
+  waterLilies,
+  almondBlossom,
   starryNight,
   impressionSunrise,
   morandiRose,
@@ -59,7 +62,11 @@ enum AppearanceTheme {
   bool get supportsMode =>
       this == carbon || this == frostedGlass || isMorandi || this == custom;
   bool get isFixedLight =>
-      this == impressionSunrise || isCandy || isPosterInspired || isOriental;
+      this == almondBlossom ||
+      this == impressionSunrise ||
+      isCandy ||
+      isPosterInspired ||
+      isOriental;
 
   static Iterable<AppearanceTheme> available({required bool macOS}) => values
       .where((theme) => theme != custom && (macOS || theme != frostedGlass));

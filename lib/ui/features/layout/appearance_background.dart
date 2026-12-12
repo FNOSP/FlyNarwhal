@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../../../core/config/appearance_theme.dart';
+import 'animated_painting.dart';
+import 'gallery_background.dart';
 import 'starry_night.dart';
 import 'impression_sunrise.dart';
 
@@ -25,6 +27,10 @@ class AppearanceBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scene = PaintingScene.forTheme(theme);
+    if (scene != null && scene.alignment != null) {
+      return content ? child : GalleryBackground(scene: scene, child: child);
+    }
     if (theme == AppearanceTheme.impressionSunrise) {
       return content ? child : ImpressionSunrise(child: child);
     }

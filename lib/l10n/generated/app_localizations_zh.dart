@@ -3619,6 +3619,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsThemeMacOnly => '仅 macOS';
 
   @override
+  String get settingsThemeRhone => '罗讷星夜';
+
+  @override
+  String get settingsThemeWaterLilies => '睡莲·云朵';
+
+  @override
+  String get settingsThemeAlmondBlossom => '杏花';
+
+  @override
   String get settingsThemeStarryNight => '星月夜';
 
   @override
@@ -7399,6 +7408,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsThemeMacOnly => '僅 macOS';
+
+  @override
+  String get settingsThemeRhone => '羅訥星夜';
+
+  @override
+  String get settingsThemeWaterLilies => '睡蓮·雲朵';
+
+  @override
+  String get settingsThemeAlmondBlossom => '杏花';
 
   @override
   String get settingsThemeStarryNight => '星月夜';

@@ -104,7 +104,13 @@ void main() {
     }
   });
 
+  const gallery = [
+    AppearanceTheme.rhone,
+    AppearanceTheme.waterLilies,
+    AppearanceTheme.almondBlossom,
+  ];
   for (final painting in [
+    ...gallery,
     AppearanceTheme.starryNight,
     AppearanceTheme.impressionSunrise,
   ]) {
@@ -156,7 +162,16 @@ void main() {
         await tester.pump(const Duration(milliseconds: 850));
         final second = (await pixels())!;
         expect(listEquals(first, second), isFalse);
-        if (painting == AppearanceTheme.impressionSunrise) {
+        if (gallery.contains(painting)) {
+          // At 800 x 600 the river and pond extend well below the first card row.
+          final y = painting == AppearanceTheme.almondBlossom ? 64 : 176;
+          final start = y * 400 * 4;
+          final end = start + 400 * 4 * 10;
+          expect(
+            listEquals(first.sublist(start, end), second.sublist(start, end)),
+            isFalse,
+          );
+        } else if (painting == AppearanceTheme.impressionSunrise) {
           // 800 x 600 viewport at half resolution, cropped by 94 logical px.
           bool moved(int x, int y) {
             final index = (y * 400 + x) * 4;
@@ -187,19 +202,20 @@ void main() {
   }
 
   test('catalog hides macOS-only glass and resolves invalid stored values', () {
-    expect(AppearanceTheme.available(macOS: true), hasLength(46));
+    expect(AppearanceTheme.available(macOS: true), hasLength(49));
     final other = AppearanceTheme.available(macOS: false);
-    expect(other, hasLength(45));
+    expect(other, hasLength(48));
     expect(other, isNot(contains(AppearanceTheme.frostedGlass)));
     final catalog = AppearanceTheme.available(macOS: true).toList();
-    expect(catalog.take(4), [
+    expect(catalog.take(7), [
       AppearanceTheme.carbon,
       AppearanceTheme.frostedGlass,
+      ...gallery,
       AppearanceTheme.starryNight,
       AppearanceTheme.impressionSunrise,
     ]);
-    expect(other.elementAt(1), AppearanceTheme.starryNight);
-    expect(catalog.sublist(12, 18), [
+    expect(other.skip(1).take(3), gallery);
+    expect(catalog.sublist(15, 21), [
       AppearanceTheme.orientalTianqing,
       AppearanceTheme.orientalRouge,
       AppearanceTheme.orientalBamboo,
@@ -207,14 +223,14 @@ void main() {
       AppearanceTheme.orientalIndigo,
       AppearanceTheme.orientalLotus,
     ]);
-    expect(catalog.sublist(18, 23), [
+    expect(catalog.sublist(21, 26), [
       AppearanceTheme.pantoneRoseSerenity,
       AppearanceTheme.pantonePeach,
       AppearanceTheme.pantonePeri,
       AppearanceTheme.pantoneMocha,
       AppearanceTheme.pantoneAqua,
     ]);
-    expect(catalog[23], AppearanceTheme.candySolidMint);
+    expect(catalog[26], AppearanceTheme.candySolidMint);
     for (final theme in catalog.where(
       (t) => t.isPosterInspired || t.isOriental,
     )) {
@@ -260,6 +276,16 @@ void main() {
       await alice.setAppearanceMode(AppearanceMode.system);
       await alice.setAppearanceTheme(AppearanceTheme.carbon);
       await alice.setAppearanceMode(AppearanceMode.light);
+      for (final theme in gallery) {
+        await alice.setAppearanceTheme(theme);
+        expect(open('alice').state.appearanceTheme, theme);
+        expect(
+          alice.state.appearanceMode,
+          theme == AppearanceTheme.almondBlossom
+              ? AppearanceMode.light
+              : AppearanceMode.dark,
+        );
+      }
       await alice.setAppearanceTheme(AppearanceTheme.starryNight);
       expect(open('alice').state.appearanceTheme, AppearanceTheme.starryNight);
       expect(alice.state.appearanceMode, AppearanceMode.dark);
@@ -469,6 +495,14 @@ void main() {
         await tester.ensureVisible(find.byType(AppearanceThemePicker));
         await tester.pumpAndSettle();
         final before = tester.getRect(grid);
+        for (final theme in gallery) {
+          await tester.tap(
+            find.byKey(ValueKey('settings-appearance-theme-${theme.name}')),
+          );
+          await tester.pumpAndSettle();
+          expect(current.appearanceTheme, theme);
+          expect(tester.getRect(grid), before);
+        }
         await tester.tap(night);
         await tester.pumpAndSettle();
         expect(current.appearanceTheme, AppearanceTheme.starryNight);
