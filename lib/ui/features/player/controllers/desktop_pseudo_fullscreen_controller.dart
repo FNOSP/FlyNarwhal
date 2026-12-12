@@ -256,11 +256,13 @@ class DesktopPseudoFullscreenController {
       );
     }
 
-    return Rect.fromLTWH(
-      _readDouble(result, 'x'),
-      _readDouble(result, 'y'),
-      _readDouble(result, 'width'),
-      _readDouble(result, 'height'),
+    return WindowGeometry.physicalToWindowUnits(
+      Rect.fromLTWH(
+        _readDouble(result, 'x'),
+        _readDouble(result, 'y'),
+        _readDouble(result, 'width'),
+        _readDouble(result, 'height'),
+      ),
     );
   }
 

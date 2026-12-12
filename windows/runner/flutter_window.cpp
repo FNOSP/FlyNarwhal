@@ -279,6 +279,16 @@ std::vector<std::string> ShowLocalSubtitlePicker(
   return paths;
 }
 
+// Rectangles are reported to Dart in PHYSICAL pixels.
+//
+// The Dart side divides them by the Flutter view's device pixel ratio -- the
+// exact divisor window_manager uses for getBounds/setBounds -- so window
+// rectangles and display rectangles always live in the same coordinate space.
+// Dividing here by MonitorFromWindow's DPI instead (as this file used to do)
+// gave the two sides independent bases: whenever the engine's ratio lagged the
+// monitor DPI (window crossing screens, a pending WM_DPICHANGED, a display
+// mode transition) a window bounds and a work area were compared in different
+// units and the window collapsed to the ratio between them.
 flutter::EncodableMap BuildRectResponse(const RECT& bounds,
                                         double coordinate_scale_factor) {
   flutter::EncodableMap response;
@@ -293,16 +303,6 @@ flutter::EncodableMap BuildRectResponse(const RECT& bounds,
   return response;
 }
 
-double GetWindowCoordinateScaleFactor(HWND window) {
-  const HMONITOR monitor =
-      MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
-  if (monitor == nullptr) {
-    return 1.0;
-  }
-  const UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
-  return dpi > 0 ? static_cast<double>(dpi) / 96.0 : 1.0;
-}
-
 flutter::EncodableMap BuildDisplayFrameResponse(HWND window) {
   HMONITOR monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
   if (monitor == nullptr) {
@@ -315,12 +315,10 @@ flutter::EncodableMap BuildDisplayFrameResponse(HWND window) {
     throw std::runtime_error("Failed to read monitor info.");
   }
 
-  return BuildRectResponse(monitor_info.rcMonitor,
-                           GetWindowCoordinateScaleFactor(window));
+  return BuildRectResponse(monitor_info.rcMonitor, 1.0);
 }
 
 struct DisplayEnumerationContext {
-  double coordinate_scale_factor;
   flutter::EncodableList displays;
 };
 
@@ -339,23 +337,25 @@ BOOL CALLBACK CollectDisplay(HMONITOR monitor, HDC, LPRECT,
   flutter::EncodableMap display;
   display[flutter::EncodableValue("id")] = flutter::EncodableValue(
       Utf8FromWideString(std::wstring(monitor_info.szDevice)));
+  // Physical pixels for both rectangles: dividing by this monitor's own DPI
+  // here would put them in a unit Dart cannot reconcile with the window
+  // bounds window_manager reports (see BuildRectResponse).
   display[flutter::EncodableValue("monitorBounds")] = flutter::EncodableValue(
-      BuildRectResponse(monitor_info.rcMonitor,
-                        context->coordinate_scale_factor));
+      BuildRectResponse(monitor_info.rcMonitor, 1.0));
   display[flutter::EncodableValue("workArea")] = flutter::EncodableValue(
-      BuildRectResponse(monitor_info.rcWork,
-                        context->coordinate_scale_factor));
+      BuildRectResponse(monitor_info.rcWork, 1.0));
   display[flutter::EncodableValue("isPrimary")] = flutter::EncodableValue(
       (monitor_info.dwFlags & MONITORINFOF_PRIMARY) != 0);
+  // Kept for diagnostics: Dart logs it but never converts with it, because
+  // window_manager and the Flutter view do not share this monitor's DPI.
   display[flutter::EncodableValue("scaleFactor")] =
       flutter::EncodableValue(display_scale_factor);
   context->displays.emplace_back(display);
   return TRUE;
 }
 
-flutter::EncodableList BuildAllDisplaysResponse(HWND window) {
-  DisplayEnumerationContext context = {GetWindowCoordinateScaleFactor(window),
-                                       flutter::EncodableList()};
+flutter::EncodableList BuildAllDisplaysResponse() {
+  DisplayEnumerationContext context = {flutter::EncodableList()};
   if (!EnumDisplayMonitors(nullptr, nullptr, CollectDisplay,
                            reinterpret_cast<LPARAM>(&context))) {
     throw std::runtime_error("Failed to enumerate displays.");
@@ -608,7 +608,7 @@ bool FlutterWindow::OnCreate() {
 
         if (call.method_name() == kGetAllDisplaysMethod) {
           try {
-            result->Success(BuildAllDisplaysResponse(GetHandle()));
+            result->Success(BuildAllDisplaysResponse());
           } catch (const std::exception& exception) {
             result->Error("display-enumeration-error", exception.what());
           }

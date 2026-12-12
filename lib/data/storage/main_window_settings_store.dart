@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/utils/log/app_talker.dart';
+import '../../core/window/window_geometry.dart';
 import 'centered_window_bounds_codec.dart';
 
 class MainWindowState {
@@ -35,6 +37,17 @@ class MainWindowSettingsStore {
   }
 
   Future<void> saveBounds(Rect bounds) {
+    if (!WindowGeometry.isPersistableBounds(bounds)) {
+      // A collapsed window must never reach storage: persisting it makes the
+      // collapse survive restarts, leaving the user with no way back to a
+      // usable window.
+      AppTalker.warning(
+        'Window',
+        'Refusing to persist implausible main window bounds '
+        '${WindowGeometry.describeRect(bounds)}',
+      );
+      return Future<void>.value();
+    }
     return CenteredWindowBoundsCodec.write(_preferences, _boundsPrefix, bounds);
   }
 
