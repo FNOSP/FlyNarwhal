@@ -73,7 +73,7 @@ class _Sky extends StatefulWidget {
 class _SkyState extends State<_Sky> with SingleTickerProviderStateMixin {
   late final _phase = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 4700),
+    duration: const Duration(milliseconds: 4200),
   );
   ui.FragmentShader? _shader;
   late final AppLifecycleListener _lifecycle;
