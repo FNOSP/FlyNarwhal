@@ -660,26 +660,8 @@ class _MyAppState extends ConsumerState<MyApp> {
 
     final router = ref.watch(routerProvider);
 
-    // Soften the highlight macOS draws along the top edge of the window: the
-    // native dimmer strip (MainFlutterWindow) blends this caption color over
-    // the hairline at partial alpha, so the edge stays visible but quieter.
-    // The app theme follows app settings rather than the system appearance,
-    // so the color has to be pushed from here.
     if (!kIsWeb && Platform.isMacOS) {
       _shellAppearance.sync(settings.appearanceMode.name);
-      final captionBackground = isDark
-          ? const Color(0xFF202020)
-          : const Color(0xFFF3F3F3);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(
-          _windowChannel.invokeMethod('setTopEdgeDimColor', {
-            'a': 128, // ~50%: dims the highlight without hiding it
-            'r': (captionBackground.r * 255).round(),
-            'g': (captionBackground.g * 255).round(),
-            'b': (captionBackground.b * 255).round(),
-          }),
-        );
-      });
     }
 
     return FluentApp.router(
@@ -706,7 +688,7 @@ class _MyAppState extends ConsumerState<MyApp> {
       builder: (context, child) {
         // Applied above the Navigator, so the scale reaches every route,
         // dialog and the self-drawn window caption.
-        return MediaQuery(
+        final content = MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(
               UiFontScale.factorFromValue(settings.uiFontScale),
@@ -729,6 +711,33 @@ class _MyAppState extends ConsumerState<MyApp> {
               ),
             ),
           ),
+        );
+        if (kIsWeb || !Platform.isMacOS) return content;
+        return ListenableBuilder(
+          listenable: router.routerDelegate,
+          child: content,
+          builder: (context, child) {
+            final routes = router.routerDelegate.currentConfiguration;
+            final path = routes.isEmpty ? '' : routes.last.matchedLocation;
+            // Both players draw a dark caption even in the light app theme.
+            final darkCaption =
+                isDark ||
+                path.startsWith('/player/') ||
+                path.startsWith('/live/');
+            final shade = darkCaption ? 0x20 : 0xF3;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!context.mounted) return;
+              unawaited(
+                _windowChannel.invokeMethod('setTopEdgeDimColor', {
+                  'a': 128,
+                  'r': shade,
+                  'g': shade,
+                  'b': shade,
+                }),
+              );
+            });
+            return child!;
+          },
         );
       },
     );
