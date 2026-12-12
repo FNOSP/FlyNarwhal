@@ -1039,12 +1039,15 @@ class _CloudQualityPage extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Tooltip(
-                        message: l10n.playerQualityOriginalNoAudioTooltip,
-                        child: const Icon(
-                          FluentIcons.unknown,
-                          size: 13,
-                          color: Color(0x80FFFFFF),
+                      MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: Tooltip(
+                          message: l10n.playerQualityOriginalNoAudioTooltip,
+                          child: const Icon(
+                            FluentIcons.unknown,
+                            size: 13,
+                            color: Color(0x80FFFFFF),
+                          ),
                         ),
                       ),
                     ],

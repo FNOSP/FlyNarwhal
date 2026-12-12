@@ -1773,26 +1773,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                           ),
                                           trailing: Row(
                                             children: [
-                                              DropDownButton(
-                                                key: const ValueKey(
-                                                  'settings-log-date-dropdown',
+                                              Clickable(
+                                                child: DropDownButton(
+                                                  key: const ValueKey(
+                                                    'settings-log-date-dropdown',
+                                                  ),
+                                                  title: Text(
+                                                    _selectedLogDate ?? '',
+                                                  ),
+                                                  items: _availableLogDates
+                                                      .map(
+                                                        (
+                                                          date,
+                                                        ) => MenuFlyoutItem(
+                                                          text: Text(date),
+                                                          onPressed: () {
+                                                            setState(() {
+                                                              _selectedLogDate =
+                                                                  date;
+                                                            });
+                                                          },
+                                                        ),
+                                                      )
+                                                      .toList(),
                                                 ),
-                                                title: Text(
-                                                  _selectedLogDate ?? '',
-                                                ),
-                                                items: _availableLogDates
-                                                    .map(
-                                                      (date) => MenuFlyoutItem(
-                                                        text: Text(date),
-                                                        onPressed: () {
-                                                          setState(() {
-                                                            _selectedLogDate =
-                                                                date;
-                                                          });
-                                                        },
-                                                      ),
-                                                    )
-                                                    .toList(),
                                               ),
                                               const SizedBox(width: 8),
                                               AppButton(

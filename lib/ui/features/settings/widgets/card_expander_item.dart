@@ -97,7 +97,22 @@ class CardExpanderItem extends StatelessWidget {
         : resolvedPadding + _cardPadding.resolve(Directionality.of(context));
 
     final trailingWidgets = <Widget>[
-      ?trailing,
+      if (trailing case final ToggleSwitch toggle)
+        MouseRegion(
+          cursor: toggle.onChanged == null
+              ? SystemMouseCursors.basic
+              : SystemMouseCursors.click,
+          child: toggle,
+        )
+      else if (trailing case final DropDownButton button)
+        MouseRegion(
+          cursor: button.disabled
+              ? SystemMouseCursors.basic
+              : SystemMouseCursors.click,
+          child: button,
+        )
+      else
+        ?trailing,
       if (showsChevron) const Icon(FluentIcons.chevron_right, size: 12),
       if (dropdown != null) ...[
         if (!stacked && trailing != null) const SizedBox(width: 6),
@@ -135,6 +150,7 @@ class CardExpanderItem extends StatelessWidget {
       contentPadding: effectivePadding,
       margin: EdgeInsets.zero,
       onPressed: onPressed,
+      cursor: onPressed == null ? MouseCursor.defer : SystemMouseCursors.click,
     );
     if (!stacked) return tile;
     return Column(

@@ -51,25 +51,38 @@ class _LibraryCoverMenuState extends State<_LibraryCoverMenu> {
     final l10n = AppLocalizations.of(context);
     return FlyoutTarget(
       controller: _controller,
-      child: Tooltip(
-        message: l10n.libraryCoverEdit,
-        child: IconButton(
-          key: ValueKey('library-cover-menu-${widget.guid}'),
-          icon: const Icon(FluentIcons.more),
-          onPressed: () => _controller.showFlyout<void>(
-            placementMode: FlyoutPlacementMode.bottomRight,
-            builder: (flyoutContext) => MenuFlyout(
-              items: [
-                MenuFlyoutItem(
-                  key: const ValueKey('library-cover-edit'),
-                  leading: const Icon(FluentIcons.edit),
-                  text: Text(l10n.libraryCoverEdit),
-                  onPressed: () {
-                    Flyout.of(flyoutContext).close();
-                    widget.onEdit();
-                  },
-                ),
-              ],
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Tooltip(
+          message: l10n.actionMore2,
+          child: IconButton(
+            key: ValueKey('library-cover-menu-${widget.guid}'),
+            icon: const Icon(FluentIcons.more, color: Colors.white),
+            style: ButtonStyle(
+              backgroundColor: WidgetStatePropertyAll(
+                Colors.black.withValues(alpha: .55),
+              ),
+            ),
+            onPressed: () => _controller.showFlyout<void>(
+              placementMode: FlyoutPlacementMode.bottomRight,
+              builder: (flyoutContext) => MenuFlyout(
+                items: [
+                  MenuFlyoutItemBuilder(
+                    key: const ValueKey('library-cover-edit'),
+                    builder: (context) => MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: MenuFlyoutItem(
+                        leading: const Icon(FluentIcons.edit),
+                        text: Text(l10n.libraryCoverEdit),
+                        onPressed: () {
+                          Flyout.of(flyoutContext).close();
+                          widget.onEdit();
+                        },
+                      ).build(context),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

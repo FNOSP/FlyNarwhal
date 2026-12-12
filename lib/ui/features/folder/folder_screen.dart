@@ -16,6 +16,7 @@ import '../../../providers/global_refresh.dart';
 import '../../../providers/providers.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../shared/app_button.dart';
 import '../../shared/filter_box.dart';
 import '../../shared/layout_flyout.dart';
 import '../../shared/movie_poster.dart';
@@ -529,11 +530,11 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
         content:
             Text(l10n.folderDeleteConfirmBody(title)),
         actions: [
-          Button(
+          AppButton(
             child: Text(l10n.commonCancel),
             onPressed: () => Navigator.of(dialogContext).pop(false),
           ),
-          FilledButton(
+          AppFilledButton(
             style: const ButtonStyle(
               backgroundColor:
                   WidgetStatePropertyAll(kDangerDefaultColor),
@@ -718,7 +719,7 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
           Row(
             children: [
               if (resumeEntry != null && canPlay) ...[
-                Button(
+                AppButton(
                   key: ValueKey('folder-continue-play-${resumeEntry.guid}'),
                   onPressed: () {
                     ref.read(navigationStackProvider.notifier)

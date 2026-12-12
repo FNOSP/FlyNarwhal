@@ -6,6 +6,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import '../../../core/config/appearance_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/providers.dart';
+import '../../shared/app_button.dart';
 import '../layout/appearance_background.dart';
 import 'widgets/card_expander_item.dart';
 import 'widgets/segmented_slider.dart';
@@ -137,7 +138,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Button(
+            AppButton(
               key: const ValueKey('settings-theme-page-previous'),
               onPressed: page > 0 ? () => setState(() => page--) : null,
               child: Text(l10n.settingsThemePagePrevious),
@@ -146,7 +147,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Text('${page + 1} / $pages'),
             ),
-            Button(
+            AppButton(
               key: const ValueKey('settings-theme-page-next'),
               onPressed: page + 1 < pages ? () => setState(() => page++) : null,
               child: Text(l10n.settingsThemePageNext),
@@ -176,7 +177,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
               children: [
                 SizedBox(
                   width: width,
-                  child: Button(
+                  child: AppButton(
                     key: const ValueKey('settings-custom-add'),
                     onPressed: enabled
                         ? () async {
@@ -258,7 +259,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                       selected:
                           chosen == AppearanceTheme.custom &&
                           settings.selectedCustomId == image.id,
-                      child: Button(
+                      child: AppButton(
                         key: ValueKey('settings-custom-image-${image.id}'),
                         onPressed: enabled
                             ? () => widget.onSelectImage(image.id)
@@ -322,7 +323,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Button(
+              AppButton(
                 key: const ValueKey('settings-custom-prev'),
                 onPressed: customPage > 0
                     ? () => setState(() => customPage--)
@@ -335,7 +336,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                   '${customPage + 1} / ${(settings.customThemes.length / 15).ceil()}',
                 ),
               ),
-              Button(
+              AppButton(
                 key: const ValueKey('settings-custom-next'),
                 onPressed: (customPage + 1) * 15 < settings.customThemes.length
                     ? () => setState(() => customPage++)
@@ -381,6 +382,9 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                       Expanded(
                         child: Slider(
                           key: const ValueKey('settings-custom-blur'),
+                          mouseCursor: enabled
+                              ? SystemMouseCursors.click
+                              : MouseCursor.defer,
                           min: 0,
                           max: 100,
                           value: settings.selectedCustom!.blur,
@@ -404,6 +408,9 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                       Expanded(
                         child: Slider(
                           key: const ValueKey('settings-custom-opacity'),
+                          mouseCursor: enabled
+                              ? SystemMouseCursors.click
+                              : MouseCursor.defer,
                           min: 0,
                           max: 100,
                           value: settings.selectedCustom!.opacity,
@@ -495,7 +502,7 @@ class _ThemeCard extends StatelessWidget {
     };
     return Semantics(
       selected: selected,
-      child: Button(
+      child: AppButton(
         key: ValueKey('settings-appearance-theme-${theme.name}'),
         onPressed: onPressed,
         style: ButtonStyle(

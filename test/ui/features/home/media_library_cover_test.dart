@@ -5,14 +5,90 @@ import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fly_narwhal/core/constants/app_constants.dart';
 import 'package:fly_narwhal/core/network/dio_client.dart';
 import 'package:fly_narwhal/data/datasources/remote/media_remote_data_source.dart';
 import 'package:fly_narwhal/data/models/home_models.dart';
+import 'package:fly_narwhal/data/models/user_info.dart';
+import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
+import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fly_narwhal/ui/features/home/widgets/media_lib_card_row.dart';
 
 void main() {
+  testWidgets('admin can open cover menu when hovering library', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          userInfoProvider.overrideWith((ref) => _AdminNotifier(ref)),
+        ],
+        child: FluentApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MediaLibCardRow(
+            items: [
+              MediaDbListResponse(
+                guid: 'library',
+                title: 'Sample',
+                category: 'Others',
+              ),
+            ],
+            onItemClick: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final menu = find.byKey(const ValueKey('library-cover-menu-library'));
+    expect(menu, findsOneWidget);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(
+      tester.getCenter(find.byKey(const ValueKey('media-lib-card-Sample'))),
+    );
+    await tester.pumpAndSettle();
+    final opacity = tester.widget<AnimatedOpacity>(
+      find.ancestor(of: menu, matching: find.byType(AnimatedOpacity)).first,
+    );
+    expect(opacity.opacity, 1);
+    final icon = tester.widget<Icon>(
+      find.descendant(of: menu, matching: find.byIcon(FluentIcons.more)),
+    );
+    expect(icon.color, Colors.white);
+    final tooltip = tester.widget<Tooltip>(
+      find.ancestor(of: menu, matching: find.byType(Tooltip)).first,
+    );
+    expect(tooltip.message, 'More');
+    final button = tester.widget<IconButton>(menu);
+    expect(button.style?.backgroundColor?.resolve({}), isNotNull);
+    await mouse.moveTo(tester.getCenter(menu));
+    await tester.pumpAndSettle();
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.click,
+    );
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    final edit = find.byKey(const ValueKey('library-cover-edit'));
+    expect(edit, findsOneWidget);
+    await mouse.moveTo(tester.getCenter(edit));
+    await tester.pumpAndSettle();
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.click,
+    );
+  });
+
   test('library list preserves custom cover metadata and older payloads', () {
     final json = <String, dynamic>{
       'guid': 'library',
@@ -120,4 +196,17 @@ void main() {
       greaterThan(tester.getRect(main).bottom),
     );
   });
+}
+
+class _AdminNotifier extends UserInfoNotifier {
+  _AdminNotifier(Ref ref)
+    : super(
+        ref.read(preferencesManagerProvider),
+        ref.read(userRemoteDataSourceProvider),
+        () async {},
+      ) {
+    state = AsyncValue.data(
+      UserInfo(guid: 'admin', username: 'admin', isAdmin: 1),
+    );
+  }
 }

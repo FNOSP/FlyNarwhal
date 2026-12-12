@@ -360,19 +360,25 @@ class _OptionRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          RadioButton<CronOptionType>(
-            // Only the active tab's panel is rendered, so the option name is
-            // a unique key — used by driver tests to hit the radio directly
-            // (the label sits under an IgnorePointer when unselected).
-            key: ValueKey('cron-radio-${value.name}'),
-            value: value,
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: RadioButton<CronOptionType>(
+              // Only the active tab's panel is rendered, so the option name is
+              // a unique key — used by driver tests to hit the radio directly
+              // (the label sits under an IgnorePointer when unselected).
+              key: ValueKey('cron-radio-${value.name}'),
+              value: value,
+            ),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onSelected,
-              child: IgnorePointer(ignoring: !checked, child: child),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onSelected,
+                child: IgnorePointer(ignoring: !checked, child: child),
+              ),
             ),
           ),
         ],

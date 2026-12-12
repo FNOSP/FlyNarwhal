@@ -24,6 +24,7 @@ import '../../settings/ui_font_scale.dart';
 import '../../settings/settings_section.dart';
 import '../../settings/settings_page.dart';
 import '../settings/settings_subpage.dart';
+import '../../shared/app_button.dart';
 import '../../shared/window_caption.dart';
 import '../../shared/media_category_icon.dart';
 import '../../shared/compact_warning_banner.dart';
@@ -789,7 +790,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                                 // On the settings page the link would lead nowhere new.
                                 action: settingsSection != null
                                     ? null
-                                    : HyperlinkButton(
+                                    : AppHyperlinkButton(
                                         key: const ValueKey(
                                           'app-legacy-auth-go-settings',
                                         ),

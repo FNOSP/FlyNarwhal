@@ -6,12 +6,76 @@ import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fly_narwhal/ui/features/layout/appearance_background.dart';
 import 'package:fly_narwhal/ui/features/settings/appearance_theme_picker.dart';
+import 'package:fly_narwhal/ui/features/settings/widgets/card_expander_item.dart';
+import 'package:fly_narwhal/ui/shared/tip_box.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('tooltip trigger uses a hand cursor', (tester) async {
+    await tester.pumpWidget(
+      const FluentApp(
+        home: Center(
+          child: TipBox(message: 'Help', child: Text('Hover here')),
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('Hover here')));
+    await tester.pump();
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.click,
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Help'), findsOneWidget);
+  });
+
+  testWidgets('settings switch cursor follows enabled state', (tester) async {
+    var enabled = true;
+    late StateSetter update;
+    await tester.pumpWidget(
+      FluentApp(
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            update = setState;
+            return Center(
+              child: CardExpanderItem(
+                heading: const Text('Setting'),
+                trailing: ToggleSwitch(
+                  key: const ValueKey('switch'),
+                  checked: false,
+                  onChanged: enabled ? (_) {} : null,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('switch'))));
+    await tester.pump();
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.click,
+    );
+    update(() => enabled = false);
+    await tester.pump();
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.basic,
+    );
+  });
 
   testWidgets('every built-in background renders in either brightness', (
     tester,
@@ -256,6 +320,24 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        for (final key in [
+          'settings-appearance-theme-carbon',
+          'settings-theme-page-next',
+          'settings-custom-add',
+        ]) {
+          final target = find.byKey(ValueKey(key));
+          await tester.ensureVisible(target);
+          await mouse.moveTo(tester.getCenter(target));
+          await tester.pump();
+          expect(
+            RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+            SystemMouseCursors.click,
+            reason: key,
+          );
+        }
         expect(
           find.byKey(const ValueKey('settings-appearance-theme-frostedGlass')),
           findsNothing,
