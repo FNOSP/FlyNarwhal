@@ -8,7 +8,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/providers.dart';
 import '../../shared/app_button.dart';
 import '../layout/appearance_background.dart';
-import '../layout/starry_night.dart';
+import '../layout/animated_painting.dart';
 import 'widgets/card_expander_item.dart';
 import 'widgets/segmented_slider.dart';
 
@@ -446,11 +446,17 @@ class _ThemeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final ui = FluentTheme.of(context);
+    final scene = switch (theme) {
+      AppearanceTheme.starryNight => PaintingScene.starry,
+      AppearanceTheme.impressionSunrise => PaintingScene.sunrise,
+      _ => null,
+    };
     final label = switch (theme) {
       AppearanceTheme.custom => l10n.settingsCustomThemes,
       AppearanceTheme.carbon => l10n.settingsThemeDefault,
       AppearanceTheme.frostedGlass => l10n.settingsThemeGlass,
       AppearanceTheme.starryNight => l10n.settingsThemeStarryNight,
+      AppearanceTheme.impressionSunrise => l10n.settingsThemeImpressionSunrise,
       AppearanceTheme.morandiRose => l10n.settingsThemeMorandiRose,
       AppearanceTheme.morandiBlue => l10n.settingsThemeMorandiBlue,
       AppearanceTheme.morandiSage => l10n.settingsThemeMorandiSage,
@@ -496,7 +502,7 @@ class _ThemeCard extends StatelessWidget {
       AppearanceTheme.damask => l10n.settingsThemeDamask,
     };
     final badge = switch (theme) {
-      AppearanceTheme.starryNight => l10n.settingsThemeDynamic,
+      _ when scene != null => l10n.settingsThemeDynamic,
       AppearanceTheme.carbon => l10n.settingsThemeFlexible,
       AppearanceTheme.frostedGlass => l10n.settingsThemeMacOnly,
       _ when theme.supportsMode => l10n.settingsThemeFlexible,
@@ -530,11 +536,13 @@ class _ThemeCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(5),
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
-                  child: theme == AppearanceTheme.starryNight
+                  child: scene != null
                       ? Image.asset(
-                          starryPainting,
+                          scene.asset,
                           fit: BoxFit.cover,
-                          alignment: Alignment.topCenter,
+                          alignment: scene == PaintingScene.sunrise
+                              ? Alignment.center
+                              : Alignment.topCenter,
                         )
                       : AppearanceBackground(
                           theme: theme,

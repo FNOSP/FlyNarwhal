@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../core/config/appearance_theme.dart';
 import 'starry_night.dart';
+import 'impression_sunrise.dart';
 
 /// Shared surface recipe for the main shell and settings swatches.
 class AppearanceBackground extends StatelessWidget {
@@ -24,6 +25,9 @@ class AppearanceBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (theme == AppearanceTheme.impressionSunrise) {
+      return content ? child : ImpressionSunrise(child: child);
+    }
     if (theme == AppearanceTheme.starryNight) {
       if (!content) return StarryNight(child: child);
       return DecoratedBox(

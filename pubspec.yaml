@@ -113,6 +113,7 @@ flutter:
   uses-material-design: true
   shaders:
     - assets/shaders/starry_night.frag
+    - assets/shaders/impression_sunrise.frag
   assets:
     - pubspec.yaml
     - CHANGELOG.md

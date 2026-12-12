@@ -3622,6 +3622,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsThemeStarryNight => '星月夜';
 
   @override
+  String get settingsThemeImpressionSunrise => '日出·印象';
+
+  @override
   String get settingsThemeDynamic => '动态';
 
   @override
@@ -7399,6 +7402,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsThemeStarryNight => '星月夜';
+
+  @override
+  String get settingsThemeImpressionSunrise => '日出·印象';
 
   @override
   String get settingsThemeDynamic => '動態';

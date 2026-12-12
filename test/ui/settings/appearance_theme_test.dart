@@ -104,83 +104,102 @@ void main() {
     }
   });
 
-  testWidgets(
-    'starry sky moves without shifting content and respects reduced motion',
-    (tester) async {
-      final boundary = GlobalKey();
-      const content = ValueKey('content');
-      Widget scene(AppearanceTheme theme, {bool reduced = false}) =>
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: MediaQuery(
-              data: MediaQueryData(disableAnimations: reduced),
-              child: RepaintBoundary(
-                key: boundary,
-                child: AppearanceBackground(
-                  theme: theme,
-                  dark: true,
-                  child: const Center(
-                    child: SizedBox(key: content, width: 100, height: 42),
+  for (final painting in [
+    AppearanceTheme.starryNight,
+    AppearanceTheme.impressionSunrise,
+  ]) {
+    testWidgets(
+      '${painting.name} moves without shifting content and respects reduced motion',
+      (tester) async {
+        final boundary = GlobalKey();
+        const content = ValueKey('content');
+        Widget scene(AppearanceTheme theme, {bool reduced = false}) =>
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: MediaQuery(
+                data: MediaQueryData(disableAnimations: reduced),
+                child: RepaintBoundary(
+                  key: boundary,
+                  child: AppearanceBackground(
+                    theme: theme,
+                    dark: !theme.isFixedLight,
+                    child: const Center(
+                      child: SizedBox(key: content, width: 100, height: 42),
+                    ),
                   ),
                 ),
               ),
-            ),
+            );
+        Future<Uint8List?> pixels() => tester.runAsync(() async {
+          final box =
+              boundary.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          final image = await box.toImage(pixelRatio: .5);
+          try {
+            return (await image.toByteData())!.buffer.asUint8List();
+          } finally {
+            image.dispose();
+          }
+        });
+        await tester.pumpWidget(scene(AppearanceTheme.carbon));
+        final original = tester.getRect(find.byKey(content));
+        await tester.pumpWidget(scene(painting));
+        for (var i = 0; i < 100 && !tester.hasRunningAnimations; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
           );
-      Future<Uint8List?> pixels() => tester.runAsync(() async {
-        final box =
-            boundary.currentContext!.findRenderObject()!
-                as RenderRepaintBoundary;
-        final image = await box.toImage(pixelRatio: .5);
-        try {
-          return (await image.toByteData())!.buffer.asUint8List();
-        } finally {
-          image.dispose();
+          await tester.pump();
         }
-      });
-      await tester.pumpWidget(scene(AppearanceTheme.carbon));
-      final original = tester.getRect(find.byKey(content));
-      await tester.pumpWidget(scene(AppearanceTheme.starryNight));
-      for (var i = 0; i < 100 && !tester.hasRunningAnimations; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump();
-      }
-      expect(tester.hasRunningAnimations, isTrue);
-      expect(tester.getRect(find.byKey(content)), original);
-      final first = (await pixels())!;
-      await tester.pump(const Duration(milliseconds: 850));
-      final second = (await pixels())!;
-      expect(listEquals(first, second), isFalse);
-      expect(
-        listEquals(
-          first.sublist(first.length ~/ 4 * 3),
-          second.sublist(first.length ~/ 4 * 3),
-        ),
-        isTrue,
-      );
-      await tester.pumpWidget(
-        scene(AppearanceTheme.starryNight, reduced: true),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.hasRunningAnimations, isFalse);
-      expect(tester.getRect(find.byKey(content)), original);
-    },
-  );
+        expect(tester.hasRunningAnimations, isTrue);
+        expect(tester.getRect(find.byKey(content)), original);
+        final first = (await pixels())!;
+        await tester.pump(const Duration(milliseconds: 850));
+        final second = (await pixels())!;
+        expect(listEquals(first, second), isFalse);
+        if (painting == AppearanceTheme.impressionSunrise) {
+          // 800 x 600 viewport at half resolution, cropped by 94 logical px.
+          bool moved(int x, int y) {
+            final index = (y * 400 + x) * 4;
+            return !listEquals(
+              first.sublist(index, index + 80),
+              second.sublist(index, index + 80),
+            );
+          }
+
+          expect(moved(96, 58), isTrue, reason: 'mist');
+          expect(moved(232, 145), isTrue, reason: 'sunlight on water');
+          expect(moved(182, 173), isFalse, reason: 'boat');
+        } else {
+          expect(
+            listEquals(
+              first.sublist(first.length ~/ 4 * 3),
+              second.sublist(first.length ~/ 4 * 3),
+            ),
+            isTrue,
+          );
+        }
+        await tester.pumpWidget(scene(painting, reduced: true));
+        await tester.pumpAndSettle();
+        expect(tester.hasRunningAnimations, isFalse);
+        expect(tester.getRect(find.byKey(content)), original);
+      },
+    );
+  }
 
   test('catalog hides macOS-only glass and resolves invalid stored values', () {
-    expect(AppearanceTheme.available(macOS: true), hasLength(45));
+    expect(AppearanceTheme.available(macOS: true), hasLength(46));
     final other = AppearanceTheme.available(macOS: false);
-    expect(other, hasLength(44));
+    expect(other, hasLength(45));
     expect(other, isNot(contains(AppearanceTheme.frostedGlass)));
     final catalog = AppearanceTheme.available(macOS: true).toList();
-    expect(catalog.take(3), [
+    expect(catalog.take(4), [
       AppearanceTheme.carbon,
       AppearanceTheme.frostedGlass,
       AppearanceTheme.starryNight,
+      AppearanceTheme.impressionSunrise,
     ]);
     expect(other.elementAt(1), AppearanceTheme.starryNight);
-    expect(catalog.sublist(11, 17), [
+    expect(catalog.sublist(12, 18), [
       AppearanceTheme.orientalTianqing,
       AppearanceTheme.orientalRouge,
       AppearanceTheme.orientalBamboo,
@@ -188,14 +207,14 @@ void main() {
       AppearanceTheme.orientalIndigo,
       AppearanceTheme.orientalLotus,
     ]);
-    expect(catalog.sublist(17, 22), [
+    expect(catalog.sublist(18, 23), [
       AppearanceTheme.pantoneRoseSerenity,
       AppearanceTheme.pantonePeach,
       AppearanceTheme.pantonePeri,
       AppearanceTheme.pantoneMocha,
       AppearanceTheme.pantoneAqua,
     ]);
-    expect(catalog[22], AppearanceTheme.candySolidMint);
+    expect(catalog[23], AppearanceTheme.candySolidMint);
     for (final theme in catalog.where(
       (t) => t.isPosterInspired || t.isOriental,
     )) {
@@ -244,6 +263,12 @@ void main() {
       await alice.setAppearanceTheme(AppearanceTheme.starryNight);
       expect(open('alice').state.appearanceTheme, AppearanceTheme.starryNight);
       expect(alice.state.appearanceMode, AppearanceMode.dark);
+      await alice.setAppearanceTheme(AppearanceTheme.impressionSunrise);
+      expect(
+        open('alice').state.appearanceTheme,
+        AppearanceTheme.impressionSunrise,
+      );
+      expect(alice.state.appearanceMode, AppearanceMode.light);
       await alice.setAppearanceTheme(AppearanceTheme.amethyst);
       await alice.setAppearanceMode(AppearanceMode.light);
       expect(alice.state.appearanceMode, AppearanceMode.dark);
@@ -447,6 +472,19 @@ void main() {
         await tester.tap(night);
         await tester.pumpAndSettle();
         expect(current.appearanceTheme, AppearanceTheme.starryNight);
+        expect(tester.getRect(grid), before);
+        expect(
+          find.byKey(const ValueKey('settings-appearance-mode')),
+          findsNothing,
+        );
+        await tester.tap(
+          find.byKey(
+            const ValueKey('settings-appearance-theme-impressionSunrise'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(current.appearanceTheme, AppearanceTheme.impressionSunrise);
+        expect(current.appearanceMode, AppearanceMode.light);
         expect(tester.getRect(grid), before);
         expect(
           find.byKey(const ValueKey('settings-appearance-mode')),

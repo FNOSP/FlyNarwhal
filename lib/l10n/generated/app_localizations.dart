@@ -6626,6 +6626,12 @@ abstract class AppLocalizations {
   /// **'星月夜'**
   String get settingsThemeStarryNight;
 
+  /// No description provided for @settingsThemeImpressionSunrise.
+  ///
+  /// In zh, this message translates to:
+  /// **'日出·印象'**
+  String get settingsThemeImpressionSunrise;
+
   /// No description provided for @settingsThemeDynamic.
   ///
   /// In zh, this message translates to:

@@ -3758,6 +3758,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsThemeStarryNight => 'Starry Night';
 
   @override
+  String get settingsThemeImpressionSunrise => 'Impression, Sunrise';
+
+  @override
   String get settingsThemeDynamic => 'Animated';
 
   @override

@@ -680,9 +680,15 @@ class _MyAppState extends ConsumerState<MyApp> {
       ],
       theme: FluentThemeData(
         brightness: isDark ? Brightness.dark : Brightness.light,
-        accentColor: settings.appearanceTheme == AppearanceTheme.starryNight
-            ? const Color(0xffffda78).toAccentColor()
-            : Colors.blue,
+        accentColor: switch (settings.appearanceTheme) {
+          AppearanceTheme.starryNight => const Color(
+            0xffffda78,
+          ).toAccentColor(),
+          AppearanceTheme.impressionSunrise => const Color(
+            0xffb03c21,
+          ).toAccentColor(),
+          _ => Colors.blue,
+        },
         fontFamily: AppFonts.primaryFor(settings.language),
       ),
       routeInformationParser: router.routeInformationParser,
