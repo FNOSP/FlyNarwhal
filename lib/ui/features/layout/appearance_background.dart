@@ -601,6 +601,55 @@ const _palettes = <(AppearanceTheme, bool), (List<_Layer>, List<_Layer>)>{
       _Linear(145.0, [0xffeee5dc, 0xffe4d8cc], [0.0, 0.9]),
     ],
   ),
+  /* 国风传统色：固定浅色，渐变外壳配同色系浅色内容区。 */
+  (AppearanceTheme.orientalTianqing, false): (
+    [
+      _Linear(135.0, [0xff6FA8A6, 0xffA3C8C6, 0xffD7E9E7], [0.0, 0.48, 1.0]),
+    ],
+    [
+      _Linear(145.0, [0xffE4F0EE, 0xffCCE1DE], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.orientalRouge, false): (
+    [
+      _Linear(135.0, [0xffB23A48, 0xffD88C96, 0xffF3D6D9], [0.0, 0.48, 1.0]),
+    ],
+    [
+      _Linear(145.0, [0xffF8E7E8, 0xffEDCDD1], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.orientalBamboo, false): (
+    [
+      _Linear(135.0, [0xff6F8F5B, 0xff9CB886, 0xffDAE7CE], [0.0, 0.48, 1.0]),
+    ],
+    [
+      _Linear(145.0, [0xffE8F0E0, 0xffD3E2C7], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.orientalApricot, false): (
+    [
+      _Linear(135.0, [0xffE2A23E, 0xffEFC77F, 0xffF9EACA], [0.0, 0.48, 1.0]),
+    ],
+    [
+      _Linear(145.0, [0xffFBF1DE, 0xffF2E1C2], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.orientalIndigo, false): (
+    [
+      _Linear(135.0, [0xff465A86, 0xff7F92B8, 0xffCAD3E6], [0.0, 0.48, 1.0]),
+    ],
+    [
+      _Linear(145.0, [0xffE0E6F2, 0xffC8D1E6], [0.0, 1.0]),
+    ],
+  ),
+  (AppearanceTheme.orientalLotus, false): (
+    [
+      _Linear(135.0, [0xffB98BAA, 0xffD7B3C9, 0xffEFDDE8], [0.0, 0.48, 1.0]),
+    ],
+    [
+      _Linear(145.0, [0xffF6E9F0, 0xffE8D3E0], [0.0, 1.0]),
+    ],
+  ),
   (AppearanceTheme.pantonePeach, false): (
     [
       _Linear(135, [0xffEFA17E, 0xffF8C4A8, 0xffFCE4D3], [0.0, 0.48, 1.0]),

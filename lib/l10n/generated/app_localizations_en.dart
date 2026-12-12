@@ -3779,6 +3779,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsThemeMorandiTaupe => 'Taupe dusk';
 
   @override
+  String get settingsThemeOrientalTianqing => 'Ru ware azure';
+
+  @override
+  String get settingsThemeOrientalRouge => 'Rouge blossom';
+
+  @override
+  String get settingsThemeOrientalBamboo => 'Bamboo rain';
+
+  @override
+  String get settingsThemeOrientalApricot => 'Apricot silk';
+
+  @override
+  String get settingsThemeOrientalIndigo => 'Indigo hills';
+
+  @override
+  String get settingsThemeOrientalLotus => 'Lotus dusk';
+
+  @override
   String get settingsThemeCandySolidMint => 'Mint · solid';
 
   @override
@@ -3859,4 +3877,45 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsCustomOpacityCaption =>
       'Adjust the strength of the color over the image.';
+
+  @override
+  String get libraryCoverEdit => 'Edit cover';
+
+  @override
+  String get libraryCoverTitle => 'Edit media library cover';
+
+  @override
+  String get libraryCoverDefault => 'Default';
+
+  @override
+  String get libraryCoverCustom => 'Custom';
+
+  @override
+  String get libraryCoverUpload => 'Upload image';
+
+  @override
+  String get libraryCoverUploadHint =>
+      'Supports JPG, JPEG, PNG and WEBP, up to 5 MB';
+
+  @override
+  String get libraryCoverLoadFailed => 'Could not load the cover.';
+
+  @override
+  String get libraryCoverRetry => 'Retry';
+
+  @override
+  String get libraryCoverInvalidImage =>
+      'Choose a valid JPG, JPEG, PNG or WEBP image up to 5 MB.';
+
+  @override
+  String get libraryCoverSaveFailed => 'Could not save the cover. Try again.';
+
+  @override
+  String get libraryCoverCropTitle => 'Crop image';
+
+  @override
+  String get libraryCoverCropHint => '16:9 · Drag to reposition';
+
+  @override
+  String get libraryCoverCropSave => 'Save';
 }

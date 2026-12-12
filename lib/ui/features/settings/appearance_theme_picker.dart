@@ -450,6 +450,12 @@ class _ThemeCard extends StatelessWidget {
       AppearanceTheme.morandiClay => l10n.settingsThemeMorandiClay,
       AppearanceTheme.morandiTeal => l10n.settingsThemeMorandiTeal,
       AppearanceTheme.morandiTaupe => l10n.settingsThemeMorandiTaupe,
+      AppearanceTheme.orientalTianqing => l10n.settingsThemeOrientalTianqing,
+      AppearanceTheme.orientalRouge => l10n.settingsThemeOrientalRouge,
+      AppearanceTheme.orientalBamboo => l10n.settingsThemeOrientalBamboo,
+      AppearanceTheme.orientalApricot => l10n.settingsThemeOrientalApricot,
+      AppearanceTheme.orientalIndigo => l10n.settingsThemeOrientalIndigo,
+      AppearanceTheme.orientalLotus => l10n.settingsThemeOrientalLotus,
       AppearanceTheme.pantoneRoseSerenity =>
         l10n.settingsThemePantoneRoseSerenity,
       AppearanceTheme.pantonePeach => l10n.settingsThemePantonePeach,

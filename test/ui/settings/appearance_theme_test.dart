@@ -41,20 +41,30 @@ void main() {
   });
 
   test('catalog hides macOS-only glass and resolves invalid stored values', () {
-    expect(AppearanceTheme.available(macOS: true), hasLength(38));
+    expect(AppearanceTheme.available(macOS: true), hasLength(44));
     final other = AppearanceTheme.available(macOS: false);
-    expect(other, hasLength(37));
+    expect(other, hasLength(43));
     expect(other, isNot(contains(AppearanceTheme.frostedGlass)));
     final catalog = AppearanceTheme.available(macOS: true).toList();
-    expect(catalog.sublist(10, 15), [
+    expect(catalog.sublist(10, 16), [
+      AppearanceTheme.orientalTianqing,
+      AppearanceTheme.orientalRouge,
+      AppearanceTheme.orientalBamboo,
+      AppearanceTheme.orientalApricot,
+      AppearanceTheme.orientalIndigo,
+      AppearanceTheme.orientalLotus,
+    ]);
+    expect(catalog.sublist(16, 21), [
       AppearanceTheme.pantoneRoseSerenity,
       AppearanceTheme.pantonePeach,
       AppearanceTheme.pantonePeri,
       AppearanceTheme.pantoneMocha,
       AppearanceTheme.pantoneAqua,
     ]);
-    expect(catalog[15], AppearanceTheme.candySolidMint);
-    for (final theme in catalog.where((t) => t.isPosterInspired)) {
+    expect(catalog[21], AppearanceTheme.candySolidMint);
+    for (final theme in catalog.where(
+      (t) => t.isPosterInspired || t.isOriental,
+    )) {
       expect(theme.isFixedLight, isTrue);
       expect(theme.supportsMode, isFalse);
     }
@@ -267,16 +277,16 @@ void main() {
           await tester.pumpAndSettle();
           expect(current.appearanceMode, entry.key);
         }
-        await tester.ensureVisible(
-          find.byKey(const ValueKey('settings-theme-page-next')),
-        );
-        await tester.tap(
-          find.byKey(const ValueKey('settings-theme-page-next')),
-        );
-        await tester.pumpAndSettle();
+        for (var i = 0; i < 2; i++) {
+          final next = find.byKey(const ValueKey('settings-theme-page-next'));
+          await tester.ensureVisible(next);
+          await tester.tap(next);
+          await tester.pumpAndSettle();
+        }
         final amber = find.byKey(
           const ValueKey('settings-appearance-theme-amber'),
         );
+        await tester.ensureVisible(amber);
         await tester.tap(amber);
         await tester.pumpAndSettle();
         expect(current.appearanceMode, AppearanceMode.dark);

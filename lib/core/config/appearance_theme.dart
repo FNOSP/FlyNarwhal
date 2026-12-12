@@ -15,6 +15,12 @@ enum AppearanceTheme {
   morandiClay,
   morandiTeal,
   morandiTaupe,
+  orientalTianqing,
+  orientalRouge,
+  orientalBamboo,
+  orientalApricot,
+  orientalIndigo,
+  orientalLotus,
   pantoneRoseSerenity,
   pantonePeach,
   pantonePeri,
@@ -47,9 +53,10 @@ enum AppearanceTheme {
   bool get isMorandi => name.startsWith('morandi');
   bool get isCandy => name.startsWith('candy');
   bool get isPosterInspired => name.startsWith('pantone');
+  bool get isOriental => name.startsWith('oriental');
   bool get supportsMode =>
       this == carbon || this == frostedGlass || isMorandi || this == custom;
-  bool get isFixedLight => isCandy || isPosterInspired;
+  bool get isFixedLight => isCandy || isPosterInspired || isOriental;
 
   static Iterable<AppearanceTheme> available({required bool macOS}) => values
       .where((theme) => theme != custom && (macOS || theme != frostedGlass));

@@ -6668,6 +6668,42 @@ abstract class AppLocalizations {
   /// **'浅咖薄暮'**
   String get settingsThemeMorandiTaupe;
 
+  /// No description provided for @settingsThemeOrientalTianqing.
+  ///
+  /// In zh, this message translates to:
+  /// **'汝窑天青'**
+  String get settingsThemeOrientalTianqing;
+
+  /// No description provided for @settingsThemeOrientalRouge.
+  ///
+  /// In zh, this message translates to:
+  /// **'胭脂水红'**
+  String get settingsThemeOrientalRouge;
+
+  /// No description provided for @settingsThemeOrientalBamboo.
+  ///
+  /// In zh, this message translates to:
+  /// **'竹青烟雨'**
+  String get settingsThemeOrientalBamboo;
+
+  /// No description provided for @settingsThemeOrientalApricot.
+  ///
+  /// In zh, this message translates to:
+  /// **'缃色杏黄'**
+  String get settingsThemeOrientalApricot;
+
+  /// No description provided for @settingsThemeOrientalIndigo.
+  ///
+  /// In zh, this message translates to:
+  /// **'黛蓝远山'**
+  String get settingsThemeOrientalIndigo;
+
+  /// No description provided for @settingsThemeOrientalLotus.
+  ///
+  /// In zh, this message translates to:
+  /// **'藕荷暮云'**
+  String get settingsThemeOrientalLotus;
+
   /// No description provided for @settingsThemeCandySolidMint.
   ///
   /// In zh, this message translates to:
@@ -6823,6 +6859,84 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'调整覆盖在图片上的主题色强度。'**
   String get settingsCustomOpacityCaption;
+
+  /// No description provided for @libraryCoverEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑封面'**
+  String get libraryCoverEdit;
+
+  /// No description provided for @libraryCoverTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑媒体库封面'**
+  String get libraryCoverTitle;
+
+  /// No description provided for @libraryCoverDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认'**
+  String get libraryCoverDefault;
+
+  /// No description provided for @libraryCoverCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义'**
+  String get libraryCoverCustom;
+
+  /// No description provided for @libraryCoverUpload.
+  ///
+  /// In zh, this message translates to:
+  /// **'上传图片'**
+  String get libraryCoverUpload;
+
+  /// No description provided for @libraryCoverUploadHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持 JPG、JPEG、PNG、WEBP 格式，大小 ≤ 5MB'**
+  String get libraryCoverUploadHint;
+
+  /// No description provided for @libraryCoverLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法加载媒体库封面。'**
+  String get libraryCoverLoadFailed;
+
+  /// No description provided for @libraryCoverRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get libraryCoverRetry;
+
+  /// No description provided for @libraryCoverInvalidImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择不超过 5 MB 的 JPG、JPEG、PNG 或 WEBP 图片。'**
+  String get libraryCoverInvalidImage;
+
+  /// No description provided for @libraryCoverSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存媒体库封面，请重试。'**
+  String get libraryCoverSaveFailed;
+
+  /// No description provided for @libraryCoverCropTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'裁剪图片'**
+  String get libraryCoverCropTitle;
+
+  /// No description provided for @libraryCoverCropHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'16:9 · 拖动调整裁剪位置'**
+  String get libraryCoverCropHint;
+
+  /// No description provided for @libraryCoverCropSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get libraryCoverCropSave;
 }
 
 class _AppLocalizationsDelegate

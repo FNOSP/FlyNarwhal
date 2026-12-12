@@ -3643,6 +3643,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsThemeMorandiTaupe => '浅咖薄暮';
 
   @override
+  String get settingsThemeOrientalTianqing => '汝窑天青';
+
+  @override
+  String get settingsThemeOrientalRouge => '胭脂水红';
+
+  @override
+  String get settingsThemeOrientalBamboo => '竹青烟雨';
+
+  @override
+  String get settingsThemeOrientalApricot => '缃色杏黄';
+
+  @override
+  String get settingsThemeOrientalIndigo => '黛蓝远山';
+
+  @override
+  String get settingsThemeOrientalLotus => '藕荷暮云';
+
+  @override
   String get settingsThemeCandySolidMint => '青绿 · 单色';
 
   @override
@@ -3719,6 +3737,46 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsCustomOpacityCaption => '调整覆盖在图片上的主题色强度。';
+
+  @override
+  String get libraryCoverEdit => '编辑封面';
+
+  @override
+  String get libraryCoverTitle => '编辑媒体库封面';
+
+  @override
+  String get libraryCoverDefault => '默认';
+
+  @override
+  String get libraryCoverCustom => '自定义';
+
+  @override
+  String get libraryCoverUpload => '上传图片';
+
+  @override
+  String get libraryCoverUploadHint => '支持 JPG、JPEG、PNG、WEBP 格式，大小 ≤ 5MB';
+
+  @override
+  String get libraryCoverLoadFailed => '无法加载媒体库封面。';
+
+  @override
+  String get libraryCoverRetry => '重试';
+
+  @override
+  String get libraryCoverInvalidImage =>
+      '请选择不超过 5 MB 的 JPG、JPEG、PNG 或 WEBP 图片。';
+
+  @override
+  String get libraryCoverSaveFailed => '无法保存媒体库封面，请重试。';
+
+  @override
+  String get libraryCoverCropTitle => '裁剪图片';
+
+  @override
+  String get libraryCoverCropHint => '16:9 · 拖动调整裁剪位置';
+
+  @override
+  String get libraryCoverCropSave => '保存';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -7358,6 +7416,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsThemeMorandiTaupe => '淺咖薄暮';
 
   @override
+  String get settingsThemeOrientalTianqing => '汝窯天青';
+
+  @override
+  String get settingsThemeOrientalRouge => '胭脂水紅';
+
+  @override
+  String get settingsThemeOrientalBamboo => '竹青煙雨';
+
+  @override
+  String get settingsThemeOrientalApricot => '緗色杏黃';
+
+  @override
+  String get settingsThemeOrientalIndigo => '黛藍遠山';
+
+  @override
+  String get settingsThemeOrientalLotus => '藕荷暮雲';
+
+  @override
   String get settingsThemeCandySolidMint => '青綠 · 單色';
 
   @override
@@ -7434,4 +7510,44 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsCustomOpacityCaption => '調整覆蓋在圖片上的主題色強度。';
+
+  @override
+  String get libraryCoverEdit => '編輯封面';
+
+  @override
+  String get libraryCoverTitle => '編輯媒體庫封面';
+
+  @override
+  String get libraryCoverDefault => '預設';
+
+  @override
+  String get libraryCoverCustom => '自訂';
+
+  @override
+  String get libraryCoverUpload => '上傳圖片';
+
+  @override
+  String get libraryCoverUploadHint => '支援 JPG、JPEG、PNG、WEBP 格式，大小 ≤ 5MB';
+
+  @override
+  String get libraryCoverLoadFailed => '無法載入媒體庫封面。';
+
+  @override
+  String get libraryCoverRetry => '重試';
+
+  @override
+  String get libraryCoverInvalidImage =>
+      '請選擇不超過 5 MB 的 JPG、JPEG、PNG 或 WEBP 圖片。';
+
+  @override
+  String get libraryCoverSaveFailed => '無法儲存媒體庫封面，請重試。';
+
+  @override
+  String get libraryCoverCropTitle => '裁剪圖片';
+
+  @override
+  String get libraryCoverCropHint => '16:9 · 拖曳調整裁剪位置';
+
+  @override
+  String get libraryCoverCropSave => '儲存';
 }
