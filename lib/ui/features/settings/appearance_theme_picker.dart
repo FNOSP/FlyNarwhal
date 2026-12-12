@@ -8,6 +8,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/providers.dart';
 import '../../shared/app_button.dart';
 import '../layout/appearance_background.dart';
+import '../layout/starry_night.dart';
 import 'widgets/card_expander_item.dart';
 import 'widgets/segmented_slider.dart';
 
@@ -449,6 +450,7 @@ class _ThemeCard extends StatelessWidget {
       AppearanceTheme.custom => l10n.settingsCustomThemes,
       AppearanceTheme.carbon => l10n.settingsThemeDefault,
       AppearanceTheme.frostedGlass => l10n.settingsThemeGlass,
+      AppearanceTheme.starryNight => l10n.settingsThemeStarryNight,
       AppearanceTheme.morandiRose => l10n.settingsThemeMorandiRose,
       AppearanceTheme.morandiBlue => l10n.settingsThemeMorandiBlue,
       AppearanceTheme.morandiSage => l10n.settingsThemeMorandiSage,
@@ -494,6 +496,7 @@ class _ThemeCard extends StatelessWidget {
       AppearanceTheme.damask => l10n.settingsThemeDamask,
     };
     final badge = switch (theme) {
+      AppearanceTheme.starryNight => l10n.settingsThemeDynamic,
       AppearanceTheme.carbon => l10n.settingsThemeFlexible,
       AppearanceTheme.frostedGlass => l10n.settingsThemeMacOnly,
       _ when theme.supportsMode => l10n.settingsThemeFlexible,
@@ -527,63 +530,69 @@ class _ThemeCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(5),
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
-                  child: AppearanceBackground(
-                    theme: theme,
-                    dark: dark,
-                    child: LayoutBuilder(
-                      builder: (context, size) => Stack(
-                        children: [
-                          Positioned(
-                            left: size.maxWidth * .25,
-                            top: size.maxHeight * .18,
-                            right: 0,
-                            bottom: 0,
-                            child: ClipRRect(
-                              borderRadius: const BorderRadius.only(
-                                topLeft: Radius.circular(5),
-                              ),
-                              child: AppearanceBackground(
-                                theme: theme,
-                                dark: dark,
-                                content: true,
-                                child: FractionallySizedBox(
-                                  widthFactor: .83,
-                                  heightFactor: .52,
-                                  child: Column(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceEvenly,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      for (var i = 0; i < 4; i++)
-                                        SizedBox(
-                                          height: size.maxHeight * .043,
-                                          child: const ColoredBox(
-                                            color: Color(0x589098a7),
-                                          ),
+                  child: theme == AppearanceTheme.starryNight
+                      ? Image.asset(
+                          starryPainting,
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topCenter,
+                        )
+                      : AppearanceBackground(
+                          theme: theme,
+                          dark: dark,
+                          child: LayoutBuilder(
+                            builder: (context, size) => Stack(
+                              children: [
+                                Positioned(
+                                  left: size.maxWidth * .25,
+                                  top: size.maxHeight * .18,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: ClipRRect(
+                                    borderRadius: const BorderRadius.only(
+                                      topLeft: Radius.circular(5),
+                                    ),
+                                    child: AppearanceBackground(
+                                      theme: theme,
+                                      dark: dark,
+                                      content: true,
+                                      child: FractionallySizedBox(
+                                        widthFactor: .83,
+                                        heightFactor: .52,
+                                        child: Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceEvenly,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            for (var i = 0; i < 4; i++)
+                                              SizedBox(
+                                                height: size.maxHeight * .043,
+                                                child: const ColoredBox(
+                                                  color: Color(0x589098a7),
+                                                ),
+                                              ),
+                                          ],
                                         ),
-                                    ],
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
+                                Positioned(
+                                  left: size.maxWidth * .07,
+                                  top: size.maxHeight * .25,
+                                  width: size.maxWidth * .11,
+                                  height: size.maxHeight * .07,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: ui.accentColor,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          Positioned(
-                            left: size.maxWidth * .07,
-                            top: size.maxHeight * .25,
-                            width: size.maxWidth * .11,
-                            height: size.maxHeight * .07,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: ui.accentColor,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                        ),
                 ),
               ),
             ),

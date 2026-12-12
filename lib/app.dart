@@ -21,6 +21,7 @@ import 'package:flutter_acrylic/flutter_acrylic.dart' as acrylic;
 import 'package:macos_window_utils/macos_window_utils.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'core/config/appearance_theme.dart';
 import 'core/config/config_namespace.dart';
 import 'core/config/runtime_configuration.dart';
 import 'core/config/secret_bridge_selector.dart';
@@ -679,7 +680,9 @@ class _MyAppState extends ConsumerState<MyApp> {
       ],
       theme: FluentThemeData(
         brightness: isDark ? Brightness.dark : Brightness.light,
-        accentColor: Colors.blue,
+        accentColor: settings.appearanceTheme == AppearanceTheme.starryNight
+            ? const Color(0xffffda78).toAccentColor()
+            : Colors.blue,
         fontFamily: AppFonts.primaryFor(settings.language),
       ),
       routeInformationParser: router.routeInformationParser,

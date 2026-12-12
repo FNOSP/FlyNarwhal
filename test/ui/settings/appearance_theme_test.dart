@@ -104,13 +104,83 @@ void main() {
     }
   });
 
+  testWidgets(
+    'starry sky moves without shifting content and respects reduced motion',
+    (tester) async {
+      final boundary = GlobalKey();
+      const content = ValueKey('content');
+      Widget scene(AppearanceTheme theme, {bool reduced = false}) =>
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: MediaQuery(
+              data: MediaQueryData(disableAnimations: reduced),
+              child: RepaintBoundary(
+                key: boundary,
+                child: AppearanceBackground(
+                  theme: theme,
+                  dark: true,
+                  child: const Center(
+                    child: SizedBox(key: content, width: 100, height: 42),
+                  ),
+                ),
+              ),
+            ),
+          );
+      Future<Uint8List?> pixels() => tester.runAsync(() async {
+        final box =
+            boundary.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+        final image = await box.toImage(pixelRatio: .5);
+        try {
+          return (await image.toByteData())!.buffer.asUint8List();
+        } finally {
+          image.dispose();
+        }
+      });
+      await tester.pumpWidget(scene(AppearanceTheme.carbon));
+      final original = tester.getRect(find.byKey(content));
+      await tester.pumpWidget(scene(AppearanceTheme.starryNight));
+      for (var i = 0; i < 100 && !tester.hasRunningAnimations; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(tester.hasRunningAnimations, isTrue);
+      expect(tester.getRect(find.byKey(content)), original);
+      final first = (await pixels())!;
+      await tester.pump(const Duration(milliseconds: 850));
+      final second = (await pixels())!;
+      expect(listEquals(first, second), isFalse);
+      expect(
+        listEquals(
+          first.sublist(first.length ~/ 4 * 3),
+          second.sublist(first.length ~/ 4 * 3),
+        ),
+        isTrue,
+      );
+      await tester.pumpWidget(
+        scene(AppearanceTheme.starryNight, reduced: true),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(tester.getRect(find.byKey(content)), original);
+    },
+  );
+
   test('catalog hides macOS-only glass and resolves invalid stored values', () {
-    expect(AppearanceTheme.available(macOS: true), hasLength(44));
+    expect(AppearanceTheme.available(macOS: true), hasLength(45));
     final other = AppearanceTheme.available(macOS: false);
-    expect(other, hasLength(43));
+    expect(other, hasLength(44));
     expect(other, isNot(contains(AppearanceTheme.frostedGlass)));
     final catalog = AppearanceTheme.available(macOS: true).toList();
-    expect(catalog.sublist(10, 16), [
+    expect(catalog.take(3), [
+      AppearanceTheme.carbon,
+      AppearanceTheme.frostedGlass,
+      AppearanceTheme.starryNight,
+    ]);
+    expect(other.elementAt(1), AppearanceTheme.starryNight);
+    expect(catalog.sublist(11, 17), [
       AppearanceTheme.orientalTianqing,
       AppearanceTheme.orientalRouge,
       AppearanceTheme.orientalBamboo,
@@ -118,14 +188,14 @@ void main() {
       AppearanceTheme.orientalIndigo,
       AppearanceTheme.orientalLotus,
     ]);
-    expect(catalog.sublist(16, 21), [
+    expect(catalog.sublist(17, 22), [
       AppearanceTheme.pantoneRoseSerenity,
       AppearanceTheme.pantonePeach,
       AppearanceTheme.pantonePeri,
       AppearanceTheme.pantoneMocha,
       AppearanceTheme.pantoneAqua,
     ]);
-    expect(catalog[21], AppearanceTheme.candySolidMint);
+    expect(catalog[22], AppearanceTheme.candySolidMint);
     for (final theme in catalog.where(
       (t) => t.isPosterInspired || t.isOriental,
     )) {
@@ -171,6 +241,9 @@ void main() {
       await alice.setAppearanceMode(AppearanceMode.system);
       await alice.setAppearanceTheme(AppearanceTheme.carbon);
       await alice.setAppearanceMode(AppearanceMode.light);
+      await alice.setAppearanceTheme(AppearanceTheme.starryNight);
+      expect(open('alice').state.appearanceTheme, AppearanceTheme.starryNight);
+      expect(alice.state.appearanceMode, AppearanceMode.dark);
       await alice.setAppearanceTheme(AppearanceTheme.amethyst);
       await alice.setAppearanceMode(AppearanceMode.light);
       expect(alice.state.appearanceMode, AppearanceMode.dark);
@@ -359,6 +432,26 @@ void main() {
           await tester.pumpAndSettle();
           expect(current.appearanceMode, entry.key);
         }
+        final night = find.byKey(
+          const ValueKey('settings-appearance-theme-starryNight'),
+        );
+        final grid = find
+            .descendant(
+              of: find.byType(AppearanceThemePicker),
+              matching: find.byType(Wrap),
+            )
+            .first;
+        await tester.ensureVisible(find.byType(AppearanceThemePicker));
+        await tester.pumpAndSettle();
+        final before = tester.getRect(grid);
+        await tester.tap(night);
+        await tester.pumpAndSettle();
+        expect(current.appearanceTheme, AppearanceTheme.starryNight);
+        expect(tester.getRect(grid), before);
+        expect(
+          find.byKey(const ValueKey('settings-appearance-mode')),
+          findsNothing,
+        );
         for (var i = 0; i < 2; i++) {
           final next = find.byKey(const ValueKey('settings-theme-page-next'));
           await tester.ensureVisible(next);

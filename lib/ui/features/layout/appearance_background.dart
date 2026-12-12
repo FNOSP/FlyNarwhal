@@ -4,8 +4,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../../../core/config/appearance_theme.dart';
+import 'starry_night.dart';
 
-/// Shared static surface recipe for the main shell and settings swatches.
+/// Shared surface recipe for the main shell and settings swatches.
 class AppearanceBackground extends StatelessWidget {
   const AppearanceBackground({
     super.key,
@@ -18,10 +19,25 @@ class AppearanceBackground extends StatelessWidget {
   final AppearanceTheme theme;
   final bool dark;
   final bool content;
+
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    if (theme == AppearanceTheme.starryNight) {
+      if (!content) return StarryNight(child: child);
+      return DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x000b1528), Color(0x690b1528), Color(0xb00b1528)],
+            stops: [0, .28, 1],
+          ),
+        ),
+        child: child,
+      );
+    }
     final (shell, ground) =
         _palettes[(theme, dark)] ?? _palettes[(theme, !dark)]!;
     return CustomPaint(

@@ -6620,6 +6620,18 @@ abstract class AppLocalizations {
   /// **'仅 macOS'**
   String get settingsThemeMacOnly;
 
+  /// No description provided for @settingsThemeStarryNight.
+  ///
+  /// In zh, this message translates to:
+  /// **'星月夜'**
+  String get settingsThemeStarryNight;
+
+  /// No description provided for @settingsThemeDynamic.
+  ///
+  /// In zh, this message translates to:
+  /// **'动态'**
+  String get settingsThemeDynamic;
+
   /// No description provided for @settingsThemeMorandiRose.
   ///
   /// In zh, this message translates to:

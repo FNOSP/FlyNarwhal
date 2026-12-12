@@ -111,6 +111,8 @@ dependency_overrides:
 flutter:
   generate: true
   uses-material-design: true
+  shaders:
+    - assets/shaders/starry_night.frag
   assets:
     - pubspec.yaml
     - CHANGELOG.md
