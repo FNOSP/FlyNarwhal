@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/gestures.dart';
 
+import '../../shared/app_button.dart';
+
 class ShellGlass extends StatelessWidget {
   const ShellGlass({
     super.key,
@@ -218,7 +220,7 @@ class _ShellSidebarState extends State<ShellSidebar>
           selected: selected,
           child: SizedBox(
             width: compact ? 50 : double.infinity,
-            child: Button(
+            child: AppButton(
               onPressed: item.enabled ? onTap ?? item.onTap : null,
               style: ButtonStyle(
                 padding: const WidgetStatePropertyAll(EdgeInsets.zero),

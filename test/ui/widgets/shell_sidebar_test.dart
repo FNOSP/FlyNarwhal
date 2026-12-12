@@ -3,6 +3,8 @@ import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/ui/features/layout/shell_sidebar.dart';
 import 'package:fly_narwhal/ui/settings/settings_page.dart';
 import 'package:fly_narwhal/ui/settings/settings_section.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,6 +28,35 @@ void main() {
       SettingsSection.account,
     );
     expect(SettingsSection.fromUri(Uri.parse('/home')), isNull);
+  });
+
+  testWidgets('sidebar items use hand cursor without changing resize cursor', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host(collapsed: false, onSettings: () {}));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    for (final target in [
+      find.byKey(const ValueKey('nav-home')),
+      find.text('Library 1'),
+      find.byKey(const ValueKey('nav-settings')),
+    ]) {
+      await mouse.moveTo(tester.getCenter(target));
+      await tester.pump();
+      expect(
+        RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+        SystemMouseCursors.click,
+      );
+    }
+    await mouse.moveTo(
+      tester.getCenter(find.byKey(const ValueKey('sidebar-resize-handle'))),
+    );
+    await tester.pump();
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.resizeLeftRight,
+    );
   });
 
   testWidgets('expanded shell keeps footer outside the library scroll', (
