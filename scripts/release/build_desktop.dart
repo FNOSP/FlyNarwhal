@@ -73,36 +73,32 @@ Future<void> _runProtectedBuild({
     libraryName: libraryName,
   );
   await Directory(nativeLibraryPath).parent.create(recursive: true);
-  await _runProcess(
-    executable: 'go',
-    arguments: <String>[
-      'build',
-      '-tags',
-      'secretgen',
-      '-buildmode=c-shared',
-      '-trimpath',
-      '-ldflags',
-      '-s -w',
-      '-o',
-      nativeLibraryPath,
-      './cmd/shared',
-    ],
-    workingDirectory: obfuscatorDirectory,
-    environment: <String, String>{
-      ...Platform.environment,
-      if (platform == 'macos') ...{
-        'MACOSX_DEPLOYMENT_TARGET': '12.0',
-        'CGO_CFLAGS':
-            '${Platform.environment['CGO_CFLAGS'] ?? '-O2 -g'} -mmacosx-version-min=12.0',
-        'CGO_LDFLAGS':
-            '${Platform.environment['CGO_LDFLAGS'] ?? '-O2 -g'} -mmacosx-version-min=12.0',
+  final singleRuntime = platform == 'macos';
+  if (!singleRuntime) {
+    await _runProcess(
+      executable: 'go',
+      arguments: <String>[
+        'build',
+        '-tags',
+        'secretgen',
+        '-buildmode=c-shared',
+        '-trimpath',
+        '-ldflags',
+        '-s -w',
+        '-o',
+        nativeLibraryPath,
+        './cmd/shared',
+      ],
+      workingDirectory: obfuscatorDirectory,
+      environment: <String, String>{
+        ...Platform.environment,
+        'CGO_ENABLED': '1',
+        'GOOS': platform,
+        'GOARCH': goArchitecture,
       },
-      'CGO_ENABLED': '1',
-      'GOOS': platform == 'macos' ? 'darwin' : platform,
-      'GOARCH': goArchitecture,
-    },
-    dryRun: dryRun,
-  );
+      dryRun: dryRun,
+    );
+  }
 
   // White-box V2 build proof: generate the randomized AES lookup tables from
   // FLY_NARWHAL_API_SECRET_V2, then compile the c-shared signer. The secret
@@ -121,22 +117,31 @@ Future<void> _runProtectedBuild({
     goArchitecture: whiteboxGoArchitecture,
     libraryName: whiteboxLibraryName,
   );
-  await Directory(whiteboxLibraryPath).parent.create(recursive: true);
+  if (!singleRuntime) {
+    await Directory(whiteboxLibraryPath).parent.create(recursive: true);
+  }
   await _runProcess(
-    executable: 'go',
-    arguments: <String>[
-      'build',
-      '-tags',
-      'wbgen',
-      '-buildmode=c-shared',
-      '-trimpath',
-      '-ldflags',
-      '-s -w',
-      '-o',
-      whiteboxLibraryPath,
-      './cmd/signer',
-    ],
-    workingDirectory: whiteboxDirectory,
+    executable: singleRuntime ? 'bash' : 'go',
+    arguments: singleRuntime
+        ? <String>[
+            'scripts/macos/build_single_runtime.sh',
+            obfuscatorDirectory,
+            whiteboxDirectory,
+            File(nativeLibraryPath).absolute.path,
+          ]
+        : <String>[
+            'build',
+            '-tags',
+            'wbgen',
+            '-buildmode=c-shared',
+            '-trimpath',
+            '-ldflags',
+            '-s -w',
+            '-o',
+            whiteboxLibraryPath,
+            './cmd/signer',
+          ],
+    workingDirectory: singleRuntime ? null : whiteboxDirectory,
     environment: <String, String>{
       ...Platform.environment,
       if (platform == 'macos') ...{
@@ -185,7 +190,9 @@ Future<void> _runProtectedBuild({
       '$bundleDirectory${Platform.pathSeparator}$whiteboxLibraryName';
   if (dryRun) {
     stdout.writeln('Copy $nativeLibraryPath -> $bundleLibraryPath');
-    stdout.writeln('Copy $whiteboxLibraryPath -> $bundleWhiteboxLibraryPath');
+    if (!singleRuntime) {
+      stdout.writeln('Copy $whiteboxLibraryPath -> $bundleWhiteboxLibraryPath');
+    }
     stdout.writeln(
       'Scan $bundleDirectory for plaintext configuration via '
       'scripts/release/verify_plaintext.dart.',
@@ -226,7 +233,7 @@ Future<void> _runProtectedBuild({
     _fail('Native obfuscator library is missing after the Go build');
   }
   final whiteboxLibrary = File(whiteboxLibraryPath);
-  if (!await whiteboxLibrary.exists()) {
+  if (!singleRuntime && !await whiteboxLibrary.exists()) {
     _fail('Native white-box signer library is missing after the Go build');
   }
   final bundle = Directory(bundleDirectory);
@@ -234,9 +241,11 @@ Future<void> _runProtectedBuild({
     _fail('Desktop release bundle is missing after the Flutter build');
   }
   await nativeLibrary.copy(bundleLibraryPath);
-  // The white-box signer must land in the bundle before the macOS ad-hoc
-  // codesign below so `codesign --force --deep` covers the new dylib.
-  await whiteboxLibrary.copy(bundleWhiteboxLibraryPath);
+  if (!singleRuntime) {
+    await whiteboxLibrary.copy(bundleWhiteboxLibraryPath);
+  } else if (await File(bundleWhiteboxLibraryPath).exists()) {
+    _fail('Stale standalone signer in the macOS bundle; rebuild from clean output');
+  }
   await _runPlaintextVerification(bundleDirectory);
   if (platform == 'linux') {
     await _applyLinuxArm64EnginePatch(

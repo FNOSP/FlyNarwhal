@@ -139,7 +139,7 @@ class FfiWbSigner implements WbSigner {
     final executableDirectory = File(Platform.resolvedExecutable).parent.path;
     final libraryName = switch (Platform.operatingSystem) {
       'windows' => 'fly_narwhal_wb.dll',
-      'macos' => 'libfly_narwhal_wb.dylib',
+      'macos' => 'libfly_narwhal_obfuscator.dylib',
       _ => 'libfly_narwhal_wb.so',
     };
     return path.join(executableDirectory, libraryName);

@@ -22,6 +22,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+## [2.5.2-alpha] - 2026-12-13
+
+> ⚠️ 此版本为测试版本（Alpha），仅供内部验证，禁止下载安装使用。
+
+> 如遇自动更新失败，请访问 [https://github.com/FNOSP/FlyNarwhal/releases](https://github.com/FNOSP/FlyNarwhal/releases) 下载对应安装包后手动更新。
+
+### Changed
+
+- **Intel Mac 启动兼容性**：调整了应用启动时的初始化方式，用于验证部分 Intel Mac 上打开应用后立即崩溃的问题是否已解决。
+
 ## [2.5.1-alpha] - 2026-12-12
 
 > ⚠️ 此版本为测试版本（Alpha），仅供内部验证，禁止下载安装使用。
