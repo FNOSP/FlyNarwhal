@@ -1,9 +1,11 @@
 import 'package:fluent_ui/fluent_ui.dart';
+
 import '../../../l10n/generated/app_localizations.dart';
 
 import '../../../data/models/movie_detail_models.dart';
 import '../../../data/utils/fn_data_convertor.dart';
 import 'app_dialog.dart';
+
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 
 /// Web 复刻：空状态占位图尺寸。
@@ -89,10 +91,10 @@ class FileMediaInfoDialog extends StatelessWidget {
             child: Text(
               l10n.mediaInfoTitle,
               style: FluentTheme.of(context).typography.subtitle?.copyWith(
-                    color: _textColor0,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 18,
-                  ),
+                color: _textColor0,
+                fontWeight: FontWeight.w600,
+                fontSize: 18,
+              ),
             ),
           ),
           AppIconButton(
@@ -119,9 +121,10 @@ class FileMediaInfoDialog extends StatelessWidget {
               children: [
                 if (videoStream != null)
                   _VideoTrackCard(
-                      stream: videoStream!,
-                      iso6391Map: iso6391Map,
-                      iso6392Map: iso6392Map)
+                    stream: videoStream!,
+                    iso6391Map: iso6391Map,
+                    iso6392Map: iso6392Map,
+                  )
                 else
                   const _EmptyCard(useIllustration: true),
               ],
@@ -134,10 +137,13 @@ class FileMediaInfoDialog extends StatelessWidget {
                 if (audioStreams.isEmpty)
                   const _EmptyCard(useIllustration: true)
                 else
-                  ...audioStreams.map((s) => _AudioTrackCard(
+                  ...audioStreams.map(
+                    (s) => _AudioTrackCard(
                       stream: s,
                       iso6391Map: iso6391Map,
-                      iso6392Map: iso6392Map)),
+                      iso6392Map: iso6392Map,
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: 28),
@@ -174,10 +180,10 @@ class FileMediaInfoDialog extends StatelessWidget {
         Text(
           title,
           style: FluentTheme.of(context).typography.subtitle?.copyWith(
-                color: _textColor0,
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-              ),
+            color: _textColor0,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
         ),
         const SizedBox(height: 10),
         ...children,
@@ -299,15 +305,18 @@ class _TrackCard extends StatelessWidget {
               Expanded(
                 child: Tooltip(
                   message: f.value,
-                  child: Text(
-                    f.value,
-                    textAlign: TextAlign.right,
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                    style: const TextStyle(
-                      color: FileMediaInfoDialog._textColor1,
-                      fontSize: 12,
-                      height: 16 / 12,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: Text(
+                      f.value,
+                      textAlign: TextAlign.right,
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: FileMediaInfoDialog._textColor1,
+                        fontSize: 12,
+                        height: 16 / 12,
+                      ),
                     ),
                   ),
                 ),
@@ -357,24 +366,41 @@ class _VideoTrackCard extends StatelessWidget {
       heading: heading,
       columns: [
         [
-          _Field(l10n.mediaInfoFieldCodec, _dash(stream.codecName.toUpperCase())),
+          _Field(
+            l10n.mediaInfoFieldCodec,
+            _dash(stream.codecName.toUpperCase()),
+          ),
           _Field(l10n.mediaInfoFieldProfile, _dash(stream.profile)),
           _Field(l10n.mediaInfoFieldLevel, _dash(stream.level)),
           _Field(l10n.mediaInfoFieldResolution, _dash(resolution)),
-          _Field(l10n.mediaInfoFieldAspectRatio, _dash(stream.displayAspectRatio)),
+          _Field(
+            l10n.mediaInfoFieldAspectRatio,
+            _dash(stream.displayAspectRatio),
+          ),
         ],
         [
-          _Field(l10n.mediaInfoFieldInterlaced,
-              stream.progressive == 1 ? l10n.mediaInfoNo : l10n.mediaInfoYes),
+          _Field(
+            l10n.mediaInfoFieldInterlaced,
+            stream.progressive == 1 ? l10n.mediaInfoNo : l10n.mediaInfoYes,
+          ),
           _Field(l10n.mediaInfoFieldFrameRate, _dash(stream.rFrameRate)),
-          _Field(l10n.mediaInfoFieldBitRate, FnDataConvertor.formatBitrate(stream.bps)),
+          _Field(
+            l10n.mediaInfoFieldBitRate,
+            FnDataConvertor.formatBitrate(stream.bps),
+          ),
           _Field(l10n.mediaInfoFieldDynamicRange, _dash(stream.colorRangeType)),
-          _Field(l10n.mediaInfoFieldColorPrimaries, _dash(stream.colorPrimaries)),
+          _Field(
+            l10n.mediaInfoFieldColorPrimaries,
+            _dash(stream.colorPrimaries),
+          ),
         ],
         [
           _Field(l10n.mediaInfoFieldColorSpace, _dash(stream.colorSpace)),
           _Field(l10n.mediaInfoFieldColorTransfer, _dash(stream.colorTransfer)),
-          _Field(l10n.mediaInfoFieldBitDepth, stream.bitDepth > 0 ? '${stream.bitDepth} bit' : '--'),
+          _Field(
+            l10n.mediaInfoFieldBitDepth,
+            stream.bitDepth > 0 ? '${stream.bitDepth} bit' : '--',
+          ),
           _Field(l10n.mediaInfoFieldPixelFormat, _dash(stream.pixFmt)),
           _Field(l10n.mediaInfoFieldReferenceFrames, stream.refs.toString()),
         ],
@@ -418,14 +444,24 @@ class _AudioTrackCard extends StatelessWidget {
         ],
         [
           _Field(l10n.mediaInfoFieldLayout, _dash(stream.channelLayout)),
-          _Field(l10n.mediaInfoFieldChannels, stream.channels > 0 ? '${stream.channels} ch' : '--'),
-          _Field(l10n.mediaInfoFieldSampleRate,
-              stream.sampleRate.isNotEmpty ? '${stream.sampleRate} Hz' : '--'),
+          _Field(
+            l10n.mediaInfoFieldChannels,
+            stream.channels > 0 ? '${stream.channels} ch' : '--',
+          ),
+          _Field(
+            l10n.mediaInfoFieldSampleRate,
+            stream.sampleRate.isNotEmpty ? '${stream.sampleRate} Hz' : '--',
+          ),
         ],
         [
-          _Field(l10n.mediaInfoFieldBitRate, FnDataConvertor.formatBitrate(stream.bps)),
-          _Field(l10n.mediaInfoFieldDefault,
-              stream.isDefault == 1 ? l10n.mediaInfoYes : l10n.mediaInfoNo),
+          _Field(
+            l10n.mediaInfoFieldBitRate,
+            FnDataConvertor.formatBitrate(stream.bps),
+          ),
+          _Field(
+            l10n.mediaInfoFieldDefault,
+            stream.isDefault == 1 ? l10n.mediaInfoYes : l10n.mediaInfoNo,
+          ),
         ],
       ],
     );
@@ -463,14 +499,20 @@ class _SubtitleTrackCard extends StatelessWidget {
           _Field(l10n.mediaInfoFieldCodec, _dash(_codec())),
         ],
         [
-          _Field(l10n.mediaInfoFieldDefault,
-              stream.isDefault == 1 ? l10n.mediaInfoYes : l10n.mediaInfoNo),
-          _Field(l10n.mediaInfoFieldForced,
-              stream.forced == 1 ? l10n.mediaInfoYes : l10n.mediaInfoNo),
+          _Field(
+            l10n.mediaInfoFieldDefault,
+            stream.isDefault == 1 ? l10n.mediaInfoYes : l10n.mediaInfoNo,
+          ),
+          _Field(
+            l10n.mediaInfoFieldForced,
+            stream.forced == 1 ? l10n.mediaInfoYes : l10n.mediaInfoNo,
+          ),
         ],
         [
-          _Field(l10n.mediaInfoFieldExternal,
-              stream.isExternal == 1 ? l10n.mediaInfoYes : l10n.mediaInfoNo),
+          _Field(
+            l10n.mediaInfoFieldExternal,
+            stream.isExternal == 1 ? l10n.mediaInfoYes : l10n.mediaInfoNo,
+          ),
         ],
       ],
     );

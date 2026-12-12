@@ -1,4 +1,9 @@
-import 'dart:io' show Platform;
+import 'dart:ui' as ui;
+
+import '../../../core/config/appearance_theme.dart';
+import 'appearance_background.dart';
+
+import 'dart:io' show File, Platform;
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +24,7 @@ import '../../settings/ui_font_scale.dart';
 import '../../settings/settings_section.dart';
 import '../../settings/settings_page.dart';
 import '../settings/settings_subpage.dart';
+import '../../shared/app_button.dart';
 import '../../shared/window_caption.dart';
 import '../../shared/media_category_icon.dart';
 import '../../shared/compact_warning_banner.dart';
@@ -521,17 +527,20 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
     final effectiveSelectedKey = selectedKey ?? lastSelectedKey;
     final theme = FluentTheme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final customToneDark = settings.appearanceMode.isDark(
+      MediaQuery.platformBrightnessOf(context),
+    );
 
     final isMacOS = !kIsWeb && Platform.isMacOS;
+    final appearance = settings.appearanceTheme;
+    final frosted = appearance == AppearanceTheme.frostedGlass;
     final contentBackground = Color(isDark ? 0xff2f2f30 : 0xfff2f5f8);
-    // ScaffoldPage paints Mica over the panel backing, so keep both surfaces
-    // the same in dark mode and when the macOS shell is solid.
-    final content = isDark || (isMacOS && !settings.shellFrostedGlass)
-        ? FluentTheme(
-            data: theme.copyWith(micaBackgroundColor: contentBackground),
-            child: widget.child,
-          )
-        : widget.child;
+    final content = FluentTheme(
+      data: theme.copyWith(
+        micaBackgroundColor: frosted ? contentBackground : Colors.transparent,
+      ),
+      child: widget.child,
+    );
 
     void handleNavToggle() =>
         setState(() => _sidebarCollapsed = !_sidebarCollapsed);
@@ -699,9 +708,10 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
     return Focus(
       focusNode: _shortcutFocusNode,
       autofocus: true,
-      child: ShellGlass(
-        dark: isDark,
-        frosted: settings.shellFrostedGlass,
+      child: _AppearanceSurface(
+        appearance: appearance,
+        dark: appearance == AppearanceTheme.custom ? customToneDark : isDark,
+        custom: settings.selectedCustom,
         child: Column(
           children: [
             titleBarWidget,
@@ -710,7 +720,8 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ShellSidebar(
-                    frosted: settings.shellFrostedGlass,
+                    frosted: frosted,
+                    useLegacyTint: frosted,
                     collapsed: _sidebarCollapsed,
                     selectedKey: settingsSection == null
                         ? effectiveSelectedKey
@@ -718,7 +729,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                     settingsHeadings: settingsSection == null
                         ? const {}
                         : {
-                            'settings-appearance': l10n.settingsGroupClient,
+                            'settings-general': l10n.settingsGroupClient,
                             'settings-server':
                                 l10n.settingsGroupServiceSecurity,
                             'settings-about': l10n.settingsGroupAppInfo,
@@ -747,8 +758,14 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                       borderRadius: const BorderRadius.only(
                         topLeft: Radius.circular(14),
                       ),
-                      child: ColoredBox(
-                        color: contentBackground,
+                      child: _AppearanceSurface(
+                        appearance: appearance,
+                        dark: appearance == AppearanceTheme.custom
+                            ? customToneDark
+                            : isDark,
+                        custom: settings.selectedCustom,
+                        content: true,
+                        glassContentColor: contentBackground,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -773,7 +790,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                                 // On the settings page the link would lead nowhere new.
                                 action: settingsSection != null
                                     ? null
-                                    : HyperlinkButton(
+                                    : AppHyperlinkButton(
                                         key: const ValueKey(
                                           'app-legacy-auth-go-settings',
                                         ),
@@ -805,6 +822,75 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _AppearanceSurface extends StatelessWidget {
+  const _AppearanceSurface({
+    required this.appearance,
+    required this.dark,
+    this.content = false,
+    this.glassContentColor,
+    this.custom,
+    required this.child,
+  });
+  final AppearanceTheme appearance;
+  final bool dark, content;
+  final Color? glassContentColor;
+  final CustomAppearance? custom;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (appearance == AppearanceTheme.custom) {
+      if (content) {
+        return ColoredBox(
+          color: (dark ? const Color(0xff333947) : const Color(0xfffafbff))
+              .withValues(alpha: 0.5 + 0.5 * (custom?.opacity ?? 50) / 100),
+          child: child,
+        );
+      }
+      final image = custom;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(
+            color: dark ? const Color(0xff15191f) : const Color(0xfff6f6f7),
+          ),
+          if (image != null)
+            ClipRect(
+              child: ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(
+                  sigmaX: image.blur * .32,
+                  sigmaY: image.blur * .32,
+                  tileMode: TileMode.decal,
+                ),
+                child: Image.file(
+                  File(image.path),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox.expand(),
+                ),
+              ),
+            ),
+          ColoredBox(
+            color: (dark ? const Color(0xff15191f) : const Color(0xfff6f6f7))
+                .withValues(alpha: 0.2 + 0.8 * (custom?.opacity ?? 50) / 100),
+          ),
+          child,
+        ],
+      );
+    }
+    if (appearance == AppearanceTheme.frostedGlass) {
+      return content
+          ? ColoredBox(color: glassContentColor!, child: child)
+          : ShellGlass(dark: dark, frosted: true, child: child);
+    }
+    return AppearanceBackground(
+      theme: appearance,
+      dark: dark,
+      content: content,
+      child: child,
     );
   }
 }

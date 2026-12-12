@@ -117,6 +117,8 @@ class AppDialog<T> extends StatelessWidget {
     this.primaryButtonType,
     this.secondaryButtonType,
     this.tertiaryButtonType,
+    this.primaryEnabled = true,
+    this.secondaryEnabled = true,
     this.onPrimaryPressed,
     this.onSecondaryPressed,
     this.onTertiaryPressed,
@@ -149,6 +151,13 @@ class AppDialog<T> extends StatelessWidget {
   final AppDialogButtonType? primaryButtonType;
   final AppDialogButtonType? secondaryButtonType;
   final AppDialogButtonType? tertiaryButtonType;
+
+  /// Whether the primary action accepts input.
+  final bool primaryEnabled;
+
+  /// Whether the secondary action accepts input.
+  final bool secondaryEnabled;
+
   final FutureOr<void> Function()? onPrimaryPressed;
   final FutureOr<void> Function()? onSecondaryPressed;
   final FutureOr<void> Function()? onTertiaryPressed;
@@ -346,7 +355,9 @@ class AppDialog<T> extends StatelessWidget {
           EdgeInsets.symmetric(horizontal: 16),
         ),
       ),
-      onPressed: () => _invoke(context, callback, result),
+      onPressed: primaryEnabled
+          ? () => _invoke(context, callback, result)
+          : null,
       child: _label(text),
     );
   }
@@ -402,7 +413,9 @@ class AppDialog<T> extends StatelessWidget {
           EdgeInsets.symmetric(horizontal: 16),
         ),
       ),
-      onPressed: () => _invoke(context, callback, result, keepsOpen),
+      onPressed: name != 'secondary' || secondaryEnabled
+          ? () => _invoke(context, callback, result, keepsOpen)
+          : null,
       child: _label(text),
     );
   }

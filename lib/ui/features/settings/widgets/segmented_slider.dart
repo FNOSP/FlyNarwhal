@@ -29,7 +29,8 @@ class SegmentedSlider<T> extends StatefulWidget {
   /// 档位文案。
   final String Function(T value) labelBuilder;
 
-  final ValueChanged<T> onChanged;
+  /// Called when a different segment is selected; null disables the control.
+  final ValueChanged<T>? onChanged;
 
   /// 单项宽度上限；超过它的文案会被省略号截断，防止超长翻译撑破布局。
   final double maxItemWidth;
@@ -50,8 +51,6 @@ class SegmentedSlider<T> extends StatefulWidget {
 }
 
 class _SegmentedSliderState<T> extends State<SegmentedSlider<T>> {
-  int _hoveredIndex = -1;
-
   int get _selectedIndex {
     final index = widget.values.indexOf(widget.selected);
     return index < 0 ? 0 : index;
@@ -70,10 +69,11 @@ class _SegmentedSliderState<T> extends State<SegmentedSlider<T>> {
     final thumbColor = isDark
         ? const Color(0xFF3F3F3F)
         : const Color(0xFFFFFFFF);
-    final selectedTextColor = theme.typography.body?.color ??
-        (isDark ? Colors.white : Colors.black);
-    final idleTextColor =
-        isDark ? const Color(0xFF9A9A9A) : const Color(0xFF6B6B6B);
+    final selectedTextColor =
+        theme.typography.body?.color ?? (isDark ? Colors.white : Colors.black);
+    final idleTextColor = isDark
+        ? const Color(0xFF9A9A9A)
+        : const Color(0xFF6B6B6B);
 
     // 档位文案随语言变化，实测最长文案的固有宽度后反推单项宽度：
     // 各项等宽（文案切换档时不跳动），凹槽与滑块的外围尺寸都由它推出。
@@ -90,8 +90,10 @@ class _SegmentedSliderState<T> extends State<SegmentedSlider<T>> {
       widest = math.max(widest, painter.width);
       painter.dispose();
     }
-    final itemWidth =
-        math.min(widest + widget.padding * 2, widget.maxItemWidth);
+    final itemWidth = math.min(
+      widest + widget.padding * 2,
+      widget.maxItemWidth,
+    );
 
     // 整体宽度由项数与项宽推出，选中下标直接换算成滑块左偏移。
     final trackWidth = itemWidth * count + gap * (count - 1);
@@ -103,9 +105,7 @@ class _SegmentedSliderState<T> extends State<SegmentedSlider<T>> {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: trackColor,
-          borderRadius: BorderRadius.circular(
-            widget.cornerRadius + gap,
-          ),
+          borderRadius: BorderRadius.circular(widget.cornerRadius + gap),
         ),
         child: Padding(
           padding: EdgeInsets.all(gap),
@@ -159,18 +159,17 @@ class _SegmentedSliderState<T> extends State<SegmentedSlider<T>> {
     required Color idleTextColor,
   }) {
     final value = widget.values[index];
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hoveredIndex = index),
-      onExit: (_) => setState(() => _hoveredIndex = -1),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          if (value != widget.selected) {
-            widget.onChanged(value);
-          }
-        },
-        child: SizedBox(
+    final onChanged = widget.onChanged;
+    return Semantics(
+      selected: isSelected,
+      child: HoverButton(
+        cursor: onChanged == null ? null : SystemMouseCursors.click,
+        onPressed: onChanged == null
+            ? null
+            : () {
+                if (value != widget.selected) onChanged(value);
+              },
+        builder: (context, states) => SizedBox(
           width: width,
           height: widget.height,
           child: Center(
@@ -181,9 +180,10 @@ class _SegmentedSliderState<T> extends State<SegmentedSlider<T>> {
                 fontSize: 13,
                 color: isSelected
                     ? selectedTextColor
-                    : (_hoveredIndex == index
-                        ? selectedTextColor
-                        : idleTextColor),
+                    : (states.contains(WidgetState.hovered) ||
+                              states.contains(WidgetState.focused)
+                          ? selectedTextColor
+                          : idleTextColor),
               ),
               // 宽度已按最长文案留足内边距，单行 + 省略号只兜底超长翻译。
               child: Padding(

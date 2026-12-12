@@ -55,6 +55,9 @@ class ApiEndpoints {
 
   // Media
   static const String mediaDbList = '/v/api/v1/mediadb/list';
+  static const String mediaDbGetPoster = '$apiBase/mdb/getPoster';
+  static const String mediaDbSetPoster = '$apiBase/mdb/setPoster';
+  static const String imageTempUpload = '$apiBase/image/temp/upload';
   static const String mediaDbSum = '/v/api/v1/mediadb/sum';
   static const String playList = '/v/api/v1/play/list';
   static const String playInfo = '/v/api/v1/play/info';

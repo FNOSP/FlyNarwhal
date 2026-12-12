@@ -1,0 +1,624 @@
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:fluent_ui/fluent_ui.dart';
+
+import '../../../core/config/appearance_theme.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import '../../../providers/providers.dart';
+import '../../shared/app_button.dart';
+import '../layout/appearance_background.dart';
+import 'widgets/card_expander_item.dart';
+import 'widgets/segmented_slider.dart';
+
+class AppearanceThemePicker extends StatefulWidget {
+  const AppearanceThemePicker({
+    super.key,
+    required this.settings,
+    required this.enabled,
+    required this.onThemeChanged,
+    required this.onModeChanged,
+    required this.onAddImages,
+    required this.onSelectImage,
+    required this.onBlurChanged,
+    required this.onOpacityChanged,
+  });
+
+  final SettingsState settings;
+  final bool enabled;
+  final ValueChanged<AppearanceTheme> onThemeChanged;
+  final ValueChanged<AppearanceMode> onModeChanged;
+  final Future<void> Function(List<XFile>) onAddImages;
+  final ValueChanged<String> onSelectImage;
+  final ValueChanged<double> onBlurChanged;
+  final ValueChanged<double> onOpacityChanged;
+
+  @override
+  State<AppearanceThemePicker> createState() => _AppearanceThemePickerState();
+}
+
+class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
+  int page = 0;
+  int customPage = 0;
+  String? importError;
+
+  @override
+  void didUpdateWidget(covariant AppearanceThemePicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.settings.appearanceTheme != widget.settings.appearanceTheme) {
+      final themes = AppearanceTheme.available(macOS: supportsFrostedGlass)
+          .toList();
+      final index = themes.indexOf(widget.settings.appearanceTheme);
+      if (index >= 0) page = index ~/ 15;
+    }
+    if (oldWidget.settings.selectedCustomId !=
+            widget.settings.selectedCustomId ||
+        oldWidget.settings.appearanceTheme != widget.settings.appearanceTheme) {
+      if (widget.settings.appearanceTheme == AppearanceTheme.custom) {
+        final index = widget.settings.customThemes.indexWhere(
+          (x) => x.id == widget.settings.selectedCustomId,
+        );
+        if (index >= 0) customPage = index ~/ 15;
+      }
+    }
+    final customPages = (widget.settings.customThemes.length / 15).ceil();
+    if (customPage >= customPages) {
+      customPage = customPages > 0 ? customPages - 1 : 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = widget.settings;
+    final enabled = widget.enabled;
+    final onThemeChanged = widget.onThemeChanged;
+    final onModeChanged = widget.onModeChanged;
+    final themes = AppearanceTheme.available(macOS: supportsFrostedGlass)
+        .toList();
+    final pages = (themes.length / 15).ceil();
+    final l10n = AppLocalizations.of(context);
+    final ui = FluentTheme.of(context);
+    final platform = MediaQuery.platformBrightnessOf(context);
+    final chosen = settings.appearanceTheme;
+    String modeName(AppearanceMode mode) => switch (mode) {
+      AppearanceMode.light => l10n.settingsAppearanceLight,
+      AppearanceMode.dark => l10n.settingsAppearanceDark,
+      AppearanceMode.system => l10n.settingsAppearanceFollowSystem,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                l10n.settingsGroupTheme,
+                style: ui.typography.caption,
+              ),
+            ),
+            Text(
+              chosen.supportsMode
+                  ? modeName(settings.appearanceMode)
+                  : chosen.isFixedLight
+                  ? l10n.settingsThemeFixed
+                  : l10n.settingsThemeDarkOnly,
+              style: ui.typography.caption,
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 8.0;
+            final columns = ((constraints.maxWidth + gap) / 132).floor().clamp(
+              1,
+              5,
+            );
+            final width =
+                (constraints.maxWidth - (columns - 1) * gap) / columns;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final theme in themes.skip(page * 15).take(15))
+                  SizedBox(
+                    width: width,
+                    child: _ThemeCard(
+                      theme: theme,
+                      dark: settings.modeFor(theme).isDark(platform),
+                      selected: chosen == theme,
+                      onPressed: enabled ? () => onThemeChanged(theme) : null,
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            AppButton(
+              key: const ValueKey('settings-theme-page-previous'),
+              onPressed: page > 0 ? () => setState(() => page--) : null,
+              child: Text(l10n.settingsThemePagePrevious),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text('${page + 1} / $pages'),
+            ),
+            AppButton(
+              key: const ValueKey('settings-theme-page-next'),
+              onPressed: page + 1 < pages ? () => setState(() => page++) : null,
+              child: Text(l10n.settingsThemePageNext),
+            ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        Text(l10n.settingsCustomThemes, style: ui.typography.caption),
+        const SizedBox(height: 8),
+        Text(
+          importError ?? l10n.settingsCustomThemesCaption,
+          style: ui.typography.caption,
+        ),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 8.0;
+            final columns = ((constraints.maxWidth + gap) / 132).floor().clamp(
+              1,
+              5,
+            );
+            final width =
+                (constraints.maxWidth - (columns - 1) * gap) / columns;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                SizedBox(
+                  width: width,
+                  child: AppButton(
+                    key: const ValueKey('settings-custom-add'),
+                    onPressed: enabled
+                        ? () async {
+                            try {
+                              const group = XTypeGroup(
+                                label: 'Images',
+                                extensions: [
+                                  'jpg',
+                                  'jpeg',
+                                  'png',
+                                  'webp',
+                                  'gif',
+                                  'bmp',
+                                ],
+                              );
+                              final files = await openFiles(
+                                acceptedTypeGroups: [group],
+                              );
+                              if (files.isNotEmpty) {
+                                await widget.onAddImages(files);
+                              }
+                              if (mounted) setState(() => importError = null);
+                            } catch (_) {
+                              if (mounted) {
+                                setState(
+                                  () => importError =
+                                      l10n.settingsCustomImportError,
+                                );
+                              }
+                            }
+                          }
+                        : null,
+                    style: ButtonStyle(
+                      padding: const WidgetStatePropertyAll(EdgeInsets.all(5)),
+                      shape: WidgetStatePropertyAll(
+                        RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(9),
+                          side: BorderSide(
+                            color: ui.inactiveColor.withValues(alpha: .28),
+                          ),
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AspectRatio(
+                          aspectRatio: 16 / 9,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: ui.inactiveColor.withValues(alpha: .04),
+                              borderRadius: BorderRadius.circular(5),
+                              border: Border.all(
+                                color: ui.inactiveColor.withValues(alpha: .28),
+                              ),
+                            ),
+                            child: const Center(
+                              child: Icon(FluentIcons.add, size: 28),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          l10n.settingsCustomAdd,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: ui.typography.bodyStrong,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                for (final image
+                    in settings.customThemes.skip(customPage * 15).take(15))
+                  SizedBox(
+                    width: width,
+                    child: Semantics(
+                      selected:
+                          chosen == AppearanceTheme.custom &&
+                          settings.selectedCustomId == image.id,
+                      child: AppButton(
+                        key: ValueKey('settings-custom-image-${image.id}'),
+                        onPressed: enabled
+                            ? () => widget.onSelectImage(image.id)
+                            : null,
+                        style: ButtonStyle(
+                          padding: const WidgetStatePropertyAll(
+                            EdgeInsets.all(5),
+                          ),
+                          shape: WidgetStatePropertyAll(
+                            RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(9),
+                              side: BorderSide(
+                                color:
+                                    chosen == AppearanceTheme.custom &&
+                                        settings.selectedCustomId == image.id
+                                    ? ui.accentColor
+                                    : ui.inactiveColor.withValues(alpha: .28),
+                                width:
+                                    chosen == AppearanceTheme.custom &&
+                                        settings.selectedCustomId == image.id
+                                    ? 2
+                                    : 1,
+                              ),
+                            ),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(5),
+                              child: AspectRatio(
+                                aspectRatio: 16 / 9,
+                                child: Image.file(
+                                  File(image.path),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Center(
+                                    child: Icon(FluentIcons.warning),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              image.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: ui.typography.bodyStrong,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        if (settings.customThemes.length > 15)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              AppButton(
+                key: const ValueKey('settings-custom-prev'),
+                onPressed: customPage > 0
+                    ? () => setState(() => customPage--)
+                    : null,
+                child: Text(l10n.settingsThemePagePrevious),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text(
+                  '${customPage + 1} / ${(settings.customThemes.length / 15).ceil()}',
+                ),
+              ),
+              AppButton(
+                key: const ValueKey('settings-custom-next'),
+                onPressed: (customPage + 1) * 15 < settings.customThemes.length
+                    ? () => setState(() => customPage++)
+                    : null,
+                child: Text(l10n.settingsThemePageNext),
+              ),
+            ],
+          ),
+        if (chosen.supportsMode) ...[
+          const SizedBox(height: 12),
+          GroupedSettingsRows(
+            children: [
+              CardExpanderItem(
+                key: const ValueKey('settings-appearance-mode'),
+                icon: const Icon(FluentIcons.color),
+                heading: Text(l10n.settingsAppearanceThemeMode),
+                caption: Text(l10n.settingsAppearanceThemeModeCaption),
+                trailing: SegmentedSlider<AppearanceMode>(
+                  key: const ValueKey('settings-appearance-mode-slider'),
+                  values: AppearanceMode.values,
+                  selected: settings.appearanceMode,
+                  labelBuilder: modeName,
+                  onChanged: enabled ? onModeChanged : null,
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (chosen == AppearanceTheme.custom &&
+            settings.selectedCustom != null) ...[
+          const SizedBox(height: 12),
+          GroupedSettingsRows(
+            children: [
+              CardExpanderItem(
+                key: const ValueKey('settings-custom-blur-row'),
+                icon: const Icon(FluentIcons.blur),
+                heading: Text(l10n.settingsCustomBlur),
+                caption: Text(l10n.settingsCustomBlurCaption),
+                trailing: SizedBox(
+                  width: 220,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Slider(
+                          key: const ValueKey('settings-custom-blur'),
+                          mouseCursor: enabled
+                              ? SystemMouseCursors.click
+                              : MouseCursor.defer,
+                          min: 0,
+                          max: 100,
+                          value: settings.selectedCustom!.blur,
+                          onChanged: enabled ? widget.onBlurChanged : null,
+                        ),
+                      ),
+                      Text('${settings.selectedCustom!.blur.round()}%'),
+                    ],
+                  ),
+                ),
+              ),
+              CardExpanderItem(
+                key: const ValueKey('settings-custom-opacity-row'),
+                icon: const Icon(FluentIcons.color),
+                heading: Text(l10n.settingsCustomOpacity),
+                caption: Text(l10n.settingsCustomOpacityCaption),
+                trailing: SizedBox(
+                  width: 220,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Slider(
+                          key: const ValueKey('settings-custom-opacity'),
+                          mouseCursor: enabled
+                              ? SystemMouseCursors.click
+                              : MouseCursor.defer,
+                          min: 0,
+                          max: 100,
+                          value: settings.selectedCustom!.opacity,
+                          onChanged: enabled ? widget.onOpacityChanged : null,
+                        ),
+                      ),
+                      Text('${settings.selectedCustom!.opacity.round()}%'),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ThemeCard extends StatelessWidget {
+  const _ThemeCard({
+    required this.theme,
+    required this.dark,
+    required this.selected,
+    this.onPressed,
+  });
+  final AppearanceTheme theme;
+  final bool dark, selected;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final ui = FluentTheme.of(context);
+    final label = switch (theme) {
+      AppearanceTheme.custom => l10n.settingsCustomThemes,
+      AppearanceTheme.carbon => l10n.settingsThemeDefault,
+      AppearanceTheme.frostedGlass => l10n.settingsThemeGlass,
+      AppearanceTheme.morandiRose => l10n.settingsThemeMorandiRose,
+      AppearanceTheme.morandiBlue => l10n.settingsThemeMorandiBlue,
+      AppearanceTheme.morandiSage => l10n.settingsThemeMorandiSage,
+      AppearanceTheme.morandiMauve => l10n.settingsThemeMorandiMauve,
+      AppearanceTheme.morandiCream => l10n.settingsThemeMorandiCream,
+      AppearanceTheme.morandiClay => l10n.settingsThemeMorandiClay,
+      AppearanceTheme.morandiTeal => l10n.settingsThemeMorandiTeal,
+      AppearanceTheme.morandiTaupe => l10n.settingsThemeMorandiTaupe,
+      AppearanceTheme.orientalTianqing => l10n.settingsThemeOrientalTianqing,
+      AppearanceTheme.orientalRouge => l10n.settingsThemeOrientalRouge,
+      AppearanceTheme.orientalBamboo => l10n.settingsThemeOrientalBamboo,
+      AppearanceTheme.orientalApricot => l10n.settingsThemeOrientalApricot,
+      AppearanceTheme.orientalIndigo => l10n.settingsThemeOrientalIndigo,
+      AppearanceTheme.orientalLotus => l10n.settingsThemeOrientalLotus,
+      AppearanceTheme.pantoneRoseSerenity =>
+        l10n.settingsThemePantoneRoseSerenity,
+      AppearanceTheme.pantonePeach => l10n.settingsThemePantonePeach,
+      AppearanceTheme.pantonePeri => l10n.settingsThemePantonePeri,
+      AppearanceTheme.pantoneMocha => l10n.settingsThemePantoneMocha,
+      AppearanceTheme.pantoneAqua => l10n.settingsThemePantoneAqua,
+      AppearanceTheme.candySolidMint => l10n.settingsThemeCandySolidMint,
+      AppearanceTheme.candySolidLime => l10n.settingsThemeCandySolidLime,
+      AppearanceTheme.candySolidCream => l10n.settingsThemeCandySolidCream,
+      AppearanceTheme.candySolidCoral => l10n.settingsThemeCandySolidCoral,
+      AppearanceTheme.candySolidTaro => l10n.settingsThemeCandySolidTaro,
+      AppearanceTheme.candyGradMint => l10n.settingsThemeCandyGradMint,
+      AppearanceTheme.candyGradLime => l10n.settingsThemeCandyGradLime,
+      AppearanceTheme.candyGradCream => l10n.settingsThemeCandyGradCream,
+      AppearanceTheme.candyGradCoral => l10n.settingsThemeCandyGradCoral,
+      AppearanceTheme.candyGradTaro => l10n.settingsThemeCandyGradTaro,
+      AppearanceTheme.amber => l10n.settingsThemeAmber,
+      AppearanceTheme.ice => l10n.settingsThemeIce,
+      AppearanceTheme.jade => l10n.settingsThemeJade,
+      AppearanceTheme.velvet => l10n.settingsThemeVelvet,
+      AppearanceTheme.prism => l10n.settingsThemePrism,
+      AppearanceTheme.film => l10n.settingsThemeFilm,
+      AppearanceTheme.emulsion => l10n.settingsThemeEmulsion,
+      AppearanceTheme.grit => l10n.settingsThemeGrit,
+      AppearanceTheme.relief => l10n.settingsThemeRelief,
+      AppearanceTheme.foil => l10n.settingsThemeFoil,
+      AppearanceTheme.aurora => l10n.settingsThemeAurora,
+      AppearanceTheme.amethyst => l10n.settingsThemeAmethyst,
+      AppearanceTheme.damask => l10n.settingsThemeDamask,
+    };
+    final badge = switch (theme) {
+      AppearanceTheme.carbon => l10n.settingsThemeFlexible,
+      AppearanceTheme.frostedGlass => l10n.settingsThemeMacOnly,
+      _ when theme.supportsMode => l10n.settingsThemeFlexible,
+      _ when theme.isFixedLight => l10n.settingsThemeFixed,
+      _ => l10n.settingsThemeDarkOnly,
+    };
+    return Semantics(
+      selected: selected,
+      child: AppButton(
+        key: ValueKey('settings-appearance-theme-${theme.name}'),
+        onPressed: onPressed,
+        style: ButtonStyle(
+          padding: const WidgetStatePropertyAll(EdgeInsets.all(5)),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(9),
+              side: BorderSide(
+                color: selected
+                    ? ui.accentColor
+                    : ui.inactiveColor.withValues(alpha: .28),
+                width: selected ? 2 : 1,
+              ),
+            ),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(5),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: AppearanceBackground(
+                    theme: theme,
+                    dark: dark,
+                    child: LayoutBuilder(
+                      builder: (context, size) => Stack(
+                        children: [
+                          Positioned(
+                            left: size.maxWidth * .25,
+                            top: size.maxHeight * .18,
+                            right: 0,
+                            bottom: 0,
+                            child: ClipRRect(
+                              borderRadius: const BorderRadius.only(
+                                topLeft: Radius.circular(5),
+                              ),
+                              child: AppearanceBackground(
+                                theme: theme,
+                                dark: dark,
+                                content: true,
+                                child: FractionallySizedBox(
+                                  widthFactor: .83,
+                                  heightFactor: .52,
+                                  child: Column(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceEvenly,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      for (var i = 0; i < 4; i++)
+                                        SizedBox(
+                                          height: size.maxHeight * .043,
+                                          child: const ColoredBox(
+                                            color: Color(0x589098a7),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: size.maxWidth * .07,
+                            top: size.maxHeight * .25,
+                            width: size.maxWidth * .11,
+                            height: size.maxHeight * .07,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: ui.accentColor,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 5),
+            LayoutBuilder(
+              builder: (context, box) {
+                final name = Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.start,
+                  style: ui.typography.bodyStrong,
+                );
+                final detail = Text(
+                  badge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ui.typography.caption,
+                );
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(child: name),
+                    const SizedBox(width: 4),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                      child: detail,
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

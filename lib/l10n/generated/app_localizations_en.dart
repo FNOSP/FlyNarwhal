@@ -76,7 +76,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAppearanceThemeModeCaption =>
-      'Whether to follow the system theme';
+      'Choose light, dark, or follow the system appearance';
 
   @override
   String get settingsAppearanceFollowSystem => 'Follow system';
@@ -3699,4 +3699,223 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsScanExportRepairScript => 'Export Repair Script';
+
+  @override
+  String get settingsThemeDefault => 'Default';
+
+  @override
+  String get settingsThemeGlass => 'Frosted glass';
+
+  @override
+  String get settingsThemeAmber => 'Amber glow';
+
+  @override
+  String get settingsThemeIce => 'Ice blue haze';
+
+  @override
+  String get settingsThemeJade => 'Pine shadows';
+
+  @override
+  String get settingsThemeVelvet => 'Velvet curtain';
+
+  @override
+  String get settingsThemePrism => 'Prism refraction';
+
+  @override
+  String get settingsThemeFilm => 'Film light leak';
+
+  @override
+  String get settingsThemeEmulsion => 'Phosphor darkroom';
+
+  @override
+  String get settingsThemeGrit => 'Charcoal grain';
+
+  @override
+  String get settingsThemeRelief => 'Red sand contours';
+
+  @override
+  String get settingsThemeFoil => 'Brushed metal';
+
+  @override
+  String get settingsThemeAurora => 'Aurora silk';
+
+  @override
+  String get settingsThemeAmethyst => 'Amethyst night';
+
+  @override
+  String get settingsThemeDamask => 'Crimson weave';
+
+  @override
+  String get settingsThemeDarkOnly => 'Dark only';
+
+  @override
+  String get settingsThemeFlexible => 'Light / dark';
+
+  @override
+  String get settingsThemeMacOnly => 'macOS only';
+
+  @override
+  String get settingsThemeMorandiRose => 'Rose mist';
+
+  @override
+  String get settingsThemeMorandiBlue => 'Misty blue';
+
+  @override
+  String get settingsThemeMorandiSage => 'Sage green';
+
+  @override
+  String get settingsThemeMorandiMauve => 'Mauve dusk';
+
+  @override
+  String get settingsThemeMorandiCream => 'Cream dusk';
+
+  @override
+  String get settingsThemeMorandiClay => 'Warm clay';
+
+  @override
+  String get settingsThemeMorandiTeal => 'Quiet teal';
+
+  @override
+  String get settingsThemeMorandiTaupe => 'Taupe dusk';
+
+  @override
+  String get settingsThemeOrientalTianqing => 'Ru ware azure';
+
+  @override
+  String get settingsThemeOrientalRouge => 'Rouge blossom';
+
+  @override
+  String get settingsThemeOrientalBamboo => 'Bamboo rain';
+
+  @override
+  String get settingsThemeOrientalApricot => 'Apricot silk';
+
+  @override
+  String get settingsThemeOrientalIndigo => 'Indigo hills';
+
+  @override
+  String get settingsThemeOrientalLotus => 'Lotus dusk';
+
+  @override
+  String get settingsThemeCandySolidMint => 'Mint · solid';
+
+  @override
+  String get settingsThemeCandySolidLime => 'Lime · solid';
+
+  @override
+  String get settingsThemeCandySolidCream => 'Cream · solid';
+
+  @override
+  String get settingsThemeCandySolidCoral => 'Coral · solid';
+
+  @override
+  String get settingsThemeCandySolidTaro => 'Taro · solid';
+
+  @override
+  String get settingsThemeCandyGradMint => 'Mint lime · gradient';
+
+  @override
+  String get settingsThemeCandyGradLime => 'Cream lime · gradient';
+
+  @override
+  String get settingsThemeCandyGradCream => 'Coral cream · gradient';
+
+  @override
+  String get settingsThemeCandyGradCoral => 'Taro coral · gradient';
+
+  @override
+  String get settingsThemeCandyGradTaro => 'Taro mint · gradient';
+
+  @override
+  String get settingsThemeFixed => 'Fixed colors';
+
+  @override
+  String get settingsThemePagePrevious => 'Previous';
+
+  @override
+  String get settingsThemePageNext => 'Next';
+
+  @override
+  String get settingsThemePantoneRoseSerenity => 'Rose and serenity';
+
+  @override
+  String get settingsThemePantonePeach => 'Peach dawn';
+
+  @override
+  String get settingsThemePantonePeri => 'Periwinkle blue';
+
+  @override
+  String get settingsThemePantoneMocha => 'Mocha warmth';
+
+  @override
+  String get settingsThemePantoneAqua => 'Aqua shimmer';
+
+  @override
+  String get settingsCustomThemes => 'Custom themes';
+
+  @override
+  String get settingsCustomThemesCaption =>
+      'Choose local images as backgrounds. Images are not uploaded.';
+
+  @override
+  String get settingsCustomAdd => 'Choose local images';
+
+  @override
+  String get settingsCustomImportError =>
+      'Could not read the image. Choose a valid image.';
+
+  @override
+  String get settingsCustomBlur => 'Background blur';
+
+  @override
+  String get settingsCustomBlurCaption =>
+      'Adjusts the background image, not the text.';
+
+  @override
+  String get settingsCustomOpacity => 'Foreground opacity';
+
+  @override
+  String get settingsCustomOpacityCaption =>
+      'Adjust the strength of the color over the image.';
+
+  @override
+  String get libraryCoverEdit => 'Edit cover';
+
+  @override
+  String get libraryCoverTitle => 'Edit media library cover';
+
+  @override
+  String get libraryCoverDefault => 'Default';
+
+  @override
+  String get libraryCoverCustom => 'Custom';
+
+  @override
+  String get libraryCoverUpload => 'Upload image';
+
+  @override
+  String get libraryCoverUploadHint =>
+      'Supports JPG, JPEG, PNG and WEBP, up to 5 MB';
+
+  @override
+  String get libraryCoverLoadFailed => 'Could not load the cover.';
+
+  @override
+  String get libraryCoverRetry => 'Retry';
+
+  @override
+  String get libraryCoverInvalidImage =>
+      'Choose a valid JPG, JPEG, PNG or WEBP image up to 5 MB.';
+
+  @override
+  String get libraryCoverSaveFailed => 'Could not save the cover. Try again.';
+
+  @override
+  String get libraryCoverCropTitle => 'Crop image';
+
+  @override
+  String get libraryCoverCropHint => '16:9 · Drag to reposition';
+
+  @override
+  String get libraryCoverCropSave => 'Save';
 }

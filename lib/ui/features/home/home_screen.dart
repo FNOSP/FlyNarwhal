@@ -14,6 +14,7 @@ import 'widgets/continue_watching_more_menu.dart';
 import '../../../data/models/home_models.dart';
 import '../../../domain/entities/media_type.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../shared/app_button.dart';
 import '../../shared/toast.dart';
 import '../../shared/dialogs/app_dialog.dart';
 import '../../shared/common/app_load_error_view.dart';
@@ -38,7 +39,7 @@ class HomeMediaLibRetryPlaceholder extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 32.0),
       child: Center(
-        child: Button(
+        child: AppButton(
           onPressed: () => ref.invalidate(mediaDbListNotifierProvider),
           child: Align(
             widthFactor: 1.0,

@@ -1,3 +1,5 @@
+import 'appearance_theme_picker.dart';
+
 import 'package:go_router/go_router.dart';
 
 import 'dart:async';
@@ -681,7 +683,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isDark = FluentTheme.of(context).brightness == Brightness.dark;
     final settings = ref.watch(settingsProvider);
     final hasUserGuid = ref.watch(currentUserGuidProvider) != null;
     final settingsNotifier = ref.read(settingsProvider.notifier);
@@ -990,84 +991,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                 ],
                                 if (widget.section ==
                                     SettingsSection.appearance) ...[
-                                  Text(
-                                    l10n.settingsGroupTheme,
-                                    style: FluentTheme.of(context)
-                                        .typography
-                                        .caption,
+                                  AppearanceThemePicker(
+                                    settings: settings,
+                                    enabled: hasUserGuid,
+                                    onAddImages:
+                                        settingsNotifier.addCustomImages,
+                                    onSelectImage:
+                                        settingsNotifier.selectCustomTheme,
+                                    onOpacityChanged:
+                                        settingsNotifier.setCustomOpacity,
+                                    onBlurChanged:
+                                        settingsNotifier.setCustomBlur,
+                                    onThemeChanged:
+                                        settingsNotifier.setAppearanceTheme,
+                                    onModeChanged:
+                                        settingsNotifier.setAppearanceMode,
                                   ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: _ThemePreview(
-                                          dark: false,
-                                          label: l10n.settingsAppearanceLight,
-                                          selected: !isDark,
-                                          onPressed: settings.followSystemTheme
-                                              ? null
-                                              : () => settingsNotifier
-                                                    .setDarkMode(false),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: _ThemePreview(
-                                          dark: true,
-                                          label: l10n.settingsAppearanceDark,
-                                          selected: isDark,
-                                          onPressed: settings.followSystemTheme
-                                              ? null
-                                              : () => settingsNotifier
-                                                    .setDarkMode(true),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  GroupedSettingsRows(
-                                    children: [
-                                      CardExpanderItem(
-                                        icon: const Icon(FluentIcons.color),
-                                        heading: Text(
-                                          l10n.settingsAppearanceThemeMode,
-                                        ),
-                                        caption: Text(
-                                          l10n.settingsAppearanceThemeModeCaption,
-                                        ),
-                                        trailing: ToggleSwitch(
-                                          checked: settings.followSystemTheme,
-                                          onChanged: (v) => settingsNotifier
-                                              .setFollowSystemTheme(v),
-                                          content: Text(
-                                            settings.followSystemTheme
-                                                ? l10n.settingsAppearanceFollowSystem
-                                                : l10n.settingsAppearanceManual,
-                                          ),
-                                        ),
-                                      ),
-                                      if (Platform.isMacOS)
-                                        CardExpanderItem(
-                                          icon: const Icon(FluentIcons.blur),
-                                          heading: Text(
-                                            l10n.settingsAppearanceShellFrostedGlass,
-                                          ),
-                                          caption: Text(
-                                            l10n.settingsAppearanceShellFrostedGlassCaption,
-                                          ),
-                                          trailing: ToggleSwitch(
-                                            key: const ValueKey(
-                                              'settings-shell-frosted-glass-toggle',
-                                            ),
-                                            checked: settings.shellFrostedGlass,
-                                            onChanged: hasUserGuid
-                                                ? settingsNotifier
-                                                      .setShellFrostedGlass
-                                                : null,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
+                                  const SizedBox(height: 16),
                                   GroupedSettingsRows(
                                     title: l10n.settingsGroupPlayer,
                                     children: [
@@ -1833,26 +1773,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                           ),
                                           trailing: Row(
                                             children: [
-                                              DropDownButton(
-                                                key: const ValueKey(
-                                                  'settings-log-date-dropdown',
+                                              Clickable(
+                                                child: DropDownButton(
+                                                  key: const ValueKey(
+                                                    'settings-log-date-dropdown',
+                                                  ),
+                                                  title: Text(
+                                                    _selectedLogDate ?? '',
+                                                  ),
+                                                  items: _availableLogDates
+                                                      .map(
+                                                        (
+                                                          date,
+                                                        ) => MenuFlyoutItem(
+                                                          text: Text(date),
+                                                          onPressed: () {
+                                                            setState(() {
+                                                              _selectedLogDate =
+                                                                  date;
+                                                            });
+                                                          },
+                                                        ),
+                                                      )
+                                                      .toList(),
                                                 ),
-                                                title: Text(
-                                                  _selectedLogDate ?? '',
-                                                ),
-                                                items: _availableLogDates
-                                                    .map(
-                                                      (date) => MenuFlyoutItem(
-                                                        text: Text(date),
-                                                        onPressed: () {
-                                                          setState(() {
-                                                            _selectedLogDate =
-                                                                date;
-                                                          });
-                                                        },
-                                                      ),
-                                                    )
-                                                    .toList(),
                                               ),
                                               const SizedBox(width: 8),
                                               AppButton(
@@ -2087,101 +2031,6 @@ class _HorizontalSpace extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _maxWidth),
           child: SizedBox(width: double.infinity, child: child),
-        ),
-      ),
-    );
-  }
-}
-
-class _ThemePreview extends StatelessWidget {
-  const _ThemePreview({
-    required this.dark,
-    required this.label,
-    required this.selected,
-    required this.onPressed,
-  });
-  final bool dark;
-  final String label;
-  final bool selected;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = FluentTheme.of(context);
-    final panel = Color(dark ? 0xff1b1e26 : 0xfff8f8fb);
-    final detail = Color(dark ? 0xff383e50 : 0xffdedfe8);
-    return Semantics(
-      selected: selected,
-      child: Button(
-        key: ValueKey('settings-theme-${dark ? 'dark' : 'light'}'),
-        onPressed: onPressed,
-        style: ButtonStyle(
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: selected
-                  ? BorderSide(color: theme.accentColor, width: 2)
-                  : BorderSide.none,
-            ),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ExcludeSemantics(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(5),
-                child: SizedBox(
-                  height: 70,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child: ColoredBox(
-                          color: detail,
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: ColoredBox(
-                                color: theme.accentColor,
-                                child: const SizedBox(width: 26, height: 4),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 5,
-                        child: ColoredBox(
-                          color: panel,
-                          child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                for (var i = 0; i < 3; i++) ...[
-                                  if (i > 0) const SizedBox(height: 4),
-                                  SizedBox(
-                                    height: 5,
-                                    child: ColoredBox(color: detail),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 7),
-            Text(label),
-          ],
         ),
       ),
     );

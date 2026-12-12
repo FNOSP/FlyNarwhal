@@ -16,6 +16,8 @@ MediaDbListResponse _$MediaDbListResponseFromJson(Map<String, dynamic> json) =>
           const [],
       category: json['category'] as String,
       viewType: (json['view_type'] as num?)?.toInt() ?? 0,
+      poster: json['poster'] as String?,
+      posterType: (json['poster_type'] as num?)?.toInt() ?? 0,
     );
 
 Map<String, dynamic> _$MediaDbListResponseToJson(
@@ -26,6 +28,8 @@ Map<String, dynamic> _$MediaDbListResponseToJson(
       'posters': instance.posters,
       'category': instance.category,
       'view_type': instance.viewType,
+      'poster': instance.poster,
+      'poster_type': instance.posterType,
     };
 
 MediaStream _$MediaStreamFromJson(Map<String, dynamic> json) => MediaStream(

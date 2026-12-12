@@ -510,9 +510,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _withClickCursor(Widget child) {
+  Widget _withClickCursor(Widget child, {bool enabled = true}) {
     // Show a pointer cursor for clickable controls on desktop/web platforms.
-    return MouseRegion(cursor: SystemMouseCursors.click, child: child);
+    return MouseRegion(
+      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      child: child,
+    );
   }
 
   Widget _buildGlassField({
@@ -535,7 +538,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       keyboardType: keyboardType,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
-      suffixIcon: suffixIcon,
+      suffixIcon: suffixIcon == null || onSuffixTap == null
+          ? suffixIcon
+          : MouseRegion(cursor: SystemMouseCursors.click, child: suffixIcon),
       onSuffixTap: onSuffixTap,
       inputFormatters: inputFormatters,
       textStyle: const TextStyle(color: _textColor, fontSize: 16),
@@ -1104,6 +1109,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                           const SizedBox(height: 24),
                           _withClickCursor(
+                            enabled: !loginState.isLoading,
                             GlassButton.custom(
                               key: const ValueKey('login-submit'),
                               onTap: _onLogin,

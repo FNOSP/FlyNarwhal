@@ -219,7 +219,7 @@ abstract class AppLocalizations {
   /// Caption for the theme mode row.
   ///
   /// In zh, this message translates to:
-  /// **'是否跟随系统主题'**
+  /// **'切换浅色、深色，或跟随系统外观'**
   String get settingsAppearanceThemeModeCaption;
 
   /// Theme switch label when following the system theme.
@@ -6511,6 +6511,432 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'导出修复脚本'**
   String get settingsScanExportRepairScript;
+
+  /// No description provided for @settingsThemeDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认'**
+  String get settingsThemeDefault;
+
+  /// No description provided for @settingsThemeGlass.
+  ///
+  /// In zh, this message translates to:
+  /// **'磨砂玻璃'**
+  String get settingsThemeGlass;
+
+  /// No description provided for @settingsThemeAmber.
+  ///
+  /// In zh, this message translates to:
+  /// **'琥珀光晕'**
+  String get settingsThemeAmber;
+
+  /// No description provided for @settingsThemeIce.
+  ///
+  /// In zh, this message translates to:
+  /// **'冰蓝雾面'**
+  String get settingsThemeIce;
+
+  /// No description provided for @settingsThemeJade.
+  ///
+  /// In zh, this message translates to:
+  /// **'松林暗场'**
+  String get settingsThemeJade;
+
+  /// No description provided for @settingsThemeVelvet.
+  ///
+  /// In zh, this message translates to:
+  /// **'红幕绒影'**
+  String get settingsThemeVelvet;
+
+  /// No description provided for @settingsThemePrism.
+  ///
+  /// In zh, this message translates to:
+  /// **'棱镜折光'**
+  String get settingsThemePrism;
+
+  /// No description provided for @settingsThemeFilm.
+  ///
+  /// In zh, this message translates to:
+  /// **'胶片漏光'**
+  String get settingsThemeFilm;
+
+  /// No description provided for @settingsThemeEmulsion.
+  ///
+  /// In zh, this message translates to:
+  /// **'磷光暗房'**
+  String get settingsThemeEmulsion;
+
+  /// No description provided for @settingsThemeGrit.
+  ///
+  /// In zh, this message translates to:
+  /// **'炭砂银幕'**
+  String get settingsThemeGrit;
+
+  /// No description provided for @settingsThemeRelief.
+  ///
+  /// In zh, this message translates to:
+  /// **'赤砂等高线'**
+  String get settingsThemeRelief;
+
+  /// No description provided for @settingsThemeFoil.
+  ///
+  /// In zh, this message translates to:
+  /// **'斜纹金属'**
+  String get settingsThemeFoil;
+
+  /// No description provided for @settingsThemeAurora.
+  ///
+  /// In zh, this message translates to:
+  /// **'极光流绸'**
+  String get settingsThemeAurora;
+
+  /// No description provided for @settingsThemeAmethyst.
+  ///
+  /// In zh, this message translates to:
+  /// **'紫晶夜幕'**
+  String get settingsThemeAmethyst;
+
+  /// No description provided for @settingsThemeDamask.
+  ///
+  /// In zh, this message translates to:
+  /// **'赤绢织纹'**
+  String get settingsThemeDamask;
+
+  /// No description provided for @settingsThemeDarkOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅深色'**
+  String get settingsThemeDarkOnly;
+
+  /// No description provided for @settingsThemeFlexible.
+  ///
+  /// In zh, this message translates to:
+  /// **'深浅可切换'**
+  String get settingsThemeFlexible;
+
+  /// No description provided for @settingsThemeMacOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅 macOS'**
+  String get settingsThemeMacOnly;
+
+  /// No description provided for @settingsThemeMorandiRose.
+  ///
+  /// In zh, this message translates to:
+  /// **'玫瑰灰雾'**
+  String get settingsThemeMorandiRose;
+
+  /// No description provided for @settingsThemeMorandiBlue.
+  ///
+  /// In zh, this message translates to:
+  /// **'雾海灰蓝'**
+  String get settingsThemeMorandiBlue;
+
+  /// No description provided for @settingsThemeMorandiSage.
+  ///
+  /// In zh, this message translates to:
+  /// **'鼠尾草绿'**
+  String get settingsThemeMorandiSage;
+
+  /// No description provided for @settingsThemeMorandiMauve.
+  ///
+  /// In zh, this message translates to:
+  /// **'暮色灰紫'**
+  String get settingsThemeMorandiMauve;
+
+  /// No description provided for @settingsThemeMorandiCream.
+  ///
+  /// In zh, this message translates to:
+  /// **'奶油黄昏'**
+  String get settingsThemeMorandiCream;
+
+  /// No description provided for @settingsThemeMorandiClay.
+  ///
+  /// In zh, this message translates to:
+  /// **'陶土余温'**
+  String get settingsThemeMorandiClay;
+
+  /// No description provided for @settingsThemeMorandiTeal.
+  ///
+  /// In zh, this message translates to:
+  /// **'静谧灰青'**
+  String get settingsThemeMorandiTeal;
+
+  /// No description provided for @settingsThemeMorandiTaupe.
+  ///
+  /// In zh, this message translates to:
+  /// **'浅咖薄暮'**
+  String get settingsThemeMorandiTaupe;
+
+  /// No description provided for @settingsThemeOrientalTianqing.
+  ///
+  /// In zh, this message translates to:
+  /// **'汝窑天青'**
+  String get settingsThemeOrientalTianqing;
+
+  /// No description provided for @settingsThemeOrientalRouge.
+  ///
+  /// In zh, this message translates to:
+  /// **'胭脂水红'**
+  String get settingsThemeOrientalRouge;
+
+  /// No description provided for @settingsThemeOrientalBamboo.
+  ///
+  /// In zh, this message translates to:
+  /// **'竹青烟雨'**
+  String get settingsThemeOrientalBamboo;
+
+  /// No description provided for @settingsThemeOrientalApricot.
+  ///
+  /// In zh, this message translates to:
+  /// **'缃色杏黄'**
+  String get settingsThemeOrientalApricot;
+
+  /// No description provided for @settingsThemeOrientalIndigo.
+  ///
+  /// In zh, this message translates to:
+  /// **'黛蓝远山'**
+  String get settingsThemeOrientalIndigo;
+
+  /// No description provided for @settingsThemeOrientalLotus.
+  ///
+  /// In zh, this message translates to:
+  /// **'藕荷暮云'**
+  String get settingsThemeOrientalLotus;
+
+  /// No description provided for @settingsThemeCandySolidMint.
+  ///
+  /// In zh, this message translates to:
+  /// **'青绿 · 单色'**
+  String get settingsThemeCandySolidMint;
+
+  /// No description provided for @settingsThemeCandySolidLime.
+  ///
+  /// In zh, this message translates to:
+  /// **'黄绿 · 单色'**
+  String get settingsThemeCandySolidLime;
+
+  /// No description provided for @settingsThemeCandySolidCream.
+  ///
+  /// In zh, this message translates to:
+  /// **'奶油黄 · 单色'**
+  String get settingsThemeCandySolidCream;
+
+  /// No description provided for @settingsThemeCandySolidCoral.
+  ///
+  /// In zh, this message translates to:
+  /// **'珊瑚粉 · 单色'**
+  String get settingsThemeCandySolidCoral;
+
+  /// No description provided for @settingsThemeCandySolidTaro.
+  ///
+  /// In zh, this message translates to:
+  /// **'香芋紫 · 单色'**
+  String get settingsThemeCandySolidTaro;
+
+  /// No description provided for @settingsThemeCandyGradMint.
+  ///
+  /// In zh, this message translates to:
+  /// **'青绿黄绿 · 渐变'**
+  String get settingsThemeCandyGradMint;
+
+  /// No description provided for @settingsThemeCandyGradLime.
+  ///
+  /// In zh, this message translates to:
+  /// **'奶油黄绿 · 渐变'**
+  String get settingsThemeCandyGradLime;
+
+  /// No description provided for @settingsThemeCandyGradCream.
+  ///
+  /// In zh, this message translates to:
+  /// **'珊瑚奶黄 · 渐变'**
+  String get settingsThemeCandyGradCream;
+
+  /// No description provided for @settingsThemeCandyGradCoral.
+  ///
+  /// In zh, this message translates to:
+  /// **'香芋珊瑚 · 渐变'**
+  String get settingsThemeCandyGradCoral;
+
+  /// No description provided for @settingsThemeCandyGradTaro.
+  ///
+  /// In zh, this message translates to:
+  /// **'香芋青绿 · 渐变'**
+  String get settingsThemeCandyGradTaro;
+
+  /// No description provided for @settingsThemeFixed.
+  ///
+  /// In zh, this message translates to:
+  /// **'固定配色'**
+  String get settingsThemeFixed;
+
+  /// No description provided for @settingsThemePagePrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一页'**
+  String get settingsThemePagePrevious;
+
+  /// No description provided for @settingsThemePageNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一页'**
+  String get settingsThemePageNext;
+
+  /// No description provided for @settingsThemePantoneRoseSerenity.
+  ///
+  /// In zh, this message translates to:
+  /// **'粉蓝织梦'**
+  String get settingsThemePantoneRoseSerenity;
+
+  /// No description provided for @settingsThemePantonePeach.
+  ///
+  /// In zh, this message translates to:
+  /// **'桃绒晨光'**
+  String get settingsThemePantonePeach;
+
+  /// No description provided for @settingsThemePantonePeri.
+  ///
+  /// In zh, this message translates to:
+  /// **'长春花幻蓝'**
+  String get settingsThemePantonePeri;
+
+  /// No description provided for @settingsThemePantoneMocha.
+  ///
+  /// In zh, this message translates to:
+  /// **'慕斯暖棕'**
+  String get settingsThemePantoneMocha;
+
+  /// No description provided for @settingsThemePantoneAqua.
+  ///
+  /// In zh, this message translates to:
+  /// **'晴海水光'**
+  String get settingsThemePantoneAqua;
+
+  /// No description provided for @settingsCustomThemes.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义主题'**
+  String get settingsCustomThemes;
+
+  /// No description provided for @settingsCustomThemesCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择本机图片作为背景，图片不会上传。'**
+  String get settingsCustomThemesCaption;
+
+  /// No description provided for @settingsCustomAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择本机图片'**
+  String get settingsCustomAdd;
+
+  /// No description provided for @settingsCustomImportError.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片读取失败，请选择有效图片。'**
+  String get settingsCustomImportError;
+
+  /// No description provided for @settingsCustomBlur.
+  ///
+  /// In zh, this message translates to:
+  /// **'背景模糊'**
+  String get settingsCustomBlur;
+
+  /// No description provided for @settingsCustomBlurCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'只调整背景图片，不影响文字。'**
+  String get settingsCustomBlurCaption;
+
+  /// No description provided for @settingsCustomOpacity.
+  ///
+  /// In zh, this message translates to:
+  /// **'前景色透明度'**
+  String get settingsCustomOpacity;
+
+  /// No description provided for @settingsCustomOpacityCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整覆盖在图片上的主题色强度。'**
+  String get settingsCustomOpacityCaption;
+
+  /// No description provided for @libraryCoverEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑封面'**
+  String get libraryCoverEdit;
+
+  /// No description provided for @libraryCoverTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑媒体库封面'**
+  String get libraryCoverTitle;
+
+  /// No description provided for @libraryCoverDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认'**
+  String get libraryCoverDefault;
+
+  /// No description provided for @libraryCoverCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义'**
+  String get libraryCoverCustom;
+
+  /// No description provided for @libraryCoverUpload.
+  ///
+  /// In zh, this message translates to:
+  /// **'上传图片'**
+  String get libraryCoverUpload;
+
+  /// No description provided for @libraryCoverUploadHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持 JPG、JPEG、PNG、WEBP 格式，大小 ≤ 5MB'**
+  String get libraryCoverUploadHint;
+
+  /// No description provided for @libraryCoverLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法加载媒体库封面。'**
+  String get libraryCoverLoadFailed;
+
+  /// No description provided for @libraryCoverRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get libraryCoverRetry;
+
+  /// No description provided for @libraryCoverInvalidImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择不超过 5 MB 的 JPG、JPEG、PNG 或 WEBP 图片。'**
+  String get libraryCoverInvalidImage;
+
+  /// No description provided for @libraryCoverSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存媒体库封面，请重试。'**
+  String get libraryCoverSaveFailed;
+
+  /// No description provided for @libraryCoverCropTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'裁剪图片'**
+  String get libraryCoverCropTitle;
+
+  /// No description provided for @libraryCoverCropHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'16:9 · 拖动调整裁剪位置'**
+  String get libraryCoverCropHint;
+
+  /// No description provided for @libraryCoverCropSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get libraryCoverCropSave;
 }
 
 class _AppLocalizationsDelegate

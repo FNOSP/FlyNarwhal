@@ -95,7 +95,7 @@ class _TipBoxState extends State<TipBox> {
           border: Border.all(color: _borderColor),
         ),
       ),
-      child: widget.child,
+      child: MouseRegion(cursor: SystemMouseCursors.click, child: widget.child),
     );
   }
 }

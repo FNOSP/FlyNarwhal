@@ -644,9 +644,7 @@ class _MyAppState extends ConsumerState<MyApp> {
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final platformBrightness = MediaQuery.of(context).platformBrightness;
-    final isDark = settings.followSystemTheme
-        ? platformBrightness == Brightness.dark
-        : settings.darkMode;
+    final isDark = settings.appearanceMode.isDark(platformBrightness);
 
     final router = ref.watch(routerProvider);
 
@@ -656,9 +654,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     // The app theme follows app settings rather than the system appearance,
     // so the color has to be pushed from here.
     if (!kIsWeb && Platform.isMacOS) {
-      _shellAppearance.sync(
-        settings.followSystemTheme ? 'system' : (isDark ? 'dark' : 'light'),
-      );
+      _shellAppearance.sync(settings.appearanceMode.name);
       final captionBackground = isDark
           ? const Color(0xFF202020)
           : const Color(0xFFF3F3F3);

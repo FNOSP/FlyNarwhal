@@ -1,0 +1,385 @@
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/core/config/appearance_theme.dart';
+import 'package:fly_narwhal/data/storage/fly_narwhal_settings.dart';
+import 'package:fly_narwhal/data/storage/preferences_manager.dart';
+import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
+import 'package:fly_narwhal/providers/providers.dart';
+import 'package:fly_narwhal/ui/features/layout/appearance_background.dart';
+import 'package:fly_narwhal/ui/features/settings/appearance_theme_picker.dart';
+import 'package:fly_narwhal/ui/features/settings/widgets/card_expander_item.dart';
+import 'package:fly_narwhal/ui/shared/tip_box.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('tooltip trigger uses a hand cursor', (tester) async {
+    await tester.pumpWidget(
+      const FluentApp(
+        home: Center(
+          child: TipBox(message: 'Help', child: Text('Hover here')),
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('Hover here')));
+    await tester.pump();
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.click,
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Help'), findsOneWidget);
+  });
+
+  testWidgets('settings switch cursor follows enabled state', (tester) async {
+    var enabled = true;
+    late StateSetter update;
+    await tester.pumpWidget(
+      FluentApp(
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            update = setState;
+            return Center(
+              child: CardExpanderItem(
+                heading: const Text('Setting'),
+                trailing: ToggleSwitch(
+                  key: const ValueKey('switch'),
+                  checked: false,
+                  onChanged: enabled ? (_) {} : null,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('switch'))));
+    await tester.pump();
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.click,
+    );
+    update(() => enabled = false);
+    await tester.pump();
+    expect(
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+      SystemMouseCursors.basic,
+    );
+  });
+
+  testWidgets('every built-in background renders in either brightness', (
+    tester,
+  ) async {
+    for (final theme in AppearanceTheme.available(macOS: true)) {
+      for (final dark in [false, true]) {
+        for (final content in [false, true]) {
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: AppearanceBackground(
+                theme: theme,
+                dark: dark,
+                content: content,
+                child: const SizedBox.expand(),
+              ),
+            ),
+          );
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: '$theme $dark $content',
+          );
+        }
+      }
+    }
+  });
+
+  test('catalog hides macOS-only glass and resolves invalid stored values', () {
+    expect(AppearanceTheme.available(macOS: true), hasLength(44));
+    final other = AppearanceTheme.available(macOS: false);
+    expect(other, hasLength(43));
+    expect(other, isNot(contains(AppearanceTheme.frostedGlass)));
+    final catalog = AppearanceTheme.available(macOS: true).toList();
+    expect(catalog.sublist(10, 16), [
+      AppearanceTheme.orientalTianqing,
+      AppearanceTheme.orientalRouge,
+      AppearanceTheme.orientalBamboo,
+      AppearanceTheme.orientalApricot,
+      AppearanceTheme.orientalIndigo,
+      AppearanceTheme.orientalLotus,
+    ]);
+    expect(catalog.sublist(16, 21), [
+      AppearanceTheme.pantoneRoseSerenity,
+      AppearanceTheme.pantonePeach,
+      AppearanceTheme.pantonePeri,
+      AppearanceTheme.pantoneMocha,
+      AppearanceTheme.pantoneAqua,
+    ]);
+    expect(catalog[21], AppearanceTheme.candySolidMint);
+    for (final theme in catalog.where(
+      (t) => t.isPosterInspired || t.isOriental,
+    )) {
+      expect(theme.isFixedLight, isTrue);
+      expect(theme.supportsMode, isFalse);
+    }
+    expect(
+      AppearanceTheme.resolve('frostedGlass', macOS: false, legacyGlass: true),
+      AppearanceTheme.carbon,
+    );
+    expect(
+      AppearanceTheme.resolve('missing', macOS: true, legacyGlass: true),
+      AppearanceTheme.carbon,
+    );
+    expect(AppearanceMode.system.isDark(Brightness.dark), isTrue);
+    expect(AppearanceMode.system.isDark(Brightness.light), isFalse);
+  });
+
+  test(
+    'theme and independent modes survive reopening in the same account',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      SharedPreferences.setMockInitialValues({
+        'alice::shell_frosted_glass': true,
+        'alice::dark_mode': false,
+      });
+      final storage = await SharedPreferences.getInstance();
+      final prefs = PreferencesManager(storage, languageFallback: () => 'en');
+      SettingsNotifier open([String? guid]) {
+        final notifier = SettingsNotifier(
+          prefs,
+          FlyNarwhalSettings(storage),
+          userGuid: guid,
+        );
+        addTearDown(notifier.dispose);
+        return notifier;
+      }
+
+      final alice = open(' alice ');
+      expect(alice.state.appearanceTheme, AppearanceTheme.frostedGlass);
+      expect(alice.state.appearanceMode, AppearanceMode.light);
+      await alice.setAppearanceMode(AppearanceMode.system);
+      await alice.setAppearanceTheme(AppearanceTheme.carbon);
+      await alice.setAppearanceMode(AppearanceMode.light);
+      await alice.setAppearanceTheme(AppearanceTheme.amethyst);
+      await alice.setAppearanceMode(AppearanceMode.light);
+      expect(alice.state.appearanceMode, AppearanceMode.dark);
+      final reopened = open('alice');
+      expect(reopened.state.appearanceTheme, AppearanceTheme.amethyst);
+      expect(reopened.state.appearanceMode, AppearanceMode.dark);
+      await reopened.setAppearanceTheme(AppearanceTheme.carbon);
+      expect(reopened.state.appearanceMode, AppearanceMode.light);
+      await reopened.setAppearanceTheme(AppearanceTheme.frostedGlass);
+      expect(reopened.state.appearanceMode, AppearanceMode.system);
+      await reopened.setAppearanceTheme(AppearanceTheme.morandiBlue);
+      expect(reopened.state.appearanceMode, AppearanceMode.system);
+      await reopened.setAppearanceMode(AppearanceMode.light);
+      await reopened.setAppearanceTheme(AppearanceTheme.morandiRose);
+      await reopened.setAppearanceMode(AppearanceMode.dark);
+      await reopened.setAppearanceTheme(AppearanceTheme.candySolidMint);
+      expect(reopened.state.appearanceMode, AppearanceMode.light);
+      final restored = open('alice');
+      expect(restored.state.appearanceTheme, AppearanceTheme.candySolidMint);
+      await restored.setAppearanceTheme(AppearanceTheme.morandiBlue);
+      expect(restored.state.appearanceMode, AppearanceMode.light);
+      await restored.setAppearanceTheme(AppearanceTheme.morandiRose);
+      expect(restored.state.appearanceMode, AppearanceMode.dark);
+      await restored.setAppearanceTheme(AppearanceTheme.pantoneRoseSerenity);
+      expect(restored.state.appearanceMode, AppearanceMode.light);
+      expect(
+        open('alice').state.appearanceTheme,
+        AppearanceTheme.pantoneRoseSerenity,
+      );
+      expect(open('bob').state.appearanceTheme, AppearanceTheme.carbon);
+      await open().setAppearanceTheme(AppearanceTheme.amethyst);
+      expect(storage.containsKey('appearance_theme'), isFalse);
+    },
+  );
+
+  test('custom theme is scoped and retains blur and tone', () async {
+    SharedPreferences.setMockInitialValues({
+      'alice::appearance_theme': 'custom',
+      'alice::custom_theme_selected': 'first',
+      'alice::custom_themes': '[{"id":"first","path":"/tmp/image.jpg","name":"image.jpg","blur":50,"mode":"system"}]',
+    });
+    final store = await SharedPreferences.getInstance();
+    final prefs = PreferencesManager(store, languageFallback: () => 'en');
+    SettingsNotifier open(String id) =>
+        SettingsNotifier(prefs, FlyNarwhalSettings(store), userGuid: id);
+    final alice = open('alice');
+    addTearDown(alice.dispose);
+    expect(alice.state.appearanceTheme, AppearanceTheme.custom);
+    expect(alice.state.selectedCustom!.blur, 50);
+    expect(alice.state.appearanceMode, AppearanceMode.system);
+    await alice.setCustomBlur(85);
+    await alice.setAppearanceMode(AppearanceMode.light);
+    final reopened = open('alice');
+    addTearDown(reopened.dispose);
+    expect(reopened.state.selectedCustom!.blur, 85);
+    expect(reopened.state.appearanceMode, AppearanceMode.light);
+    final bob = open('bob');
+    addTearDown(bob.dispose);
+    expect(bob.state.customThemes, isEmpty);
+    expect(bob.state.appearanceTheme, AppearanceTheme.carbon);
+  });
+
+  test('custom images retain independent settings and selection', () async {
+    SharedPreferences.setMockInitialValues({
+      'alice::appearance_theme': 'custom',
+      'alice::custom_theme_selected': 'first',
+      'alice::custom_themes':
+          '[{"id":"first","path":"/tmp/first.jpg","name":"first.jpg"},'
+          '{"id":"second","path":"/tmp/second.jpg","name":"second.jpg"}]',
+    });
+    final store = await SharedPreferences.getInstance();
+    final prefs = PreferencesManager(store, languageFallback: () => 'en');
+    final settings = SettingsNotifier(
+      prefs,
+      FlyNarwhalSettings(store),
+      userGuid: 'alice',
+    );
+    addTearDown(settings.dispose);
+    expect(settings.state.selectedCustom!.blur, 50);
+    expect(settings.state.selectedCustom!.opacity, 50);
+    expect(settings.state.appearanceMode, AppearanceMode.system);
+    await settings.setCustomOpacity(20);
+    await settings.setCustomBlur(5);
+    await settings.setAppearanceMode(AppearanceMode.dark);
+    await settings.selectCustomTheme('second');
+    expect(settings.state.selectedCustom!.blur, 50);
+    expect(settings.state.selectedCustom!.opacity, 50);
+    expect(settings.state.appearanceMode, AppearanceMode.system);
+    await settings.setCustomOpacity(80);
+    await settings.setAppearanceMode(AppearanceMode.light);
+    await settings.selectCustomTheme('first');
+    expect(settings.state.selectedCustom!.blur, 5);
+    expect(settings.state.appearanceMode, AppearanceMode.dark);
+    final reopened = SettingsNotifier(
+      prefs,
+      FlyNarwhalSettings(store),
+      userGuid: 'alice',
+    );
+    addTearDown(reopened.dispose);
+    expect(reopened.state.selectedCustomId, 'first');
+    expect(reopened.state.selectedCustom!.blur, 5);
+    expect(reopened.state.selectedCustom!.opacity, 20);
+    expect(reopened.state.appearanceMode, AppearanceMode.dark);
+    await reopened.selectCustomTheme('second');
+    expect(reopened.state.selectedCustom!.opacity, 80);
+    expect(reopened.state.appearanceMode, AppearanceMode.light);
+  });
+
+  testWidgets(
+    'non-macOS settings show no glass card and hide modes for dark themes',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      try {
+        const settings = SettingsState(
+          followSystemTheme: true,
+          darkMode: false,
+          navigationDisplayMode: 'LeftCompact',
+          uiFontScale: 'default',
+          language: 'en',
+          flyNarwhalServerEnabled: false,
+          flyNarwhalServerBaseUrl: '',
+          hasFlyNarwhalAuthCode: false,
+        );
+        var current = settings;
+        await tester.pumpWidget(
+          FluentApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: StatefulBuilder(
+              builder: (context, setState) => SingleChildScrollView(
+                child: AppearanceThemePicker(
+                  settings: current,
+                  enabled: true,
+                  onThemeChanged: (theme) => setState(
+                    () => current = current.copyWith(appearanceTheme: theme),
+                  ),
+                  onModeChanged: (mode) => setState(
+                    () => current = current.copyWith(carbonMode: mode),
+                  ),
+                  onAddImages: (_) async {},
+                  onSelectImage: (_) {},
+                  onBlurChanged: (_) {},
+                  onOpacityChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        for (final key in [
+          'settings-appearance-theme-carbon',
+          'settings-theme-page-next',
+          'settings-custom-add',
+        ]) {
+          final target = find.byKey(ValueKey(key));
+          await tester.ensureVisible(target);
+          await mouse.moveTo(tester.getCenter(target));
+          await tester.pump();
+          expect(
+            RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+            SystemMouseCursors.click,
+            reason: key,
+          );
+        }
+        expect(
+          find.byKey(const ValueKey('settings-appearance-theme-frostedGlass')),
+          findsNothing,
+        );
+        final slider = find.byKey(
+          const ValueKey('settings-appearance-mode-slider'),
+        );
+        await tester.ensureVisible(slider);
+        final l10n = AppLocalizations.of(tester.element(slider));
+        final labels = {
+          AppearanceMode.light: l10n.settingsAppearanceLight,
+          AppearanceMode.dark: l10n.settingsAppearanceDark,
+          AppearanceMode.system: l10n.settingsAppearanceFollowSystem,
+        };
+        for (final entry in labels.entries) {
+          await tester.tap(
+            find.descendant(of: slider, matching: find.text(entry.value)),
+          );
+          await tester.pumpAndSettle();
+          expect(current.appearanceMode, entry.key);
+        }
+        for (var i = 0; i < 2; i++) {
+          final next = find.byKey(const ValueKey('settings-theme-page-next'));
+          await tester.ensureVisible(next);
+          await tester.tap(next);
+          await tester.pumpAndSettle();
+        }
+        final amber = find.byKey(
+          const ValueKey('settings-appearance-theme-amber'),
+        );
+        await tester.ensureVisible(amber);
+        await tester.tap(amber);
+        await tester.pumpAndSettle();
+        expect(current.appearanceMode, AppearanceMode.dark);
+        expect(
+          find.byKey(const ValueKey('settings-appearance-mode')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    },
+  );
+}

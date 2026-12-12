@@ -72,7 +72,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAppearanceThemeMode => '主题模式';
 
   @override
-  String get settingsAppearanceThemeModeCaption => '是否跟随系统主题';
+  String get settingsAppearanceThemeModeCaption => '切换浅色、深色，或跟随系统外观';
 
   @override
   String get settingsAppearanceFollowSystem => '跟随系统';
@@ -3563,6 +3563,220 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsScanExportRepairScript => '导出修复脚本';
+
+  @override
+  String get settingsThemeDefault => '默认';
+
+  @override
+  String get settingsThemeGlass => '磨砂玻璃';
+
+  @override
+  String get settingsThemeAmber => '琥珀光晕';
+
+  @override
+  String get settingsThemeIce => '冰蓝雾面';
+
+  @override
+  String get settingsThemeJade => '松林暗场';
+
+  @override
+  String get settingsThemeVelvet => '红幕绒影';
+
+  @override
+  String get settingsThemePrism => '棱镜折光';
+
+  @override
+  String get settingsThemeFilm => '胶片漏光';
+
+  @override
+  String get settingsThemeEmulsion => '磷光暗房';
+
+  @override
+  String get settingsThemeGrit => '炭砂银幕';
+
+  @override
+  String get settingsThemeRelief => '赤砂等高线';
+
+  @override
+  String get settingsThemeFoil => '斜纹金属';
+
+  @override
+  String get settingsThemeAurora => '极光流绸';
+
+  @override
+  String get settingsThemeAmethyst => '紫晶夜幕';
+
+  @override
+  String get settingsThemeDamask => '赤绢织纹';
+
+  @override
+  String get settingsThemeDarkOnly => '仅深色';
+
+  @override
+  String get settingsThemeFlexible => '深浅可切换';
+
+  @override
+  String get settingsThemeMacOnly => '仅 macOS';
+
+  @override
+  String get settingsThemeMorandiRose => '玫瑰灰雾';
+
+  @override
+  String get settingsThemeMorandiBlue => '雾海灰蓝';
+
+  @override
+  String get settingsThemeMorandiSage => '鼠尾草绿';
+
+  @override
+  String get settingsThemeMorandiMauve => '暮色灰紫';
+
+  @override
+  String get settingsThemeMorandiCream => '奶油黄昏';
+
+  @override
+  String get settingsThemeMorandiClay => '陶土余温';
+
+  @override
+  String get settingsThemeMorandiTeal => '静谧灰青';
+
+  @override
+  String get settingsThemeMorandiTaupe => '浅咖薄暮';
+
+  @override
+  String get settingsThemeOrientalTianqing => '汝窑天青';
+
+  @override
+  String get settingsThemeOrientalRouge => '胭脂水红';
+
+  @override
+  String get settingsThemeOrientalBamboo => '竹青烟雨';
+
+  @override
+  String get settingsThemeOrientalApricot => '缃色杏黄';
+
+  @override
+  String get settingsThemeOrientalIndigo => '黛蓝远山';
+
+  @override
+  String get settingsThemeOrientalLotus => '藕荷暮云';
+
+  @override
+  String get settingsThemeCandySolidMint => '青绿 · 单色';
+
+  @override
+  String get settingsThemeCandySolidLime => '黄绿 · 单色';
+
+  @override
+  String get settingsThemeCandySolidCream => '奶油黄 · 单色';
+
+  @override
+  String get settingsThemeCandySolidCoral => '珊瑚粉 · 单色';
+
+  @override
+  String get settingsThemeCandySolidTaro => '香芋紫 · 单色';
+
+  @override
+  String get settingsThemeCandyGradMint => '青绿黄绿 · 渐变';
+
+  @override
+  String get settingsThemeCandyGradLime => '奶油黄绿 · 渐变';
+
+  @override
+  String get settingsThemeCandyGradCream => '珊瑚奶黄 · 渐变';
+
+  @override
+  String get settingsThemeCandyGradCoral => '香芋珊瑚 · 渐变';
+
+  @override
+  String get settingsThemeCandyGradTaro => '香芋青绿 · 渐变';
+
+  @override
+  String get settingsThemeFixed => '固定配色';
+
+  @override
+  String get settingsThemePagePrevious => '上一页';
+
+  @override
+  String get settingsThemePageNext => '下一页';
+
+  @override
+  String get settingsThemePantoneRoseSerenity => '粉蓝织梦';
+
+  @override
+  String get settingsThemePantonePeach => '桃绒晨光';
+
+  @override
+  String get settingsThemePantonePeri => '长春花幻蓝';
+
+  @override
+  String get settingsThemePantoneMocha => '慕斯暖棕';
+
+  @override
+  String get settingsThemePantoneAqua => '晴海水光';
+
+  @override
+  String get settingsCustomThemes => '自定义主题';
+
+  @override
+  String get settingsCustomThemesCaption => '选择本机图片作为背景，图片不会上传。';
+
+  @override
+  String get settingsCustomAdd => '选择本机图片';
+
+  @override
+  String get settingsCustomImportError => '图片读取失败，请选择有效图片。';
+
+  @override
+  String get settingsCustomBlur => '背景模糊';
+
+  @override
+  String get settingsCustomBlurCaption => '只调整背景图片，不影响文字。';
+
+  @override
+  String get settingsCustomOpacity => '前景色透明度';
+
+  @override
+  String get settingsCustomOpacityCaption => '调整覆盖在图片上的主题色强度。';
+
+  @override
+  String get libraryCoverEdit => '编辑封面';
+
+  @override
+  String get libraryCoverTitle => '编辑媒体库封面';
+
+  @override
+  String get libraryCoverDefault => '默认';
+
+  @override
+  String get libraryCoverCustom => '自定义';
+
+  @override
+  String get libraryCoverUpload => '上传图片';
+
+  @override
+  String get libraryCoverUploadHint => '支持 JPG、JPEG、PNG、WEBP 格式，大小 ≤ 5MB';
+
+  @override
+  String get libraryCoverLoadFailed => '无法加载媒体库封面。';
+
+  @override
+  String get libraryCoverRetry => '重试';
+
+  @override
+  String get libraryCoverInvalidImage =>
+      '请选择不超过 5 MB 的 JPG、JPEG、PNG 或 WEBP 图片。';
+
+  @override
+  String get libraryCoverSaveFailed => '无法保存媒体库封面，请重试。';
+
+  @override
+  String get libraryCoverCropTitle => '裁剪图片';
+
+  @override
+  String get libraryCoverCropHint => '16:9 · 拖动调整裁剪位置';
+
+  @override
+  String get libraryCoverCropSave => '保存';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3632,7 +3846,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsAppearanceThemeMode => '佈景模式';
 
   @override
-  String get settingsAppearanceThemeModeCaption => '是否跟隨系統佈景';
+  String get settingsAppearanceThemeModeCaption => '切換淺色、深色，或跟隨系統外觀';
 
   @override
   String get settingsAppearanceFollowSystem => '跟隨系統';
@@ -7122,4 +7336,218 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsScanExportRepairScript => '匯出修復指令碼';
+
+  @override
+  String get settingsThemeDefault => '預設';
+
+  @override
+  String get settingsThemeGlass => '霧面玻璃';
+
+  @override
+  String get settingsThemeAmber => '琥珀光暈';
+
+  @override
+  String get settingsThemeIce => '冰藍霧面';
+
+  @override
+  String get settingsThemeJade => '松林暗場';
+
+  @override
+  String get settingsThemeVelvet => '紅幕絨影';
+
+  @override
+  String get settingsThemePrism => '稜鏡折光';
+
+  @override
+  String get settingsThemeFilm => '底片漏光';
+
+  @override
+  String get settingsThemeEmulsion => '磷光暗房';
+
+  @override
+  String get settingsThemeGrit => '炭砂銀幕';
+
+  @override
+  String get settingsThemeRelief => '赤砂等高線';
+
+  @override
+  String get settingsThemeFoil => '斜紋金屬';
+
+  @override
+  String get settingsThemeAurora => '極光流綢';
+
+  @override
+  String get settingsThemeAmethyst => '紫晶夜幕';
+
+  @override
+  String get settingsThemeDamask => '赤絹織紋';
+
+  @override
+  String get settingsThemeDarkOnly => '僅深色';
+
+  @override
+  String get settingsThemeFlexible => '深淺可切換';
+
+  @override
+  String get settingsThemeMacOnly => '僅 macOS';
+
+  @override
+  String get settingsThemeMorandiRose => '玫瑰灰霧';
+
+  @override
+  String get settingsThemeMorandiBlue => '霧海灰藍';
+
+  @override
+  String get settingsThemeMorandiSage => '鼠尾草綠';
+
+  @override
+  String get settingsThemeMorandiMauve => '暮色灰紫';
+
+  @override
+  String get settingsThemeMorandiCream => '奶油黃昏';
+
+  @override
+  String get settingsThemeMorandiClay => '陶土餘溫';
+
+  @override
+  String get settingsThemeMorandiTeal => '靜謐灰青';
+
+  @override
+  String get settingsThemeMorandiTaupe => '淺咖薄暮';
+
+  @override
+  String get settingsThemeOrientalTianqing => '汝窯天青';
+
+  @override
+  String get settingsThemeOrientalRouge => '胭脂水紅';
+
+  @override
+  String get settingsThemeOrientalBamboo => '竹青煙雨';
+
+  @override
+  String get settingsThemeOrientalApricot => '緗色杏黃';
+
+  @override
+  String get settingsThemeOrientalIndigo => '黛藍遠山';
+
+  @override
+  String get settingsThemeOrientalLotus => '藕荷暮雲';
+
+  @override
+  String get settingsThemeCandySolidMint => '青綠 · 單色';
+
+  @override
+  String get settingsThemeCandySolidLime => '黃綠 · 單色';
+
+  @override
+  String get settingsThemeCandySolidCream => '奶油黃 · 單色';
+
+  @override
+  String get settingsThemeCandySolidCoral => '珊瑚粉 · 單色';
+
+  @override
+  String get settingsThemeCandySolidTaro => '香芋紫 · 單色';
+
+  @override
+  String get settingsThemeCandyGradMint => '青綠黃綠 · 漸層';
+
+  @override
+  String get settingsThemeCandyGradLime => '奶油黃綠 · 漸層';
+
+  @override
+  String get settingsThemeCandyGradCream => '珊瑚奶黃 · 漸層';
+
+  @override
+  String get settingsThemeCandyGradCoral => '香芋珊瑚 · 漸層';
+
+  @override
+  String get settingsThemeCandyGradTaro => '香芋青綠 · 漸層';
+
+  @override
+  String get settingsThemeFixed => '固定配色';
+
+  @override
+  String get settingsThemePagePrevious => '上一頁';
+
+  @override
+  String get settingsThemePageNext => '下一頁';
+
+  @override
+  String get settingsThemePantoneRoseSerenity => '粉藍織夢';
+
+  @override
+  String get settingsThemePantonePeach => '桃絨晨光';
+
+  @override
+  String get settingsThemePantonePeri => '長春花幻藍';
+
+  @override
+  String get settingsThemePantoneMocha => '慕斯暖棕';
+
+  @override
+  String get settingsThemePantoneAqua => '晴海水光';
+
+  @override
+  String get settingsCustomThemes => '自訂主題';
+
+  @override
+  String get settingsCustomThemesCaption => '選擇本機圖片作為背景，圖片不會上傳。';
+
+  @override
+  String get settingsCustomAdd => '選擇本機圖片';
+
+  @override
+  String get settingsCustomImportError => '圖片讀取失敗，請選擇有效圖片。';
+
+  @override
+  String get settingsCustomBlur => '背景模糊';
+
+  @override
+  String get settingsCustomBlurCaption => '只調整背景圖片，不影響文字。';
+
+  @override
+  String get settingsCustomOpacity => '前景色透明度';
+
+  @override
+  String get settingsCustomOpacityCaption => '調整覆蓋在圖片上的主題色強度。';
+
+  @override
+  String get libraryCoverEdit => '編輯封面';
+
+  @override
+  String get libraryCoverTitle => '編輯媒體庫封面';
+
+  @override
+  String get libraryCoverDefault => '預設';
+
+  @override
+  String get libraryCoverCustom => '自訂';
+
+  @override
+  String get libraryCoverUpload => '上傳圖片';
+
+  @override
+  String get libraryCoverUploadHint => '支援 JPG、JPEG、PNG、WEBP 格式，大小 ≤ 5MB';
+
+  @override
+  String get libraryCoverLoadFailed => '無法載入媒體庫封面。';
+
+  @override
+  String get libraryCoverRetry => '重試';
+
+  @override
+  String get libraryCoverInvalidImage =>
+      '請選擇不超過 5 MB 的 JPG、JPEG、PNG 或 WEBP 圖片。';
+
+  @override
+  String get libraryCoverSaveFailed => '無法儲存媒體庫封面，請重試。';
+
+  @override
+  String get libraryCoverCropTitle => '裁剪圖片';
+
+  @override
+  String get libraryCoverCropHint => '16:9 · 拖曳調整裁剪位置';
+
+  @override
+  String get libraryCoverCropSave => '儲存';
 }
