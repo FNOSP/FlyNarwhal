@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../navigation/poster_transition.dart';
 import '../../../data/models/home_models.dart';
 import '../../../data/models/media_request_models.dart';
 import '../../../data/models/movie_detail_models.dart';
@@ -869,14 +870,17 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
     }
   }
 
-  void _playItem(MediaItem item) {
+  void _playItem(MediaItem item, PosterOrigin? origin) {
     // Record the source page for the player's back button (VOD and live).
     ref.read(navigationStackProvider.notifier).playerSourcePath =
         GoRouterState.of(context).uri.toString();
     if (item.type == MediaType.liveChannel.value) {
       context.push('/live/${item.guid}');
     } else {
-      context.push('/player/${item.guid}');
+      context.push(
+        '/player/${item.guid}',
+        extra: origin,
+      );
     }
   }
 
@@ -911,7 +915,7 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
             type: item.type,
             guid: item.guid,
             onTap: () => _navigateItem(item),
-            onPlayTap: isDirectory ? null : () => _playItem(item),
+            onPlayTap: isDirectory ? null : (origin) => _playItem(item, origin),
             onFavoriteToggle: _handleFavoriteToggle,
             onWatchedToggle: _handleWatchedToggle,
           );
@@ -950,7 +954,7 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
                 isWatched: (item.watched ?? 0) == 1,
                 scaleFactor: scaleFactor,
                 onTap: () => _navigateItem(item),
-                onPlayTap: isDirectory ? null : () => _playItem(item),
+                onPlayTap: isDirectory ? null : (origin) => _playItem(item, origin),
                 onFavoriteToggle: _handleFavoriteToggle,
                 onWatchedToggle: _handleWatchedToggle,
               ),

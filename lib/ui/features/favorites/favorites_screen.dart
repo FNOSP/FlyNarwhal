@@ -636,7 +636,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                                     onPlayTap:
                                         item.type == 'Directory'
                                             ? null
-                                            : () {
+                                            : (origin) {
                                                 // Record the source page for
                                                 // the player's back button
                                                 // (VOD and live).
@@ -655,7 +655,9 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                                                       .push('/live/${item.guid}');
                                                 } else {
                                                   context.push(
-                                                      '/player/${item.guid}');
+                                                    '/player/${item.guid}',
+                                                    extra: origin,
+                                                  );
                                                 }
                                               },
                                     onFavoriteToggle: _handleFavoriteToggle,

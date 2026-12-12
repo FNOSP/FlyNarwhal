@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
+import '../navigation/poster_transition.dart';
 import '../../domain/entities/media_type.dart';
 import '../../providers/providers.dart';
 import '../shared/common/fn_cached_image.dart';
@@ -34,7 +35,7 @@ class MoviePoster extends ConsumerStatefulWidget {
   final bool isFavorite;
   final bool isWatched;
   final VoidCallback? onTap;
-  final VoidCallback? onPlayTap;
+  final ValueChanged<PosterOrigin?>? onPlayTap;
   final VoidCallback? onFavoriteTap;
   final VoidCallback? onWatchedTap;
   final VoidCallback? onMoreTap;
@@ -85,6 +86,7 @@ class MoviePoster extends ConsumerStatefulWidget {
 
 class _MoviePosterState extends ConsumerState<MoviePoster>
     with SingleTickerProviderStateMixin {
+  final _coverKey = GlobalKey();
   bool _isPlayButtonHovered = false;
   bool _isFavorite = false;
   bool _isWatched = false;
@@ -159,6 +161,7 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                   height: scaledHeight,
                   width: scaledWidth,
                   child: ClipRRect(
+                    key: _coverKey,
                     borderRadius: BorderRadius.circular(14 * scaleFactor),
                     clipBehavior: Clip.antiAlias,
                     child: DecoratedBox(
@@ -288,8 +291,21 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                                     onExit: (_) => setState(
                                         () => _isPlayButtonHovered = false),
                                     child: GestureDetector(
-                                      onTap: widget.onPlayTap ??
-                                          () => _handlePlay(context),
+                                      key: ValueKey('poster-play-${widget.guid}'),
+                                      onTap: () {
+                                        final origin = PosterOrigin.capture(
+                                          _coverKey,
+                                          resolvedPosterPath,
+                                          14 * scaleFactor,
+                                          width: 400,
+                                        );
+                                        final play = widget.onPlayTap;
+                                        if (play != null) {
+                                          play(origin);
+                                        } else {
+                                          _handlePlay(context, origin);
+                                        }
+                                      },
                                       child: AnimatedContainer(
                                         duration:
                                             const Duration(milliseconds: 200),
@@ -465,7 +481,7 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
     }
   }
 
-  void _handlePlay(BuildContext context) {
+  void _handlePlay(BuildContext context, PosterOrigin? origin) {
     if (widget.guid == null || widget.guid!.isEmpty) return;
 
     final mediaType = MediaType.tryParse(widget.type);
@@ -474,7 +490,10 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
           ref.read(navigationStackProvider).lastOrNull ?? '/home';
       // Push (instead of go) so the source page stays mounted under the
       // fullscreen player and keeps its scroll position on return.
-      context.push('/player/${widget.guid}');
+      context.push(
+        '/player/${widget.guid}',
+        extra: origin,
+      );
     }
   }
 
@@ -527,7 +546,7 @@ class BannerPoster extends StatefulWidget {
   // 封面图四周内边距：直播库台标传 12*scaleFactor 让方形 logo 不贴边，普通库传 0。
   final double contentPadding;
   final VoidCallback? onTap;
-  final VoidCallback? onPlayTap;
+  final ValueChanged<PosterOrigin?>? onPlayTap;
   final VoidCallback? onMoreTap;
   final Function(
           String guid, bool currentState, Function(bool success) callback)?
@@ -559,6 +578,7 @@ class BannerPoster extends StatefulWidget {
 }
 
 class _BannerPosterState extends State<BannerPoster> {
+  final _coverKey = GlobalKey();
   bool _isPlayButtonHovered = false;
   bool _isFavorite = false;
   bool _isWatched = false;
@@ -631,6 +651,7 @@ class _BannerPosterState extends State<BannerPoster> {
               ),
             ),
             child: ClipRRect(
+              key: _coverKey,
               borderRadius: BorderRadius.circular(7 * scaleFactor),
               child: Stack(
                 fit: StackFit.expand,
@@ -710,7 +731,12 @@ class _BannerPosterState extends State<BannerPoster> {
                             onExit: (_) =>
                                 setState(() => _isPlayButtonHovered = false),
                             child: GestureDetector(
-                              onTap: widget.onPlayTap,
+                              key: ValueKey('poster-play-${widget.guid}'),
+                              onTap: () => widget.onPlayTap?.call(PosterOrigin.capture(
+                                _coverKey,
+                                widget.posterPath,
+                                7 * scaleFactor,
+                              )),
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
                                 width: playButtonSize,

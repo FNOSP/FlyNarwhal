@@ -810,7 +810,7 @@ class _SeasonPosterCardState extends State<_SeasonPosterCard> {
         callback(success);
       },
       resolutions: season.mediaStream.resolutions,
-      onPlayTap: () {
+      onPlayTap: (_) {
         context.go('/tv/season/${season.guid}');
       },
     );

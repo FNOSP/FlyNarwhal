@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:async';
 
 import '../../tooling/driver_test_mode.dart';
+import 'poster_transition.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/home_view_model.dart';
 import '../features/layout/main_layout.dart';
@@ -195,16 +196,23 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Player route - outside ShellRoute for fullscreen
       GoRoute(
         path: '/player/:guid',
-        builder: (context, state) => PlayerScreen(
-          guid: state.pathParameters['guid'] ?? '',
-          mediaGuid: state.uri.queryParameters['media_guid'],
-          audioGuid: state.uri.queryParameters['audio_guid'],
-          subtitleGuid: state.uri.queryParameters['subtitle_guid'],
-          // `from_beginning=1` skips the server-side resume point and starts at
-          // zero, mirroring the web "从头开始播放" menu action.
-          initialPositionMs: state.uri.queryParameters['from_beginning'] == '1'
-              ? 0
-              : null,
+        pageBuilder: (context, state) => playerPage(
+          key: state.pageKey,
+          origin: switch (state.extra) {
+            final PosterOrigin origin => origin,
+            _ => null,
+          },
+          child: PlayerScreen(
+            guid: state.pathParameters['guid'] ?? '',
+            mediaGuid: state.uri.queryParameters['media_guid'],
+            audioGuid: state.uri.queryParameters['audio_guid'],
+            subtitleGuid: state.uri.queryParameters['subtitle_guid'],
+            // `from_beginning=1` skips the server-side resume point and starts at
+            // zero, mirroring the web "从头开始播放" menu action.
+            initialPositionMs: state.uri.queryParameters['from_beginning'] == '1'
+                ? 0
+                : null,
+          ),
         ),
       ),
       // IPTV live-channel player route.

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import '../../../navigation/poster_transition.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -113,6 +114,7 @@ class RecentlyWatchedItem extends ConsumerStatefulWidget {
 
 class _RecentlyWatchedItemState extends ConsumerState<RecentlyWatchedItem>
     with SingleTickerProviderStateMixin {
+  final _coverKey = GlobalKey();
   bool _isPlayButtonHovered = false;
   bool _isFavorite = false;
   bool _isWatched = false;
@@ -286,6 +288,7 @@ class _RecentlyWatchedItemState extends ConsumerState<RecentlyWatchedItem>
                       width: posterWidth,
                       height: posterHeight,
                       child: ClipRRect(
+                        key: _coverKey,
                         borderRadius: BorderRadius.circular(14 * scaleFactor),
                         clipBehavior: Clip.antiAlias,
                         child: DecoratedBox(
@@ -418,7 +421,13 @@ class _RecentlyWatchedItemState extends ConsumerState<RecentlyWatchedItem>
                                                 '/live/${widget.item.guid}');
                                           } else {
                                             context.push(
-                                                '/player/${widget.item.guid}');
+                                                '/player/${widget.item.guid}',
+                                                extra: PosterOrigin.capture(
+                                                  _coverKey,
+                                                  resolvedPosterPath,
+                                                  14 * scaleFactor,
+                                                  width: 400,
+                                                ));
                                           }
                                         },
                                         child: AnimatedContainer(

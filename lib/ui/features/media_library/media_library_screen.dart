@@ -545,7 +545,7 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                     GoRouterState.of(context).uri.toString();
                 context.push('/live/${item.guid}');
               },
-                onPlayTap: () {
+                onPlayTap: (_) {
                   ref.read(navigationStackProvider.notifier).playerSourcePath =
                       GoRouterState.of(context).uri.toString();
                   context.push('/live/${item.guid}');
@@ -612,7 +612,7 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                 onTap: () => _navigateGeneralLibraryItem(item),
                 onPlayTap: isDirectory
                     ? null
-                    : () {
+                    : (origin) {
                         // Record the source page for the player's back
                         // button (VOD and live).
                         ref
@@ -622,7 +622,10 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                         if (item.type == MediaType.liveChannel.value) {
                           context.push('/live/${item.guid}');
                         } else {
-                          context.push('/player/${item.guid}');
+                          context.push(
+                            '/player/${item.guid}',
+                            extra: origin,
+                          );
                         }
                       },
                 onFavoriteToggle: _handleFavoriteToggle,
@@ -1241,7 +1244,7 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                                           },
                                           onPlayTap: isDirectory
                                               ? null
-                                              : () {
+                                              : (origin) {
                                                   // Record the source page
                                                   // for the player's back
                                                   // button (VOD and live).
@@ -1261,7 +1264,9 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                                                         '/live/${item.guid}');
                                                   } else {
                                                     context.push(
-                                                        '/player/${item.guid}');
+                                                      '/player/${item.guid}',
+                                                      extra: origin,
+                                                    );
                                                   }
                                                 },
                                           onFavoriteToggle:

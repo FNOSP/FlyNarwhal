@@ -120,7 +120,7 @@ class MediaLibGallery extends ConsumerWidget {
                   },
                   onPlayTap: isDirectory
                       ? null
-                      : () {
+                      : (origin) {
                           // Record the source page for the player's back
                           // button (VOD and live).
                           ref
@@ -130,7 +130,10 @@ class MediaLibGallery extends ConsumerWidget {
                           if (item.type == MediaType.liveChannel.value) {
                             context.push('/live/${item.guid}');
                           } else {
-                            context.push('/player/${item.guid}');
+                            context.push(
+                              '/player/${item.guid}',
+                              extra: origin,
+                            );
                           }
                         },
                   onFavoriteToggle: onFavoriteToggle,

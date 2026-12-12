@@ -8,6 +8,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import '../../navigation/poster_transition.dart';
 import '../../shared/common/app_load_error_view.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
 import '../../shared/common/episode_view_mode_toggle.dart';
@@ -596,12 +597,15 @@ class _TvSeasonDetailContentState
                   cacheManager: widget.cacheManager,
                   prefsManager: widget.prefsManager,
                   userGuid: ref.watch(currentUserGuidProvider),
-                  onEpisodePlay: (episode) {
+                  onEpisodePlay: (episode, origin) {
                     // Navigate to player screen for this episode
                     ref
                         .read(navigationStackProvider.notifier)
                         .playerSourcePath = '/tv/season/${widget.guid}';
-                    context.push('/player/${episode.guid}');
+                    context.push(
+                      '/player/${episode.guid}',
+                      extra: origin,
+                    );
                   },
                   onEpisodeOpenDetail: (episode) {
                     // 点击海报空白区/标题区进入集详情页（复刻 Web）。
@@ -775,7 +779,7 @@ class _EpisodeListSection extends StatefulWidget {
   final cache_manager.CacheManager cacheManager;
   final PreferencesManager prefsManager;
   final String? userGuid;
-  final ValueChanged<EpisodeListResponse> onEpisodePlay;
+  final void Function(EpisodeListResponse, PosterOrigin?) onEpisodePlay;
   final ValueChanged<EpisodeListResponse> onEpisodeOpenDetail;
   final Future<bool> Function(String guid, bool isFavorite) onFavoriteToggle;
   final Future<bool> Function(String guid, bool isWatched) onWatchedToggle;
@@ -940,7 +944,7 @@ class _EpisodeListSectionState extends State<_EpisodeListSection> {
                 httpHeaders: widget.httpHeaders,
                 cacheManager: widget.cacheManager,
                 isCurrent: episode.episodeNumber == currentEpisodeNumber,
-                onPlay: () => widget.onEpisodePlay(episode),
+                onPlay: (origin) => widget.onEpisodePlay(episode, origin),
                 onOpenDetail: () => widget.onEpisodeOpenDetail(episode),
                 onFavoriteToggle: (currentState) =>
                     widget.onFavoriteToggle(episode.guid, currentState),
@@ -969,7 +973,7 @@ class _EpisodeCard extends StatefulWidget {
   final Map<String, String>? httpHeaders;
   final cache_manager.CacheManager cacheManager;
   final bool isCurrent;
-  final VoidCallback onPlay;
+  final ValueChanged<PosterOrigin?> onPlay;
   final VoidCallback onOpenDetail;
   final Future<bool> Function(bool currentState) onFavoriteToggle;
   final Future<bool> Function(bool currentState) onWatchedToggle;
@@ -992,6 +996,7 @@ class _EpisodeCard extends StatefulWidget {
 
 class _EpisodeCardState extends State<_EpisodeCard> {
   bool _hovered = false;
+  final _coverKey = GlobalKey();
   bool _isPlayButtonHovered = false;
   bool _isFavorite = false;
   bool _isWatched = false;
@@ -1051,7 +1056,7 @@ class _EpisodeCardState extends State<_EpisodeCard> {
             text: Text(l10n.tvDetailPlayEpisode),
             onPressed: () {
               Flyout.of(context).close();
-              widget.onPlay();
+              widget.onPlay(null);
             },
           ),
           MenuFlyoutItem(
@@ -1122,6 +1127,7 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                   children: [
                     Positioned.fill(
                       child: ClipRRect(
+                        key: _coverKey,
                         borderRadius: BorderRadius.circular(7),
                         child: posterUrl.isNotEmpty
                             ? CachedNetworkImage(
@@ -1228,7 +1234,12 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                             onExit: (_) =>
                                 setState(() => _isPlayButtonHovered = false),
                             child: GestureDetector(
-                              onTap: widget.onPlay,
+                              key: ValueKey('episode-play-${widget.episode.guid}'),
+                              onTap: () => widget.onPlay(PosterOrigin.capture(
+                                _coverKey,
+                                posterUrl,
+                                7,
+                              )),
                               behavior: HitTestBehavior.opaque,
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
