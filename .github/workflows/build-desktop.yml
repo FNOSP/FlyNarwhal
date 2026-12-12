@@ -269,6 +269,7 @@ jobs:
 
       - name: Build protected release bundle
         env:
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.platform == 'macos' && '12.0' || '' }}
           FLY_NARWHAL_API_SECRET: ${{ secrets.FLY_NARWHAL_API_SECRET }}
           FLY_NARWHAL_API_SECRET_V2: ${{ secrets.FLY_NARWHAL_API_SECRET_V2 }}
           FLY_NARWHAL_SECRET: ${{ secrets.FLY_NARWHAL_SECRET }}

@@ -22,6 +22,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+## [2.5.1-alpha] - 2026-12-12
+
+> ⚠️ 此版本为测试版本（Alpha），仅供内部验证，禁止下载安装使用。
+
+> 如遇自动更新失败，请访问 [https://github.com/FNOSP/FlyNarwhal/releases](https://github.com/FNOSP/FlyNarwhal/releases) 下载对应安装包后手动更新。
+
+### Changed
+
+- **macOS 启动兼容性诊断**：调整了 macOS 应用及两个随附原生库的构建设置，显式指定最低支持 macOS 12.0，用于验证 Intel macOS 14.8.9 上启动崩溃的原因。
+
 ## [2.5.0] - 2026-12-05
 
 > 💡 **如遇自动更新失败，请访问 [https://github.com/FNOSP/FlyNarwhal/releases](https://github.com/FNOSP/FlyNarwhal/releases) 下载最新安装包后手动更新。**

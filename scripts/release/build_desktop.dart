@@ -90,6 +90,13 @@ Future<void> _runProtectedBuild({
     workingDirectory: obfuscatorDirectory,
     environment: <String, String>{
       ...Platform.environment,
+      if (platform == 'macos') ...{
+        'MACOSX_DEPLOYMENT_TARGET': '12.0',
+        'CGO_CFLAGS':
+            '${Platform.environment['CGO_CFLAGS'] ?? '-O2 -g'} -mmacosx-version-min=12.0',
+        'CGO_LDFLAGS':
+            '${Platform.environment['CGO_LDFLAGS'] ?? '-O2 -g'} -mmacosx-version-min=12.0',
+      },
       'CGO_ENABLED': '1',
       'GOOS': platform == 'macos' ? 'darwin' : platform,
       'GOARCH': goArchitecture,
@@ -132,6 +139,13 @@ Future<void> _runProtectedBuild({
     workingDirectory: whiteboxDirectory,
     environment: <String, String>{
       ...Platform.environment,
+      if (platform == 'macos') ...{
+        'MACOSX_DEPLOYMENT_TARGET': '12.0',
+        'CGO_CFLAGS':
+            '${Platform.environment['CGO_CFLAGS'] ?? '-O2 -g'} -mmacosx-version-min=12.0',
+        'CGO_LDFLAGS':
+            '${Platform.environment['CGO_LDFLAGS'] ?? '-O2 -g'} -mmacosx-version-min=12.0',
+      },
       'CGO_ENABLED': '1',
       'GOOS': platform == 'macos' ? 'darwin' : platform,
       'GOARCH': whiteboxGoArchitecture,
@@ -157,6 +171,10 @@ Future<void> _runProtectedBuild({
   await _runProcess(
     executable: 'flutter',
     arguments: flutterArguments,
+    environment: <String, String>{
+      ...Platform.environment,
+      if (platform == 'macos') 'MACOSX_DEPLOYMENT_TARGET': '12.0',
+    },
     dryRun: dryRun,
   );
 
