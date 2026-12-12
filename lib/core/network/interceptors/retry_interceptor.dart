@@ -49,7 +49,10 @@ class RetryInterceptor extends Interceptor {
   }
 
   bool _shouldRetry(DioException err, int retryCount) {
-    if (retryCount >= maxRetries) return false;
+    // Multipart bodies are finalized when sent and cannot be replayed.
+    if (retryCount >= maxRetries || err.requestOptions.data is FormData) {
+      return false;
+    }
 
     // A certificate failure is a decision for the user, not a transient fault.
     // Retrying burns the delay budget and delays the trust prompt.

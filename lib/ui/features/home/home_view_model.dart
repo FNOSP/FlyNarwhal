@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+
 import '../../../domain/entities/media_type.dart';
 import '../../../data/models/home_models.dart';
+import '../../../data/models/media_library_cover.dart';
 import '../../../data/models/media_request_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/providers.dart';
@@ -20,10 +23,49 @@ class MediaDbListNotifier extends _$MediaDbListNotifier {
 
   static const Duration _retryDelay = Duration(milliseconds: 800);
 
+  /// Persists the cover and immediately updates the current library list.
+  Future<void> saveCover({
+    required String guid,
+    required bool isCustom,
+    required String poster,
+    Uint8List? png,
+  }) async {
+    final remote = ref.read(mediaRemoteDataSourceProvider);
+    final newPoster = isCustom && png != null
+        ? (await remote.uploadLibraryCover(png)).getOrThrow()
+        : poster;
+    (await remote.setLibraryCover(
+      guid: guid,
+      isCustom: isCustom,
+      poster: newPoster,
+    )).getOrThrow();
+    final current = state.valueOrNull;
+    if (current == null) {
+      ref.invalidateSelf();
+      return;
+    }
+    state = AsyncData([
+      for (final item in current)
+        if (item.guid == guid)
+          MediaDbListResponse(
+            guid: item.guid,
+            title: item.title,
+            posters: item.posters,
+            category: item.category,
+            viewType: item.viewType,
+            poster: newPoster,
+            posterType: isCustom ? 1 : 0,
+          )
+        else
+          item,
+    ]);
+    ref.invalidateSelf();
+  }
+
   @override
   FutureOr<List<MediaDbListResponse>> build() async {
     final remote = ref.read(mediaRemoteDataSourceProvider);
-    for (var attempt = 0;; attempt++) {
+    for (var attempt = 0; ; attempt++) {
       try {
         return (await remote.getMediaDbList()).getOrThrow();
       } catch (error) {
@@ -35,6 +77,13 @@ class MediaDbListNotifier extends _$MediaDbListNotifier {
     }
   }
 }
+
+/// Loads the server's current cover settings when the editor opens.
+final libraryCoverProvider = FutureProvider.autoDispose
+    .family<MediaLibraryCover, String>((ref, guid) async {
+      final remote = ref.watch(mediaRemoteDataSourceProvider);
+      return (await remote.getLibraryCover(guid)).getOrThrow();
+    });
 
 @riverpod
 class MediaSumNotifier extends _$MediaSumNotifier {
@@ -118,9 +167,12 @@ class FavoriteNotifier extends _$FavoriteNotifier {
   FavoriteActionResult? build() => null;
 
   Future<FavoriteActionResult> toggleFavorite(
-      String guid, bool currentFavoriteState) async {
-    final l10n = lookupAppLocalizations(AppLanguage.localeFromValue(
-        ref.read(settingsProvider).language));
+    String guid,
+    bool currentFavoriteState,
+  ) async {
+    final l10n = lookupAppLocalizations(
+      AppLanguage.localeFromValue(ref.read(settingsProvider).language),
+    );
     try {
       final remote = ref.read(mediaRemoteDataSourceProvider);
       final response = await remote.toggleFavorite(
@@ -135,8 +187,8 @@ class FavoriteNotifier extends _$FavoriteNotifier {
         success: isSuccess,
         message: isSuccess
             ? (currentFavoriteState
-                ? l10n.homeFavoriteRemoved
-                : l10n.homeFavorited)
+                  ? l10n.homeFavoriteRemoved
+                  : l10n.homeFavorited)
             : (response.failureOrNull?.displayMessage ?? l10n.homeActionFailed),
         previousState: currentFavoriteState,
       );
@@ -167,9 +219,12 @@ class WatchedNotifier extends _$WatchedNotifier {
   WatchedActionResult? build() => null;
 
   Future<WatchedActionResult> toggleWatched(
-      String guid, bool currentWatchedState) async {
-    final l10n = lookupAppLocalizations(AppLanguage.localeFromValue(
-        ref.read(settingsProvider).language));
+    String guid,
+    bool currentWatchedState,
+  ) async {
+    final l10n = lookupAppLocalizations(
+      AppLanguage.localeFromValue(ref.read(settingsProvider).language),
+    );
     try {
       final remote = ref.read(mediaRemoteDataSourceProvider);
       final response = await remote.toggleWatched(
@@ -183,8 +238,8 @@ class WatchedNotifier extends _$WatchedNotifier {
         success: isSuccess,
         message: isSuccess
             ? (currentWatchedState
-                ? l10n.homeMarkedUnwatched
-                : l10n.homeMarkedWatched)
+                  ? l10n.homeMarkedUnwatched
+                  : l10n.homeMarkedWatched)
             : (response.failureOrNull?.displayMessage ?? l10n.homeActionFailed),
         previousState: currentWatchedState,
       );

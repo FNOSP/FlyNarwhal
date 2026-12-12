@@ -1,4 +1,7 @@
 import 'dart:collection';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 
 import '../../../core/network/api_result.dart';
 import '../../../core/network/dio_client.dart';
@@ -6,6 +9,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../models/base_response.dart';
 import '../../models/episode_list_response.dart';
 import '../../models/home_models.dart';
+import '../../models/media_library_cover.dart';
 import '../../models/media_request_models.dart';
 import '../../models/movie_detail_models.dart';
 import '../../models/person_models.dart';
@@ -66,6 +70,67 @@ class MediaRemoteDataSource {
       converter: (data) => _parseMediaDbListResponse(data),
     );
     return result;
+  }
+
+  /// Loads both cover options for a library.
+  Future<ApiResult<MediaLibraryCover>> getLibraryCover(String guid) {
+    return _dioClient.post(
+      ApiEndpoints.mediaDbGetPoster,
+      data: {'guid': guid},
+      converter: (data) => _parseCoverResponse(data, (json) {
+        return MediaLibraryCover.fromJson(json as Map<String, dynamic>);
+      }),
+    );
+  }
+
+  /// Uploads the cropped image and returns its server hash path.
+  Future<ApiResult<String>> uploadLibraryCover(Uint8List png) {
+    return _dioClient.post(
+      ApiEndpoints.imageTempUpload,
+      data: FormData.fromMap({
+        'image_type': 'poster',
+        'file': MultipartFile.fromBytes(
+          png,
+          filename: 'cover.png',
+          contentType: DioMediaType('image', 'png'),
+        ),
+      }),
+      converter: (data) => _parseCoverResponse(data, (json) {
+        final path = (json as Map<String, dynamic>)['hash_path'] as String?;
+        if (path == null || path.trim().isEmpty) {
+          throw const FormatException('Missing uploaded cover path');
+        }
+        return path;
+      }),
+    );
+  }
+
+  /// Saves the selected mode without discarding the last custom image.
+  Future<ApiResult<bool>> setLibraryCover({
+    required String guid,
+    required bool isCustom,
+    required String poster,
+  }) {
+    return _dioClient.post(
+      ApiEndpoints.mediaDbSetPoster,
+      data: {'guid': guid, 'poster_type': isCustom ? 1 : 0, 'poster': poster},
+      converter: (data) {
+        _checkCoverResponse(FnBaseResponse<Object?>.fromJson(data, (json) => json));
+        return true;
+      },
+    );
+  }
+
+  T _parseCoverResponse<T>(dynamic data, T Function(Object?) parse) {
+    final response = FnBaseResponse<Object?>.fromJson(data, (json) => json);
+    _checkCoverResponse(response);
+    return parse(response.data);
+  }
+
+  void _checkCoverResponse(FnBaseResponse<Object?> response) {
+    if (response.code != ResponseCodes.success) {
+      throw FailureInfo.fromResponse(code: response.code, msg: response.msg);
+    }
   }
 
   /// Get media statistics summary

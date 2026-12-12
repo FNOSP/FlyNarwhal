@@ -1,15 +1,25 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:file_selector/file_selector.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart'
     as cache_manager;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../data/models/home_models.dart';
+import '../../../../data/models/media_library_cover.dart';
 import '../../../../domain/entities/media_type.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../providers/providers.dart';
 import '../../../shared/common/img_loading_progress_ring.dart';
 import '../../../shared/common/media_poster_placeholder.dart';
 import '../../../shared/common/scroll_row.dart';
+import '../../../shared/dialogs/app_dialog.dart';
+import '../home_view_model.dart';
+
+part 'media_library_cover_editor.dart';
 
 class MediaLibCardRow extends ConsumerWidget {
   final List<MediaDbListResponse> items;
@@ -35,7 +45,8 @@ class MediaLibCardRow extends ConsumerWidget {
             if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
           }
         : null;
-    final itemHeight = 160 * scaleFactor;
+    final canEdit = ref.watch(userInfoProvider).valueOrNull?.isAdmin == 1;
+    final itemHeight = 174 * scaleFactor;
     final cacheManager = ref.watch(imageCacheManagerProvider);
 
     return Column(
@@ -45,9 +56,7 @@ class MediaLibCardRow extends ConsumerWidget {
           padding: const EdgeInsets.only(left: 32, bottom: 12),
           child: Text(
             AppLocalizations.of(context).homeMediaLibrary,
-            style: FluentTheme.of(context)
-                .typography
-                .subtitle
+            style: FluentTheme.of(context).typography.subtitle
                 ?.copyWith(fontWeight: FontWeight.w600),
           ),
         ),
@@ -58,23 +67,67 @@ class MediaLibCardRow extends ConsumerWidget {
           itemCount: items.length,
           itemBuilder: (context, index) {
             final item = items[index];
-            return MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: HoverButton(
-                key: ValueKey('media-lib-card-${item.title}'),
-                onPressed: () => onItemClick(item),
-                builder: (context, states) {
-                  return MediaLibraryCard(
-                    title: item.title,
-                    posters: item.posters,
-                    category: item.category,
-                    baseUrl: baseUrl,
-                    httpHeaders: httpHeaders,
-                    scaleFactor: scaleFactor,
-                    isHovered: states.isHovered,
-                    cacheManager: cacheManager,
-                  );
-                },
+            Widget card({
+              bool hovered = false,
+              List<String>? posters,
+              String? customPoster,
+              Widget? customPreview,
+              double? scale,
+            }) {
+              return MediaLibraryCard(
+                title: item.title,
+                posters: posters ?? item.posters,
+                customPoster: customPoster,
+                customPreview: customPreview,
+                category: item.category,
+                baseUrl: baseUrl,
+                httpHeaders: httpHeaders,
+                scaleFactor: scale ?? scaleFactor,
+                isHovered: hovered,
+                cacheManager: cacheManager,
+              );
+            }
+
+            return _LibraryCardHover(
+              builder: (context, showMenu) => Stack(
+                children: [
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: HoverButton(
+                      key: ValueKey('media-lib-card-${item.title}'),
+                      onPressed: () => onItemClick(item),
+                      builder: (context, states) => card(
+                        hovered: states.isHovered,
+                        customPoster: item.posterType == 1 ? item.poster : null,
+                      ),
+                    ),
+                  ),
+                  if (canEdit)
+                    PositionedDirectional(
+                      end: 8,
+                      bottom: itemHeight * .21 + 5,
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 160),
+                        opacity: showMenu ? 1 : 0,
+                        child: _LibraryCoverMenu(
+                          guid: item.guid,
+                          onEdit: () => showDialog<void>(
+                            context: context,
+                            barrierDismissible: false,
+                            builder: (_) => _LibraryCoverEditor(
+                              guid: item.guid,
+                              preview: (posters, poster, image) => card(
+                                posters: posters,
+                                customPoster: poster,
+                                customPreview: image,
+                                scale: 1,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             );
           },
@@ -87,6 +140,8 @@ class MediaLibCardRow extends ConsumerWidget {
 class MediaLibraryCard extends StatelessWidget {
   final String title;
   final List<String> posters;
+  final String? customPoster;
+  final Widget? customPreview;
   final String category;
   final String? baseUrl;
   final Map<String, String>? httpHeaders;
@@ -98,6 +153,8 @@ class MediaLibraryCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.posters,
+    this.customPoster,
+    this.customPreview,
     required this.category,
     required this.baseUrl,
     required this.httpHeaders,
@@ -110,10 +167,27 @@ class MediaLibraryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     // 与 Web 首页媒体库卡片一致：IPTV 库无封面时显示直播占位图，
     // 其余库显示通用"无封面"占位图。
-    final placeholderType =
-        category == 'IPTV' ? MediaType.liveChannel : MediaType.video;
-    final visiblePosters =
-        posters.where((p) => p.trim().isNotEmpty).take(4).toList();
+    final placeholderType = category == 'IPTV'
+        ? MediaType.liveChannel
+        : MediaType.video;
+    final visiblePosters = posters
+        .where((p) => p.trim().isNotEmpty)
+        .toSet()
+        .take(3)
+        .toList();
+    final poster = customPoster;
+    final custom =
+        customPreview ??
+        (poster == null || poster.trim().isEmpty
+            ? null
+            : _PosterImage(
+                key: const ValueKey('media-library-custom-cover'),
+                poster: poster,
+                placeholderType: placeholderType,
+                baseUrl: baseUrl,
+                httpHeaders: httpHeaders,
+                cacheManager: cacheManager,
+              ));
     final borderRadius = 12 * scaleFactor;
     final innerRadius = (borderRadius - 2).clamp(0.0, double.infinity);
     final width = 240 * scaleFactor;
@@ -121,7 +195,7 @@ class MediaLibraryCard extends StatelessWidget {
     return SizedBox(
       width: width,
       child: AspectRatio(
-        aspectRatio: 3 / 2,
+        aspectRatio: 240 / 174,
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(borderRadius),
@@ -141,24 +215,43 @@ class MediaLibraryCard extends StatelessWidget {
                   clipBehavior: Clip.antiAlias,
                   child: Stack(
                     children: [
-                      Column(
-                        children: [
-                          Expanded(
-                            flex: 7,
-                            child: _PosterRow(
-                              posters: visiblePosters,
-                              placeholderType: placeholderType,
-                              baseUrl: baseUrl,
-                              httpHeaders: httpHeaders,
-                              cacheManager: cacheManager,
+                      if (custom != null)
+                        Column(
+                          children: [
+                            Expanded(
+                              flex: 79,
+                              child: SizedBox.expand(child: custom),
                             ),
-                          ),
-                          Expanded(
-                            flex: 3,
-                            child: Transform(
-                              alignment: Alignment.center,
-                              transform: Matrix4.identity()
-                                ..scaleByDouble(1.0, -1.0, 1.0, 1.0),
+                            Expanded(
+                              flex: 21,
+                              child:
+                                  poster == null ||
+                                      poster.trim().isEmpty ||
+                                      customPreview != null
+                                  ? const SizedBox.expand()
+                                  : Opacity(
+                                      opacity: .12,
+                                      child: Transform.flip(
+                                        flipY: true,
+                                        child: SizedBox.expand(
+                                          child: _PosterImage(
+                                            poster: poster,
+                                            placeholderType: placeholderType,
+                                            baseUrl: baseUrl,
+                                            httpHeaders: httpHeaders,
+                                            cacheManager: cacheManager,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ],
+                        )
+                      else
+                        Column(
+                          children: [
+                            Expanded(
+                              flex: 7,
                               child: _PosterRow(
                                 posters: visiblePosters,
                                 placeholderType: placeholderType,
@@ -167,24 +260,38 @@ class MediaLibraryCard extends StatelessWidget {
                                 cacheManager: cacheManager,
                               ),
                             ),
-                          ),
-                        ],
-                      ),
+                            Expanded(
+                              flex: 3,
+                              child: Transform(
+                                alignment: Alignment.center,
+                                transform: Matrix4.identity()
+                                  ..scaleByDouble(1.0, -1.0, 1.0, 1.0),
+                                child: _PosterRow(
+                                  posters: visiblePosters,
+                                  placeholderType: placeholderType,
+                                  baseUrl: baseUrl,
+                                  httpHeaders: httpHeaders,
+                                  cacheManager: cacheManager,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       Align(
                         alignment: Alignment.bottomCenter,
                         child: FractionallySizedBox(
                           widthFactor: 1,
-                          heightFactor: 0.3,
+                          heightFactor: custom == null ? 0.3 : 0.21,
                           child: Container(
-                            color: const Color(0xE61C1C1C),
+                            color: custom == null
+                                ? const Color(0xE61C1C1C)
+                                : null,
                             alignment: Alignment.center,
                             child: Text(
                               title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: FluentTheme.of(context)
-                                  .typography
-                                  .caption
+                              style: FluentTheme.of(context).typography.caption
                                   ?.copyWith(
                                     fontWeight: FontWeight.normal,
                                     fontSize: 14 * scaleFactor,
@@ -198,11 +305,13 @@ class MediaLibraryCard extends StatelessWidget {
                   ),
                 ),
               ),
-              AnimatedOpacity(
-                duration: const Duration(milliseconds: 200),
-                opacity: isHovered ? 1 : 0,
-                child: Container(
-                  color: const Color(0xFF1C1C1C).withValues(alpha: 0.5),
+              IgnorePointer(
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 200),
+                  opacity: isHovered ? 1 : 0,
+                  child: Container(
+                    color: const Color(0xFF1C1C1C).withValues(alpha: 0.5),
+                  ),
                 ),
               ),
             ],
@@ -238,7 +347,7 @@ class _PosterRow extends StatelessWidget {
       );
     }
 
-    final widthFactor = (posters.length / 4).clamp(0.0, 1.0);
+    final widthFactor = (posters.length / 3).clamp(0.0, 1.0);
     return Align(
       alignment: Alignment.center,
       child: FractionallySizedBox(
@@ -272,6 +381,7 @@ class _PosterImage extends StatelessWidget {
   final cache_manager.CacheManager cacheManager;
 
   const _PosterImage({
+    super.key,
     required this.poster,
     required this.placeholderType,
     required this.baseUrl,
@@ -311,7 +421,8 @@ String? _buildPosterUrl(String? baseUrl, String poster) {
   }
   if (baseUrl == null) return null;
   final suffix = trimmed.contains('?') ? '' : '?w=400';
-  return '$baseUrl/v/api/v1/sys/img$trimmed$suffix';
+  final path = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+  return '$baseUrl/v/api/v1/sys/img$path$suffix';
 }
 
 double resolveWindowScaleFactor(BuildContext context) {

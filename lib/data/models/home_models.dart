@@ -12,6 +12,9 @@ class MediaDbListResponse {
   final String title;
   final List<String> posters;
   final String category;
+  final String? poster;
+  @JsonKey(name: 'poster_type')
+  final int posterType;
   @JsonKey(name: 'view_type')
   final int viewType;
 
@@ -21,6 +24,8 @@ class MediaDbListResponse {
     this.posters = const [],
     required this.category,
     this.viewType = 0,
+    this.poster,
+    this.posterType = 0,
   });
 
   factory MediaDbListResponse.fromJson(Map<String, dynamic> json) =>
