@@ -107,6 +107,19 @@ jobs:
           unzip -j -o "$RUNNER_TEMP/flutter_linux_gtk.zip" libflutter_linux_gtk.so \
             -d "$engine_dir"
 
+      - name: Install unzip (Windows x64)
+        if: matrix.platform == 'windows' && matrix.architecture == 'x64'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco install unzip --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $unzip = Join-Path $env:ChocolateyInstall 'bin\unzip.exe'
+          if (-not (Test-Path $unzip)) { throw "unzip was not installed at $unzip" }
+          & $unzip -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content -Path $env:GITHUB_PATH -Value (Split-Path $unzip)
+
       - name: Set up Flutter
         if: ${{ matrix.architecture != 'arm64' || matrix.platform == 'macos' }}
         uses: subosito/flutter-action@v2
