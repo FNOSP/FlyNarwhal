@@ -3,6 +3,7 @@ import 'dart:async';
 import '../settings_form_section.dart';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import '../card_expander_item.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -564,12 +565,11 @@ class _OptionGroup extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     for (final option in options)
-                      Card(
+                      SettingsCard.form(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 2,
                         ),
-                        borderRadius: BorderRadius.circular(8),
                         child: SizedBox(
                           width: 144,
                           child: _OptionRow(

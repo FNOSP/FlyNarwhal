@@ -8,7 +8,10 @@ import 'package:fly_narwhal/ui/features/layout/appearance_background.dart';
 import 'package:fly_narwhal/ui/features/settings/appearance_theme_picker.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/card_expander_item.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/changelog_dialog.dart';
+import 'package:fly_narwhal/ui/features/settings/widgets/settings_form_section.dart';
 import 'package:fly_narwhal/ui/shared/tip_box.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassContainer;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -20,9 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('glass paintings blur the backdrop once per settings group', (
-    tester,
-  ) async {
+  testWidgets('settings groups share one surface across rows', (tester) async {
     for (final appearance in [
       AppearanceTheme.rhone,
       AppearanceTheme.veryPeri,
@@ -40,6 +41,12 @@ void main() {
           ),
         ),
       );
+      if (appearance == AppearanceTheme.rhone) {
+        expect(find.byType(GlassContainer), findsOneWidget);
+        expect(find.byType(Card), findsNothing);
+        continue;
+      }
+      expect(find.byType(GlassContainer), findsNothing);
       final filter = find.descendant(
         of: find.byType(GroupedSettingsRows),
         matching: find.byType(BackdropFilter),
@@ -56,9 +63,7 @@ void main() {
     }
   });
 
-  testWidgets('Rhone blurs standalone cards but not their bottom margin', (
-    tester,
-  ) async {
+  testWidgets('Rhone glass excludes standalone card margins', (tester) async {
     await tester.pumpWidget(
       const FluentApp(
         home: Center(
@@ -69,13 +74,42 @@ void main() {
         ),
       ),
     );
-    final filter = find.byType(BackdropFilter);
-    expect(tester.widget<BackdropFilter>(filter).enabled, isTrue);
+    final filter = find.byType(GlassContainer);
+    expect(filter, findsOneWidget);
     final card = tester.getRect(find.byType(CardExpanderItem));
     expect(
       tester.getRect(filter),
-      const EdgeInsets.only(bottom: 8).deflateRect(card).deflate(1),
+      const EdgeInsets.only(bottom: 8).deflateRect(card),
     );
+  });
+
+  testWidgets('only Rhone replaces Fluent form cards in subpages', (
+    tester,
+  ) async {
+    for (final appearance in [
+      AppearanceTheme.rhone,
+      AppearanceTheme.starryNight,
+      AppearanceTheme.carbon,
+    ]) {
+      await tester.pumpWidget(
+        FluentApp(
+          home: SettingsCardTheme(
+            appearance: appearance,
+            enableBackdrop: false,
+            child: const SettingsFormSection(
+              children: [Text('One'), Text('Two')],
+            ),
+          ),
+        ),
+      );
+      final rhone = appearance == AppearanceTheme.rhone;
+      expect(
+        find.byType(GlassContainer),
+        rhone ? findsOneWidget : findsNothing,
+      );
+      expect(find.byType(Card), rhone ? findsNothing : findsOneWidget);
+      expect(find.text('Two'), findsOneWidget);
+    }
   });
 
   testWidgets('Rhone changelog uses a blurred card and light headings', (
@@ -112,12 +146,8 @@ void main() {
     expect(style.h2?.color, foreground);
     expect(style.h3?.color, foreground);
     expect(
-      tester
-          .widget<BackdropFilter>(
-            find.ancestor(of: markdown, matching: find.byType(BackdropFilter)),
-          )
-          .enabled,
-      isTrue,
+      find.ancestor(of: markdown, matching: find.byType(GlassContainer)),
+      findsOneWidget,
     );
     final reader = find.byKey(const ValueKey('changelog-scrollbar'));
     final controller = tester.widget<Scrollbar>(reader).controller!;

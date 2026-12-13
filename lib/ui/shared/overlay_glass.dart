@@ -23,6 +23,24 @@ class OverlayGlass extends InheritedWidget {
       palette != oldWidget.palette;
 }
 
+/// A settings surface with the same reflections as the Rhône overlays.
+class RhoneCardGlass extends StatelessWidget {
+  /// Keeps the Fluent card's one-pixel stroke inset inside the glass.
+  const RhoneCardGlass({super.key, required this.child});
+
+  /// Content inside the card padding.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => _OverlaySurface(
+    palette: PaintingGlass.rhone,
+    blur: 4,
+    dark: true,
+    radius: 8,
+    child: Padding(padding: const EdgeInsets.all(1), child: child),
+  );
+}
+
 /// A bounded glass surface for modal content, not its full-screen barrier.
 class DialogGlass extends StatelessWidget {
   /// Uses [dark] for media panels whose foreground is always white.
@@ -65,18 +83,23 @@ class ToastGlass extends StatelessWidget {
 
 class _OverlaySurface extends StatelessWidget {
   const _OverlaySurface({
+    this.palette,
+    this.blur,
     required this.dark,
     required this.radius,
     required this.child,
   });
 
   final bool dark;
+  final PaintingGlass? palette;
+  final double? blur;
   final double radius;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final palette = OverlayGlass.paletteOf(context) ?? PaintingGlass.rhone;
+    final palette =
+        this.palette ?? OverlayGlass.paletteOf(context) ?? PaintingGlass.rhone;
     final isDark =
         dark || FluentTheme.of(context).brightness == Brightness.dark;
     return GlassContainer(
@@ -87,7 +110,7 @@ class _OverlaySurface extends StatelessWidget {
       settings: LiquidGlassSettings(
         glassColor: isDark ? palette.tint : Colors.white.withValues(alpha: .42),
         thickness: 18,
-        blur: palette.blur,
+        blur: blur ?? palette.blur,
         refractiveIndex: 1.35,
         lightIntensity: .28,
         ambientRim: .08,

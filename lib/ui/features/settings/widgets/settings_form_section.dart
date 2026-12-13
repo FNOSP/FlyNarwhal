@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'card_expander_item.dart';
 
 class SettingsFormSection extends StatelessWidget {
   const SettingsFormSection({super.key, this.title, required this.children});
@@ -17,8 +18,7 @@ class SettingsFormSection extends StatelessWidget {
             Text(title, style: FluentTheme.of(context).typography.bodyStrong),
             const SizedBox(height: 8),
           ],
-          Card(
-            borderRadius: const BorderRadius.all(Radius.circular(8)),
+          SettingsCard.form(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

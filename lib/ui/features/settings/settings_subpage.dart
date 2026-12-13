@@ -129,31 +129,27 @@ class SettingsSubpage extends ConsumerWidget {
             const SizedBox(height: 20),
             if (page == SettingsPage.changelog)
               Expanded(
-                child: SettingsCardTheme(
-                  appearance: ref.watch(
-                    settingsProvider.select((s) => s.appearanceTheme),
-                  ),
-                  child: SettingsCard(
-                    padding: const EdgeInsets.fromLTRB(24, 12, 12, 12),
-                    child: form,
-                  ),
+                child: SettingsCard(
+                  padding: const EdgeInsets.fromLTRB(24, 12, 12, 12),
+                  child: form,
                 ),
               )
             else if (page == SettingsPage.failures)
-              Card(
-                borderRadius: const BorderRadius.all(Radius.circular(8)),
-                child: form,
-              )
+              SettingsCard.form(child: form)
             else
               form,
           ],
         ),
       ),
     );
-    if (page == SettingsPage.changelog) {
-      return Padding(key: key, padding: padding, child: content);
-    }
-    return SingleChildScrollView(key: key, padding: padding, child: content);
+    final changelog = page == SettingsPage.changelog;
+    return SettingsCardTheme(
+      appearance: ref.watch(settingsProvider.select((s) => s.appearanceTheme)),
+      enableBackdrop: changelog,
+      child: changelog
+          ? Padding(key: key, padding: padding, child: content)
+          : SingleChildScrollView(key: key, padding: padding, child: content),
+    );
   }
 }
 

@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'card_expander_item.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../data/utils/fn_data_convertor.dart';
@@ -127,10 +128,9 @@ class _ScanDirectoriesPageState extends ConsumerState<ScanDirectoriesPage> {
         const SizedBox(height: 12),
         if (selected.isEmpty) Text(l10n.thumbnailScanDialogDirsEmpty),
         for (final path in visible)
-          Card(
+          SettingsCard.form(
             key: ValueKey('scan-directory-$path'),
             margin: const EdgeInsets.only(bottom: 8),
-            borderRadius: const BorderRadius.all(Radius.circular(8)),
             child: Row(
               children: [
                 const Icon(FluentIcons.folder),
