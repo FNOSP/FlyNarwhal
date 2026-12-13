@@ -222,7 +222,7 @@ void main() {
   });
 
   group('CloudPlaybackErrorDialog STRM variant', () {
-    Widget buildDialog({required bool isStrm}) {
+    Widget buildDialog({required bool isStrm, VoidCallback? onRestart}) {
       return FluentApp(
             localizationsDelegates: const [
               AppLocalizations.delegate,
@@ -233,6 +233,7 @@ void main() {
         home: Stack(
           children: [
             CloudPlaybackErrorDialog(
+              onRestart: onRestart,
               isStrm: isStrm,
               onRetry: () {},
               onSwitchQuality: () {},
@@ -244,6 +245,17 @@ void main() {
         ),
       );
     }
+
+    testWidgets('stalled STRM resume can restart without seeking', (tester) async {
+      var restarted = false;
+      await tester.pumpWidget(buildDialog(
+        isStrm: true,
+        onRestart: () => restarted = true,
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('player-strm-restart')));
+      expect(restarted, isTrue);
+    });
 
     testWidgets(
       'Given STRM media, Then the error page shows the STRM cause hint and only 返回 / 重试',

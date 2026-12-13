@@ -1029,6 +1029,54 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
+  Timer? _strmStartupTimer;
+  bool _canRestartStrm = false;
+
+  void _watchStrmStartup(PlaybackSourceLease source, int startMs) {
+    _strmStartupTimer?.cancel();
+    _strmStartupTimer = Timer(_cloudDirectVerifyTimeout, () {
+      final player = _player;
+      if (!mounted || !source.isCurrent || _visibleVideoSource == source ||
+          player == null || !player.state.playing) {
+        return;
+      }
+      unawaited(player.pause());
+      setState(() {
+        _canRestartStrm = startMs > 0;
+        _cloudPlaybackErrorVisible = true;
+        _cloudPlaybackErrorIsProxy = false;
+      });
+    });
+  }
+
+  PlaybackSourceLease? _visibleVideoSource;
+  PlaybackSourceLease? _checkingVideoSource;
+
+  Future<void> _checkVideoOutput(Player player, PlaybackSourceLease source) async {
+    if (_checkingVideoSource == source || _visibleVideoSource == source) return;
+    _checkingVideoSource = source;
+    try {
+      final platform = player.platform;
+      if (platform is NativePlayer &&
+          (await platform.getProperty('vo-configured') != 'yes' ||
+              await platform.getProperty('seeking') != 'no')) {
+        return;
+      }
+      if (mounted && source.isCurrent && player.state.playing) {
+        _strmStartupTimer?.cancel();
+        if (_isStrmDirect) {
+          AppTalker.info('Player',
+              'STRM video output ready at ${player.state.position.inMilliseconds}ms');
+        }
+        setState(() => _visibleVideoSource = source);
+      }
+    } catch (_) {
+      // mpv properties may be unavailable while a file is being opened.
+    } finally {
+      if (_checkingVideoSource == source) _checkingVideoSource = null;
+    }
+  }
+
   void _setupPlayerPositionListener() {
     _positionSubscription?.cancel();
     final player = _player;
@@ -1041,6 +1089,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       // roughly in step with the elapsed real time since the previous tick
       // counts as genuine playback progress.
       _updateSeekAnchorFromPosition(positionMilliseconds);
+      final source = _playbackSources.active;
+      if (source != null &&
+          _visibleVideoSource != source &&
+          player.state.playing &&
+          positionMilliseconds > _currentPosition) {
+        unawaited(_checkVideoOutput(player, source));
+      }
       if (mounted && _currentPosition != positionMilliseconds) {
         setState(() => _currentPosition = positionMilliseconds);
       } else {
@@ -2272,13 +2327,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       await source.guard(() => _applyDirectLinkCachePolicy(player, source),
           isConsumerCurrent: isCurrent);
 
-      // Preserve the upstream resume behavior, scoped to this source.
+      // STRM uses the file-scoped start option. A corrective seek during
+      // remote index loading can discard the first range before it decodes.
+      final fileStart = _isStrmDirect && startPositionMs > 0
+          ? Duration(milliseconds: startPositionMs)
+          : null;
       final platform = player.platform;
       if (platform is NativePlayer) {
         await source.guard(
             () => platform.setProperty(
                 'start',
-                startPositionMs > 0
+                startPositionMs > 0 && fileStart == null
                     ? (startPositionMs / 1000).toStringAsFixed(3)
                     : 'none'),
             isConsumerCurrent: isCurrent);
@@ -2289,6 +2348,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         isConsumerCurrent: isCurrent,
         open: () => player.open(
           Media(source.playUri,
+              start: fileStart,
               httpHeaders:
                   source.playerHeaders.isEmpty ? null : source.playerHeaders),
           // Opening with `play: true` lets mpv emit audio the instant it
@@ -2305,7 +2365,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       // whenever the previous source left a position behind - playback then
       // starts at 0 and only the correction seek catches up, which shows a
       // flash of the opening. Re-applying it after open guarantees the target.
-      if (platform is NativePlayer && startPositionMs > 0) {
+      if (platform is NativePlayer && startPositionMs > 0 && fileStart == null) {
         await source.guard(
             () => platform.setProperty(
                 'start', (startPositionMs / 1000).toStringAsFixed(3)),
@@ -2342,8 +2402,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 source: source),
             isConsumerCurrent: isCurrent);
       }
-      await source.guard(() => _verifyAndCorrectResume(startPositionMs, source),
-          isConsumerCurrent: isCurrent);
+      if (fileStart == null) {
+        await source.guard(() => _verifyAndCorrectResume(startPositionMs, source),
+            isConsumerCurrent: isCurrent);
+      }
       // The initial load opens paused (see [resumeWhenReady]); its caller
       // resumes once the video surface is mounted and painted. Every other
       // caller has a surface already, so resume here to preserve the old
@@ -3688,7 +3750,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
-  Future<void> _loadAndPlayMedia() async {
+  Future<void> _loadAndPlayMedia({bool fromBeginning = false}) async {
+    _strmStartupTimer?.cancel();
+    _canRestartStrm = false;
     final requestToken = ++_loadRequestToken;
     final isCurrent = _capturePlaybackOperation();
     PlaybackSourceLease? source;
@@ -3761,8 +3825,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         subtitlePlaylistUrl: result.preparedPlaySource.subtitlePlaylistUrl,
       );
 
-      final startMs =
-          widget.initialPositionMs ?? result.effectiveStartPositionMs;
+      final requestedStart = fromBeginning
+          ? 0
+          : widget.initialPositionMs ?? result.effectiveStartPositionMs;
+      final startMs = _isStrmDirect
+          ? strmResumePosition(requestedStart)
+          : requestedStart;
 
       if (result.playingInfoCache.isUseDirectLink) {
         source = await _openDirectLinkWithHlsFallback(
@@ -3877,6 +3945,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       // frame to be painted and then resume, so picture and sound land
       // together instead of audio starting a beat early.
       await _resumeAfterInitialSurfaceMount(isCurrent);
+      if (!isCurrent()) return;
+      if (_isStrmDirect) {
+        if (source == null) return;
+        _watchStrmStartup(source, startMs);
+      }
       _resolveAndDispatchSkipSegments();
       _introSkipController.dispatch(
         EpisodeSessionStarted(
@@ -6131,6 +6204,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _playerFocusNode.dispose();
     unawaited(PlayerShutdown.release(_player));
     _hlsSubtitleTexts.dispose();
+    _strmStartupTimer?.cancel();
     _danmakuPosition.dispose();
     super.dispose();
   }
@@ -6176,6 +6250,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               child: ValueListenableBuilder<Duration>(
                 valueListenable: _danmakuPosition,
                 builder: (context, position, _) {
+                  if (!_isInitialized || _visibleVideoSource?.isCurrent != true) {
+                    return const SizedBox.shrink();
+                  }
                   return PlayerDanmakuOverlay(
                     danmakuList: danmakuState.danmakuList,
                     position: position,
@@ -6416,6 +6493,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               isProxyMode: !_missingStrmLink && _cloudPlaybackErrorIsProxy,
               isStrm: _missingStrmLink ||
                   (_playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm ?? false),
+              onRestart: _canRestartStrm
+                  ? () => _loadAndPlayMedia(fromBeginning: true)
+                  : null,
               onRetry: _missingStrmLink ? _loadAndPlayMedia : _retryCloudPlaybackWithReload,
               onSwitchQuality: _switchCloudAlternativeQualityWithReload,
               onSwitchProxy: _switchCloudPlayModeWithReloadToProxy,
