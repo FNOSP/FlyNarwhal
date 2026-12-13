@@ -22,6 +22,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+## [2.5.3-alpha] - 2026-12-13
+
+> ⚠️ 此版本为测试版本（Alpha），仅供内部验证，禁止下载安装使用。
+
+> 如遇自动更新失败，请访问 [https://github.com/FNOSP/FlyNarwhal/releases](https://github.com/FNOSP/FlyNarwhal/releases) 下载对应安装包后手动更新。
+
+### Changed
+
+- **界面响应**：优化了连接飞鲸服务端时的请求处理，减少签名计算对界面操作的影响，降低签名过程中的 CPU 占用和临时内存分配。
+
 ## [2.5.2-alpha] - 2026-12-13
 
 > ⚠️ 此版本为测试版本（Alpha），仅供内部验证，禁止下载安装使用。
