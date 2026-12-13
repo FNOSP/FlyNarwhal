@@ -402,6 +402,8 @@ class _PosterImage extends StatelessWidget {
 
     return CachedNetworkImage(
       imageUrl: imageUrl,
+      // Match the ResizeImage key used by FnCachedImage for the same poster.
+      memCacheWidth: imageUrl.endsWith('?w=400') ? 400 : null,
       httpHeaders: httpHeaders,
       cacheManager: cacheManager,
       fit: BoxFit.cover,

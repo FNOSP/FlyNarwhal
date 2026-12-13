@@ -542,12 +542,6 @@ final thumbnailSpriteCacheProvider = Provider<ThumbnailSpriteCache>((ref) {
   return ThumbnailSpriteCache();
 });
 
-final thumbnailDecodedSheetCacheProvider = Provider<ThumbnailDecodedSheetCache>(
-  (ref) {
-    return ThumbnailDecodedSheetCache();
-  },
-);
-
 final thumbnailMenuControllerProvider =
     StateNotifierProvider.family<
       ThumbnailMenuController,
@@ -562,20 +556,24 @@ final thumbnailMenuControllerProvider =
       );
     });
 
-final playerThumbnailControllerProvider =
-    StateNotifierProvider.family<
-      PlayerThumbnailController,
-      ThumbnailMetadata?,
-      String
-    >((ref, mediaGuid) {
-      return PlayerThumbnailController(
-        ref.watch(flyNarwhalRemoteDataSourceProvider),
-        ref.watch(flyNarwhalSettingsProvider),
-        ref.watch(thumbnailSpriteCacheProvider),
-        ref.watch(thumbnailDecodedSheetCacheProvider),
-        mediaGuid,
-      );
-    });
+/// Identifies the movie and its optional server-side thumbnail lookup path.
+typedef PlayerThumbnailSource = ({String guid, String? filePath});
+
+/// The last player leaving a movie releases its decoded sheets, not its files.
+final playerThumbnailControllerProvider = StateNotifierProvider.autoDispose
+    .family<PlayerThumbnailController, ThumbnailMetadata?, PlayerThumbnailSource>(
+      (ref, source) {
+        final controller = PlayerThumbnailController(
+          ref.watch(flyNarwhalRemoteDataSourceProvider),
+          ref.watch(flyNarwhalSettingsProvider),
+          ref.watch(thumbnailSpriteCacheProvider),
+          ThumbnailDecodedSheetCache(),
+          source.guid,
+        );
+        unawaited(controller.init(filePath: source.filePath));
+        return controller;
+      },
+    );
 
 final thumbnailScanConfigControllerProvider =
     StateNotifierProvider<
@@ -591,16 +589,12 @@ final thumbnailScanConfigControllerProvider =
     });
 
 /// Drops the decoded sprite sheets of every live player controller.
-///
-/// The controllers own the decoded images, so a reset has to go through them:
-/// the per-media caches cannot be enumerated, and disposing an image the
-/// progress bar is still painting throws inside `drawImageRect`.
 void dropAllDecodedSpriteSheets(ProviderContainer container) {
   for (final element in container.getAllProviderElements()) {
     final provider = element.origin;
     final argument = provider.argument;
     if (provider.from != playerThumbnailControllerProvider ||
-        argument is! String) {
+        argument is! PlayerThumbnailSource) {
       continue;
     }
     container

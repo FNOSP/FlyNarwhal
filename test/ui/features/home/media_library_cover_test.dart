@@ -187,6 +187,7 @@ void main() {
     final images = tester.widgetList<CachedNetworkImage>(
       find.byType(CachedNetworkImage),
     );
+    expect(images.map((image) => image.memCacheWidth), [400, 400]);
     expect(images.map((image) => image.imageUrl), [
       'http://localhost/v/api/v1/sys/img/custom.webp?w=400',
       'http://localhost/v/api/v1/sys/img/custom.webp?w=400',

@@ -138,12 +138,20 @@ final class ThumbnailSpriteCache {
 /// JPEG is comparatively expensive, so a sheet hovered away and back should
 /// not be re-decoded; images are disposed on eviction.
 final class ThumbnailDecodedSheetCache {
-  final int _maxEntries;
+  static const _maxEntries = ThumbnailSpriteCache._maxDecodedSheets;
   final LinkedHashMap<String, ui.Image> _images =
       LinkedHashMap<String, ui.Image>();
 
-  ThumbnailDecodedSheetCache(
-      {this._maxEntries = ThumbnailSpriteCache._maxDecodedSheets});
+  final int _maxBytes;
+  int _bytes = 0;
+
+  /// Keeps four standard sheets, or fewer for larger server layouts.
+  ThumbnailDecodedSheetCache({this._maxBytes = 96 * 1024 * 1024});
+
+  /// Skip speculative loads when both neighbors would evict the active sheet.
+  bool canPrefetch(ui.Image current) => _cost(current) * 3 <= _maxBytes;
+
+  static int _cost(ui.Image image) => image.width * image.height * 4;
 
   ui.Image? get(String guid, int generation, int index) {
     final key = '$guid#$generation#$index';
@@ -162,34 +170,19 @@ final class ThumbnailDecodedSheetCache {
   void put(String guid, int generation, int index, ui.Image image) {
     final key = '$guid#$generation#$index';
     final replaced = _images.remove(key);
-    if (replaced != null && !identical(replaced, image)) {
-      replaced.dispose();
+    if (replaced != null) {
+      _bytes -= _cost(replaced);
+      if (!identical(replaced, image)) replaced.dispose();
     }
     _images[key] = image;
-    // Eviction must not dispose an image a preview is still painting. The
-    // caller checks the evicted image against the one currently displayed
-    // before disposing it.
-  }
-
-  /// Removes and returns the least-recently-used image (caller owns disposal),
-  /// or null when the cache is within its limit.
-  ui.Image? evictIfNeeded() {
-    if (_images.length <= _maxEntries) return null;
-    final oldestKey = _images.keys.first;
-    return _images.remove(oldestKey);
-  }
-
-  /// Forget every entry without disposing the images.
-  ///
-  /// Disposing here would kill an image a preview is still painting: the
-  /// progress bar holds the [SpritePreview] it was last handed and keeps
-  /// drawing it until the next hover replaces it, and a settings-triggered
-  /// reset can land in that window. The caller disposes what it can prove is
-  /// off-screen; the rest is left to the GC.
-  Map<String, ui.Image> takeAll() {
-    final taken = Map<String, ui.Image>.from(_images);
-    _images.clear();
-    return taken;
+    _bytes += _cost(image);
+    // A single oversized sheet must still be usable for the current preview.
+    while (_images.length > 1 &&
+        (_images.length > _maxEntries || _bytes > _maxBytes)) {
+      final oldest = _images.remove(_images.keys.first)!;
+      _bytes -= _cost(oldest);
+      oldest.dispose();
+    }
   }
 
   void clear() {
@@ -197,5 +190,6 @@ final class ThumbnailDecodedSheetCache {
       image.dispose();
     }
     _images.clear();
+    _bytes = 0;
   }
 }

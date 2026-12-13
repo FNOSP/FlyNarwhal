@@ -11,6 +11,7 @@ import '../../data/storage/thumbnail_sprite_cache.dart';
 
 /// A hover preview: the decoded sheet plus the crop rect of the hovered frame.
 class SpritePreview {
+  /// An independent handle to the cached pixels, owned by the progress bar.
   final ui.Image image;
   final ui.Rect srcRect;
 
@@ -39,10 +40,13 @@ class PlayerThumbnailController extends StateNotifier<ThumbnailMetadata?> {
   final String _mediaGuid;
 
   final Set<int> _failedSheets = <int>{};
+
   /// `guid#generation#sheet` → the in-flight load of that sheet, so the main
   /// hover path and the prefetcher share one fetch and one decode.
-  final Map<String, Future<ui.Image?>> _inFlightDecodes = {};
-  ui.Image? _lastServedImage;
+  final Map<String, Future<void>> _inFlightDecodes = {};
+  int _cacheEpoch = 0;
+  int _metadataEpoch = 0;
+  int? _hoveredSheet;
   int _requestToken = 0;
   bool _initialized = false;
 
@@ -61,10 +65,14 @@ class PlayerThumbnailController extends StateNotifier<ThumbnailMetadata?> {
   Future<void> init({String? filePath}) async {
     if (_initialized) return;
     _initialized = true;
+    final epoch = _metadataEpoch;
     if (!_settings.enabled || _mediaGuid.isEmpty) return;
     try {
-      final result = await _remoteDataSource.getThumbnailStatus(_mediaGuid,
-          filePath: filePath);
+      final result = await _remoteDataSource.getThumbnailStatus(
+        _mediaGuid,
+        filePath: filePath,
+      );
+      if (!mounted || epoch != _metadataEpoch) return;
       final metadata = result.getOrThrow().data;
       if (metadata != null && metadata.isReady) {
         state = metadata;
@@ -77,6 +85,7 @@ class PlayerThumbnailController extends StateNotifier<ThumbnailMetadata?> {
   bool get hasPreviews => state?.isReady ?? false;
 
   Future<SpritePreview?> previewAt(Duration hoverTime) async {
+    if (!mounted) return null;
     final metadata = state;
     if (metadata == null || !metadata.isReady) return null;
     final frame = metadata.frameAt(hoverTime);
@@ -85,129 +94,126 @@ class PlayerThumbnailController extends StateNotifier<ThumbnailMetadata?> {
     final sheet = frame.sheetIndex;
     if (_failedSheets.contains(sheet)) return null;
 
-    final token = _requestToken;
-    final generation = metadata.generation;
-
-    final cached = _decodedCache.get(_mediaGuid, generation, sheet);
-    if (cached != null) {
-      _lastServedImage = cached;
-      _prefetchAdjacent(metadata, sheet);
-      return _preview(cached, frame, metadata);
+    final token = ++_requestToken;
+    final changed = _hoveredSheet != sheet;
+    _hoveredSheet = sheet;
+    var image = _decodedCache.get(_mediaGuid, metadata.generation, sheet);
+    final missed = image == null;
+    if (missed) {
+      await _loadSheet(metadata, sheet, token);
+      if (!mounted || token != _requestToken) return null;
+      image = _decodedCache.get(_mediaGuid, metadata.generation, sheet);
+      if (image == null) return null;
     }
-
-    final image = await _loadSheet(metadata, sheet);
-    if (image == null) return null;
-
-    // A long hover sweep may have moved on; drop stale resolutions so an old
-    // sheet never flashes under the cursor.
-    if (token != _requestToken) return null;
-
-    _lastServedImage = image;
-    _prefetchAdjacent(metadata, sheet);
+    if ((changed || missed) && _decodedCache.canPrefetch(image)) {
+      unawaited(_prefetchAdjacent(metadata, sheet, _cacheEpoch));
+    }
     return _preview(image, frame, metadata);
   }
 
-  /// Resolve one sheet to a decoded image, sharing the work with any concurrent
-  /// caller for the same sheet.
-  ///
-  /// A hover sweep can hit the same sheet many times before the first fetch or
-  /// decode finishes; without this the disk miss repeats and each pass fires
-  /// its own request. The in-flight future is keyed per sheet so the main path
-  /// and the prefetch path also collapse onto one another.
-  Future<ui.Image?> _loadSheet(ThumbnailMetadata metadata, int sheet) {
+  // Reserve capacity for an interactive request by prefetching one neighbor
+  // at a time. Obsolete hover requests never start another queued decode.
+  Future<void> _loadSheet(
+    ThumbnailMetadata metadata,
+    int sheet,
+    int token,
+  ) async {
     final generation = metadata.generation;
     final key = '$_mediaGuid#$generation#$sheet';
-    final pending = _inFlightDecodes[key];
-    if (pending != null) return pending;
-
-    final future = _resolveSheet(metadata, sheet).whenComplete(() {
-      _inFlightDecodes.remove(key);
-    });
-    _inFlightDecodes[key] = future;
-    return future;
-  }
-
-  Future<ui.Image?> _resolveSheet(ThumbnailMetadata metadata, int sheet) async {
-    final generation = metadata.generation;
-
-    var bytes = await _spriteCache.readBytes(_mediaGuid, generation, sheet);
-    if (bytes == null) {
-      final fetched = await _remoteDataSource.fetchSpriteBytes(
-        guid: _mediaGuid,
-        index: sheet,
-        generation: generation,
-      );
-      final data = fetched.dataOrNull;
-      if (data == null || data.isEmpty) {
-        _failedSheets.add(sheet);
-        return null;
+    final epoch = _cacheEpoch;
+    while (mounted && epoch == _cacheEpoch && token == _requestToken) {
+      if (_decodedCache.contains(_mediaGuid, generation, sheet)) return;
+      final pending = _inFlightDecodes[key];
+      if (pending != null) {
+        await pending;
+        return;
       }
-      bytes = data;
-      await _spriteCache.writeBytes(_mediaGuid, generation, sheet, data);
-    }
-
-    final image = await _decode(bytes);
-    if (image == null) {
-      _failedSheets.add(sheet);
-      return null;
-    }
-    _decodedCache.put(_mediaGuid, generation, sheet, image);
-    _evictProtectingDisplayed();
-    return image;
-  }
-
-  /// Evict over-limit decoded sheets, but never dispose one a preview may
-  /// still be painting (the last image served to the progress bar).
-  void _evictProtectingDisplayed() {
-    final evicted = _decodedCache.evictIfNeeded();
-    if (evicted == null) return;
-    if (!identical(evicted, _lastServedImage)) {
-      evicted.dispose();
-    }
-  }
-
-  /// Decode the sheets adjacent to the hovered one in the background so a
-  /// sweep meets them already decoded instead of paying the decode cost
-  /// mid-sweep (the main cause of playback stutter).
-  void _prefetchAdjacent(ThumbnailMetadata metadata, int sheet) {
-    for (final adjacent in [sheet - 1, sheet + 1]) {
-      if (adjacent < 0 || adjacent >= metadata.sheetCount) continue;
-      if (_failedSheets.contains(adjacent)) continue;
-      if (_decodedCache.contains(_mediaGuid, metadata.generation, adjacent)) {
+      if (_inFlightDecodes.length >= 2) {
+        await Future.any(_inFlightDecodes.values);
         continue;
       }
-      final key = '$_mediaGuid#${metadata.generation}#$adjacent';
-      if (_inFlightDecodes.containsKey(key)) continue;
-      unawaited(_loadSheet(metadata, adjacent));
-    }
-  }
-
-  /// Bump the token so in-flight resolutions resolve to null.
-  void cancelInFlight() {
-    _requestToken++;
-  }
-
-  /// Drop every decoded sheet, disposing all but the one the progress bar may
-  /// still be painting.
-  ///
-  /// Called when the on-disk sheets are being cleared (the settings page) and
-  /// when the sprites themselves were regenerated. [clear] would dispose the
-  /// live image too, which throws inside `drawImageRect` on the next frame;
-  /// [_lastServedImage] is the one image we know can still be on screen. It is
-  /// dropped from the cache without disposal and left to the GC.
-  void dropDecodedSheets() {
-    final taken = _decodedCache.takeAll();
-    for (final entry in taken.entries) {
-      if (!identical(entry.value, _lastServedImage)) {
-        entry.value.dispose();
+      final future = _resolveSheet(metadata, sheet, epoch);
+      _inFlightDecodes[key] = future;
+      try {
+        await future;
+      } finally {
+        if (identical(_inFlightDecodes[key], future)) {
+          _inFlightDecodes.remove(key);
+        }
       }
+      return;
     }
-    _lastServedImage = null;
+  }
+
+  Future<void> _resolveSheet(
+    ThumbnailMetadata metadata,
+    int sheet,
+    int epoch,
+  ) async {
+    final generation = metadata.generation;
+    bool current() => mounted && epoch == _cacheEpoch;
+    try {
+      var bytes = await _spriteCache.readBytes(_mediaGuid, generation, sheet);
+      if (!current()) return;
+      if (bytes == null) {
+        final fetched = await _remoteDataSource.fetchSpriteBytes(
+          guid: _mediaGuid,
+          index: sheet,
+          generation: generation,
+        );
+        if (!current()) return;
+        final data = fetched.dataOrNull;
+        if (data == null || data.isEmpty) {
+          _failedSheets.add(sheet);
+          return;
+        }
+        bytes = data;
+        await _spriteCache.writeBytes(_mediaGuid, generation, sheet, data);
+        if (!current()) return;
+      }
+      final decoding = _decode(bytes);
+      final image = await decoding.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () {
+          decoding.then((lateImage) => lateImage.dispose()).ignore();
+          throw TimeoutException('Thumbnail decode timed out');
+        },
+      );
+      if (!current()) {
+        image.dispose();
+        return;
+      }
+      _decodedCache.put(_mediaGuid, generation, sheet, image);
+    } catch (_) {
+      if (current()) _failedSheets.add(sheet);
+    }
+  }
+
+  Future<void> _prefetchAdjacent(
+    ThumbnailMetadata metadata,
+    int sheet,
+    int epoch,
+  ) async {
+    for (final adjacent in [sheet - 1, sheet + 1]) {
+      if (!mounted || epoch != _cacheEpoch || sheet != _hoveredSheet) return;
+      if (adjacent < 0 || adjacent >= metadata.sheetCount) continue;
+      if (_failedSheets.contains(adjacent)) continue;
+      await _loadSheet(metadata, adjacent, _requestToken);
+    }
+  }
+
+  /// Prevent pending reads and decodes from repopulating the cleared cache.
+  void dropDecodedSheets() {
+    _cacheEpoch++;
+    _requestToken++;
+    _hoveredSheet = null;
+    _inFlightDecodes.clear();
+    _decodedCache.clear();
   }
 
   /// Invalidate everything (e.g. the detail page regenerated the sprites).
   void invalidate() {
-    _requestToken++;
+    _metadataEpoch++;
     _initialized = false;
     _failedSheets.clear();
     state = null;
@@ -215,9 +221,12 @@ class PlayerThumbnailController extends StateNotifier<ThumbnailMetadata?> {
   }
 
   SpritePreview _preview(
-      ui.Image image, SpriteFrameRef frame, ThumbnailMetadata metadata) {
+    ui.Image image,
+    SpriteFrameRef frame,
+    ThumbnailMetadata metadata,
+  ) {
     return SpritePreview(
-      image: image,
+      image: image.clone(),
       srcRect: frame.srcRect,
       aspectRatio: metadata.thumbHeight > 0
           ? metadata.thumbWidth / metadata.thumbHeight
@@ -225,19 +234,18 @@ class PlayerThumbnailController extends StateNotifier<ThumbnailMetadata?> {
     );
   }
 
-  Future<ui.Image?> _decode(Uint8List bytes) {
-    final completer = Completer<ui.Image?>();
-    ui.decodeImageFromList(bytes, (image) {
-      if (!completer.isCompleted) completer.complete(image);
-    });
-    return completer.future
-        .timeout(const Duration(seconds: 5), onTimeout: () => null)
-        .catchError((Object _) => null);
+  Future<ui.Image> _decode(Uint8List bytes) async {
+    final codec = await ui.instantiateImageCodec(bytes);
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
   }
 
   @override
   void dispose() {
-    _decodedCache.clear();
+    dropDecodedSheets();
     super.dispose();
   }
 }

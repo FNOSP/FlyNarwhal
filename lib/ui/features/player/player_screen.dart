@@ -40,6 +40,7 @@ import '../../../providers/episode_analysis_controller.dart';
 import '../../../providers/fly_narwhal_server_capabilities.dart';
 import '../../../providers/fly_narwhal_client_auth.dart';
 import '../../../providers/providers.dart';
+import '../../../providers/thumbnail/player_thumbnail_controller.dart';
 import '../../../providers/quark_cdn_range_providers.dart';
 import '../../../providers/smart_skip_settings_controller.dart';
 import '../../../providers/skip_switches_controller.dart';
@@ -1676,25 +1677,23 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             mediaGuid: cache?.currentVideoStream?.mediaGuid,
           ),
     );
-    _updatePlayerThumbnailContext();
   }
 
-  /// Movies only: load sprite metadata once so the progress bar can resolve
-  /// hover previews. Episodes are covered later, mirroring the server scope.
-  void _updatePlayerThumbnailContext() {
+  PlayerThumbnailController? _watchThumbnails() {
     final cache = _playingInfoCache;
-    final mediaGuid = cache?.currentVideoStream?.mediaGuid;
-    if (mediaGuid == null ||
-        mediaGuid.isEmpty ||
+    final guid = cache?.currentVideoStream?.mediaGuid;
+    if (!_isInitialized || guid == null || guid.isEmpty ||
         cache?.isEpisode == true ||
         MediaType.tryParse(cache?.item?.type) == MediaType.episode) {
-      return;
+      return null;
     }
-    unawaited(
-      ref.read(playerThumbnailControllerProvider(mediaGuid).notifier).init(
-            filePath: cache?.currentFileStream?.path,
-          ),
-    );
+    final provider = playerThumbnailControllerProvider((
+      guid: guid,
+      filePath: cache?.currentFileStream?.path,
+    ));
+    return ref.watch(provider)?.isReady == true
+        ? ref.watch(provider.notifier)
+        : null;
   }
 
   Future<void> _handleSkipAction(PlayerSkipAction action) async {
@@ -6245,6 +6244,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   @override
   Widget build(BuildContext context) {
+    final thumbnails = _watchThumbnails();
     final subtitleSettings = ref.watch(subtitleSettingsProvider);
     final danmakuState = ref.watch(danmakuControllerProvider);
     final overlayState = ref.watch(playerOverlayControllerProvider);
@@ -6425,7 +6425,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                _buildProgressBar(),
+                                _buildProgressBar(thumbnails),
                                 const SizedBox(height: 12),
                                 _buildControlButtons(
                                   overlayState: overlayState,
@@ -6820,15 +6820,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
-  Widget _buildProgressBar() {
-    final cache = _playingInfoCache;
-    final mediaGuid = cache?.currentVideoStream?.mediaGuid;
-    final thumbnailsReady = mediaGuid != null &&
-            mediaGuid.isNotEmpty &&
-            cache?.isEpisode != true
-        ? ref.watch(playerThumbnailControllerProvider(mediaGuid))?.isReady ??
-            false
-        : false;
+  Widget _buildProgressBar(PlayerThumbnailController? thumbnails) {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) =>
@@ -6844,11 +6836,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           segments: _resolvedSkipSegments.allSegmentMarkers,
           seekOnRelease: _isStrmDirect,
           onSeek: _seekTo,
-          thumbnailResolver: thumbnailsReady
-              ? (hoverTime) => ref
-                  .read(playerThumbnailControllerProvider(mediaGuid).notifier)
-                  .previewAt(hoverTime)
-              : null,
+          thumbnailResolver: thumbnails?.previewAt,
         ),
       ),
     );

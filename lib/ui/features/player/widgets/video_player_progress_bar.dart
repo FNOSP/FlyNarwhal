@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../../../providers/thumbnail/player_thumbnail_controller.dart';
@@ -60,6 +62,7 @@ class VideoPlayerProgressBar extends StatefulWidget {
 
   /// Resolves the sprite frame under the hover position, or null when the
   /// media has no previews (not generated / stale / fetch failed).
+  /// Each result transfers ownership of its image handle to this bar.
   final Future<SpritePreview?> Function(Duration hoverTime)? thumbnailResolver;
 
   @override
@@ -73,7 +76,10 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
   bool _hasActiveInteraction = false;
   double _hoverPositionX = 0.0;
   double _layoutWidth = 0.0;
+  int? _measuredDuration;
   double _hoverTimestampWidth = _hoverTimestampMinWidth;
+  String? _measuredLabel;
+  double _pillWidth = 0;
   SpritePreview? _activePreview;
   int _previewToken = 0;
 
@@ -189,7 +195,27 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
     if (mounted) {
       setState(() => _isDragging = false);
     }
+    if (!_isHovered) _clearPreview();
     _finishInteraction(wasCancelled: wasCancelled);
+  }
+
+  void _clearPreview() {
+    _previewToken++;
+    _activePreview?.image.dispose();
+    _activePreview = null;
+    _lastResolveStartedAtMs = 0;
+  }
+
+  @override
+  void didUpdateWidget(VideoPlayerProgressBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.thumbnailResolver != oldWidget.thumbnailResolver) _clearPreview();
+  }
+
+  @override
+  void dispose() {
+    _clearPreview();
+    super.dispose();
   }
 
   @override
@@ -201,11 +227,8 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) {
-        _previewToken++;
-        setState(() {
-          _isHovered = false;
-          _activePreview = null;
-        });
+        _clearPreview();
+        setState(() => _isHovered = false);
       },
       onHover: (event) {
         setState(() => _hoverPositionX = event.localPosition.dx);
@@ -247,8 +270,18 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               _layoutWidth = constraints.maxWidth;
-              _hoverTimestampWidth =
-                  _measureHoverTimestampWidth(widget.totalDuration);
+              final showTime = _showDetails && widget.showHoverTimestamp && _layoutWidth > 0;
+              if (showTime) {
+                if (_measuredDuration != widget.totalDuration) {
+                  _measuredDuration = widget.totalDuration;
+                  _hoverTimestampWidth = _measureHoverTimestampWidth(widget.totalDuration);
+                }
+                final label = _hoverTimestampText;
+                if (_measuredLabel != label) {
+                  _measuredLabel = label;
+                  _pillWidth = _measureTimestampTextWidth(label) + 16;
+                }
+              }
               return Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -264,9 +297,7 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
                       thumbRadius: thumbRadius,
                     ),
                   ),
-                  if (_showDetails &&
-                      widget.showHoverTimestamp &&
-                      _layoutWidth > 0)
+                  if (showTime)
                     Positioned(
                       left: _calculateTimestampPosition(),
                       bottom: barHeight + 8,
@@ -308,7 +339,7 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
   }
 
   double _calculateTimestampBoxWidth() {
-    final pillWidth = _measureTimestampTextWidth(_hoverTimestampText) + 16;
+    final pillWidth = _pillWidth;
     if (pillWidth > _hoverTimestampWidth) return pillWidth;
     return _hoverTimestampWidth;
   }
@@ -318,10 +349,10 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
     final boxWidth = _calculateTimestampBoxWidth();
     // Center the pill (not the box) on the cursor: a short `MM:SS` label makes
     // the box wider than the pill, and centering the box pushed the text off.
-    final pillWidth = _measureTimestampTextWidth(_hoverTimestampText) + 16;
+    final pillWidth = _pillWidth;
     final boxLeft = _hoverPositionX - boxWidth / 2;
     final pillLeft = (boxLeft + (boxWidth - pillWidth) / 2)
-        .clamp(0.0, _layoutWidth - pillWidth);
+        .clamp(0.0, math.max(0.0, _layoutWidth - pillWidth));
     return pillLeft - (boxWidth - pillWidth) / 2;
   }
 
@@ -330,7 +361,7 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
   double _calculatePreviewPosition() {
     if (_layoutWidth <= 0) return 0;
     final position = _hoverPositionX - kThumbnailPreviewWidth / 2;
-    return position.clamp(0.0, _layoutWidth - kThumbnailPreviewWidth);
+    return position.clamp(0.0, math.max(0.0, _layoutWidth - kThumbnailPreviewWidth));
   }
 
   int get _hoverTimeMillis {
@@ -355,7 +386,11 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
     final hoverTime = Duration(milliseconds: _hoverTimeMillis);
     final token = ++_previewToken;
     final preview = await resolver(hoverTime);
-    if (!mounted || token != _previewToken) return;
+    if (!mounted || token != _previewToken || !_showDetails) {
+      preview?.image.dispose();
+      return;
+    }
+    _activePreview?.image.dispose();
     setState(() => _activePreview = preview);
   }
 }
