@@ -62,6 +62,7 @@ import 'controllers/player_manager.dart';
 import 'viewmodels/media_playback_view_model.dart';
 import 'controllers/player_overlay_controller.dart';
 import 'controllers/player_session_coordinator.dart';
+import 'controllers/strm_playback.dart';
 import 'controllers/playback_source_controller.dart';
 import 'services/player_service.dart';
 import 'utils/player_volume_helper.dart';
@@ -72,6 +73,7 @@ import 'widgets/strm_play_tips_flyout.dart';
 import 'widgets/player_danmaku_overlay.dart';
 import 'widgets/danmaku_settings_flyout.dart';
 import 'widgets/player_subtitle_overlay.dart';
+import 'widgets/strm_stall_indicator.dart';
 import 'widgets/video_player_progress_bar.dart';
 import 'widgets/speed_control_flyout.dart';
 import 'widgets/quality_control_flyout.dart';
@@ -305,6 +307,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Timer? _pipIdleTimer;
   // Cloud-storage (网盘) playback: error-guide dialog shown when direct-link
   // playback fails, offering quality / play-mode switches.
+  bool _missingStrmLink = false;
   bool _cloudPlaybackErrorVisible = false;
   // Whether the currently visible cloud playback error dialog is for a NAS
   // proxy session (true) or a direct-link session (false). This determines the
@@ -901,6 +904,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _ => api.toUpperCase(),
     };
   }
+
+  bool get _isStrmDirect =>
+      _playingInfoCache?.isUseDirectLink == true &&
+      _playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm == true;
 
   Future<void> _applyDirectLinkCachePolicy(
       Player player, PlaybackSourceLease source) async {
@@ -2128,11 +2135,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   ///   provider headers in X-Wp-Header when streamData.header is present.
   /// - Direct cloud CDN URLs use only the provider headers from streamData.header
   ///   and omit NAS auth, because the request goes to the cloud provider.
-  Map<String, String> _buildPlaybackHttpHeaders(String playUri) {
+  Map<String, String> _buildPlaybackHttpHeaders(
+    String playUri,
+    PlayingInfoCache? directLinkContext,
+  ) {
+    final session = directLinkContext ?? _playingInfoCache;
+    final cloudHeader = session?.streamInfo?.header;
+    if (session?.streamInfo?.cloudStorageInfo?.isStrm == true &&
+        !_isNasHostedUrl(playUri)) {
+      return strmPlaybackHeaders(cloudHeader);
+    }
     final isNasProxy = playUri.contains('/v/api/v1/media/range') ||
         playUri.contains('/v/api/v1/wp/m3u8') ||
         _isNasHostedUrl(playUri);
-    final cloudHeader = _playingInfoCache?.streamInfo?.header;
 
     if (isNasProxy) {
       final headers = _sessionCoordinator.buildPlayerHeaders();
@@ -2162,13 +2177,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   /// cloud CDN URLs live on other hosts and must not receive NAS credentials.
   bool _isNasHostedUrl(String playUri) {
     final baseUrl = ref.read(preferencesManagerProvider).getBaseUrl();
-    if (baseUrl == null || baseUrl.isEmpty) return false;
-    final baseUri = Uri.tryParse(baseUrl);
-    final targetUri = Uri.tryParse(playUri);
-    if (baseUri == null || targetUri == null) return false;
-    final baseHost = baseUri.host;
-    if (baseHost.isEmpty) return false;
-    return targetUri.host == baseHost && targetUri.port == baseUri.port;
+    return isNasPlaybackOrigin(baseUrl, playUri);
   }
 
   Future<void> _releaseHwdecProbe() async {
@@ -2239,7 +2248,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final source = await _playbackSources.prepare(
       playUri: playUri,
       directLinkContext: directLinkContext,
-      playerHeaders: _buildPlaybackHttpHeaders(playUri),
+      playerHeaders: _buildPlaybackHttpHeaders(playUri, directLinkContext),
       upstreamHeaders: directLinkContext?.streamInfo?.header ?? const {},
       preferCdnRange: _isDirectLinkCdnRange,
     );
@@ -2292,7 +2301,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 'start', (startPositionMs / 1000).toStringAsFixed(3)),
             isConsumerCurrent: isCurrent);
       }
-      if (_playingInfoCache?.isUseDirectLink == true) {
+      final deferAudio = _isStrmDirect && !resumeWhenReady;
+      if (_playingInfoCache?.isUseDirectLink == true && !deferAudio) {
         await source.guard(
             () => _applyInitialDirectLinkAudioTrack(source: source),
             isConsumerCurrent: isCurrent);
@@ -3375,13 +3385,23 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             : _localDirectVerifyTimeout,
         label: isCloudDirect ? 'open-cloud-direct' : 'open-local-direct',
       );
-      if (verified) return source;
+      if (verified) {
+        if (_isStrmDirect) {
+          await source.guard(
+            () => _applyInitialDirectLinkAudioTrack(source: source),
+            isConsumerCurrent: isCurrent,
+          );
+        }
+        return source;
+      }
     } catch (e) {
       if (e is PlaybackSourceSuperseded) rethrow;
       _ensurePlaybackOperation(isCurrent);
       AppTalker.warning(
         'Player',
-        'direct link playback failed, falling back to HLS: $e',
+        result.playingInfoCache.streamInfo?.cloudStorageInfo?.isStrm == true
+            ? 'STRM playback failed'
+            : 'direct link playback failed, falling back to HLS: $e',
       );
     }
 
@@ -3504,9 +3524,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         final decodedHeight = state.height ?? _decodedVideoHeight;
         if (state.duration.inMilliseconds > 0 &&
             (decodedWidth > 0 || state.playing)) {
+          final status = _isStrmDirect ? 'source ready' : 'playback verified';
           AppTalker.info(
             'Player',
-            '[$label] playback verified in ${stopwatch.elapsedMilliseconds}ms '
+            '[$label] $status in ${stopwatch.elapsedMilliseconds}ms '
                 '(duration=${state.duration.inMilliseconds}ms '
                 'size=${decodedWidth}x$decodedHeight '
                 'playing=${state.playing})',
@@ -3643,7 +3664,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _ensurePlaybackOperation(isCurrent);
       _suspendPlaybackTransitionFeedback = true;
       _hidePlaybackIndicator();
-      setState(() => _isLoading = true);
+      setState(() {
+        _isLoading = true;
+        _missingStrmLink = false;
+        _cloudPlaybackErrorVisible = false;
+      });
 
       final dio = ref.read(dioClientProvider).dio;
       final result = await _sessionCoordinator.loadSession(
@@ -3846,7 +3871,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       // Probe which hardware decoders actually work for this file (in the
       // background, without touching the active player) so the
       // 指定硬件解码器 menu can list them.
-      if (source != null && !_cloudPlaybackErrorVisible) {
+      if (source != null && source.isCurrent && !_cloudPlaybackErrorVisible &&
+          allowsDecoderProbe(result.playingInfoCache.streamInfo)) {
         unawaited(_probeAvailableHwdec(source: source));
       }
 
@@ -3859,6 +3885,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (e is PlaybackSourceSuperseded || !isCurrent()) return;
       if (source != null) await _closeFailedPlaybackSource(source);
       if (!isCurrent()) return;
+      if (e is MissingStrmLink) {
+        _suspendPlaybackTransitionFeedback = false;
+        setState(() => _missingStrmLink = true);
+        return;
+      }
       AppTalker.error(
         'Player',
         error: e,
@@ -3944,8 +3975,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   void _startPlayRecordTimer() {
     _playRecordTimer?.cancel();
+    var previousPosition = _player?.state.position.inMilliseconds ?? 0;
     _playRecordTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      final position = _player?.state.position.inMilliseconds ?? 0;
+      final state = _player?.state;
+      final position = state?.position.inMilliseconds ?? 0;
+      if (_isStrmDirect && state != null && state.playing) {
+        final advanced = position - previousPosition;
+        final buffered = state.buffer.inMilliseconds - position;
+        AppTalker.info(
+          'Player',
+          'STRM progress: delta=${advanced}ms lead=${buffered}ms '
+              'buffering=${state.buffering}',
+        );
+      }
+      previousPosition = position;
       if (position > 0 && position != _lastRecordedPosition) {
         _lastRecordedPosition = position;
         _queuePlayRecordUpdate(positionMs: position);
@@ -5027,6 +5070,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         mediaGuid: videoStream.mediaGuid,
         startPositionMs: currentPosition,
         directLinkQualityIndex: targetIndex,
+        directLinkQualities: cache.directLinkQualities,
+        cloudStorageType: cache.streamInfo?.cloudStorageInfo?.isStrm == true
+            ? cache.streamInfo?.cloudStorageInfo?.cloudStorageType
+            : null,
       );
       _ensurePlaybackOperation(isCurrent);
       if (!_isCurrentCloudSwitch(switchToken)) return;
@@ -5776,6 +5823,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (!_isCurrentAudioSwitch(switchToken)) {
         return;
       }
+      if (_isStrmDirect && _player?.state.track.audio.id == targetTrack.id) {
+        return;
+      }
       await _applyDirectLinkAudioTrack(targetTrack, source: source);
     } catch (error, stackTrace) {
       source?.ensureCurrent(isConsumerCurrent: () => mounted);
@@ -6128,7 +6178,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           // Keep subtitle switches visually lightweight and avoid blocking the
           // video.
           if (_isLoading && !_isSubtitleSwitching)
-            const Center(child: AppLoadingProgressRing()),
+            const Center(child: AppLoadingProgressRing())
+          else if (_isStrmDirect &&
+              _isInitialized &&
+              (_isPlaying || _suspendPlaybackTransitionFeedback) &&
+              !_isLoading &&
+              !_cloudPlaybackErrorVisible &&
+              !_missingStrmLink)
+            StrmStallIndicator(positionMs: _currentPosition),
           // The normal top bar (and its back button) is only rendered once the
           // player is initialized. Show a standalone back button during the
           // initial load — and after a failed load — so the user can always
@@ -6319,14 +6376,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               ),
             ),
           if (_isInitialized && _isPipMode) _buildPipOverlay(),
-          if (_cloudPlaybackErrorVisible &&
-              (_playingInfoCache?.streamInfo?.isCloudDirectMedia ?? false))
+          if (_missingStrmLink || (_cloudPlaybackErrorVisible &&
+              (_playingInfoCache?.streamInfo?.isCloudDirectMedia ?? false)))
             CloudPlaybackErrorDialog(
               key: const ValueKey('player-cloud-playback-error'),
-              isProxyMode: _cloudPlaybackErrorIsProxy,
-              isStrm: _playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm ??
-                  false,
-              onRetry: _retryCloudPlaybackWithReload,
+              isProxyMode: !_missingStrmLink && _cloudPlaybackErrorIsProxy,
+              isStrm: _missingStrmLink ||
+                  (_playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm ?? false),
+              onRetry: _missingStrmLink ? _loadAndPlayMedia : _retryCloudPlaybackWithReload,
               onSwitchQuality: _switchCloudAlternativeQualityWithReload,
               onSwitchProxy: _switchCloudPlayModeWithReloadToProxy,
               onSwitchDirect: _switchCloudPlayModeWithReloadToDirect,
@@ -6599,6 +6656,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       buffered: bufferedProgressRatio,
       segments: _resolvedSkipSegments.allSegmentMarkers,
       showHoverTimestamp: false,
+      seekOnRelease: _isStrmDirect,
       onSeek: _seekTo,
     );
   }
@@ -6624,6 +6682,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         totalDuration: _duration,
         buffered: bufferedProgressRatio,
         segments: _resolvedSkipSegments.allSegmentMarkers,
+        seekOnRelease: _isStrmDirect,
         onSeek: _seekTo,
         thumbnailResolver: thumbnailsReady
             ? (hoverTime) => ref
