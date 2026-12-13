@@ -1,7 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../../core/config/appearance_theme.dart';
@@ -85,12 +85,14 @@ class _Painting extends StatefulWidget {
   State<_Painting> createState() => _PaintingState();
 }
 
-class _PaintingState extends State<_Painting>
-    with SingleTickerProviderStateMixin {
-  late final _phase = AnimationController(
-    vsync: this,
-    duration: widget.scene.period,
-  );
+class _PaintingState extends State<_Painting> {
+  // Only the slow background effect needs a frame, not the entire display at
+  // its native refresh rate. Elapsed time keeps the cycle independent of jitter.
+  static const _frameInterval = Duration(microseconds: 33333);
+  final _elapsed = Stopwatch();
+  final _phase = ValueNotifier<double>(0);
+  Timer? _frames;
+  Timer? _loadDelay;
   ui.FragmentShader? _shader;
   late final AppLifecycleListener _lifecycle;
 
@@ -98,25 +100,48 @@ class _PaintingState extends State<_Painting>
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onStateChange: _updatePlayback);
-    _load();
+    // Keep the static artwork during route transitions while the previous
+    // route is still releasing its video surfaces.
+    _loadDelay = Timer(const Duration(milliseconds: 300), _load);
   }
 
   void _updatePlayback(AppLifecycleState? state) {
     if (_shader == null) return;
     if (state == null || state == AppLifecycleState.resumed) {
-      _phase.repeat();
+      _elapsed.start();
+      _frames ??= Timer.periodic(_frameInterval, (_) {
+        final period = widget.scene.period.inMicroseconds;
+        _phase.value = (_elapsed.elapsedMicroseconds % period) / period;
+      });
     } else {
-      _phase.stop();
+      _elapsed.stop();
+      _frames?.cancel();
+      _frames = null;
     }
   }
 
+  // Resolve through the same cache as the static Image.asset underneath.
   Future<ui.Image> _decode(String asset) async {
-    final bytes = await rootBundle.load(asset);
-    final codec = await ui.instantiateImageCodec(Uint8List.sublistView(bytes));
+    final stream = AssetImage(asset)
+        .resolve(createLocalImageConfiguration(context));
+    final result = Completer<ui.Image>();
+    final listener = ImageStreamListener(
+      (info, _) {
+        if (result.isCompleted) {
+          info.dispose();
+        } else {
+          result.complete(info.image);
+        }
+      },
+      onError: (error, stack) {
+        if (!result.isCompleted) result.completeError(error, stack);
+      },
+    );
+    stream.addListener(listener);
     try {
-      return (await codec.getNextFrame()).image;
+      return await result.future;
     } finally {
-      codec.dispose();
+      stream.removeListener(listener);
     }
   }
 
@@ -156,6 +181,8 @@ class _PaintingState extends State<_Painting>
 
   @override
   void dispose() {
+    _loadDelay?.cancel();
+    _frames?.cancel();
     _lifecycle.dispose();
     _phase.dispose();
     _shader?.dispose();
@@ -179,7 +206,7 @@ class _PaintingPainter extends CustomPainter {
   _PaintingPainter(this.shader, this.phase, this.scene) : super(repaint: phase);
   final PaintingScene scene;
   final ui.FragmentShader shader;
-  final Animation<double> phase;
+  final ValueNotifier<double> phase;
 
   @override
   void paint(Canvas canvas, Size size) {

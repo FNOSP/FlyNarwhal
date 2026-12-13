@@ -76,22 +76,39 @@ class PlayerOverlayController extends StateNotifier<PlayerOverlayState> {
 
   final Duration _autoHideDuration;
   Timer? _hideUiTimer;
+  final _idle = Stopwatch();
 
   void showUi({required bool isPlaying}) {
     if (!state.isUiVisible) {
       state = state.copyWith(isUiVisible: true);
     }
-    _hideUiTimer?.cancel();
     if (!isPlaying) {
+      _cancelHide();
       return;
     }
+    _idle
+      ..reset()
+      ..start();
+    _hideUiTimer ??= Timer(_autoHideDuration, _checkIdle);
+  }
 
-    _hideUiTimer = Timer(_autoHideDuration, () {
-      if (_shouldKeepUiVisible(isPlaying: isPlaying)) {
-        return;
-      }
+  void _checkIdle() {
+    final remaining = _autoHideDuration - _idle.elapsed;
+    if (remaining > Duration.zero) {
+      _hideUiTimer = Timer(remaining, _checkIdle);
+      return;
+    }
+    _hideUiTimer = null;
+    _idle.stop();
+    if (!_shouldKeepUiVisible(isPlaying: true)) {
       state = state.copyWith(isUiVisible: false);
-    });
+    }
+  }
+
+  void _cancelHide() {
+    _hideUiTimer?.cancel();
+    _hideUiTimer = null;
+    _idle.stop();
   }
 
   void setHovered(PlayerHoverZone zone, bool hovered) {
@@ -119,7 +136,7 @@ class PlayerOverlayController extends StateNotifier<PlayerOverlayState> {
   }
 
   void dismissTransientUi() {
-    _hideUiTimer?.cancel();
+    _cancelHide();
     state = state.copyWith(
       hoveredZones: const <PlayerHoverZone>{},
       activeFlyout: null,
@@ -161,7 +178,7 @@ class PlayerOverlayController extends StateNotifier<PlayerOverlayState> {
 
   @override
   void dispose() {
-    _hideUiTimer?.cancel();
+    _cancelHide();
     super.dispose();
   }
 }

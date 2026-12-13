@@ -51,6 +51,11 @@ class FnCachedImage extends ConsumerWidget {
 
     return CachedNetworkImage(
       imageUrl: imageUrl,
+      // Some origins ignore the requested pixel width or supply a signed URL.
+      memCacheWidth: switch (width) {
+        final pixels? when pixels.isFinite && pixels >= 1 => pixels.round(),
+        _ => null,
+      },
       httpHeaders: httpHeaders,
       cacheManager: cacheManager,
       fit: fit,

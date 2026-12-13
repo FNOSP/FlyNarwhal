@@ -63,6 +63,7 @@ import 'controllers/player_manager.dart';
 import 'viewmodels/media_playback_view_model.dart';
 import 'controllers/player_overlay_controller.dart';
 import 'controllers/player_session_coordinator.dart';
+import 'controllers/playback_cache_budget.dart';
 import 'controllers/strm_playback.dart';
 import 'controllers/playback_source_controller.dart';
 import 'services/player_service.dart';
@@ -142,8 +143,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   static const String _directLinkMpvCachePause = 'no';
   static const String _defaultMpvReadAheadSeconds = '120';
   static const String _directLinkMpvReadAheadSeconds = '120';
-  static const String _defaultMpvDemuxerMaxBytes = '268435456';
-  static const String _directLinkMpvDemuxerMaxBytes = '268435456';
   bool _isCachePauseActive = false;
 
   final FocusNode _playerFocusNode = FocusNode(debugLabel: 'player-shortcuts');
@@ -166,7 +165,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   // `ref` — Riverpod forbids ref access once unmount has started.
   late final WatchTimeTracker _watchTimeTracker;
   bool _isFullscreen = false;
-  int _currentPosition = 0;
+  final _timeline = ValueNotifier((position: 0, buffered: 0));
+  int get _currentPosition => _timeline.value.position;
+  int get _bufferedPosition => _timeline.value.buffered;
   // The last position this app explicitly seeked to. mpv reports time-pos
   // optimistically (it echoes the requested target before any data is
   // decoded), so a burst of relative seeks that reads player.state.position
@@ -184,7 +185,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   static const Duration _seekConvergenceCheckDelay =
       Duration(milliseconds: 700);
   int _seekConvergenceToken = 0;
-  int _bufferedPosition = 0;
   int _duration = 0;
   double _volume = 1.0;
   double _lastVolumeBeforeMute = 0.0;
@@ -439,14 +439,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _sessionCoordinator.forceSdrColor = _isForceSdrColor;
     unawaited(_ensureSubtitleLanguageMapsLoaded());
     unawaited(_initializePlayerSession());
-    // Pre-load and pre-compile the liquid glass the “播放详细信息” panel
-    // renders, so the first expand does not pay the shader cold start (program
-    // load + GPU pipeline + backdrop surface). Deferred to after the first
-    // frame so it never competes with the player's own startup work.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      unawaited(PlaybackDetailsGlassWarmUp.warmUp());
-    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_isMacOS) {
         return;
@@ -502,6 +494,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     await _applyAudioOutputDevice(player);
     if (!mounted || !identical(_player, player)) return;
     _videoController = VideoController(player);
+    // A route abandoned during device discovery never needs the glass pipeline.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !identical(_player, player)) return;
+      unawaited(PlaybackDetailsGlassWarmUp.warmUp());
+    });
     _setupPlayerPlaybackListener();
     _setupPlayerPositionListener();
     _setupPlayerBufferListener();
@@ -735,6 +732,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   /// this probe only narrows it down further for the current stream when mpv
   /// can confirm a concrete API.
   Future<void> _probeAvailableHwdec({required PlaybackSourceLease source}) {
+    final pending = _hwdecProbeTask;
+    if (pending != null) return pending;
     final task = _runHwdecProbe(
       source: source,
       generation: _hwdecProbeGeneration,
@@ -774,7 +773,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       // stream while probing (the bug where resume playback was briefly
       // followed by ~1-2s of the opening audio).
       probePlayer = PlayerShutdown.create(
-        const PlayerConfiguration(libass: false, muted: true),
+        const PlayerConfiguration(
+          libass: false,
+          muted: true,
+          bufferSize: 4 * 1024 * 1024,
+        ),
       );
       if (probePlayer == null) return;
       _hwdecProbePlayer = probePlayer;
@@ -919,6 +922,26 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _playingInfoCache?.isUseDirectLink == true &&
       _playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm == true;
 
+  String _cacheBudget(PlaybackSourceLease source) => playbackCacheBytes(
+        baseUrl: ref.read(preferencesManagerProvider).getBaseUrl(),
+        playUri: source.playUri,
+        session: _playingInfoCache,
+      ).toString();
+
+  Future<void> _refreshCacheBudget() async {
+    final source = _playbackSources.active;
+    final platform = _player?.platform;
+    if (source == null || platform is! NativePlayer) return;
+    try {
+      await platform.setProperty('demuxer-max-bytes', _cacheBudget(source),
+          waitForInitialization: false);
+    } catch (error) {
+      if (mounted && source.isCurrent) {
+        AppTalker.warning('Player', 'Cache budget update failed: $error');
+      }
+    }
+  }
+
   Future<void> _applyDirectLinkCachePolicy(
       Player player, PlaybackSourceLease source) async {
     final platform = player.platform;
@@ -932,9 +955,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final readAheadSeconds = isDirectLink
         ? _directLinkMpvReadAheadSeconds
         : _defaultMpvReadAheadSeconds;
-    final demuxerMaxBytes = isDirectLink
-        ? _directLinkMpvDemuxerMaxBytes
-        : _defaultMpvDemuxerMaxBytes;
+    final demuxerMaxBytes = _cacheBudget(source);
     source.ensureCurrent(isConsumerCurrent: () => mounted);
     await platform.setProperty(
       'cache',
@@ -1096,11 +1117,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           positionMilliseconds > _currentPosition) {
         unawaited(_checkVideoOutput(player, source));
       }
-      if (mounted && _currentPosition != positionMilliseconds) {
-        setState(() => _currentPosition = positionMilliseconds);
-      } else {
-        _currentPosition = positionMilliseconds;
-      }
+      _timeline.value = (
+        position: positionMilliseconds,
+        buffered: _bufferedPosition,
+      );
       _hlsSubtitleRepository?.onPlaybackPosition(positionMilliseconds);
       _danmakuPosition.value = position;
       _introSkipController.dispatch(PositionChanged(positionMilliseconds));
@@ -1146,11 +1166,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     _bufferSubscription = player.stream.buffer.listen((bufferPosition) {
       final bufferMilliseconds = bufferPosition.inMilliseconds;
-      if (mounted && _bufferedPosition != bufferMilliseconds) {
-        setState(() => _bufferedPosition = bufferMilliseconds);
-      } else {
-        _bufferedPosition = bufferMilliseconds;
-      }
+      _timeline.value = (
+        position: _currentPosition,
+        buffered: bufferMilliseconds,
+      );
     });
   }
 
@@ -2123,7 +2142,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _resetDirectLinkEmbeddedSubtitleState();
     _playRecordTimer?.cancel();
     _lastRecordedPosition = 0;
-    _currentPosition = 0;
+    _timeline.value = (position: 0, buffered: 0);
     _lastCommandedSeekTarget = 0;
     _lastPositionTickAt = null;
     _duration = 0;
@@ -2245,9 +2264,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     return isNasPlaybackOrigin(baseUrl, playUri);
   }
 
-  Future<void> _releaseHwdecProbe() async {
+  Future<void> _stopHwdecProbe() async {
     final probe = _hwdecProbePlayer;
-    final probeTask = _hwdecProbeTask;
+    _hwdecProbePlayer = null;
     if (probe != null) {
       try {
         await probe.stop();
@@ -2255,6 +2274,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         // The probe's finally block may already have disposed it.
       }
     }
+  }
+
+  Future<void> _releaseHwdecProbe() async {
+    final probeTask = _hwdecProbeTask;
+    await _stopHwdecProbe();
     if (probeTask != null) {
       try {
         await probeTask;
@@ -2647,6 +2671,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (response.result != 'succ' || !mounted) {
       return;
     }
+    // A quality reset can reuse the same mpv source without another open.
+    unawaited(_refreshCacheBudget());
     setState(() {
       _isLoading = false;
       _currentQuality = _playingInfoCache?.currentQuality;
@@ -3978,7 +4004,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       // background, without touching the active player) so the
       // 指定硬件解码器 menu can list them.
       if (source != null && source.isCurrent && !_cloudPlaybackErrorVisible &&
-          allowsDecoderProbe(result.playingInfoCache.streamInfo)) {
+          allowsDecoderProbe(
+            result.playingInfoCache.streamInfo,
+            candidateCount: _availableHwdec.length,
+          )) {
         unawaited(_probeAvailableHwdec(source: source));
       }
 
@@ -6149,6 +6178,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Future<void> _leavePlayerRoute(VoidCallback onLeave) async {
     _dismissTransientPlayerUiBeforeExit();
     _episodeAnalysisController.stopAndClear();
+    // Keep the main surface alive for the reverse poster transition, but the
+    // secondary decoder no longer has a consumer during window restoration.
+    ++_hwdecProbeGeneration;
+    unawaited(_stopHwdecProbe());
 
     // Restore the host window before leaving the fullscreen player route.
     await _restoreWindowModeBeforeLeave();
@@ -6205,6 +6238,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     unawaited(PlayerShutdown.release(_player));
     _hlsSubtitleTexts.dispose();
     _strmStartupTimer?.cancel();
+    _timeline.dispose();
     _danmakuPosition.dispose();
     super.dispose();
   }
@@ -6295,7 +6329,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               !_isLoading &&
               !_cloudPlaybackErrorVisible &&
               !_missingStrmLink)
-            StrmStallIndicator(positionMs: _currentPosition),
+            ListenableBuilder(
+              listenable: _timeline,
+              builder: (_, _) => StrmStallIndicator(positionMs: _currentPosition),
+            ),
           // The normal top bar (and its back button) is only rendered once the
           // player is initialized. Show a standalone back button during the
           // initial load — and after a failed load — so the user can always
@@ -6425,15 +6462,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     if (!_isPlaybackDetailsVisible) {
                       return const SizedBox.shrink();
                     }
-                    return FrostedPlaybackDetails(
-                      cache: cache,
-                      transcodeStatus: _playbackDetailsTranscodeStatus,
-                      bufferedSeconds: _isInitialized
-                          ? ((_bufferedPosition - _currentPosition) / 1000)
-                              .clamp(0.0, double.infinity)
-                          : null,
-                      onClose: _closePlaybackDetails,
-                      closeTooltip: _l10n.playerClose,
+                    return ListenableBuilder(
+                      listenable: _timeline,
+                      builder: (_, _) => FrostedPlaybackDetails(
+                        cache: cache,
+                        transcodeStatus: _playbackDetailsTranscodeStatus,
+                        bufferedSeconds: _isInitialized
+                            ? ((_bufferedPosition - _currentPosition) / 1000)
+                                .clamp(0.0, double.infinity)
+                            : null,
+                        onClose: _closePlaybackDetails,
+                        closeTooltip: _l10n.playerClose,
+                      ),
                     );
                   }
                   final maxWidth = constraints.maxWidth - 32;
@@ -6472,14 +6512,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       iconSize: 14,
                       borderRadius: BorderRadius.circular(15),
                     ),
-                    child: PlaybackDetailsPanel(
-                      key: const ValueKey('player-playback-details-panel'),
-                      cache: cache,
-                      transcodeStatus: _playbackDetailsTranscodeStatus,
-                      bufferedSeconds: _isInitialized
-                          ? ((_bufferedPosition - _currentPosition) / 1000)
-                              .clamp(0.0, double.infinity)
-                          : null,
+                    child: ListenableBuilder(
+                      listenable: _timeline,
+                      builder: (_, _) => PlaybackDetailsPanel(
+                        key: const ValueKey('player-playback-details-panel'),
+                        cache: cache,
+                        transcodeStatus: _playbackDetailsTranscodeStatus,
+                        bufferedSeconds: _isInitialized
+                            ? ((_bufferedPosition - _currentPosition) / 1000)
+                                .clamp(0.0, double.infinity)
+                            : null,
+                      ),
                     ),
                   );
                 },
@@ -6734,7 +6777,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           left: 12,
           right: 12,
           bottom: 44,
-          child: _buildPipProgressBar(),
+          child: ListenableBuilder(
+            listenable: _timeline,
+            builder: (_, _) => _buildPipProgressBar(),
+          ),
         ),
         Positioned(
           left: 8,
@@ -6775,7 +6821,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   Widget _buildProgressBar() {
-    final bufferedProgressRatio = _bufferedProgressRatio;
     final cache = _playingInfoCache;
     final mediaGuid = cache?.currentVideoStream?.mediaGuid;
     final thumbnailsReady = mediaGuid != null &&
@@ -6790,18 +6835,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           _overlayController.setHovered(PlayerHoverZone.progressBar, true),
       onExit: (_) =>
           _overlayController.setHovered(PlayerHoverZone.progressBar, false),
-      child: VideoPlayerProgressBar(
-        currentPosition: _currentPosition,
-        totalDuration: _duration,
-        buffered: bufferedProgressRatio,
-        segments: _resolvedSkipSegments.allSegmentMarkers,
-        seekOnRelease: _isStrmDirect,
-        onSeek: _seekTo,
-        thumbnailResolver: thumbnailsReady
-            ? (hoverTime) => ref
-                .read(playerThumbnailControllerProvider(mediaGuid).notifier)
-                .previewAt(hoverTime)
-            : null,
+      child: ListenableBuilder(
+        listenable: _timeline,
+        builder: (_, _) => VideoPlayerProgressBar(
+          currentPosition: _currentPosition,
+          totalDuration: _duration,
+          buffered: _bufferedProgressRatio,
+          segments: _resolvedSkipSegments.allSegmentMarkers,
+          seekOnRelease: _isStrmDirect,
+          onSeek: _seekTo,
+          thumbnailResolver: thumbnailsReady
+              ? (hoverTime) => ref
+                  .read(playerThumbnailControllerProvider(mediaGuid).notifier)
+                  .previewAt(hoverTime)
+              : null,
+        ),
       ),
     );
   }
@@ -7017,6 +7065,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }) {
     final prefs = ref.watch(preferencesManagerProvider);
     final settings = ref.watch(settingsProvider);
+    final skipConfigAvailable = _smartSkipConfigAvailable(settings);
     final baseUrl = prefs.getBaseUrl() ?? '';
     final token = prefs.getToken();
     final cookie = prefs.getCookie();
@@ -7070,7 +7119,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           ),
         ],
         const SizedBox(width: 16),
-        _buildPlaybackTimeText(),
+        ListenableBuilder(
+          listenable: _timeline,
+          builder: (_, _) => _buildPlaybackTimeText(),
+        ),
         const Spacer(),
         // Cloud-storage media shows the account chip (网盘直连/NAS 代理 selector)
         // ahead of the trailing control cluster, mirroring the web player.
@@ -7221,74 +7273,77 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           isEpisode: _isPlayingEpisode,
         ),
         const SizedBox(width: _trailingControlSpacing),
-        PlayerSettingsMenu(
-          playingInfoCache: _playingInfoCache,
-          iso6391Map: _iso6391Map,
-          iso6392Map: _iso6392Map,
-          currentPositionMillis: _currentPosition,
-          totalDurationMillis: _duration,
-          popupBottomOffset: _controlFlyoutOffset.toDouble(),
-          smartSkipEnabled: _effectiveSmartSkipEnabled(),
-          // Netdisk/STRM sources cannot be analyzed server-side, so present
-          // smart skip as unavailable there: the toggle, the config entry and
-          // the "智能跳过" value text all follow this flag.
-          isSmartAnalysisGloballyEnabled:
-              settings.flyNarwhalServerEnabled && !_isCloudOrStrmPlayback,
-          // Smart skip itself works on every server that serves
-          // /api/analysis/segments; only the config endpoint is newer. The flag
-          // below drives the config entry alone, so an old server keeps the
-          // toggle but loses the config page.
-          isSmartSkipConfigAvailable: _smartSkipConfigAvailable(settings),
-          isSavingSkipConfig: _isSavingSkipConfig,
-          onSmartSkipEnabledChanged: _setSmartSkipEnabled,
-          isFlyNarwhalServerAvailable: settings.isFlyNarwhalServerAvailable,
-          onFlyNarwhalConfigMissing: () {
-            ref.read(toastManagerProvider.notifier).showToast(
-                  buildFlyNarwhalConfigWarning(
-                    AppLocalizations.of(context),
-                    missingUrl: settings.flyNarwhalServerBaseUrl.isEmpty,
-                    missingAuthCode: !settings.hasFlyNarwhalAuthCode,
-                  ),
-                  style: ToastStyle.liquidGlass,
-                  type: ToastType.warning,
-                  category: 'fly-narwhal-config',
-                );
-          },
-          isAutoPlay: overlayState.isAutoPlayEnabled,
-          onAutoPlayChanged: _onAutoPlayChanged,
-          isActiveControl:
-              overlayState.activeFlyout == PlayerFlyoutType.settingsMenu,
-          onHoverStateChanged: (hovered) => _handleFlyoutHoverStateChanged(
-            PlayerFlyoutType.settingsMenu,
-            hovered,
+        ListenableBuilder(
+          listenable: _timeline,
+          builder: (_, _) => PlayerSettingsMenu(
+            playingInfoCache: _playingInfoCache,
+            iso6391Map: _iso6391Map,
+            iso6392Map: _iso6392Map,
+            currentPositionMillis: _currentPosition,
+            totalDurationMillis: _duration,
+            popupBottomOffset: _controlFlyoutOffset.toDouble(),
+            smartSkipEnabled: _effectiveSmartSkipEnabled(),
+            // Netdisk/STRM sources cannot be analyzed server-side, so present
+            // smart skip as unavailable there: the toggle, the config entry and
+            // the "智能跳过" value text all follow this flag.
+            isSmartAnalysisGloballyEnabled:
+                settings.flyNarwhalServerEnabled && !_isCloudOrStrmPlayback,
+            // Smart skip itself works on every server that serves
+            // /api/analysis/segments; only the config endpoint is newer. The flag
+            // below drives the config entry alone, so an old server keeps the
+            // toggle but loses the config page.
+            isSmartSkipConfigAvailable: skipConfigAvailable,
+            isSavingSkipConfig: _isSavingSkipConfig,
+            onSmartSkipEnabledChanged: _setSmartSkipEnabled,
+            isFlyNarwhalServerAvailable: settings.isFlyNarwhalServerAvailable,
+            onFlyNarwhalConfigMissing: () {
+              ref.read(toastManagerProvider.notifier).showToast(
+                    buildFlyNarwhalConfigWarning(
+                      AppLocalizations.of(context),
+                      missingUrl: settings.flyNarwhalServerBaseUrl.isEmpty,
+                      missingAuthCode: !settings.hasFlyNarwhalAuthCode,
+                    ),
+                    style: ToastStyle.liquidGlass,
+                    type: ToastType.warning,
+                    category: 'fly-narwhal-config',
+                  );
+            },
+            isAutoPlay: overlayState.isAutoPlayEnabled,
+            onAutoPlayChanged: _onAutoPlayChanged,
+            isActiveControl:
+                overlayState.activeFlyout == PlayerFlyoutType.settingsMenu,
+            onHoverStateChanged: (hovered) => _handleFlyoutHoverStateChanged(
+              PlayerFlyoutType.settingsMenu,
+              hovered,
+            ),
+            onAudioSelected: _onAudioSelected,
+            windowAspectRatio: _windowAspectRatio,
+            onWindowAspectRatioChanged: _onWindowAspectRatioChanged,
+            videoFillMode: _videoFillMode,
+            onVideoFillModeChanged: _onVideoFillModeChanged,
+            forceH264: _isForceH264,
+            onForceH264Changed:
+                _forceH264DisabledReason == null ? _onForceH264Changed : null,
+            forceH264DisabledReason: _forceH264DisabledReason,
+            forceSdrColor: _isForceSdrColor,
+            onForceSdrColorChanged:
+                _forceSdrDisabledReason == null ? _onForceSdrColorChanged : null,
+            forceSdrDisabledReason: _forceSdrDisabledReason,
+            directLinkCdnRange: _isDirectLinkCdnRange,
+            onDirectLinkCdnRangeChanged: _onDirectLinkCdnRangeChanged,
+            directLinkCdnRangeVisible: _showDirectLinkCdnRange,
+            decodeMode: _decodeMode,
+            onDecodeModeChanged: _onDecodeModeChanged,
+            audioPassthrough: _isAudioPassthrough,
+            onAudioPassthroughChanged: _onAudioPassthroughChanged,
+            audioOutputDevices: _audioOutputOptions,
+            audioOutputDeviceName: _audioOutputDeviceName,
+            onAudioOutputDeviceChanged: _onAudioOutputDeviceChanged,
+            availableHwdec: _availableHwdec,
+            onSkipConfigChanged: (skipOpening, skipEnding) {
+              unawaited(_saveSkipConfig(skipOpening, skipEnding));
+            },
           ),
-          onAudioSelected: _onAudioSelected,
-          windowAspectRatio: _windowAspectRatio,
-          onWindowAspectRatioChanged: _onWindowAspectRatioChanged,
-          videoFillMode: _videoFillMode,
-          onVideoFillModeChanged: _onVideoFillModeChanged,
-          forceH264: _isForceH264,
-          onForceH264Changed:
-              _forceH264DisabledReason == null ? _onForceH264Changed : null,
-          forceH264DisabledReason: _forceH264DisabledReason,
-          forceSdrColor: _isForceSdrColor,
-          onForceSdrColorChanged:
-              _forceSdrDisabledReason == null ? _onForceSdrColorChanged : null,
-          forceSdrDisabledReason: _forceSdrDisabledReason,
-          directLinkCdnRange: _isDirectLinkCdnRange,
-          onDirectLinkCdnRangeChanged: _onDirectLinkCdnRangeChanged,
-          directLinkCdnRangeVisible: _showDirectLinkCdnRange,
-          decodeMode: _decodeMode,
-          onDecodeModeChanged: _onDecodeModeChanged,
-          audioPassthrough: _isAudioPassthrough,
-          onAudioPassthroughChanged: _onAudioPassthroughChanged,
-          audioOutputDevices: _audioOutputOptions,
-          audioOutputDeviceName: _audioOutputDeviceName,
-          onAudioOutputDeviceChanged: _onAudioOutputDeviceChanged,
-          availableHwdec: _availableHwdec,
-          onSkipConfigChanged: (skipOpening, skipEnding) {
-            unawaited(_saveSkipConfig(skipOpening, skipEnding));
-          },
         ),
         const SizedBox(width: _trailingControlSpacing),
         VolumeControl(

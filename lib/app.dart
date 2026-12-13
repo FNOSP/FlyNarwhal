@@ -170,7 +170,7 @@ Future<void> bootstrapApp() async {
       final freeMemoryBytes = SysInfo.getFreePhysicalMemory();
       if (freeMemoryBytes > 0) {
         PaintingBinding.instance.imageCache.maximumSizeBytes =
-            (freeMemoryBytes * 0.05).round();
+            (freeMemoryBytes * 0.05).round().clamp(1, 192 * 1024 * 1024);
       }
 
       await acrylic.Window.initialize();

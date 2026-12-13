@@ -8,8 +8,11 @@ int strmResumePosition(int milliseconds) =>
     milliseconds <= 10000 ? 0 : milliseconds;
 
 /// Decoder probing opens the same remote file once per backend.
-bool allowsDecoderProbe(StreamResponse? stream) =>
-    stream?.cloudStorageInfo?.isStrm != true;
+/// A failed probe retains the candidate list, so a single option cannot change.
+bool allowsDecoderProbe(
+  StreamResponse? stream, {
+  required int candidateCount,
+}) => candidateCount > 1 && stream?.cloudStorageInfo?.isStrm != true;
 
 /// Converts provider header lists without forwarding NAS session headers.
 Map<String, String> strmPlaybackHeaders(Map<String, dynamic>? raw) {
