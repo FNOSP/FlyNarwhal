@@ -7652,7 +7652,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _windowSessionCaptured = true;
     AppTalker.info(
       'WindowSession',
-      'captured app bounds=$bounds maximized=$wasMaximized',
+      'captured app bounds=${WindowGeometry.describeRect(bounds)} '
+          'maximized=$wasMaximized fullscreen=$wasFullScreen',
     );
     MainWindowPersistenceGuard.suspend();
     _windowPersistenceSuspended = true;

@@ -3,6 +3,8 @@ import 'dart:ui';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/utils/log/app_talker.dart';
+import '../../core/window/window_geometry.dart';
 import 'centered_window_bounds_codec.dart';
 import 'preferences_manager.dart';
 
@@ -121,6 +123,19 @@ class PlayerSettingsStore {
   }
 
   static Future<void> setPlayerWindowBounds(Rect bounds) async {
+    // The player window may legitimately go down to its own minimum;
+    // anything smaller than that was collapsed by a bad reading.
+    if (!WindowGeometry.isPersistableBounds(
+      bounds,
+      floor: WindowGeometry.absoluteMinimumSize,
+    )) {
+      AppTalker.warning(
+        'Window',
+        'Refusing to persist implausible player window bounds '
+        '${WindowGeometry.describeRect(bounds)}',
+      );
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     await CenteredWindowBoundsCodec.write(
         prefs, _playerWindowBoundsPrefix, bounds);
@@ -380,6 +395,19 @@ class PlayerSettingsManager {
   }
 
   Future<void> setPlayerWindowBounds(Rect bounds) {
+    // The player window may legitimately go down to its own minimum;
+    // anything smaller than that was collapsed by a bad reading.
+    if (!WindowGeometry.isPersistableBounds(
+      bounds,
+      floor: WindowGeometry.absoluteMinimumSize,
+    )) {
+      AppTalker.warning(
+        'Window',
+        'Refusing to persist implausible player window bounds '
+        '${WindowGeometry.describeRect(bounds)}',
+      );
+      return Future<void>.value();
+    }
     return CenteredWindowBoundsCodec.write(
       _prefs,
       PlayerSettingsStore._playerWindowBoundsPrefix,

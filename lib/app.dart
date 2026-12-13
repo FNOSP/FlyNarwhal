@@ -29,6 +29,7 @@ import 'core/network/ssl/ssl_trust_manager.dart';
 import 'core/network/ssl/ssl_trust_persistence.dart';
 import 'core/security/password_cipher.dart';
 import 'core/window/desktop_display_service.dart';
+import 'core/window/display_change_reconciler.dart';
 import 'core/window/app_shutdown.dart';
 import 'core/window/window_geometry.dart';
 import 'data/storage/main_window_settings_store.dart';
@@ -226,7 +227,13 @@ Future<void> bootstrapApp() async {
             '${defaultWindowSize.height.toStringAsFixed(0)}, '
             'minimum ${minimumSize.width.toStringAsFixed(0)}x'
             '${minimumSize.height.toStringAsFixed(0)}, '
-            'displays=${displays.length}, restored=$restoredBounds)',
+            'displays=${displays.length}, '
+            'restored=${WindowGeometry.describeRect(restoredBounds)}, '
+            'saved=${WindowGeometry.describeRect(savedState?.bounds)})',
+      );
+      AppTalker.info(
+        'Window',
+        'Startup displays: ${WindowGeometry.describeDisplays(displays)}',
       );
 
       final windowOptions = WindowOptions(
@@ -259,6 +266,11 @@ Future<void> bootstrapApp() async {
         prefs,
         onBeforeClose: watchTimeTracker.checkpoint,
       )..start();
+      // Re-fit the window whenever the display arrangement changes, so a
+      // window clamped against a transitional or since-removed screen does
+      // not stay stranded there for the rest of the session. The observer is
+      // retained by the binding for the app's lifetime.
+      DisplayChangeReconciler(minimumSize: mainWindowMinimumSize).start();
       AppShutdown.register(() {
         watchTimeTracker.checkpoint();
         return mainWindowLifecycleController!.requestShutdown();

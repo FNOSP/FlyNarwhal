@@ -160,8 +160,12 @@ class PlayerWindowAspectRatioController {
       final alreadyMatching =
           (currentRatio - targetRatio).abs() < _ratioEpsilon;
       final displays = await _tryGetDisplays();
-      final workArea =
-          WindowGeometry.selectDisplay(bounds, displays)?.workArea;
+      // A work area too small to be a real desktop must not drive a
+      // downscale: both the OS minimum and the target size are derived from
+      // it, so one bad reading would otherwise shrink the window for good.
+      final workArea = _trustworthyWorkArea(
+        WindowGeometry.selectDisplay(bounds, displays)?.workArea,
+      );
 
       // Keep the OS minimum size consistent with the locked ratio. A plain
       // normal-window minimum fights the ratio lock for wide videos: the
@@ -402,6 +406,14 @@ class PlayerWindowAspectRatioController {
     } catch (_) {
       return const [];
     }
+  }
+
+  /// Drops a work area that cannot be real so it never shrinks the window.
+  static Rect? _trustworthyWorkArea(Rect? workArea) {
+    if (workArea == null || WindowGeometry.isImplausibleWorkArea(workArea)) {
+      return null;
+    }
+    return workArea;
   }
 
 }
