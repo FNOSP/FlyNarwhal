@@ -20,6 +20,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart' as acrylic;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'core/window/player_shutdown.dart';
 import 'core/config/config_namespace.dart';
 import 'core/config/runtime_configuration.dart';
 import 'core/config/secret_bridge_selector.dart';
@@ -117,6 +118,7 @@ Future<void> bootstrapApp() async {
 
     // Initialize MediaKit before any player widgets are built.
     MediaKit.ensureInitialized();
+    PlayerShutdown.install();
     AppTalker.info('Bootstrap', 'MediaKit initialized');
 
     // Local development builds use their own preference namespace so the

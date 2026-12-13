@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../../core/window/player_shutdown.dart';
 import '../../core/utils/log/app_talker.dart';
 import '../../core/window/main_window_persistence_guard.dart';
 import '../../data/storage/main_window_settings_store.dart';
@@ -142,6 +143,12 @@ class MainWindowLifecycleController with WindowListener {
       return;
     }
     _shutdownInFlight = true;
+    try {
+      await PlayerShutdown.drain();
+    } catch (_) {
+      _shutdownInFlight = false;
+      rethrow;
+    }
     _closeInFlight = true;
     _saveTimer?.cancel();
 

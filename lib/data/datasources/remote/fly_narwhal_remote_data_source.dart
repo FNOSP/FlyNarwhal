@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/config/runtime_configuration.dart';
 import '../../../core/config/wb_signer_bridge_ffi.dart';
-import '../../../core/config/wb_signer_selector.dart';
+import '../../../core/config/wb_signing_worker.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_result.dart';
 import '../../../core/network/fly_narwhal_auth_helper.dart';
@@ -78,11 +78,10 @@ class FlyNarwhalRemoteDataSource {
     this.onLegacyAuthMode,
     this.onLegacyAuthStatus,
     this._runtimeConfiguration,
-    WbSigner? wbSigner,
+    this._wbSigner,
     Dio? dio,
     FlyNarwhalResponseCrypto? crypto,
-  })  : _wbSigner = wbSigner ?? tryLoadWbSigner(),
-        getFlyNarwhalServerEnabled = getFlyNarwhalServerEnabled ?? (() => true),
+  })  : getFlyNarwhalServerEnabled = getFlyNarwhalServerEnabled ?? (() => true),
         _dio = _createDio(dio),
         _crypto = crypto ?? FlyNarwhalResponseCrypto.instance;
 
@@ -839,31 +838,30 @@ class FlyNarwhalRemoteDataSource {
         'X-Fn-Instance-Id': instanceId,
         'Keyx': _crypto.fnk2KeyxBase64Url(),
       };
-      final wbSigner = _wbSigner;
-      if (wbSigner != null) {
-        // Release bundles ship the white-box signer; a signing failure must
-        // fail the request rather than silently drop the build proof.
-        final fnauthParts = FlyNarwhalWbHelper.parseFnauth(fnauth);
-        final message = FlyNarwhalWbHelper.buildFnwbMessage(
-          method: method,
-          url: signaturePath,
-          ts: fnauthParts['ts'] ?? '',
-          nonce: fnauthParts['nonce'] ?? '',
-          dataJsonMd5: FlyNarwhalAuthHelper.buildDataJsonMd5(
-            parameters: parameters,
-            data: data,
-          ),
-          instanceId: instanceId,
-          fnauthSig: fnauthParts['sig'] ?? '',
-        );
-        headers['Fnwb'] = 'v=2&sig=${wbSigner.sign(message)}';
+      final token = getToken();
+      final cookie = getCookie();
+      final fnauthParts = FlyNarwhalWbHelper.parseFnauth(fnauth);
+      final message = FlyNarwhalWbHelper.buildFnwbMessage(
+        method: method,
+        url: signaturePath,
+        ts: fnauthParts['ts'] ?? '',
+        nonce: fnauthParts['nonce'] ?? '',
+        dataJsonMd5: FlyNarwhalAuthHelper.buildDataJsonMd5(
+          parameters: parameters,
+          data: data,
+        ),
+        instanceId: instanceId,
+        fnauthSig: fnauthParts['sig'] ?? '',
+      );
+      final signature = _wbSigner?.sign(message) ??
+          await WbSigningWorker.shared.sign(message);
+      if (signature != null) {
+        headers['Fnwb'] = 'v=2&sig=$signature';
       }
       final clientVersion = getClientVersion?.call() ?? '';
       if (clientVersion.isNotEmpty) {
         headers['X-Client-Version'] = clientVersion;
       }
-      final token = getToken();
-      final cookie = getCookie();
       if (token.isNotEmpty) {
         headers['Authorization'] = token;
       }

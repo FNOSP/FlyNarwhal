@@ -16,6 +16,7 @@ import '../../shared/dialogs/app_dialog.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:window_manager/window_manager.dart' hide DragToMoveArea;
+import '../../../core/window/player_shutdown.dart';
 import '../../../core/network/api_result.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/constants/app_constants.dart';
@@ -473,9 +474,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   Future<void> _initializePlayer() async {
     if (!mounted) return;
-    final player = Player(
-      configuration: const PlayerConfiguration(libass: true),
-    );
+    final player = PlayerShutdown.create(const PlayerConfiguration(libass: true));
+    if (player == null) return;
     _player = player;
     try {
       await _applyDefaultMpvSubtitleSettings(player);
@@ -761,9 +761,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       // Without `muted`, this second player audibly replays the start of the
       // stream while probing (the bug where resume playback was briefly
       // followed by ~1-2s of the opening audio).
-      probePlayer = Player(
-        configuration: const PlayerConfiguration(libass: false, muted: true),
+      probePlayer = PlayerShutdown.create(
+        const PlayerConfiguration(libass: false, muted: true),
       );
+      if (probePlayer == null) return;
       _hwdecProbePlayer = probePlayer;
       final platform = probePlayer.platform;
       for (final api in candidates) {
@@ -852,7 +853,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         _hwdecProbePlayer = null;
       }
       try {
-        await probePlayer?.dispose();
+        await PlayerShutdown.release(probePlayer);
       } catch (_) {}
     }
   }
@@ -6046,7 +6047,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _playbackIndicatorTimer?.cancel();
     _playbackIndicatorExitController.dispose();
     _playerFocusNode.dispose();
-    _player?.dispose();
+    unawaited(PlayerShutdown.release(_player));
     _hlsSubtitleTexts.dispose();
     _danmakuPosition.dispose();
     super.dispose();

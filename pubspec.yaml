@@ -98,6 +98,11 @@ dev_dependencies:
 # 3. Tooltip.interactive lets the overlay take pointer events and linger on
 #    exit, so richMessage links can be hovered and clicked.
 dependency_overrides:
+  media_kit_video:
+    git:
+      url: https://github.com/Jankin-Wu/media-kit.git
+      path: media_kit_video
+      ref: fix/macos-flush-texture-cache
   media_kit_libs_macos_video:
     path: third_party/media_kit_libs_macos_video_full
   media_kit_libs_windows_video:
