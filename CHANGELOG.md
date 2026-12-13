@@ -22,6 +22,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+## [2.5.4-alpha] - 2026-12-13
+
+> ⚠️ 此版本为测试版本（Alpha），仅供内部验证，禁止下载安装使用。
+
+> 如遇自动更新失败，请访问 [https://github.com/FNOSP/FlyNarwhal/releases](https://github.com/FNOSP/FlyNarwhal/releases) 下载对应安装包后手动更新。
+
+### Fixed
+
+- **macOS 播放内存**：修复了反复切换不同分辨率的视频时内存占用持续增长的问题。
+- **macOS 应用退出**：修复了播放视频时直接退出应用可能发生崩溃的问题。
+
 ## [2.5.3-alpha] - 2026-12-13
 
 > ⚠️ 此版本为测试版本（Alpha），仅供内部验证，禁止下载安装使用。
