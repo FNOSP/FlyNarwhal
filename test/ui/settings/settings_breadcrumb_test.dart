@@ -1,3 +1,6 @@
+import 'dart:ui' show PointerDeviceKind;
+
+import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:fly_narwhal/ui/features/layout/shell_sidebar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fly_narwhal/providers/providers.dart';
@@ -46,6 +49,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(HyperlinkButton), findsNWidgets(3));
     expect(find.byIcon(FluentIcons.chevron_right), findsNWidgets(3));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    final mouseTracker = RendererBinding.instance.mouseTracker;
+    for (var index = 0; index < 3; index++) {
+      final link = find.byKey(ValueKey('settings-breadcrumb-$index'));
+      await mouse.moveTo(tester.getCenter(link));
+      expect(mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.click);
+    }
+    final currentPage = find.text(
+      page.label(
+        AppLocalizations.of(tester.element(find.byType(SettingsBreadcrumb))),
+      ),
+    );
+    await mouse.moveTo(tester.getCenter(currentPage));
+    expect(mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.basic);
+    await mouse.removePointer();
     await tester.tap(find.byKey(const ValueKey('settings-breadcrumb-2')));
     await tester.pumpAndSettle();
     expect(find.text('parent route'), findsOneWidget);

@@ -196,16 +196,19 @@ class SettingsBreadcrumb extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         for (final (index, (label, path)) in ancestors.indexed) ...[
-          HyperlinkButton(
-            key: ValueKey('settings-breadcrumb-$index'),
-            style: const ButtonStyle(
-              padding: WidgetStatePropertyAll(EdgeInsets.zero),
-            ),
-            onPressed: () => _navigate(context, path),
-            child: Text(
-              label,
-              style: style?.copyWith(
-                color: theme.resources.textFillColorSecondary,
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: HyperlinkButton(
+              key: ValueKey('settings-breadcrumb-$index'),
+              style: const ButtonStyle(
+                padding: WidgetStatePropertyAll(EdgeInsets.zero),
+              ),
+              onPressed: () => _navigate(context, path),
+              child: Text(
+                label,
+                style: style?.copyWith(
+                  color: theme.resources.textFillColorSecondary,
+                ),
               ),
             ),
           ),
