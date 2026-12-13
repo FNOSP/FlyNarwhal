@@ -7,15 +7,133 @@ import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fly_narwhal/ui/features/layout/appearance_background.dart';
 import 'package:fly_narwhal/ui/features/settings/appearance_theme_picker.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/card_expander_item.dart';
+import 'package:fly_narwhal/ui/features/settings/widgets/changelog_dialog.dart';
 import 'package:fly_narwhal/ui/shared/tip_box.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('glass paintings blur the backdrop once per settings group', (
+    tester,
+  ) async {
+    for (final appearance in [
+      AppearanceTheme.rhone,
+      AppearanceTheme.veryPeri,
+      AppearanceTheme.waterLilies,
+      AppearanceTheme.starryNight,
+      AppearanceTheme.carbon,
+    ]) {
+      await tester.pumpWidget(
+        FluentApp(
+          home: SettingsCardTheme(
+            appearance: appearance,
+            child: const GroupedSettingsRows(
+              children: [Text('First'), Text('Second')],
+            ),
+          ),
+        ),
+      );
+      final filter = find.descendant(
+        of: find.byType(GroupedSettingsRows),
+        matching: find.byType(BackdropFilter),
+      );
+      expect(filter, findsOneWidget);
+      expect(
+        tester.widget<BackdropFilter>(filter).enabled,
+        appearance != AppearanceTheme.carbon,
+      );
+      expect(
+        tester.getRect(filter),
+        tester.getRect(find.byType(Card)).deflate(1),
+      );
+    }
+  });
+
+  testWidgets('Rhone blurs standalone cards but not their bottom margin', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const FluentApp(
+        home: Center(
+          child: SettingsCardTheme(
+            appearance: AppearanceTheme.rhone,
+            child: CardExpanderItem(heading: Text('Updates')),
+          ),
+        ),
+      ),
+    );
+    final filter = find.byType(BackdropFilter);
+    expect(tester.widget<BackdropFilter>(filter).enabled, isTrue);
+    final card = tester.getRect(find.byType(CardExpanderItem));
+    expect(
+      tester.getRect(filter),
+      const EdgeInsets.only(bottom: 8).deflateRect(card).deflate(1),
+    );
+  });
+
+  testWidgets('Rhone changelog uses a blurred card and light headings', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMessageHandler('flutter/assets', (message) async {
+      if (const StringCodec().decodeMessage(message) != 'CHANGELOG.md')
+        return null;
+      return const StringCodec().encodeMessage(
+        '## [1.0]\n\n### Fixed\n\n${List.filled(60, '- Example').join('\n')}',
+      );
+    });
+    addTearDown(() {
+      messenger.setMockMessageHandler('flutter/assets', null);
+      rootBundle.evict('CHANGELOG.md');
+    });
+    await tester.pumpWidget(
+      FluentApp(
+        theme: FluentThemeData(brightness: Brightness.dark),
+        home: const SettingsCardTheme(
+          appearance: AppearanceTheme.rhone,
+          child: SettingsCard(child: ChangelogContent()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final markdown = find.byType(MarkdownBody);
+    final style = tester.widget<MarkdownBody>(markdown).styleSheet!;
+    final foreground = FluentTheme.of(tester.element(markdown))
+        .resources
+        .textFillColorPrimary;
+    expect(foreground.computeLuminance(), greaterThan(0.9));
+    expect(style.h2?.color, foreground);
+    expect(style.h3?.color, foreground);
+    expect(
+      tester
+          .widget<BackdropFilter>(
+            find.ancestor(of: markdown, matching: find.byType(BackdropFilter)),
+          )
+          .enabled,
+      isTrue,
+    );
+    final reader = find.byKey(const ValueKey('changelog-scrollbar'));
+    final controller = tester.widget<Scrollbar>(reader).controller!;
+    controller.jumpTo(120);
+    await tester.pump();
+    final initialHeight = tester.getSize(reader).height;
+    addTearDown(tester.view.resetPhysicalSize);
+    for (final delta in [240.0, -180.0]) {
+      tester.view.physicalSize =
+          Size(800, 600 + delta) * tester.view.devicePixelRatio;
+      await tester.pumpAndSettle();
+      expect(tester.getSize(reader).height, initialHeight + delta);
+      expect(controller.offset, 120);
+      expect(tester.takeException(), isNull);
+    }
+  });
 
   testWidgets('tooltip trigger uses a hand cursor', (tester) async {
     await tester.pumpWidget(

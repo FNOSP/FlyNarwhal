@@ -55,6 +55,8 @@ import 'ui/navigation/app_router.dart';
 import 'ui/settings/app_language.dart';
 import 'ui/settings/ui_font_scale.dart';
 import 'ui/shared/ssl_trust_dialog_host.dart';
+import 'ui/shared/overlay_glass.dart';
+import 'ui/shared/painting_glass.dart';
 import 'ui/shared/toast.dart';
 import 'ui/shared/celebration_overlay.dart';
 
@@ -705,26 +707,29 @@ class _MyAppState extends ConsumerState<MyApp> {
       builder: (context, child) {
         // Applied above the Navigator, so the scale reaches every route,
         // dialog and the self-drawn window caption.
-        final content = MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(
-              UiFontScale.factorFromValue(settings.uiFontScale),
-            ),
-          ),
-          child: _LinuxWindowCornerClip(
-            child: _MouseBackNavigationListener(
-              router: router,
-              navigationStackNotifier: ref.read(
-                navigationStackProvider.notifier,
+        final content = OverlayGlass(
+          palette: PaintingGlass.forTheme(settings.appearanceTheme),
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(
+                UiFontScale.factorFromValue(settings.uiFontScale),
               ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ?child,
-                  const ToastHost(),
-                  const SslTrustDialogHost(),
-                  const CelebrationOverlayHost(),
-                ],
+            ),
+            child: _LinuxWindowCornerClip(
+              child: _MouseBackNavigationListener(
+                router: router,
+                navigationStackNotifier: ref.read(
+                  navigationStackProvider.notifier,
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ?child,
+                    const ToastHost(),
+                    const SslTrustDialogHost(),
+                    const CelebrationOverlayHost(),
+                  ],
+                ),
               ),
             ),
           ),

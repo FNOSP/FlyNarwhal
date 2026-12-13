@@ -1,0 +1,205 @@
+import 'package:fluent_ui/fluent_ui.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+
+import 'painting_glass.dart';
+
+/// Shares the active painting's surface treatment across navigator overlays.
+class OverlayGlass extends InheritedWidget {
+  /// Keeps the scope mounted when the appearance changes.
+  const OverlayGlass({super.key, required this.palette, required super.child});
+
+  /// Null keeps the original Fluent surfaces.
+  final PaintingGlass? palette;
+
+  /// Resolves the active painting without subscribing to unrelated settings.
+  static PaintingGlass? paletteOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<OverlayGlass>()?.palette;
+
+  /// Whether dialogs and notifications use liquid glass.
+  static bool of(BuildContext context) => paletteOf(context) != null;
+
+  @override
+  bool updateShouldNotify(OverlayGlass oldWidget) =>
+      palette != oldWidget.palette;
+}
+
+/// A bounded glass surface for modal content, not its full-screen barrier.
+class DialogGlass extends StatelessWidget {
+  /// Uses [dark] for media panels whose foreground is always white.
+  const DialogGlass({super.key, required this.child, this.dark = false});
+
+  /// The dialog body and actions.
+  final Widget child;
+
+  /// Whether to force a dark tint irrespective of app brightness.
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    return _OverlaySurface(
+      dark: dark,
+      radius: 24,
+      child: Listener(behavior: HitTestBehavior.opaque, child: child),
+    );
+  }
+}
+
+/// A compact notification using the same light and tint as [DialogGlass].
+class ToastGlass extends StatelessWidget {
+  /// Wraps a notification icon and message.
+  const ToastGlass({super.key, required this.child});
+
+  /// The notification content.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => _OverlaySurface(
+    dark: false,
+    radius: 20,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 18, 10),
+      child: child,
+    ),
+  );
+}
+
+class _OverlaySurface extends StatelessWidget {
+  const _OverlaySurface({
+    required this.dark,
+    required this.radius,
+    required this.child,
+  });
+
+  final bool dark;
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OverlayGlass.paletteOf(context) ?? PaintingGlass.rhone;
+    final isDark =
+        dark || FluentTheme.of(context).brightness == Brightness.dark;
+    return GlassContainer(
+      useOwnLayer: true,
+      quality: GlassQuality.standard,
+      shape: LiquidRoundedSuperellipse(borderRadius: radius),
+      padding: EdgeInsets.zero,
+      settings: LiquidGlassSettings(
+        glassColor: isDark ? palette.tint : Colors.white.withValues(alpha: .42),
+        thickness: 18,
+        blur: palette.blur,
+        refractiveIndex: 1.35,
+        lightIntensity: .28,
+        ambientRim: .08,
+        fresnelStrength: .32,
+        whitenStrength: .06,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              palette.highlight.withValues(alpha: .12),
+              Colors.white.withValues(alpha: .025),
+              palette.accent.withValues(alpha: .065),
+            ],
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Preserves Fluent's dialog layout and uses a single glass layer for all slots.
+class _ThemedContentDialog extends StatelessWidget {
+  /// Wraps a Fluent [dialog] without changing its non-glass appearance.
+  const _ThemedContentDialog({required this.dialog, this.dark = false});
+
+  /// The original dialog, including its sizing and typography.
+  final ContentDialog dialog;
+
+  /// Whether this dialog has a fixed light foreground.
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!OverlayGlass.of(context)) return dialog;
+    final style = ContentDialogTheme.of(context).merge(dialog.style);
+    final actions = dialog.actions;
+    return Center(
+      child: ConstrainedBox(
+        constraints: dialog.constraints,
+        child: DialogGlass(
+          dark: dark,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(
+                child: Padding(
+                  padding: style.padding ?? EdgeInsets.zero,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (dialog.title case final title?)
+                        Padding(
+                          padding: style.titlePadding ?? EdgeInsets.zero,
+                          child: DefaultTextStyle.merge(
+                            style: style.titleStyle,
+                            child: title,
+                          ),
+                        ),
+                      if (dialog.content case final content?)
+                        Flexible(
+                          child: Padding(
+                            padding: style.bodyPadding ?? EdgeInsets.zero,
+                            child: DefaultTextStyle.merge(
+                              style: style.bodyStyle,
+                              child: content,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              if (actions != null && actions.isNotEmpty)
+                Padding(
+                  padding: style.actionsPadding ?? EdgeInsets.zero,
+                  child: ButtonTheme.merge(
+                    data: style.actionThemeData ?? const ButtonThemeData(),
+                    child: actions.length == 1
+                        ? Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: actions.single,
+                          )
+                        : Row(
+                            children: [
+                              for (final (index, action)
+                                  in actions.indexed) ...[
+                                if (index > 0)
+                                  SizedBox(width: style.actionsSpacing ?? 3),
+                                Expanded(child: action),
+                              ],
+                            ],
+                          ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Adapts Fluent content dialogs to the active overlay theme.
+extension OverlayDialogStyle on ContentDialog {
+  /// Set [dark] for panels that always use white text.
+  Widget withOverlayGlass({bool dark = false}) =>
+      _ThemedContentDialog(dialog: this, dark: dark);
+}

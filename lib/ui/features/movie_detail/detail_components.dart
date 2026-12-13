@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -594,7 +595,7 @@ class MediaDescriptionDialog extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ).withOverlayGlass();
   }
 }
 

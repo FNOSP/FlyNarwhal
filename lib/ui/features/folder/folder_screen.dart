@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -544,7 +545,7 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
             onPressed: () => Navigator.of(dialogContext).pop(true),
           ),
         ],
-      ),
+      ).withOverlayGlass(),
     );
     if (confirmed != true) return;
     setState(() => _moreActionLoading = true);

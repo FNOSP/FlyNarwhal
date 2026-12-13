@@ -10,6 +10,7 @@ import '../../../providers/providers.dart';
 import '../../settings/settings_page.dart';
 import '../../settings/settings_section.dart';
 import 'widgets/scan_directories_page.dart';
+import 'widgets/card_expander_item.dart';
 import 'widgets/changelog_dialog.dart';
 import 'widgets/cron/cron_generator_dialog.dart';
 import 'widgets/danmu_dandan_source_dialog.dart';
@@ -108,38 +109,51 @@ class SettingsSubpage extends ConsumerWidget {
       ),
     };
 
-    return SingleChildScrollView(
-      key: ValueKey('settings-page-${page.segment}'),
-      padding: const EdgeInsets.fromLTRB(32, 20, 32, 24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SettingsBreadcrumb(page: page),
-              const SizedBox(height: 12),
-              Semantics(
-                header: true,
-                child: Text(
-                  page.label(l10n),
-                  style: FluentTheme.of(context).typography.title,
-                ),
+    final key = ValueKey('settings-page-${page.segment}');
+    const padding = EdgeInsets.fromLTRB(32, 20, 32, 24);
+    final content = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1000),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsBreadcrumb(page: page),
+            const SizedBox(height: 12),
+            Semantics(
+              header: true,
+              child: Text(
+                page.label(l10n),
+                style: FluentTheme.of(context).typography.title,
               ),
-              const SizedBox(height: 20),
-              if (page == SettingsPage.changelog ||
-                  page == SettingsPage.failures)
-                Card(
-                  borderRadius: const BorderRadius.all(Radius.circular(8)),
-                  child: form,
-                )
-              else
-                form,
-            ],
-          ),
+            ),
+            const SizedBox(height: 20),
+            if (page == SettingsPage.changelog)
+              Expanded(
+                child: SettingsCardTheme(
+                  appearance: ref.watch(
+                    settingsProvider.select((s) => s.appearanceTheme),
+                  ),
+                  child: SettingsCard(
+                    padding: const EdgeInsets.fromLTRB(24, 12, 12, 12),
+                    child: form,
+                  ),
+                ),
+              )
+            else if (page == SettingsPage.failures)
+              Card(
+                borderRadius: const BorderRadius.all(Radius.circular(8)),
+                child: form,
+              )
+            else
+              form,
+          ],
         ),
       ),
     );
+    if (page == SettingsPage.changelog) {
+      return Padding(key: key, padding: padding, child: content);
+    }
+    return SingleChildScrollView(key: key, padding: padding, child: content);
   }
 }
 

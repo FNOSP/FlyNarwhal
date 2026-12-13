@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/models/file_models.dart';
@@ -175,7 +176,7 @@ class _AddNasSubtitleDialogState extends ConsumerState<AddNasSubtitleDialog> {
           ),
         ),
       ),
-    );
+    ).withOverlayGlass();
   }
 
   Widget _buildFooterActions() {

@@ -7,6 +7,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import 'overlay_glass.dart';
 import 'window_caption.dart';
 
 const Duration _defaultToastDuration = Duration(seconds: 2);
@@ -403,7 +404,8 @@ class _ToastItemState extends State<_ToastItem>
     final presentation = widget.toast.type.presentation;
     final l10n = AppLocalizations.of(context);
 
-    final Widget body = widget.toast.style == ToastStyle.liquidGlass
+    final Widget body =
+        widget.toast.style == ToastStyle.liquidGlass || OverlayGlass.of(context)
         ? _buildLiquidGlassBody(presentation)
         : _buildFluentBody(presentation);
 
@@ -453,6 +455,12 @@ class _ToastItemState extends State<_ToastItem>
     final isDarkTheme = FluentTheme.of(context).brightness == Brightness.dark;
     final textColor = isDarkTheme ? Colors.white : Colors.black;
 
+    if (OverlayGlass.of(context)) {
+      return ToastGlass(
+        child: _buildToastContent(presentation, textColor, compactGlass: true),
+      );
+    }
+
     return GlassContainer(
       useOwnLayer: true,
       settings: _liquidGlassToastSettings,
@@ -463,7 +471,11 @@ class _ToastItemState extends State<_ToastItem>
     );
   }
 
-  Widget _buildToastContent(ToastPresentation presentation, Color textColor) {
+  Widget _buildToastContent(
+    ToastPresentation presentation,
+    Color textColor, {
+    bool compactGlass = false,
+  }) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -471,8 +483,8 @@ class _ToastItemState extends State<_ToastItem>
         ExcludeSemantics(
           child: SvgPicture.asset(
             presentation.assetPath,
-            width: 16,
-            height: 16,
+            width: compactGlass ? 18 : 16,
+            height: compactGlass ? 18 : 16,
             colorFilter: ColorFilter.mode(
               presentation.iconColor,
               BlendMode.srcIn,
@@ -487,7 +499,7 @@ class _ToastItemState extends State<_ToastItem>
               color: textColor,
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              height: 1,
+              height: compactGlass ? 20 / 14 : 1,
             ),
           ),
         ),

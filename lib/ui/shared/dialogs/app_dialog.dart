@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 
@@ -17,6 +18,12 @@ const appDialogBarrierColor = Color(0xB3101011);
 
 // Text on the filled primary/danger buttons — white in both themes.
 const appDialogOnAccentTextColor = Color(0xFFFFFFFF);
+
+const _defaultDialogConstraints = BoxConstraints(
+  minWidth: 420,
+  maxWidth: 460,
+  maxHeight: 720,
+);
 
 class _AppDialogPalette {
   const _AppDialogPalette({
@@ -125,11 +132,7 @@ class AppDialog<T> extends StatelessWidget {
     this.primaryResult,
     this.secondaryResult,
     this.tertiaryResult,
-    this.constraints = const BoxConstraints(
-      minWidth: 420,
-      maxWidth: 460,
-      maxHeight: 720,
-    ),
+    this.constraints = _defaultDialogConstraints,
     this.titleIcon,
     this.onClose,
     this.autoDismiss = false,
@@ -241,8 +244,16 @@ class AppDialog<T> extends StatelessWidget {
             ? const _DangerAlertIcon(size: 20)
             : null);
 
+    final compact =
+        OverlayGlass.of(context) &&
+        constraints == _defaultDialogConstraints &&
+        content is Text &&
+        tertiary == null &&
+        hasActions;
     return ContentDialog(
-      constraints: constraints,
+      constraints: compact
+          ? constraints.copyWith(minWidth: 0, maxWidth: 380)
+          : constraints,
       style: ContentDialogThemeData(
         decoration: BoxDecoration(
           color: palette.surface,
@@ -259,7 +270,7 @@ class AppDialog<T> extends StatelessWidget {
         // The actions row supplies the bottom 24px margin when present;
         // without actions, keep the same 24px margin on all four sides.
         padding: EdgeInsets.fromLTRB(24, 24, 24, hasActions ? 0 : 24),
-        titlePadding: const EdgeInsets.only(bottom: 24),
+        titlePadding: EdgeInsets.only(bottom: compact ? 10 : 24),
         bodyPadding: EdgeInsets.zero,
         actionsSpacing: 12,
         actionsDecoration: const BoxDecoration(color: Colors.transparent),
@@ -297,24 +308,33 @@ class AppDialog<T> extends StatelessWidget {
         ],
       ),
       content: DefaultTextStyle.merge(
-        style: TextStyle(color: palette.text),
+        style: TextStyle(color: compact ? palette.secondaryText : palette.text),
         child: content,
       ),
       actions: hasActions
           ? [
-              Row(
-                children: [
-                  ?tertiary,
-                  const Spacer(),
-                  ?secondary,
-                  if (secondary != null && primary != null)
-                    const SizedBox(width: 12),
-                  ?primary,
-                ],
-              ),
+              if (compact && secondary != null && primary != null)
+                OverflowBar(
+                  spacing: 10,
+                  overflowSpacing: 8,
+                  alignment: MainAxisAlignment.end,
+                  overflowAlignment: OverflowBarAlignment.end,
+                  children: [secondary, primary],
+                )
+              else
+                Row(
+                  children: [
+                    ?tertiary,
+                    const Spacer(),
+                    ?secondary,
+                    if (secondary != null && primary != null)
+                      const SizedBox(width: 12),
+                    ?primary,
+                  ],
+                ),
             ]
           : null,
-    );
+    ).withOverlayGlass();
   }
 
   Widget _primary(
@@ -324,13 +344,23 @@ class AppDialog<T> extends StatelessWidget {
     T? result,
     AppDialogButtonType colorType,
   ) {
-    // The filled slot renders the neutral/reference blue unless flagged danger.
+    final painting = OverlayGlass.paletteOf(context);
+    final glass = painting != null;
     final isDanger = colorType == AppDialogButtonType.danger;
-    final base = isDanger ? appDialogDangerColor : appDialogPrimaryColor;
-    final hover = isDanger
+    final accent = glass && !isDanger;
+    final base = accent
+        ? painting.accent
+        : isDanger
+        ? appDialogDangerColor
+        : appDialogPrimaryColor;
+    final hover = accent
+        ? Color.lerp(base, Colors.white, .18)!
+        : isDanger
         ? appDialogDangerHoverColor
         : appDialogPrimaryHoverColor;
-    final pressed = isDanger
+    final pressed = accent
+        ? Color.lerp(base, Colors.black, .14)!
+        : isDanger
         ? appDialogDangerPressedColor
         : appDialogPrimaryPressedColor;
 
@@ -338,18 +368,23 @@ class AppDialog<T> extends StatelessWidget {
       key: const ValueKey('app-dialog-primary'),
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (glass && states.contains(WidgetState.disabled)) {
+            return base.withValues(alpha: .38);
+          }
           if (states.contains(WidgetState.pressed)) return pressed;
           if (states.contains(WidgetState.hovered)) return hover;
           return base;
         }),
-        foregroundColor: const WidgetStatePropertyAll(
-          appDialogOnAccentTextColor,
+        foregroundColor: WidgetStatePropertyAll(
+          accent ? _AppDialogPalette.light.text : appDialogOnAccentTextColor,
         ),
         textStyle: const WidgetStatePropertyAll(
           TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(glass ? 18 : 8),
+          ),
         ),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 16),
@@ -373,6 +408,7 @@ class AppDialog<T> extends StatelessWidget {
     bool keepsOpen = false,
   }) {
     final isDanger = colorType == AppDialogButtonType.danger;
+    final glass = OverlayGlass.of(context);
     // Danger secondary keeps a transparent fill: only the text and border
     // turn red, matching the web's "移除并删除文件".
     final foreground = isDanger ? appDialogDangerColor : palette.secondaryText;
@@ -391,6 +427,16 @@ class AppDialog<T> extends StatelessWidget {
             }
             return Colors.transparent;
           }
+          if (glass) {
+            final alpha = states.contains(WidgetState.disabled)
+                ? .04
+                : states.contains(WidgetState.pressed)
+                ? .08
+                : states.contains(WidgetState.hovered)
+                ? .19
+                : .11;
+            return palette.text.withValues(alpha: alpha);
+          }
           if (states.contains(WidgetState.pressed)) {
             return palette.secondaryPressed;
           }
@@ -405,8 +451,10 @@ class AppDialog<T> extends StatelessWidget {
         ),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-            side: BorderSide(color: border),
+            borderRadius: BorderRadius.circular(glass ? 18 : 8),
+            side: glass && !isDanger
+                ? BorderSide.none
+                : BorderSide(color: border),
           ),
         ),
         padding: const WidgetStatePropertyAll(
@@ -471,11 +519,7 @@ Future<T?> showAppDialog<T>({
   T? secondaryResult,
   T? tertiaryResult,
   bool barrierDismissible = true,
-  BoxConstraints constraints = const BoxConstraints(
-    minWidth: 420,
-    maxWidth: 460,
-    maxHeight: 720,
-  ),
+  BoxConstraints constraints = _defaultDialogConstraints,
   Widget? titleIcon,
   FutureOr<void> Function()? onClose,
   bool autoDismiss = false,

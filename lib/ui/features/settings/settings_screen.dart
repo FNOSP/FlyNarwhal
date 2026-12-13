@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -823,7 +824,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     });
     final isTestingFlyNarwhalServer = connectionTestState.isLoading;
 
-    return Stack(
+    final page = Stack(
       children: [
         ScaffoldPage(
           content: Column(
@@ -1850,10 +1851,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   },
                 ),
               ],
-            ),
+            ).withOverlayGlass(),
           ),
       ],
     );
+    return SettingsCardTheme(appearance: settings.appearanceTheme, child: page);
   }
 }
 

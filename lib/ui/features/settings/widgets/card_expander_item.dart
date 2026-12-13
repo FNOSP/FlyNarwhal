@@ -1,4 +1,82 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:fluent_ui/fluent_ui.dart';
+
+import '../../../../core/config/appearance_theme.dart';
+import '../../../shared/painting_glass.dart';
+
+/// Scopes the painting backdrop to settings pages, excluding standalone dialogs.
+class SettingsCardTheme extends InheritedWidget {
+  /// Provides the page [appearance] to its cards.
+  const SettingsCardTheme({
+    super.key,
+    required this.appearance,
+    required super.child,
+  });
+
+  /// The active page background.
+  final AppearanceTheme appearance;
+
+  @override
+  bool updateShouldNotify(SettingsCardTheme oldWidget) =>
+      appearance != oldWidget.appearance;
+}
+
+/// A rounded settings surface with a theme-dependent backdrop.
+class SettingsCard extends StatelessWidget {
+  /// Creates a card with a clipped background behind its content.
+  const SettingsCard({
+    super.key,
+    required this.child,
+    this.margin = EdgeInsets.zero,
+    this.padding = EdgeInsets.zero,
+  });
+
+  /// Space outside the blurred surface.
+  final EdgeInsetsGeometry margin;
+
+  /// Space inside the blurred surface.
+  final EdgeInsetsGeometry padding;
+
+  /// Content displayed above the backdrop.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.all(Radius.circular(8));
+    final theme = context
+        .dependOnInheritedWidgetOfExactType<SettingsCardTheme>();
+    final glass = theme == null ? null : PaintingGlass.forTheme(theme.appearance);
+    final content = Padding(padding: padding, child: child);
+    return Card(
+      margin: margin,
+      padding: EdgeInsets.zero,
+      borderRadius: radius,
+      child: ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(
+          enabled: glass != null,
+          filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+          child: glass == null || glass == PaintingGlass.rhone
+              ? content
+              : DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        glass.highlight.withValues(alpha: .055),
+                        glass.tint.withValues(alpha: glass.tint.a * .4),
+                      ],
+                    ),
+                  ),
+                  child: content,
+                ),
+        ),
+      ),
+    );
+  }
+}
 
 class CardExpanderItem extends StatelessWidget {
   final Widget heading;
@@ -75,10 +153,9 @@ class CardExpanderItem extends StatelessWidget {
       );
     }
 
-    return Card(
+    return SettingsCard(
       padding: isClickable ? EdgeInsets.zero : _cardPadding,
       margin: margin,
-      borderRadius: const BorderRadius.all(Radius.circular(8)),
       child: details == null
           ? cardChild
           : Column(
@@ -190,21 +267,16 @@ class GroupedSettingsRows extends StatelessWidget {
           Text(label, style: FluentTheme.of(context).typography.caption),
           const SizedBox(height: 8),
         ],
-        Card(
-          padding: EdgeInsets.zero,
-          borderRadius: BorderRadius.circular(8),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: _GroupedSettingsRows(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (index, row) in children.indexed) ...[
-                    if (index > 0) const Divider(),
-                    row,
-                  ],
+        SettingsCard(
+          child: _GroupedSettingsRows(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, row) in children.indexed) ...[
+                  if (index > 0) const Divider(),
+                  row,
                 ],
-              ),
+              ],
             ),
           ),
         ),

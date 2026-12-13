@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 
@@ -78,7 +79,7 @@ class FileMediaInfoDialog extends StatelessWidget {
       ),
       title: _buildHeader(context),
       content: _buildBody(context),
-    );
+    ).withOverlayGlass(dark: true);
   }
 
   Widget _buildHeader(BuildContext context) {
