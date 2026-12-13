@@ -210,45 +210,41 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
       settings: _glassSettings,
       clipBehavior: Clip.none,
       blendAmount: state.blend,
-      child: LiquidGlassBlendGroup(
-        blend: state.blend,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Spawn blob ghosting the trigger button; shrinks away as the
-            // body takes over, and absorbs the closing momentum bounce.
-            Positioned(
-              left: widget.spawnRect.left + state.pushDx,
-              top: widget.spawnRect.top + state.pushDy,
-              child: Transform.scale(
-                scale: state.anchorScale,
-                child: GlassContainer(
-                  width: widget.spawnRect.width,
-                  height: widget.spawnRect.height,
-                  settings: _glassSettings,
-                  shape: LiquidRoundedRectangle(
-                    borderRadius: widget.spawnRect.shortestSide / 2.0,
-                  ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // Spawn blob ghosting the trigger button; shrinks away as the
+          // body takes over, and absorbs the closing momentum bounce.
+          Positioned(
+            left: widget.spawnRect.left + state.pushDx,
+            top: widget.spawnRect.top + state.pushDy,
+            child: Transform.scale(
+              scale: state.anchorScale,
+              child: GlassContainer(
+                width: widget.spawnRect.width,
+                height: widget.spawnRect.height,
+                shape: LiquidRoundedRectangle(
+                  borderRadius: widget.spawnRect.shortestSide / 2.0,
                 ),
               ),
             ),
+          ),
 
-            // The panel body growing out of the anchor.
-            Positioned(
-              left: bodyLeft,
-              top: bodyTop,
-              child: IgnorePointer(
-                ignoring: clampedValue < 0.8,
-                child: _buildPanelBody(
-                  state,
-                  currentWidth,
-                  currentHeight,
-                  currentRadius,
-                ),
+          // The panel body growing out of the anchor.
+          Positioned(
+            left: bodyLeft,
+            top: bodyTop,
+            child: IgnorePointer(
+              ignoring: clampedValue < 0.8,
+              child: _buildPanelBody(
+                state,
+                currentWidth,
+                currentHeight,
+                currentRadius,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -299,7 +295,6 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
     return GlassContainer(
       width: width,
       height: height,
-      settings: _glassSettings,
       shape: LiquidRoundedRectangle(borderRadius: radius),
       clipBehavior: Clip.antiAlias,
       allowElevation: false,
