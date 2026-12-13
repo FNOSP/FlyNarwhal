@@ -6434,6 +6434,24 @@ abstract class AppLocalizations {
   /// **'应用信息'**
   String get settingsGroupAppInfo;
 
+  /// No description provided for @settingsGroupUpdatePreferences.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新偏好'**
+  String get settingsGroupUpdatePreferences;
+
+  /// No description provided for @settingsGroupDownloadProxy.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载代理'**
+  String get settingsGroupDownloadProxy;
+
+  /// No description provided for @settingsGroupProjectSupport.
+  ///
+  /// In zh, this message translates to:
+  /// **'项目与支持'**
+  String get settingsGroupProjectSupport;
+
   /// No description provided for @settingsGroupConnection.
   ///
   /// In zh, this message translates to:

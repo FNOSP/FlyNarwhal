@@ -3526,6 +3526,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsGroupAppInfo => '应用信息';
 
   @override
+  String get settingsGroupUpdatePreferences => '更新偏好';
+
+  @override
+  String get settingsGroupDownloadProxy => '下载代理';
+
+  @override
+  String get settingsGroupProjectSupport => '项目与支持';
+
+  @override
   String get settingsGroupConnection => '连接与授权';
 
   @override
@@ -7318,6 +7327,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsGroupAppInfo => '應用程式資訊';
+
+  @override
+  String get settingsGroupUpdatePreferences => '更新偏好';
+
+  @override
+  String get settingsGroupDownloadProxy => '下載代理';
+
+  @override
+  String get settingsGroupProjectSupport => '專案與支援';
 
   @override
   String get settingsGroupConnection => '連線與授權';

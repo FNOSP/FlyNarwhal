@@ -3662,6 +3662,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGroupAppInfo => 'App Information';
 
   @override
+  String get settingsGroupUpdatePreferences => 'Update preferences';
+
+  @override
+  String get settingsGroupDownloadProxy => 'Download proxy';
+
+  @override
+  String get settingsGroupProjectSupport => 'Project and support';
+
+  @override
   String get settingsGroupConnection => 'Connection & Authorization';
 
   @override

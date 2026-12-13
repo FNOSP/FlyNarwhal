@@ -1616,6 +1616,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                 if (widget.section ==
                                     SettingsSection.about) ...[
                                   GroupedSettingsRows(
+                                    title: l10n.settingsGroupAppInfo,
                                     children: [
                                       CardExpanderItem(
                                         key: const ValueKey(
@@ -1674,6 +1675,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                               : Text(
                                                   l10n.settingsAboutCheckUpdate,
                                                 ),
+                                        ),
+                                      ),
+                                      CardExpanderItem(
+                                        key: const ValueKey(
+                                          'settings-changelog',
+                                        ),
+                                        showsChevron: true,
+                                        icon: const Icon(FluentIcons.history),
+                                        heading: Text(
+                                          l10n.settingsAboutChangelog,
+                                        ),
+                                        caption: Text(
+                                          l10n.settingsAboutChangelogCaption,
+                                        ),
+                                        onPressed: () => context.go(
+                                          SettingsPage.changelog.path,
                                         ),
                                       ),
                                     ],
@@ -1745,25 +1762,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                       }
                                     },
                                   ),
-                                  const SupportAuthorItem(),
                                   GroupedSettingsRows(
+                                    title: l10n.settingsGroupProjectSupport,
                                     children: [
-                                      CardExpanderItem(
-                                        key: const ValueKey(
-                                          'settings-changelog',
-                                        ),
-                                        showsChevron: true,
-                                        icon: const Icon(FluentIcons.history),
-                                        heading: Text(
-                                          l10n.settingsAboutChangelog,
-                                        ),
-                                        caption: Text(
-                                          l10n.settingsAboutChangelogCaption,
-                                        ),
-                                        onPressed: () => context.go(
-                                          SettingsPage.changelog.path,
-                                        ),
-                                      ),
+                                      const SupportAuthorItem(),
                                       if (canExportLogs)
                                         CardExpanderItem(
                                           key: const ValueKey(
@@ -1899,81 +1901,108 @@ class SettingsUpdateControls extends StatelessWidget {
     final currentSettings = settings;
     return Column(
       children: [
-        CardExpanderItem(
-          key: const ValueKey('settings-update-prerelease'),
-          icon: const Icon(FluentIcons.test_beaker),
-          heading: Text(l10n.settingsAboutPrereleaseEarly),
-          caption: Text(l10n.settingsAboutPrerelease),
-          trailing: SettingsGlassSwitch(
-            key: const ValueKey('settings-update-prerelease-toggle'),
-            semanticLabel: l10n.settingsAboutPrereleaseEarly,
-            value: currentSettings?.includePrerelease ?? false,
-            onChanged: currentSettings == null
-                ? null
-                : onIncludePrereleaseChanged,
-            content: Text(
-              _toggleLabel(
-                l10n,
-                isLoading: currentSettings == null,
+        GroupedSettingsRows(
+          title: l10n.settingsGroupUpdatePreferences,
+          children: [
+            CardExpanderItem(
+              key: const ValueKey('settings-update-prerelease'),
+              icon: const Icon(FluentIcons.test_beaker),
+              heading: Text(l10n.settingsAboutPrereleaseEarly),
+              caption: Text(l10n.settingsAboutPrerelease),
+              trailing: SettingsGlassSwitch(
+                key: const ValueKey('settings-update-prerelease-toggle'),
+                semanticLabel: l10n.settingsAboutPrereleaseEarly,
                 value: currentSettings?.includePrerelease ?? false,
+                onChanged: currentSettings == null
+                    ? null
+                    : onIncludePrereleaseChanged,
+                content: Text(
+                  _toggleLabel(
+                    l10n,
+                    isLoading: currentSettings == null,
+                    value: currentSettings?.includePrerelease ?? false,
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-        CardExpanderItem(
-          key: const ValueKey('settings-update-auto-download'),
-          icon: const Icon(FluentIcons.cloud_download),
-          heading: Text(l10n.settingsAboutAutoDownload),
-          caption: Text(l10n.settingsAboutAutoDownloadCaption),
-          trailing: SettingsGlassSwitch(
-            key: const ValueKey('settings-update-auto-download-toggle'),
-            semanticLabel: l10n.settingsAboutAutoDownload,
-            value: currentSettings?.autoDownload ?? false,
-            onChanged: currentSettings == null ? null : onAutoDownloadChanged,
-            content: Text(
-              _toggleLabel(
-                l10n,
-                isLoading: currentSettings == null,
+            CardExpanderItem(
+              key: const ValueKey('settings-update-auto-download'),
+              icon: const Icon(FluentIcons.cloud_download),
+              heading: Text(l10n.settingsAboutAutoDownload),
+              caption: Text(l10n.settingsAboutAutoDownloadCaption),
+              trailing: SettingsGlassSwitch(
+                key: const ValueKey('settings-update-auto-download-toggle'),
+                semanticLabel: l10n.settingsAboutAutoDownload,
                 value: currentSettings?.autoDownload ?? false,
+                onChanged: currentSettings == null
+                    ? null
+                    : onAutoDownloadChanged,
+                content: Text(
+                  _toggleLabel(
+                    l10n,
+                    isLoading: currentSettings == null,
+                    value: currentSettings?.autoDownload ?? false,
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ),
-        CardExpanderItem(
-          key: const ValueKey('settings-update-proxy-enabled'),
-          icon: const Icon(FluentIcons.globe),
-          heading: Text(l10n.settingsPrivacyGitHubProxy),
-          caption: Text(l10n.settingsPrivacyGitHubProxyCaption),
-          trailing: SettingsGlassSwitch(
-            key: const ValueKey('settings-update-proxy-enabled-toggle'),
-            semanticLabel: l10n.settingsPrivacyGitHubProxy,
-            value: currentSettings?.isProxyEnabled ?? false,
-            onChanged: currentSettings == null ? null : onProxyEnabledChanged,
-            content: Text(
-              _toggleLabel(
-                l10n,
-                isLoading: currentSettings == null,
-                value: currentSettings?.isProxyEnabled ?? false,
-              ),
+        GroupedSettingsRows(
+          title: l10n.settingsGroupDownloadProxy,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CardExpanderItem(
+                  key: const ValueKey('settings-update-proxy-enabled'),
+                  icon: const Icon(FluentIcons.globe),
+                  heading: Text(l10n.settingsPrivacyGitHubProxy),
+                  caption: Text(l10n.settingsPrivacyGitHubProxyCaption),
+                  trailing: SettingsGlassSwitch(
+                    key: const ValueKey('settings-update-proxy-enabled-toggle'),
+                    semanticLabel: l10n.settingsPrivacyGitHubProxy,
+                    value: currentSettings?.isProxyEnabled ?? false,
+                    onChanged: currentSettings == null
+                        ? null
+                        : onProxyEnabledChanged,
+                    content: Text(
+                      _toggleLabel(
+                        l10n,
+                        isLoading: currentSettings == null,
+                        value: currentSettings?.isProxyEnabled ?? false,
+                      ),
+                    ),
+                  ),
+                ),
+                _AnimatedVisibility(
+                  visible: currentSettings?.isProxyEnabled ?? false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Divider(),
+                      CardExpanderItem(
+                        key: const ValueKey('settings-update-proxy-url'),
+                        icon: const Icon(FluentIcons.link),
+                        heading: Text(l10n.settingsPrivacyProxyAddress),
+                        caption: Text(l10n.settingsServerAddressHttpsRequired),
+                        trailing: SizedBox(
+                          width: 360,
+                          child: TextBox(
+                            key: const ValueKey(
+                              'settings-update-proxy-url-input',
+                            ),
+                            controller: proxyUrlController,
+                            onSubmitted: onProxyUrlSubmitted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ),
-        ),
-        _AnimatedVisibility(
-          visible: currentSettings?.isProxyEnabled ?? false,
-          child: CardExpanderItem(
-            key: const ValueKey('settings-update-proxy-url'),
-            icon: const Icon(FluentIcons.link),
-            heading: Text(l10n.settingsPrivacyProxyAddress),
-            caption: Text(l10n.settingsServerAddressHttpsRequired),
-            trailing: SizedBox(
-              width: 360,
-              child: TextBox(
-                key: const ValueKey('settings-update-proxy-url-input'),
-                controller: proxyUrlController,
-                onSubmitted: onProxyUrlSubmitted,
-              ),
-            ),
-          ),
+          ],
         ),
       ],
     );
