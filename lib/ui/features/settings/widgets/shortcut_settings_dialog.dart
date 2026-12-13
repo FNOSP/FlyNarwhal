@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'settings_form_section.dart';
+import 'settings_glass_controls.dart';
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
@@ -107,24 +108,13 @@ class _ShortcutSettingsDialogState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SettingsFormSection(
-              children: [
-                Text(l10n.shortcutsTabHelp),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: Button(
-                    onPressed: _resetToDefaults,
-                    child: Text(l10n.shortcutsRestoreDefaults),
-                  ),
-                ),
-              ],
+            SettingsRestoreSection(
+              buttonKey: const ValueKey('shortcuts-restore-defaults'),
+              label: l10n.shortcutsRestoreDefaults,
+              onPressed: _resetToDefaults,
+              child: _buildCategorySection(ShortcutCategory.search),
             ),
-            SettingsFormSection(
-              children: [_buildCategorySection(ShortcutCategory.search)],
-            ),
-            SettingsFormSection(
-              children: [_buildCategorySection(ShortcutCategory.playback)],
-            ),
+            _buildCategorySection(ShortcutCategory.playback),
           ],
         ),
       );
@@ -191,14 +181,21 @@ class _ShortcutSettingsDialogState
       ShortcutCategory.search => l10n.shortcutsSearch,
       ShortcutCategory.playback => l10n.shortcutsTabPlayback,
     };
-    final theme = FluentTheme.of(context);
-
+    final rows = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final definition in definitions) _buildShortcutRow(definition),
+      ],
+    );
+    if (widget.inline) {
+      return SettingsFormSection(title: title, children: [rows]);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(title, style: theme.typography.bodyStrong),
+        Text(title, style: FluentTheme.of(context).typography.bodyStrong),
         const SizedBox(height: 8),
-        for (final definition in definitions) _buildShortcutRow(definition),
+        rows,
       ],
     );
   }

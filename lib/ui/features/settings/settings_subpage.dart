@@ -16,6 +16,7 @@ import 'widgets/cron/cron_generator_dialog.dart';
 import 'widgets/danmu_dandan_source_dialog.dart';
 import 'widgets/danmu_fallback_servers_dialog.dart';
 import 'widgets/gpu_decode_config_dialog.dart';
+import 'widgets/settings_glass_controls.dart';
 import 'widgets/shortcut_settings_dialog.dart';
 import 'widgets/smart_skip_config_dialog.dart';
 import 'widgets/ssl_whitelist_dialog.dart';
@@ -126,7 +127,13 @@ class SettingsSubpage extends ConsumerWidget {
                 style: FluentTheme.of(context).typography.title,
               ),
             ),
-            const SizedBox(height: 20),
+            SizedBox(
+              height:
+                  page == SettingsPage.shortcuts ||
+                      page == SettingsPage.smartSkip
+                  ? 20 - SettingsRestoreSection.restoreInset
+                  : 20,
+            ),
             if (page == SettingsPage.changelog)
               Expanded(
                 child: SettingsCard(

@@ -294,9 +294,14 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
               ),
               severity: InfoBarSeverity.warning,
             ),
-          SettingsFormSection(
-            title: l10n.smartSkipDetectMode,
-            children: section0,
+          SettingsRestoreSection(
+            buttonKey: const ValueKey('smart-skip-restore-defaults'),
+            label: l10n.smartSkipRestoreDefaults,
+            onPressed: editable ? _resetToDefaults : null,
+            child: SettingsFormSection(
+              title: l10n.smartSkipDetectMode,
+              children: section0,
+            ),
           ),
           SettingsFormSection(
             title: l10n.smartSkipDurationLimit,
@@ -309,14 +314,6 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
           SettingsFormSection(
             title: l10n.smartSkipAdvanced,
             children: section3,
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Button(
-              key: const ValueKey('smart-skip-restore-defaults'),
-              onPressed: editable ? _resetToDefaults : null,
-              child: Text(l10n.smartSkipRestoreDefaults),
-            ),
           ),
         ],
       );

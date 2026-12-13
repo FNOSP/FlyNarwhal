@@ -6,6 +6,40 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 void main() {
   testWidgets(
+    'restore action stays beside its heading and respects disabled state',
+    (tester) async {
+      var resets = 0;
+      const key = ValueKey('smart-skip-restore-defaults');
+      for (final enabled in [false, true]) {
+        await tester.pumpWidget(
+          FluentApp(
+            home: SettingsRestoreSection(
+              buttonKey: key,
+              label: 'Restore defaults',
+              onPressed: enabled ? () => resets++ : null,
+              child: Builder(
+                builder: (context) => Text(
+                  'Detection mode',
+                  style: FluentTheme.of(context).typography.bodyStrong,
+                ),
+              ),
+            ),
+          ),
+        );
+        final button = find.byKey(key);
+        expect(tester.widget<GlassButton>(button).enabled, enabled);
+        expect(
+          tester.getCenter(button).dy,
+          closeTo(tester.getCenter(find.text('Detection mode')).dy, 1),
+        );
+        await tester.tap(button, warnIfMissed: enabled);
+        await tester.pumpAndSettle();
+        expect(resets, enabled ? 1 : 0);
+      }
+    },
+  );
+
+  testWidgets(
     'glass switch supports keyboard, label clicks and disabled state',
     (tester) async {
       var value = false;
