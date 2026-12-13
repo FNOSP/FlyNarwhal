@@ -28,6 +28,41 @@ class AppearanceBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scene = PaintingScene.forTheme(theme);
+    if (scene == PaintingScene.veryPeri) {
+      if (content) {
+        return ColoredBox(color: const Color(0x8024283f), child: child);
+      }
+      return Stack(
+        fit: StackFit.passthrough,
+        children: [
+          Positioned.fill(
+            child: ClipRect(
+              child: ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(
+                  sigmaX: 11.52,
+                  sigmaY: 11.52,
+                  tileMode: TileMode.clamp,
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    const ColoredBox(color: Color(0xff454877)),
+                    Image.asset(
+                      PaintingScene.veryPeri.asset,
+                      fit: BoxFit.cover,
+                      excludeFromSemantics: true,
+                    ),
+                    const AnimatedPainting(PaintingScene.veryPeri),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const Positioned.fill(child: ColoredBox(color: Color(0x38111533))),
+          child,
+        ],
+      );
+    }
     if (scene != null && scene.alignment != null) {
       return content ? child : GalleryBackground(scene: scene, child: child);
     }

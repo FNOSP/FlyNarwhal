@@ -6620,6 +6620,12 @@ abstract class AppLocalizations {
   /// **'仅 macOS'**
   String get settingsThemeMacOnly;
 
+  /// No description provided for @settingsThemeVeryPeri.
+  ///
+  /// In zh, this message translates to:
+  /// **'长春花蓝'**
+  String get settingsThemeVeryPeri;
+
   /// No description provided for @settingsThemeRhone.
   ///
   /// In zh, this message translates to:

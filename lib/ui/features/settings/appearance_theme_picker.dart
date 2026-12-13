@@ -481,6 +481,7 @@ class _ThemeCard extends StatelessWidget {
       AppearanceTheme.custom => l10n.settingsCustomThemes,
       AppearanceTheme.carbon => l10n.settingsThemeDefault,
       AppearanceTheme.frostedGlass => l10n.settingsThemeGlass,
+      AppearanceTheme.veryPeri => l10n.settingsThemeVeryPeri,
       AppearanceTheme.rhone => l10n.settingsThemeRhone,
       AppearanceTheme.waterLilies => l10n.settingsThemeWaterLilies,
       AppearanceTheme.almondBlossom => l10n.settingsThemeAlmondBlossom,

@@ -105,6 +105,7 @@ void main() {
   });
 
   const gallery = [
+    AppearanceTheme.veryPeri,
     AppearanceTheme.rhone,
     AppearanceTheme.waterLilies,
     AppearanceTheme.almondBlossom,
@@ -202,20 +203,20 @@ void main() {
   }
 
   test('catalog hides macOS-only glass and resolves invalid stored values', () {
-    expect(AppearanceTheme.available(macOS: true), hasLength(49));
+    expect(AppearanceTheme.available(macOS: true), hasLength(50));
     final other = AppearanceTheme.available(macOS: false);
-    expect(other, hasLength(48));
+    expect(other, hasLength(49));
     expect(other, isNot(contains(AppearanceTheme.frostedGlass)));
     final catalog = AppearanceTheme.available(macOS: true).toList();
-    expect(catalog.take(7), [
+    expect(catalog.take(8), [
       AppearanceTheme.carbon,
       AppearanceTheme.frostedGlass,
       ...gallery,
       AppearanceTheme.starryNight,
       AppearanceTheme.impressionSunrise,
     ]);
-    expect(other.skip(1).take(3), gallery);
-    expect(catalog.sublist(15, 21), [
+    expect(other.skip(1).take(4), gallery);
+    expect(catalog.sublist(16, 22), [
       AppearanceTheme.orientalTianqing,
       AppearanceTheme.orientalRouge,
       AppearanceTheme.orientalBamboo,
@@ -223,14 +224,14 @@ void main() {
       AppearanceTheme.orientalIndigo,
       AppearanceTheme.orientalLotus,
     ]);
-    expect(catalog.sublist(21, 26), [
+    expect(catalog.sublist(22, 27), [
       AppearanceTheme.pantoneRoseSerenity,
       AppearanceTheme.pantonePeach,
       AppearanceTheme.pantonePeri,
       AppearanceTheme.pantoneMocha,
       AppearanceTheme.pantoneAqua,
     ]);
-    expect(catalog[26], AppearanceTheme.candySolidMint);
+    expect(catalog[27], AppearanceTheme.candySolidMint);
     for (final theme in catalog.where(
       (t) => t.isPosterInspired || t.isOriental,
     )) {
@@ -501,6 +502,17 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(current.appearanceTheme, theme);
+          if (theme == AppearanceTheme.veryPeri) {
+            expect(current.appearanceMode, AppearanceMode.dark);
+            expect(
+              find.byKey(const ValueKey('settings-custom-blur-row')),
+              findsNothing,
+            );
+            expect(
+              find.byKey(const ValueKey('settings-custom-opacity-row')),
+              findsNothing,
+            );
+          }
           expect(tester.getRect(grid), before);
         }
         await tester.tap(night);

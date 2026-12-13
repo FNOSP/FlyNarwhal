@@ -112,6 +112,7 @@ flutter:
   generate: true
   uses-material-design: true
   shaders:
+    - assets/shaders/very_peri.frag
     - assets/shaders/rhone.frag
     - assets/shaders/water_lilies.frag
     - assets/shaders/almond_blossom.frag

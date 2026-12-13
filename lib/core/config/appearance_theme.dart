@@ -7,6 +7,7 @@ enum AppearanceTheme {
   custom,
   carbon,
   frostedGlass,
+  veryPeri,
   rhone,
   waterLilies,
   almondBlossom,

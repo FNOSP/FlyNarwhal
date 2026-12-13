@@ -3755,6 +3755,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsThemeMacOnly => 'macOS only';
 
   @override
+  String get settingsThemeVeryPeri => 'Very Peri';
+
+  @override
   String get settingsThemeRhone => 'Starry Night Over the Rhône';
 
   @override

@@ -8,6 +8,9 @@ import '../../../core/config/appearance_theme.dart';
 
 /// The runtime effects use the same resolution, source size and phase uniforms.
 enum PaintingScene {
+  /// Wind ripples across the fibers while the spheres drift independently.
+  veryPeri('very_peri', Duration(seconds: 30), alignment: Alignment.center),
+
   /// https://www.vincentvangogh.org/assets/img/paintings/starry-night-over-the-rhone.jpg
   rhone('rhone', Duration(seconds: 30), alignment: Alignment(-.08, -.28)),
 
@@ -38,6 +41,7 @@ enum PaintingScene {
 
   /// Returns the painting used both by the shell and its swatch.
   static PaintingScene? forTheme(AppearanceTheme theme) => switch (theme) {
+    AppearanceTheme.veryPeri => veryPeri,
     AppearanceTheme.rhone => rhone,
     AppearanceTheme.waterLilies => waterLilies,
     AppearanceTheme.almondBlossom => almondBlossom,
@@ -52,7 +56,7 @@ enum PaintingScene {
   /// One seamless cycle.
   final Duration period;
 
-  /// Public-domain reproduction, also used for reduced motion.
+  /// Source texture, also used for reduced motion.
   String get asset => 'assets/images/$filename.jpg';
 }
 
