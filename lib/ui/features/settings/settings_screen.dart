@@ -39,6 +39,8 @@ import 'widgets/cron/cron_description.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 import 'package:fly_narwhal/ui/shared/semi_icons.dart';
 
+import 'widgets/settings_glass_controls.dart';
+
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key, this.section = SettingsSection.account});
 
@@ -1019,11 +1021,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                         caption: Text(
                                           l10n.settingsAppearanceDetailsLiquidGlassCaption,
                                         ),
-                                        trailing: ToggleSwitch(
+                                        trailing: SettingsGlassSwitch(
                                           key: const ValueKey(
                                             'settings-player-details-liquid-glass-toggle',
                                           ),
-                                          checked:
+                                          semanticLabel: l10n
+                                              .settingsAppearanceDetailsLiquidGlass,
+                                          value:
                                               settings.playerDetailsLiquidGlass,
                                           onChanged: (v) => settingsNotifier
                                               .setPlayerDetailsLiquidGlass(v),
@@ -1155,11 +1159,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                         caption: Text(
                                           l10n.settingsServerEnableCaption,
                                         ),
-                                        trailing: ToggleSwitch(
+                                        trailing: SettingsGlassSwitch(
                                           key: const ValueKey(
                                             'settings-fly-narwhal-enabled-switch',
                                           ),
-                                          checked:
+                                          semanticLabel:
+                                              l10n.settingsServerEnable,
+                                          value:
                                               settings.flyNarwhalServerEnabled,
                                           onChanged: settingsNotifier
                                               .setFlyNarwhalServerEnabled,
@@ -1896,9 +1902,10 @@ class SettingsUpdateControls extends StatelessWidget {
           icon: const Icon(FluentIcons.test_beaker),
           heading: Text(l10n.settingsAboutPrereleaseEarly),
           caption: Text(l10n.settingsAboutPrerelease),
-          trailing: ToggleSwitch(
+          trailing: SettingsGlassSwitch(
             key: const ValueKey('settings-update-prerelease-toggle'),
-            checked: currentSettings?.includePrerelease ?? false,
+            semanticLabel: l10n.settingsAboutPrereleaseEarly,
+            value: currentSettings?.includePrerelease ?? false,
             onChanged: currentSettings == null
                 ? null
                 : onIncludePrereleaseChanged,
@@ -1916,9 +1923,10 @@ class SettingsUpdateControls extends StatelessWidget {
           icon: const Icon(FluentIcons.cloud_download),
           heading: Text(l10n.settingsAboutAutoDownload),
           caption: Text(l10n.settingsAboutAutoDownloadCaption),
-          trailing: ToggleSwitch(
+          trailing: SettingsGlassSwitch(
             key: const ValueKey('settings-update-auto-download-toggle'),
-            checked: currentSettings?.autoDownload ?? false,
+            semanticLabel: l10n.settingsAboutAutoDownload,
+            value: currentSettings?.autoDownload ?? false,
             onChanged: currentSettings == null ? null : onAutoDownloadChanged,
             content: Text(
               _toggleLabel(
@@ -1934,9 +1942,10 @@ class SettingsUpdateControls extends StatelessWidget {
           icon: const Icon(FluentIcons.globe),
           heading: Text(l10n.settingsPrivacyGitHubProxy),
           caption: Text(l10n.settingsPrivacyGitHubProxyCaption),
-          trailing: ToggleSwitch(
+          trailing: SettingsGlassSwitch(
             key: const ValueKey('settings-update-proxy-enabled-toggle'),
-            checked: currentSettings?.isProxyEnabled ?? false,
+            semanticLabel: l10n.settingsPrivacyGitHubProxy,
+            value: currentSettings?.isProxyEnabled ?? false,
             onChanged: currentSettings == null ? null : onProxyEnabledChanged,
             content: Text(
               _toggleLabel(

@@ -1,3 +1,4 @@
+import 'package:fly_narwhal/ui/features/settings/widgets/settings_glass_controls.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/card_expander_item.dart';
 
 import 'dart:async';
@@ -124,7 +125,7 @@ Future<_FakeDataSource> _pump(
 /// The dialog is taller than the test surface, so a switch can be off-screen
 /// and `tester.widget` would still find it while a tap would not.
 bool _isOn(WidgetTester tester, String key) =>
-    tester.widget<ToggleSwitch>(find.byKey(ValueKey(key))).checked;
+    tester.widget<SettingsGlassSwitch>(find.byKey(ValueKey(key))).value;
 
 void main() {
   // The controller resolves its l10n function through settingsProvider, which
@@ -142,7 +143,7 @@ void main() {
     expect(find.text('官方服务'), findsOneWidget);
     expect(find.text('中转服务'), findsOneWidget);
     // Two enable switches + two preferred switches.
-    expect(find.byType(ToggleSwitch), findsNWidgets(4));
+    expect(find.byType(SettingsGlassSwitch), findsNWidgets(4));
     expect(find.byType(ProgressRing), findsNothing);
   });
 
@@ -153,7 +154,7 @@ void main() {
     final groups = find.byType(GroupedSettingsRows);
     expect(groups, findsNWidgets(2));
     expect(
-      find.descendant(of: groups, matching: find.byType(ToggleSwitch)),
+      find.descendant(of: groups, matching: find.byType(SettingsGlassSwitch)),
       findsNWidgets(4),
     );
     expect(
@@ -299,4 +300,4 @@ void main() {
 
 /// The switch's change callback, looked up by key.
 ValueChanged<bool>? _toggled(WidgetTester tester, String key) =>
-    tester.widget<ToggleSwitch>(find.byKey(ValueKey(key))).onChanged;
+    tester.widget<SettingsGlassSwitch>(find.byKey(ValueKey(key))).onChanged;

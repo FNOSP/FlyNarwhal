@@ -10,6 +10,7 @@ import '../../../../providers/providers.dart';
 import '../../../shared/dialogs/app_dialog.dart';
 import '../../../shared/hover_tip.dart';
 import '../../../shared/toast.dart';
+import 'settings_glass_controls.dart';
 
 const String _noneValue = 'none';
 
@@ -143,9 +144,10 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                 icon: const Icon(FluentIcons.video),
                 heading: Text(l10n.settingsGpuDecodeEnable),
                 caption: Text(l10n.settingsGpuDecodeHelp),
-                trailing: ToggleSwitch(
+                trailing: SettingsGlassSwitch(
                   key: const ValueKey('settings-gpu-decode-enabled'),
-                  checked: config.hwAccelEnabled,
+                  semanticLabel: l10n.settingsGpuDecodeEnable,
+                  value: config.hwAccelEnabled,
                   onChanged: editable
                       ? (value) => _update(
                           (current) => current.copyWith(hwAccelEnabled: value),
@@ -182,9 +184,10 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                 CardExpanderItem(
                   icon: const Icon(FluentIcons.switch_widget),
                   heading: Text(l10n.settingsGpuDecodeCpuFallback),
-                  trailing: ToggleSwitch(
+                  trailing: SettingsGlassSwitch(
                     key: const ValueKey('settings-gpu-decode-cpu-fallback'),
-                    checked: config.hwAccelCpuFallback,
+                    semanticLabel: l10n.settingsGpuDecodeCpuFallback,
+                    value: config.hwAccelCpuFallback,
                     onChanged: editable
                         ? (value) => _update(
                             (current) =>
@@ -225,9 +228,10 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                     ],
                   ),
                 ),
-                ToggleSwitch(
+                SettingsGlassSwitch(
                   key: const ValueKey('settings-gpu-decode-enabled'),
-                  checked: config.hwAccelEnabled,
+                  semanticLabel: l10n.settingsGpuDecodeEnable,
+                  value: config.hwAccelEnabled,
                   onChanged: editable
                       ? (value) => _update(
                           (current) => current.copyWith(hwAccelEnabled: value),
@@ -294,9 +298,10 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                           style: theme.typography.body,
                         ),
                       ),
-                      ToggleSwitch(
+                      SettingsGlassSwitch(
                         key: const ValueKey('settings-gpu-decode-cpu-fallback'),
-                        checked: config.hwAccelCpuFallback,
+                        semanticLabel: l10n.settingsGpuDecodeCpuFallback,
+                        value: config.hwAccelCpuFallback,
                         onChanged: editable
                             ? (value) => _update(
                                 (current) =>

@@ -1,3 +1,4 @@
+import 'package:fly_narwhal/ui/features/settings/widgets/settings_glass_controls.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,19 +15,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// guard for the "stuck spinner" report.
 class _FakeDataSource extends FlyNarwhalRemoteDataSource {
   _FakeDataSource()
-      : super(
-          getToken: () => '',
-          getCookie: () => '',
-          getFnBaseUrl: () => 'http://localhost:5365',
-          getFlyNarwhalBaseUrl: () => 'http://localhost:5365',
-          getFlyNarwhalServerEnabled: () => true,
-          getAuthCode: () => '',
-          getClientVersion: () => '9.9.9',
-        );
+    : super(
+        getToken: () => '',
+        getCookie: () => '',
+        getFnBaseUrl: () => 'http://localhost:5365',
+        getFlyNarwhalBaseUrl: () => 'http://localhost:5365',
+        getFlyNarwhalServerEnabled: () => true,
+        getAuthCode: () => '',
+        getClientVersion: () => '9.9.9',
+      );
 
   @override
   Future<ApiResult<SmartAnalysisResult<DanmuSourceConfig>>>
-      getDanmuSourceConfig() async {
+  getDanmuSourceConfig() async {
     // A tick of latency so the dialog's initial build sees AsyncLoading,
     // exactly like the production report.
     await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -44,12 +45,14 @@ class _FakeDataSource extends FlyNarwhalRemoteDataSource {
         ),
       ],
     );
-    return const Success(SmartAnalysisResult(
-      code: 200,
-      msg: 'Success',
-      data: config,
-      success: true,
-    ));
+    return const Success(
+      SmartAnalysisResult(
+        code: 200,
+        msg: 'Success',
+        data: config,
+        success: true,
+      ),
+    );
   }
 }
 
@@ -66,12 +69,14 @@ class _RejectingDataSource extends _FakeDataSource {
     required DanmuFallbackServer server,
   }) async {
     saveCalls++;
-    return const Success(SmartAnalysisResult(
-      code: 500,
-      msg: serverReason,
-      data: null,
-      success: false,
-    ));
+    return const Success(
+      SmartAnalysisResult(
+        code: 500,
+        msg: serverReason,
+        data: null,
+        success: false,
+      ),
+    );
   }
 }
 
@@ -82,14 +87,16 @@ class _RejectingDataSource extends _FakeDataSource {
 /// the four candidates run list-then-editor. The editor's own button is the
 /// third; this is only called while the editor is open.
 
-
 Future<SharedPreferences> _prefs() async {
   SharedPreferences.setMockInitialValues({});
   return SharedPreferences.getInstance();
 }
 
 Future<void> _pumpDialog(
-    WidgetTester tester, _FakeDataSource dataSource, SharedPreferences prefs) {
+  WidgetTester tester,
+  _FakeDataSource dataSource,
+  SharedPreferences prefs,
+) {
   return tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -126,8 +133,9 @@ Future<void> _blurUrl(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('dialog renders the server list after the load resolves',
-      (tester) async {
+  testWidgets('dialog renders the server list after the load resolves', (
+    tester,
+  ) async {
     await _pumpDialog(tester, _FakeDataSource(), await _prefs());
     // The load starts synchronously in initState; the scripted response
     // resolves 50ms later.
@@ -137,14 +145,15 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('dmku'), findsOneWidget);
-    expect(find.byType(ToggleSwitch), findsOneWidget);
+    expect(find.byType(SettingsGlassSwitch), findsOneWidget);
     expect(find.byType(ProgressRing), findsNothing);
   });
 
   /// Addresses the server would reject with "url host is invalid" must be
   /// caught in the dialog — no request leaves the client.
-  testWidgets('a host-less address is rejected before it reaches the server',
-      (tester) async {
+  testWidgets('a host-less address is rejected before it reaches the server', (
+    tester,
+  ) async {
     final dataSource = _RejectingDataSource();
     await _pumpDialog(tester, dataSource, await _prefs());
     await _openEditor(tester);
@@ -164,8 +173,9 @@ void main() {
 
   /// A valid address does reach the server, and its English reason is never
   /// shown raw — the controller maps it to the user's language.
-  testWidgets('a server rejection is localized instead of shown verbatim',
-      (tester) async {
+  testWidgets('a server rejection is localized instead of shown verbatim', (
+    tester,
+  ) async {
     final dataSource = _RejectingDataSource();
     await _pumpDialog(tester, dataSource, await _prefs());
     await _openEditor(tester);

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../core/config/appearance_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -11,6 +12,17 @@ import '../layout/appearance_background.dart';
 import '../layout/animated_painting.dart';
 import 'widgets/card_expander_item.dart';
 import 'widgets/segmented_slider.dart';
+import 'widgets/settings_glass_controls.dart';
+
+// Keep the track visible through the pressed thumb, with a clear lens and
+// directional rim lighting rather than a frosted or uniformly tinted fill.
+final _pressedSliderGlass = LiquidGlassSettings.ios26Indicator.copyWith(
+  refractiveIndex: 1.24,
+  lightIntensity: 0.42,
+  rimLight: 1.0,
+  rimShade: 0.28,
+  rimShadeEnds: 0.45,
+);
 
 class AppearanceThemePicker extends StatefulWidget {
   const AppearanceThemePicker({
@@ -381,15 +393,23 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Slider(
-                          key: const ValueKey('settings-custom-blur'),
-                          mouseCursor: enabled
-                              ? SystemMouseCursors.click
-                              : MouseCursor.defer,
-                          min: 0,
-                          max: 100,
-                          value: settings.selectedCustom!.blur,
-                          onChanged: enabled ? widget.onBlurChanged : null,
+                        child: SettingsGlassTheme(
+                          child: Semantics(
+                            label: l10n.settingsCustomBlur,
+                            child: GlassSlider(
+                              key: const ValueKey('settings-custom-blur'),
+                              useOwnLayer: true,
+                              quality: GlassQuality.premium,
+                              settings: _pressedSliderGlass,
+                              activeColor: FluentTheme.of(context).accentColor,
+                              semanticFormatterCallback: (value) =>
+                                  '${value.round()}%',
+                              min: 0,
+                              max: 100,
+                              value: settings.selectedCustom!.blur,
+                              onChanged: enabled ? widget.onBlurChanged : null,
+                            ),
+                          ),
                         ),
                       ),
                       Text('${settings.selectedCustom!.blur.round()}%'),
@@ -407,15 +427,25 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Slider(
-                          key: const ValueKey('settings-custom-opacity'),
-                          mouseCursor: enabled
-                              ? SystemMouseCursors.click
-                              : MouseCursor.defer,
-                          min: 0,
-                          max: 100,
-                          value: settings.selectedCustom!.opacity,
-                          onChanged: enabled ? widget.onOpacityChanged : null,
+                        child: SettingsGlassTheme(
+                          child: Semantics(
+                            label: l10n.settingsCustomOpacity,
+                            child: GlassSlider(
+                              key: const ValueKey('settings-custom-opacity'),
+                              useOwnLayer: true,
+                              quality: GlassQuality.premium,
+                              settings: _pressedSliderGlass,
+                              activeColor: FluentTheme.of(context).accentColor,
+                              semanticFormatterCallback: (value) =>
+                                  '${value.round()}%',
+                              min: 0,
+                              max: 100,
+                              value: settings.selectedCustom!.opacity,
+                              onChanged: enabled
+                                  ? widget.onOpacityChanged
+                                  : null,
+                            ),
+                          ),
                         ),
                       ),
                       Text('${settings.selectedCustom!.opacity.round()}%'),

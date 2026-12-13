@@ -12,6 +12,7 @@ import '../../../../providers/providers.dart';
 import '../../../shared/app_button.dart';
 import '../../../shared/dialogs/app_dialog.dart';
 import '../../../shared/toast.dart';
+import 'settings_glass_controls.dart';
 
 /// Configures the two dandanplay channels side by side: the official open
 /// network and a third-party ddp relay. Each can be switched on independently;
@@ -372,9 +373,10 @@ class _DanmuDandanSourceDialogState
           CardExpanderItem(
             heading: Text(l10n.danmuDandanEnable),
             caption: Text(caption),
-            trailing: ToggleSwitch(
+            trailing: SettingsGlassSwitch(
               key: enableKey,
-              checked: enabled,
+              semanticLabel: l10n.danmuDandanEnable,
+              value: enabled,
               onChanged: onEnabledChanged,
             ),
           ),
@@ -385,9 +387,10 @@ class _DanmuDandanSourceDialogState
                   ? l10n.danmuDandanPreferredTooltip
                   : l10n.danmuDandanPreferredNeedsEnable,
             ),
-            trailing: ToggleSwitch(
+            trailing: SettingsGlassSwitch(
               key: preferredKey,
-              checked: preferred,
+              semanticLabel: l10n.danmuDandanPreferred,
+              value: preferred,
               onChanged: canPrefer ? onPreferredChanged : null,
             ),
           ),
@@ -438,9 +441,10 @@ class _DanmuDandanSourceDialogState
                 ),
               ),
               const SizedBox(width: 12),
-              ToggleSwitch(
+              SettingsGlassSwitch(
                 key: enableKey,
-                checked: enabled,
+                semanticLabel: l10n.danmuDandanEnable,
+                value: enabled,
                 onChanged: (value) => onEnabledChanged(value),
                 content: Text(l10n.danmuDandanEnable),
               ),
@@ -449,9 +453,10 @@ class _DanmuDandanSourceDialogState
                 message: canPrefer
                     ? l10n.danmuDandanPreferredTooltip
                     : l10n.danmuDandanPreferredNeedsEnable,
-                child: ToggleSwitch(
+                child: SettingsGlassSwitch(
                   key: preferredKey,
-                  checked: preferred,
+                  semanticLabel: l10n.danmuDandanPreferred,
+                  value: preferred,
                   onChanged: canPrefer
                       ? (value) => onPreferredChanged(value)
                       : null,

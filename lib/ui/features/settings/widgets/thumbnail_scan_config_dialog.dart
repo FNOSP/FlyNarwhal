@@ -28,6 +28,7 @@ import '../../../shared/toast.dart';
 import 'card_expander_item.dart';
 import 'cron/cron_description.dart';
 import 'cron/cron_generator_dialog.dart';
+import 'settings_glass_controls.dart';
 
 /// Signals AppDialog that the primary action failed: its button handler lets
 /// the error through, which keeps the dialog open.
@@ -573,9 +574,10 @@ class _ThumbnailScanConfigDialogState
   }
 
   Widget _buildEnableSwitch() {
-    return ToggleSwitch(
+    return SettingsGlassSwitch(
       key: const ValueKey('thumbnail-scan-enabled'),
-      checked: _enabled,
+      semanticLabel: AppLocalizations.of(context).thumbnailScanDialogEnable,
+      value: _enabled,
       onChanged: (value) => _saveChange(enabled: value),
     );
   }

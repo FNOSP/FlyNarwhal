@@ -12,6 +12,7 @@ import '../../../../providers/danmu_source_config_controller.dart';
 import '../../../../providers/providers.dart';
 import '../../../shared/dialogs/app_dialog.dart';
 import '../../../shared/toast.dart';
+import 'settings_glass_controls.dart';
 
 /// Management dialog for the third-party fallback danmu servers stored on the
 /// fly-narwhal server: list with per-row enable toggle, add/edit via a
@@ -196,9 +197,10 @@ class _DanmuFallbackServersDialogState
             ),
           ),
           const SizedBox(width: 8),
-          ToggleSwitch(
+          SettingsGlassSwitch(
             key: ValueKey('settings-danmu-fallback-toggle-${id ?? server.url}'),
-            checked: server.enabled,
+            semanticLabel: server.name,
+            value: server.enabled,
             onChanged: isSaving || id == null
                 ? null
                 : (checked) => _toggle(server, checked),
