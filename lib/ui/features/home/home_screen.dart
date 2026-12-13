@@ -10,9 +10,7 @@ import '../../../providers/providers.dart';
 import 'widgets/media_lib_card_row.dart';
 import 'widgets/media_lib_gallery.dart';
 import 'widgets/recently_watched.dart';
-import 'widgets/continue_watching_more_menu.dart';
 import '../../../data/models/home_models.dart';
-import '../../../domain/entities/media_type.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../shared/app_button.dart';
 import '../../shared/toast.dart';
@@ -216,7 +214,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         onFavoriteToggle: _handleFavoriteToggle,
                         onWatchedToggle: _handleWatchedToggle,
                         onItemRemoved: _onItemRemoved,
-                        onMoreAction: _handleContinueWatchAction,
+                        onRemove: _removeFromContinueWatching,
+                        onDelete: _confirmDeleteVideo,
                       );
                     },
                     loading: () => const SizedBox.shrink(),
@@ -367,36 +366,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     setState(() {
       _itemsToBeRemoved.add(guid);
     });
-  }
-
-  // Handle a "更多" menu action on a recently-watched card.
-  void _handleContinueWatchAction(
-    ContinueWatchAction action,
-    PlayDetailResponse item,
-  ) {
-    switch (action) {
-      case ContinueWatchAction.removeFromContinue:
-        unawaited(_removeFromContinueWatching(item));
-      case ContinueWatchAction.resume:
-        _openPlayer(item, fromBeginning: false);
-      case ContinueWatchAction.restart:
-        _openPlayer(item, fromBeginning: true);
-      case ContinueWatchAction.deleteVideo:
-        unawaited(_confirmDeleteVideo(item));
-    }
-  }
-
-  void _openPlayer(PlayDetailResponse item, {required bool fromBeginning}) {
-    final guid = item.guid.trim();
-    if (guid.isEmpty) return;
-    ref.read(navigationStackProvider.notifier).playerSourcePath = '/home';
-    if (item.type == MediaType.liveChannel.value) {
-      context.push('/live/$guid');
-      return;
-    }
-    context.push(
-      '/player/$guid${fromBeginning ? '?from_beginning=1' : ''}',
-    );
   }
 
   Future<void> _removeFromContinueWatching(PlayDetailResponse item) async {

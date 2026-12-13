@@ -5,25 +5,34 @@ import '../shared/common/fn_cached_image.dart';
 
 /// Geometry of the specific cover that launched a player above the shell.
 class PosterOrigin {
-  PosterOrigin._(this._key, this._rect, this._radius, this._path, this._width);
+  PosterOrigin._(
+    this._returnKey,
+    this._rect,
+    this._radius,
+    this._path,
+    this._width,
+  );
 
-  final GlobalKey _key;
+  final GlobalKey _returnKey;
   final Rect _rect;
   final double _radius;
   final String? _path;
   final double? _width;
 
-  /// Captures root-overlay coordinates without retaining a page context.
+  /// Captures the launch bounds. [returnKey] can target a reordered cover.
   static PosterOrigin? capture(
     GlobalKey key,
     String? path,
     double radius, {
     double? width,
+    GlobalKey? returnKey,
   }) {
     final context = key.currentContext;
     if (context == null || MediaQuery.disableAnimationsOf(context)) return null;
     final rect = _bounds(key);
-    return rect == null ? null : PosterOrigin._(key, rect, radius, path, width);
+    return rect == null
+        ? null
+        : PosterOrigin._(returnKey ?? key, rect, radius, path, width);
   }
 
   static Rect? _bounds(GlobalKey key) {
@@ -71,7 +80,7 @@ Page<void> playerPage({
           ? 1 - collapse.transform(1 - value)
           : expand.transform(value);
       final start = reversing
-          ? PosterOrigin._bounds(origin._key) ?? origin._rect
+          ? PosterOrigin._bounds(origin._returnKey) ?? origin._rect
           : origin._rect;
       final path = origin._path;
       return LayoutBuilder(
