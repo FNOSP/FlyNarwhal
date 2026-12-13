@@ -683,6 +683,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     }
   }
 
+  Future<void> _confirmSignOut() async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showAppDialog<bool>(
+      context: context,
+      type: AppDialogType.confirmation,
+      title: l10n.settingsAccountSignOut,
+      content: Text(l10n.settingsAccountSignOutConfirm),
+      primaryButtonText: l10n.commonConfirm,
+      secondaryButtonText: l10n.commonCancel,
+      primaryResult: true,
+      secondaryResult: false,
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    final dataSource = ref.read(userRemoteDataSourceProvider);
+    unawaited(dataSource.logout().then((_) {}, onError: (_) {}));
+
+    await ref.read(sessionStateControllerProvider).invalidateSession();
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -884,42 +906,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                             icon: const Icon(
                                               FluentIcons.contact,
                                             ),
-                                            heading: Row(
-                                              children: [
-                                                Text(user.username),
-                                                if (user.isAdmin == 1)
-                                                  Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                          left: 8,
-                                                        ),
-                                                    child: Container(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 6,
-                                                            vertical: 2,
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        border: Border.all(
-                                                          color: Colors.blue,
-                                                        ),
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              50,
-                                                            ),
-                                                      ),
-                                                      child: Text(
-                                                        l10n.settingsAccountAdminBadge,
-                                                        style: TextStyle(
-                                                          fontSize: 12,
-                                                          color: Colors.blue,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                              ],
+                                            heading: Text(
+                                              user.username,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                             ),
                                             caption: const Text('FN_Media'),
+                                            trailing: user.isAdmin == 1
+                                                ? const _AdminBadge()
+                                                : null,
                                           );
                                         },
                                         loading: () => CardExpanderItem(
@@ -950,44 +945,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                         caption: Text(
                                           l10n.settingsAccountSignOutCaption,
                                         ),
-                                        onPressed: () async {
-                                          final confirmed =
-                                              await showAppDialog<bool>(
-                                                context: context,
-                                                type:
-                                                    AppDialogType.confirmation,
-                                                title:
-                                                    l10n.settingsAccountSignOut,
-                                                content: Text(
-                                                  l10n.settingsAccountSignOutConfirm,
+                                        trailing: AppButton(
+                                          key: const ValueKey(
+                                            'settings-logout-button',
+                                          ),
+                                          style: ButtonStyle(
+                                            foregroundColor:
+                                                WidgetStatePropertyAll(
+                                                  FluentTheme.of(context)
+                                                      .resources
+                                                      .systemFillColorCritical,
                                                 ),
-                                                primaryButtonText:
-                                                    l10n.commonConfirm,
-                                                secondaryButtonText:
-                                                    l10n.commonCancel,
-                                                primaryResult: true,
-                                                secondaryResult: false,
-                                              );
-                                          if (confirmed != true || !mounted) {
-                                            return;
-                                          }
-
-                                          final dataSource = ref.read(
-                                            userRemoteDataSourceProvider,
-                                          );
-                                          unawaited(
-                                            dataSource.logout().then(
-                                              (_) {},
-                                              onError: (_) {},
-                                            ),
-                                          );
-
-                                          await ref
-                                              .read(
-                                                sessionStateControllerProvider,
-                                              )
-                                              .invalidateSession();
-                                        },
+                                          ),
+                                          onPressed: _confirmSignOut,
+                                          child: Text(
+                                            l10n.settingsAccountSignOut,
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -1858,6 +1832,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       ],
     );
     return SettingsCardTheme(appearance: settings.appearanceTheme, child: page);
+  }
+}
+
+class _AdminBadge extends StatelessWidget {
+  const _AdminBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final background =
+        OverlayGlass.paletteOf(context)?.accent ?? theme.accentColor.normal;
+    final foreground = background.computeLuminance() > .179
+        ? Colors.black
+        : Colors.white;
+    return Container(
+      key: const ValueKey('settings-account-admin-badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: ShapeDecoration(
+        color: background,
+        shape: const StadiumBorder(),
+      ),
+      child: Text(
+        AppLocalizations.of(context).settingsAccountAdminBadge,
+        style: theme.typography.caption?.copyWith(
+          color: foreground,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
   }
 }
 
