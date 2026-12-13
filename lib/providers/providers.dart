@@ -775,6 +775,7 @@ class SettingsState {
     AppearanceTheme? appearanceTheme,
     List<CustomAppearance>? customThemes,
     String? selectedCustomId,
+    bool clearSelectedCustom = false,
     AppearanceMode? carbonMode,
     AppearanceMode? frostedMode,
     Map<AppearanceTheme, AppearanceMode>? themeModes,
@@ -798,7 +799,9 @@ class SettingsState {
       shellFrostedGlass: shellFrostedGlass ?? this.shellFrostedGlass,
       appearanceTheme: appearanceTheme ?? this.appearanceTheme,
       customThemes: customThemes ?? this.customThemes,
-      selectedCustomId: selectedCustomId ?? this.selectedCustomId,
+      selectedCustomId: clearSelectedCustom
+          ? null
+          : selectedCustomId ?? this.selectedCustomId,
       carbonMode: carbonMode ?? this.carbonMode,
       frostedMode: frostedMode ?? this.frostedMode,
       themeModes: themeModes ?? this.themeModes,
@@ -972,6 +975,42 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
       await _prefs.saveAppearanceTheme(AppearanceTheme.custom.name, guid);
     });
     await _appearanceWrites;
+  }
+
+  /// Removes an imported background without touching the original image.
+  Future<void> deleteCustomTheme(String id) async {
+    final guid = _userGuid;
+    final image = state.customThemes.where((x) => x.id == id).firstOrNull;
+    if (guid == null || image == null) return;
+    final selected = state.selectedCustomId == id;
+    final active = selected && state.appearanceTheme == AppearanceTheme.custom;
+    final themes = state.customThemes.where((x) => x.id != id).toList();
+    state = state.copyWith(
+      customThemes: themes,
+      clearSelectedCustom: selected,
+      appearanceTheme: active ? AppearanceTheme.carbon : state.appearanceTheme,
+    );
+    if (selected) {
+      _appearanceWrites = _appearanceWrites.catchError((_) {}).then((_) async {
+        if (active)
+          await _prefs.saveAppearanceTheme(AppearanceTheme.carbon.name, guid);
+        await _prefs.saveSelectedCustomTheme(null, guid);
+      });
+    }
+    await Future.wait([_appearanceWrites, _saveCustomThemes(guid, themes)]);
+    if (p.basename(image.path) != id ||
+        p.basename(p.dirname(image.path)) != 'appearance_images' ||
+        id == '.' ||
+        id == '..')
+      return;
+    try {
+      final dir = await getApplicationSupportDirectory();
+      if (image.path == p.join(dir.path, 'appearance_images', id)) {
+        await File(image.path).delete();
+      }
+    } on FileSystemException {
+      // The imported copy may already have been removed outside the app.
+    }
   }
 
   Future<void> addCustomImages(List<XFile> files) async {

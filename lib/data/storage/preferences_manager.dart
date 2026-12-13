@@ -178,8 +178,10 @@ class PreferencesManager {
       _writeStringScoped('custom_themes', guid, value);
   String? getSelectedCustomTheme(String? guid) =>
       _readAppearanceValue('custom_theme_selected', guid);
-  Future<void> saveSelectedCustomTheme(String value, String guid) =>
-      _writeStringScoped('custom_theme_selected', guid, value);
+  Future<void> saveSelectedCustomTheme(String? value, String guid) =>
+      value == null
+      ? _prefs.remove('${normalizeGuid(guid)}::custom_theme_selected')
+      : _writeStringScoped('custom_theme_selected', guid, value);
 
   String? getAppearanceTheme(String? guid) =>
       _readAppearanceValue('appearance_theme', guid);

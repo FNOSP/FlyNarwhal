@@ -11,7 +11,7 @@ import 'package:fly_narwhal/ui/features/settings/widgets/changelog_dialog.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/settings_form_section.dart';
 import 'package:fly_narwhal/ui/shared/tip_box.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
-    show GlassContainer;
+    show GlassButton, GlassContainer;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -552,6 +552,85 @@ void main() {
     expect(reopened.state.appearanceMode, AppearanceMode.light);
   });
 
+  for (final brightness in Brightness.values) {
+    testWidgets('hover deletes only the targeted custom theme in $brightness', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'alice::appearance_theme': 'custom',
+        'alice::custom_theme_selected': 'first',
+        'alice::custom_themes':
+            '[{"id":"first","path":"/tmp/first.jpg","name":"same.jpg"},'
+            '{"id":"second","path":"/tmp/second.jpg","name":"same.jpg"}]',
+      });
+      final store = await SharedPreferences.getInstance();
+      final prefs = PreferencesManager(store, languageFallback: () => 'en');
+      SettingsNotifier open() =>
+          SettingsNotifier(prefs, FlyNarwhalSettings(store), userGuid: 'alice');
+      final settings = open();
+      addTearDown(settings.dispose);
+      await tester.pumpWidget(
+        FluentApp(
+          theme: FluentThemeData(brightness: brightness),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SingleChildScrollView(
+            child: AppearanceThemePicker(
+              settings: settings.state,
+              enabled: true,
+              onThemeChanged: (_) {},
+              onModeChanged: (_) {},
+              onAddImages: (_) async {},
+              onSelectImage: (_) => fail('Delete must not select the card'),
+              onDeleteImage: settings.deleteCustomTheme,
+              onBlurChanged: (_) {},
+              onOpacityChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      final second = find.byKey(const ValueKey('settings-custom-image-second'));
+      final trash = find.byKey(const ValueKey('settings-custom-delete-second'));
+      await tester.ensureVisible(second);
+      await tester.pumpAndSettle();
+      expect(trash, findsNothing);
+      await mouse.moveTo(tester.getCenter(second));
+      await tester.pumpAndSettle();
+      expect(tester.widget(trash), isA<GlassButton>());
+      final icon = tester.widget<Icon>(
+        find.descendant(of: trash, matching: find.byIcon(FluentIcons.delete)),
+      );
+      expect(
+        icon.color,
+        brightness == Brightness.dark ? Colors.white : Colors.black,
+      );
+      expect(
+        find.byKey(const ValueKey('settings-custom-delete-first')),
+        findsNothing,
+      );
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(trash, findsNothing);
+      await mouse.moveTo(tester.getCenter(second));
+      await tester.pumpAndSettle();
+      await mouse.moveTo(tester.getCenter(trash));
+      await tester.tap(trash);
+      await tester.pumpAndSettle();
+      expect(settings.state.customThemes.single.id, 'first');
+      expect(settings.state.selectedCustomId, 'first');
+      expect(settings.state.appearanceTheme, AppearanceTheme.custom);
+      await settings.deleteCustomTheme('first');
+      final reopened = open();
+      addTearDown(reopened.dispose);
+      expect(reopened.state.customThemes, isEmpty);
+      expect(reopened.state.appearanceTheme, AppearanceTheme.carbon);
+      expect(reopened.state.selectedCustomId, isNull);
+    });
+  }
   testWidgets(
     'non-macOS settings show no glass card and hide modes for dark themes',
     (tester) async {
@@ -585,6 +664,7 @@ void main() {
                   ),
                   onAddImages: (_) async {},
                   onSelectImage: (_) {},
+                  onDeleteImage: (_) {},
                   onBlurChanged: (_) {},
                   onOpacityChanged: (_) {},
                 ),
@@ -666,6 +746,7 @@ void main() {
         await tester.tap(night);
         await tester.pumpAndSettle();
         expect(current.appearanceTheme, AppearanceTheme.starryNight);
+        expect(find.text('Fixed colors'), findsOneWidget);
         expect(tester.getRect(grid), before);
         expect(
           find.byKey(const ValueKey('settings-appearance-mode')),

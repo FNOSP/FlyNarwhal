@@ -33,6 +33,7 @@ class AppearanceThemePicker extends StatefulWidget {
     required this.onModeChanged,
     required this.onAddImages,
     required this.onSelectImage,
+    required this.onDeleteImage,
     required this.onBlurChanged,
     required this.onOpacityChanged,
   });
@@ -43,6 +44,9 @@ class AppearanceThemePicker extends StatefulWidget {
   final ValueChanged<AppearanceMode> onModeChanged;
   final Future<void> Function(List<XFile>) onAddImages;
   final ValueChanged<String> onSelectImage;
+
+  /// Removes the custom background identified by its import ID.
+  final ValueChanged<String> onDeleteImage;
   final ValueChanged<double> onBlurChanged;
   final ValueChanged<double> onOpacityChanged;
 
@@ -112,7 +116,8 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
             Text(
               chosen.supportsMode
                   ? modeName(settings.appearanceMode)
-                  : chosen.isFixedLight
+                  : chosen.isFixedLight ||
+                        PaintingScene.forTheme(chosen) != null
                   ? l10n.settingsThemeFixed
                   : l10n.settingsThemeDarkOnly,
               style: ui.typography.caption,
@@ -268,62 +273,69 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                     in settings.customThemes.skip(customPage * 15).take(15))
                   SizedBox(
                     width: width,
-                    child: Semantics(
-                      selected:
-                          chosen == AppearanceTheme.custom &&
-                          settings.selectedCustomId == image.id,
-                      child: AppButton(
-                        key: ValueKey('settings-custom-image-${image.id}'),
-                        onPressed: enabled
-                            ? () => widget.onSelectImage(image.id)
-                            : null,
-                        style: ButtonStyle(
-                          padding: const WidgetStatePropertyAll(
-                            EdgeInsets.all(5),
-                          ),
-                          shape: WidgetStatePropertyAll(
-                            RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(9),
-                              side: BorderSide(
-                                color:
-                                    chosen == AppearanceTheme.custom &&
-                                        settings.selectedCustomId == image.id
-                                    ? ui.accentColor
-                                    : ui.inactiveColor.withValues(alpha: .28),
-                                width:
-                                    chosen == AppearanceTheme.custom &&
-                                        settings.selectedCustomId == image.id
-                                    ? 2
-                                    : 1,
-                              ),
+                    key: ValueKey(image.id),
+                    child: _CustomThemeCard(
+                      id: image.id,
+                      onDelete: enabled
+                          ? () => widget.onDeleteImage(image.id)
+                          : null,
+                      child: Semantics(
+                        selected:
+                            chosen == AppearanceTheme.custom &&
+                            settings.selectedCustomId == image.id,
+                        child: AppButton(
+                          key: ValueKey('settings-custom-image-${image.id}'),
+                          onPressed: enabled
+                              ? () => widget.onSelectImage(image.id)
+                              : null,
+                          style: ButtonStyle(
+                            padding: const WidgetStatePropertyAll(
+                              EdgeInsets.all(5),
                             ),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(5),
-                              child: AspectRatio(
-                                aspectRatio: 16 / 9,
-                                child: Image.file(
-                                  File(image.path),
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const Center(
-                                    child: Icon(FluentIcons.warning),
-                                  ),
+                            shape: WidgetStatePropertyAll(
+                              RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(9),
+                                side: BorderSide(
+                                  color:
+                                      chosen == AppearanceTheme.custom &&
+                                          settings.selectedCustomId == image.id
+                                      ? ui.accentColor
+                                      : ui.inactiveColor.withValues(alpha: .28),
+                                  width:
+                                      chosen == AppearanceTheme.custom &&
+                                          settings.selectedCustomId == image.id
+                                      ? 2
+                                      : 1,
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 5),
-                            Text(
-                              image.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: ui.typography.bodyStrong,
-                            ),
-                          ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(5),
+                                child: AspectRatio(
+                                  aspectRatio: 16 / 9,
+                                  child: Image.file(
+                                    File(image.path),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => const Center(
+                                      child: Icon(FluentIcons.warning),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                image.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: ui.typography.bodyStrong,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -459,6 +471,75 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
       ],
     );
   }
+}
+
+class _CustomThemeCard extends StatefulWidget {
+  const _CustomThemeCard({
+    required this.id,
+    required this.onDelete,
+    required this.child,
+  });
+
+  final String id;
+  final VoidCallback? onDelete;
+  final Widget child;
+
+  @override
+  State<_CustomThemeCard> createState() => _CustomThemeCardState();
+}
+
+class _CustomThemeCardState extends State<_CustomThemeCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => setState(() => _hovered = true),
+    onExit: (_) => setState(() => _hovered = false),
+    child: Stack(
+      fit: StackFit.passthrough,
+      children: [
+        widget.child,
+        if (_hovered && widget.onDelete != null)
+          Positioned(
+            top: 9,
+            right: 9,
+            child: Tooltip(
+              message: AppLocalizations.of(context).commonDelete,
+              child: SettingsGlassTheme(
+                child: GlassButton.custom(
+                  key: ValueKey('settings-custom-delete-${widget.id}'),
+                  onTap: widget.onDelete!,
+                  useOwnLayer: true,
+                  quality: GlassQuality.standard,
+                  height: 28,
+                  shape: const LiquidRoundedSuperellipse(borderRadius: 7),
+                  child: Builder(
+                    builder: (context) {
+                      final dark =
+                          FluentTheme.of(context).brightness == Brightness.dark;
+                      return Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: (dark ? Colors.black : Colors.white)
+                              .withValues(alpha: .56),
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Icon(
+                          FluentIcons.delete,
+                          size: 15,
+                          color: dark ? Colors.white : Colors.black,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _ThemeCard extends StatelessWidget {
