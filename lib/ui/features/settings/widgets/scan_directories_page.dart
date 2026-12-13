@@ -1,5 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
+
 import 'card_expander_item.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../data/utils/fn_data_convertor.dart';
@@ -8,6 +10,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../providers/providers.dart';
 import '../../../shared/toast.dart';
 import '../../../shared/nas/nas_directory_picker_dialog.dart';
+import 'scan_folder_icon.dart';
 
 class ScanDirectoriesPage extends ConsumerStatefulWidget {
   const ScanDirectoriesPage({super.key});
@@ -133,14 +136,14 @@ class _ScanDirectoriesPageState extends ConsumerState<ScanDirectoriesPage> {
             margin: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
-                const Icon(FluentIcons.folder),
+                const ScanFolderIcon(),
                 const SizedBox(width: 12),
                 Expanded(child: Text(displayPath(path))),
                 Tooltip(
                   message: l10n.commonDelete,
                   child: IconButton(
                     key: ValueKey('scan-directory-remove-$path'),
-                    icon: const Icon(FluentIcons.remove),
+                    icon: const Icon(FluentIcons.delete),
                     onPressed: editable
                         ? () => _save(
                             selected.where((item) => item != path).toList(),

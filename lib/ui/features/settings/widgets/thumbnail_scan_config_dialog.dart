@@ -28,6 +28,7 @@ import '../../../shared/toast.dart';
 import 'card_expander_item.dart';
 import 'cron/cron_description.dart';
 import 'cron/cron_generator_dialog.dart';
+import 'scan_folder_icon.dart';
 import 'settings_glass_controls.dart';
 
 /// Signals AppDialog that the primary action failed: its button handler lets
@@ -455,7 +456,7 @@ class _ThumbnailScanConfigDialogState
             children: [
               CardExpanderItem(
                 navigationKey: const ValueKey('thumbnail-scan-dirs-pick'),
-                icon: const Icon(FluentIcons.folder),
+                icon: const ScanFolderIcon(),
                 heading: Row(
                   children: [
                     Flexible(
@@ -601,21 +602,27 @@ class _ThumbnailScanConfigDialogState
       style: theme.typography.bodyStrong,
     );
     final controls = Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: TextBox(
-            key: const ValueKey('thumbnail-scan-cron-input'),
-            controller: _cronController,
-            focusNode: _cronFocus,
-            onTapOutside: (_) => _cronFocus.unfocus(),
-            onChanged: _onCronTextChanged,
-            placeholder: '0 0 3 * * ?',
-            placeholderStyle: TextStyle(
-              color: theme.resources.textFillColorTertiary.withValues(
-                alpha: 0.15,
-              ),
+        Flexible(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: widget.inline ? 280 : double.infinity,
             ),
-            enabled: true,
+            child: TextBox(
+              key: const ValueKey('thumbnail-scan-cron-input'),
+              controller: _cronController,
+              focusNode: _cronFocus,
+              onTapOutside: (_) => _cronFocus.unfocus(),
+              onChanged: _onCronTextChanged,
+              placeholder: '0 0 3 * * ?',
+              placeholderStyle: TextStyle(
+                color: theme.resources.textFillColorTertiary.withValues(
+                  alpha: 0.15,
+                ),
+              ),
+              enabled: true,
+            ),
           ),
         ),
         const SizedBox(width: 8),
@@ -638,7 +645,13 @@ class _ThumbnailScanConfigDialogState
                 children: [
                   Expanded(flex: 2, child: label),
                   const SizedBox(width: 12),
-                  Expanded(flex: 3, child: controls),
+                  Expanded(
+                    flex: 3,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: controls,
+                    ),
+                  ),
                 ],
               );
             }
