@@ -9,6 +9,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:window_manager/window_manager.dart' hide DragToMoveArea;
 
+import '../../../core/window/player_shutdown.dart';
 import '../../../core/utils/log/app_talker.dart';
 import '../../../core/window/desktop_display_service.dart';
 import '../../../core/window/main_window_persistence_guard.dart';
@@ -174,14 +175,15 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
       // then hand the window back to the app routes at its pre-player size.
       unawaited(_tearDownWindowSession());
     }
-    _player?.dispose();
+    unawaited(PlayerShutdown.release(_player));
     super.dispose();
   }
 
   Future<void> _initializePlayer() async {
-    _player = Player(configuration: const PlayerConfiguration(libass: true));
-    _videoController = VideoController(_player!);
-    final player = _player!;
+    final player = PlayerShutdown.create(const PlayerConfiguration(libass: true));
+    if (player == null) return;
+    _player = player;
+    _videoController = VideoController(player);
 
     _playingSubscription = player.stream.playing.listen((isPlaying) {
       _watchTimeTracker.onPlaybackChanged(

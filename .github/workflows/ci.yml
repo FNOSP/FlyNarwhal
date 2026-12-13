@@ -182,6 +182,19 @@ jobs:
           & (Join-Path $flutterRoot 'bin/flutter.bat') config --enable-windows-desktop
           & (Join-Path $flutterRoot 'bin/flutter.bat') pub get
 
+      - name: Install unzip (Windows x64)
+        if: matrix.platform == 'windows' && matrix.architecture == 'x64'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco install unzip --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $unzip = Join-Path $env:ChocolateyInstall 'bin\unzip.exe'
+          if (-not (Test-Path $unzip)) { throw "unzip was not installed at $unzip" }
+          & $unzip -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content -Path $env:GITHUB_PATH -Value (Split-Path $unzip)
+
       - uses: subosito/flutter-action@v2
         if: ${{ !(matrix.platform == 'linux' && matrix.architecture == 'arm64') && !(matrix.platform == 'windows' && matrix.architecture == 'arm64') }}
         with:

@@ -32,6 +32,7 @@ import 'core/security/password_cipher.dart';
 import 'core/window/desktop_display_service.dart';
 import 'core/window/display_change_reconciler.dart';
 import 'core/window/app_shutdown.dart';
+import 'core/window/player_shutdown.dart';
 import 'core/window/window_geometry.dart';
 import 'data/storage/main_window_settings_store.dart';
 import 'core/utils/index.dart';
@@ -120,6 +121,7 @@ Future<void> bootstrapApp() async {
 
     // Initialize MediaKit before any player widgets are built.
     MediaKit.ensureInitialized();
+    PlayerShutdown.install();
     AppTalker.info('Bootstrap', 'MediaKit initialized');
 
     // Local development builds use their own preference namespace so the

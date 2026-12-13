@@ -2,6 +2,11 @@ import 'dart:collection';
 
 import '../../../../data/models/player_models.dart';
 
+/// A short opening offset can cost a remote index fetch and a second range
+/// request. Replay at most ten seconds rather than seeking past the first GOP.
+int strmResumePosition(int milliseconds) =>
+    milliseconds <= 10000 ? 0 : milliseconds;
+
 /// Decoder probing opens the same remote file once per backend.
 bool allowsDecoderProbe(StreamResponse? stream) =>
     stream?.cloudStorageInfo?.isStrm != true;

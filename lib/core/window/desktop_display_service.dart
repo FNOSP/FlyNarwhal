@@ -34,6 +34,11 @@ class DesktopDisplayService {
       }
     }
 
+    // Flutter does not expose the global origin of a secondary Mac screen.
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      return const [];
+    }
+
     // Fall back to the display the Flutter view is on so window-size
     // clamping still has a screen ceiling instead of resizing unbounded.
     final fallback = flutterViewDisplay();
@@ -162,12 +167,18 @@ class DesktopDisplayService {
       return null;
     }
 
-    // Native reports physical pixels; convert with the same divisor
-    // window_manager uses for window bounds so both sides share one space.
-    final monitorBounds =
-        WindowGeometry.physicalToWindowUnits(_parseRect(monitorValue));
-    final workArea =
-        WindowGeometry.physicalToWindowUnits(_parseRect(workAreaValue));
+    // AppKit and window_manager both use points, even on mixed-DPI desktops.
+    final scale = defaultTargetPlatform == TargetPlatform.macOS
+        ? 1.0
+        : WindowGeometry.windowScaleFactor;
+    final monitorBounds = WindowGeometry.physicalToWindowUnits(
+      _parseRect(monitorValue),
+      scaleFactor: scale,
+    );
+    final workArea = WindowGeometry.physicalToWindowUnits(
+      _parseRect(workAreaValue),
+      scaleFactor: scale,
+    );
     if (!WindowGeometry.isValidBounds(monitorBounds) ||
         !WindowGeometry.isValidBounds(workArea)) {
       return null;

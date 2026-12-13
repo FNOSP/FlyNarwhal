@@ -922,6 +922,18 @@ class PlayerSessionCoordinator {
     return uri.path.toLowerCase().contains('.m3u8');
   }
 
+  /// Transcoded bitmap subtitles are baked into buffered video segments.
+  static bool requiresSubtitleReopen({
+    required SubtitleStream? previous,
+    required SubtitleStream? next,
+  }) {
+    bool burnedIn(SubtitleStream? track) =>
+        track != null && track.isExternal != 1 && track.isBitmap == 1;
+
+    return previous?.guid != next?.guid &&
+        (burnedIn(previous) || burnedIn(next));
+  }
+
   Future<PreparedPlaySource> preparePlaySourceForMediaKit({
     bool isStrm = false,
     required String playUri,

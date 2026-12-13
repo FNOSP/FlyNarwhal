@@ -6,6 +6,14 @@ import 'package:fly_narwhal/ui/features/player/controllers/strm_playback.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('STRM skips short opening seeks but preserves later resume points', () {
+    expect(strmResumePosition(0), 0);
+    expect(strmResumePosition(6000), 0);
+    expect(strmResumePosition(10000), 0);
+    expect(strmResumePosition(10001), 10001);
+    expect(strmResumePosition(57000), 57000);
+  });
+
   testWidgets('STRM stalls show a spinner until playback resumes or exits', (
     tester,
   ) async {
