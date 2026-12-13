@@ -1,9 +1,54 @@
 import 'package:fly_narwhal/core/utils/sliding_window_rate_limiter.dart';
 import 'package:fly_narwhal/data/datasources/remote/fly_narwhal_server_release_data_source.dart';
 import 'package:fly_narwhal/providers/fly_narwhal_server_update_available_notifier.dart';
+import 'package:fly_narwhal/l10n/generated/app_localizations_en.dart';
+import 'package:fly_narwhal/ui/shared/toast.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('server update toast appears once per app launch', (
+    tester,
+  ) async {
+    final l10n = AppLocalizationsEn();
+    Future<WidgetRef> mountApp() async {
+      late WidgetRef appRef;
+      await tester.pumpWidget(
+        ProviderScope(
+          child: Consumer(
+            builder: (_, ref, _) {
+              appRef = ref;
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      return appRef;
+    }
+
+    final ref = await mountApp();
+    showServerUpdateAvailableToast(ref, l10n, null);
+    expect(ref.read(toastManagerProvider), isEmpty);
+
+    showServerUpdateAvailableToast(ref, l10n, '2.1.1');
+    final toast = ref.read(toastManagerProvider).single;
+    expect(toast.message, l10n.settingsServerUpdateAvailable('2.1.1'));
+    expect(toast.duration, const Duration(seconds: 8));
+
+    showServerUpdateAvailableToast(ref, l10n, '2.1.1');
+    expect(ref.read(toastManagerProvider).single, same(toast));
+
+    ref.read(toastManagerProvider.notifier).removeToast(toast.id);
+    showServerUpdateAvailableToast(ref, l10n, '2.1.2');
+    expect(ref.read(toastManagerProvider), isEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    final restartedRef = await mountApp();
+    showServerUpdateAvailableToast(restartedRef, l10n, '2.1.1');
+    expect(restartedRef.read(toastManagerProvider), hasLength(1));
+  });
+
   group('SlidingWindowRateLimiter', () {
     test('allows up to the limit inside one window', () {
       final limiter = SlidingWindowRateLimiter(
