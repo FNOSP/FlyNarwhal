@@ -16,6 +16,14 @@ import '../../../../data/storage/preferences_manager.dart';
 import '../../../../providers/providers.dart';
 import '../services/hls_playlist_resolver.dart';
 import '../services/player_service.dart';
+import 'strm_playback.dart';
+
+/// A STRM session cannot fall back to the NAS file range endpoint.
+class MissingStrmLink implements Exception {
+  const MissingStrmLink();
+}
+
+bool _hasLink(DirectLinkQuality quality) => quality.url.trim().isNotEmpty;
 
 class PreparedPlaySource {
   final String playUri;
@@ -175,6 +183,10 @@ class PlayerSessionCoordinator {
         )
         .timeout(_sessionRequestTimeout);
 
+    if (streamInfo.cloudStorageInfo?.isStrm == true &&
+        !(streamInfo.directLinkQualities?.any(_hasLink) ?? false)) {
+      throw const MissingStrmLink();
+    }
     final currentVideoStream = streamInfo.videoStream;
     final fileStream = streamInfo.fileStream;
     if (currentVideoStream == null || fileStream == null) {
@@ -312,7 +324,9 @@ class PlayerSessionCoordinator {
     required int startPositionMs,
     required String baseUrl,
   }) async {
-    final directQualities = streamInfo.directLinkQualities!;
+    final directQualities = streamInfo.cloudStorageInfo?.isStrm == true
+        ? streamInfo.directLinkQualities!.where(_hasLink).toList()
+        : streamInfo.directLinkQualities!;
     final cloudType = streamInfo.cloudStorageInfo?.cloudStorageType;
     final savedMode =
         _playerSettingsManager.getCloudPlayMode(cloudType, target.userGuid);
@@ -436,6 +450,7 @@ class PlayerSessionCoordinator {
     );
     final preparedPlaySource = await preparePlaySourceForMediaKit(
       playUri: directLink.playUri,
+      isStrm: streamInfo.cloudStorageInfo?.isStrm ?? false,
       currentSubtitleStream: currentSubtitleStream,
     );
     final playingInfoCache = PlayingInfoCache(
@@ -908,10 +923,14 @@ class PlayerSessionCoordinator {
   }
 
   Future<PreparedPlaySource> preparePlaySourceForMediaKit({
+    bool isStrm = false,
     required String playUri,
     required SubtitleStream? currentSubtitleStream,
   }) async {
-    if (!looksLikeM3u8(playUri)) {
+    // External STRM playlists must not be prefetched with NAS credentials.
+    final externalStrm = isStrm &&
+        !isNasPlaybackOrigin(_preferencesManager.getBaseUrl(), playUri);
+    if (externalStrm || !looksLikeM3u8(playUri)) {
       return PreparedPlaySource(
         playUri: playUri,
         useHlsSubtitleOverlay: false,
@@ -950,6 +969,21 @@ class PlayerSessionCoordinator {
     int? cloudStorageType,
     int? directLinkAudioIndex,
   }) async {
+    if (CloudStorageType.fromValue(cloudStorageType).isStrm) {
+      final qualities = directLinkQualities ?? const <DirectLinkQuality>[];
+      final index = directLinkQualityIndex ?? -1;
+      final selected = index >= 0 && index < qualities.length && _hasLink(qualities[index])
+          ? index
+          : qualities.indexWhere(_hasLink);
+      if (selected < 0) throw const MissingStrmLink();
+      final url = qualities[selected].url;
+      return DirectPlayLinkResult(
+        playUri: url,
+        playLinkRaw: url,
+        effectiveStartMs: startPositionMs,
+      );
+    }
+
     final baseUrl = _preferencesManager.getBaseUrl() ?? '';
     final base = baseUrl.endsWith('/')
         ? baseUrl.substring(0, baseUrl.length - 1)
@@ -966,17 +1000,6 @@ class PlayerSessionCoordinator {
 
       // Aliyun and 123 Pan: play the raw CDN URL directly.
       if (cloudType.isAliPan || cloudType.isOneTwoThreePan) {
-        return DirectPlayLinkResult(
-          playUri: quality.url,
-          playLinkRaw: quality.url,
-          effectiveStartMs: startPositionMs,
-        );
-      }
-
-      // STRM: the NAS already resolved the .strm content into a playable URL
-      // when serving /stream, so play it directly (mirrors the web player,
-      // which never routes STRM through the media/range proxy).
-      if (cloudType.isStrm) {
         return DirectPlayLinkResult(
           playUri: quality.url,
           playLinkRaw: quality.url,

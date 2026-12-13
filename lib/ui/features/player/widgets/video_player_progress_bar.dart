@@ -32,6 +32,7 @@ class VideoPlayerProgressBar extends StatefulWidget {
     required this.totalDuration,
     this.buffered = 0.0,
     required this.onSeek,
+    this.seekOnRelease = false,
     this.onInteractionStart,
     this.onInteractionEnd,
     this.onInteractionCancel,
@@ -44,6 +45,10 @@ class VideoPlayerProgressBar extends StatefulWidget {
   final int totalDuration;
   final double buffered;
   final ValueChanged<double> onSeek;
+
+  /// Preview locally until release when seeking would reopen a remote stream.
+  final bool seekOnRelease;
+
   final VoidCallback? onInteractionStart;
   final VoidCallback? onInteractionEnd;
   final VoidCallback? onInteractionCancel;
@@ -64,6 +69,7 @@ class VideoPlayerProgressBar extends StatefulWidget {
 class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
   bool _isHovered = false;
   bool _isDragging = false;
+  bool _pointerCancelled = false;
   bool _hasActiveInteraction = false;
   double _hoverPositionX = 0.0;
   double _layoutWidth = 0.0;
@@ -82,6 +88,9 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
 
   double get _progress {
     if (widget.totalDuration <= 0) return 0.0;
+    if (widget.seekOnRelease && _isDragging && _layoutWidth > 0) {
+      return (_hoverPositionX / _layoutWidth).clamp(0.0, 1.0);
+    }
     return widget.currentPosition / widget.totalDuration;
   }
 
@@ -154,9 +163,9 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
     return width;
   }
 
-  void _seekAt(Offset offset, double width) {
-    if (width <= 0) return;
-    final progress = (offset.dx / width).clamp(0.0, 1.0);
+  void _seekAt(double x, {bool released = false}) {
+    if (widget.seekOnRelease != released || _layoutWidth <= 0) return;
+    final progress = (x / _layoutWidth).clamp(0.0, 1.0);
     widget.onSeek(progress);
   }
 
@@ -188,7 +197,7 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
     final barHeight = _showDetails ? 6.0 : 3.0;
     final thumbRadius = _showDetails ? 8.0 : 0.0;
 
-    return MouseRegion(
+    final bar = MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) {
@@ -206,10 +215,12 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
         behavior: HitTestBehavior.opaque,
         onTapDown: (details) {
           _startInteraction();
-          final renderBox = context.findRenderObject() as RenderBox;
-          _seekAt(details.localPosition, renderBox.size.width);
+          _seekAt(details.localPosition.dx);
         },
-        onTapUp: (_) => _finishInteraction(wasCancelled: false),
+        onTapUp: (details) {
+          _seekAt(details.localPosition.dx, released: true);
+          _finishInteraction(wasCancelled: false);
+        },
         onTapCancel: () => _finishInteraction(wasCancelled: true),
         onHorizontalDragStart: (details) {
           _startInteraction();
@@ -218,16 +229,18 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
             _hoverPositionX = details.localPosition.dx;
           });
           _maybeResolvePreview();
-          final renderBox = context.findRenderObject() as RenderBox;
-          _seekAt(details.localPosition, renderBox.size.width);
+          _seekAt(details.localPosition.dx);
         },
         onHorizontalDragUpdate: (details) {
           setState(() => _hoverPositionX = details.localPosition.dx);
           _maybeResolvePreview();
-          final renderBox = context.findRenderObject() as RenderBox;
-          _seekAt(details.localPosition, renderBox.size.width);
+          _seekAt(details.localPosition.dx);
         },
-        onHorizontalDragEnd: (_) => _finishDrag(wasCancelled: false),
+        onHorizontalDragEnd: (_) {
+          final cancelled = widget.seekOnRelease && _pointerCancelled;
+          if (!cancelled) _seekAt(_hoverPositionX, released: true);
+          _finishDrag(wasCancelled: cancelled);
+        },
         onHorizontalDragCancel: () => _finishDrag(wasCancelled: true),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -284,6 +297,13 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> {
           ),
         ),
       ),
+    );
+    if (!widget.seekOnRelease) return bar;
+    // Flutter can end an accepted horizontal drag on pointer cancellation.
+    return Listener(
+      onPointerDown: (_) => _pointerCancelled = false,
+      onPointerCancel: (_) => _pointerCancelled = true,
+      child: bar,
     );
   }
 
