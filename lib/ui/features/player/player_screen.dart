@@ -88,6 +88,7 @@ import 'widgets/skip_outro_prompt.dart';
 import 'widgets/playback_end_overlay.dart';
 import 'widgets/playback_details_morph.dart';
 import 'widgets/playback_details_overlay.dart';
+import 'widgets/playback_details_glass_warm_up.dart';
 import 'widgets/frosted_playback_details.dart';
 import 'widgets/subtitle_control_flyout.dart';
 import 'widgets/subtitle_search_dialog.dart';
@@ -438,6 +439,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _sessionCoordinator.forceSdrColor = _isForceSdrColor;
     unawaited(_ensureSubtitleLanguageMapsLoaded());
     unawaited(_initializePlayerSession());
+    // Pre-load and pre-compile the liquid glass the “播放详细信息” panel
+    // renders, so the first expand does not pay the shader cold start (program
+    // load + GPU pipeline + backdrop surface). Deferred to after the first
+    // frame so it never competes with the player's own startup work.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(PlaybackDetailsGlassWarmUp.warmUp());
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_isMacOS) {
         return;
