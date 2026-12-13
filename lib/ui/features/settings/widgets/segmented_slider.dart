@@ -1,12 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'settings_glass_controls.dart';
 
 /// A glass segmented control for an ordered set of localized setting values.
-class SegmentedSlider<T> extends StatelessWidget {
+class SegmentedSlider<T> extends StatefulWidget {
   /// Creates a control with two to six segments.
   const SegmentedSlider({
     super.key,
@@ -29,7 +30,69 @@ class SegmentedSlider<T> extends StatelessWidget {
   final ValueChanged<T>? onChanged;
 
   @override
+  State<SegmentedSlider<T>> createState() => _SegmentedSliderState<T>();
+}
+
+class _SegmentedSliderState<T> extends State<SegmentedSlider<T>> {
+  ScrollPosition? _position;
+  Key _controlKey = UniqueKey();
+  bool _checkPending = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final position = Scrollable.maybeOf(context)?.position;
+    if (_position != null && position != _position) _watchScroll(position);
+  }
+
+  @override
+  void didUpdateWidget(SegmentedSlider<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) {
+      _watchScroll(Scrollable.maybeOf(context)?.position);
+      _scheduleCheck();
+    }
+  }
+
+  void _watchScroll(ScrollPosition? position) {
+    _position?.removeListener(_scheduleCheck);
+    _position = position;
+    position?.addListener(_scheduleCheck);
+  }
+
+  void _scheduleCheck() {
+    if (_checkPending || _position == null) return;
+    _checkPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkPending = false;
+      if (!mounted || _position == null) return;
+      final box = context.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) return;
+      final viewport = RenderAbstractViewport.maybeOf(box);
+      if (viewport == null) return;
+      final bounds = MatrixUtils.transformRect(
+        box.getTransformTo(viewport),
+        Offset.zero & box.size,
+      );
+      if (viewport.paintBounds.overlaps(bounds)) return;
+
+      // The settings list keeps the whole section mounted. Discard the glass
+      // control's transient spring state only once it is fully out of view.
+      _watchScroll(null);
+      setState(() => _controlKey = UniqueKey());
+    });
+  }
+
+  @override
+  void dispose() {
+    _watchScroll(null);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final SegmentedSlider(:values, :selected, :labelBuilder, :onChanged) =
+        widget;
     final theme = FluentTheme.of(context);
     final labelStyle =
         theme.typography.body ?? DefaultTextStyle.of(context).style;
@@ -59,6 +122,7 @@ class SegmentedSlider<T> extends StatelessWidget {
       child: SizedBox(
         width: segmentWidth * segments.length + 4,
         child: GlassSegmentedControl(
+          key: _controlKey,
           segments: segments,
           selectedIndex: selectedIndex,
           enabled: onChanged != null,
