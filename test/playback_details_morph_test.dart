@@ -56,6 +56,7 @@ void main() {
     // Once the post-frame measurement lands, the visible morph may render.
     await tester.pump();
     expect(find.byType(AdaptiveLiquidGlassLayer), findsOneWidget);
+    expect(find.byType(LiquidGlassBlendGroup), findsNothing);
   });
 
   testWidgets('sizes to the content and pins the top-right to the anchor', (

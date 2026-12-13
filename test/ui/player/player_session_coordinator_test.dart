@@ -20,6 +20,32 @@ void main() {
   late PlayerSettingsManager playerSettingsManager;
   late PlayerSessionCoordinator coordinator;
 
+  test(
+    'HLS reopens only when entering, changing or leaving burned subtitles',
+    () {
+      SubtitleStream track(String guid, {int external = 0, int bitmap = 1}) =>
+          _buildSubtitleStream(
+            guid: guid,
+            title: guid,
+            language: 'zh',
+            index: 3,
+            isExternal: external,
+            format: bitmap == 1 ? 'sup' : 'srt',
+            isBitmap: bitmap,
+          );
+      final pgs = track('pgs');
+      final text = track('text', bitmap: 0);
+      const reopen = PlayerSessionCoordinator.requiresSubtitleReopen;
+      expect(reopen(previous: null, next: pgs), isTrue);
+      expect(reopen(previous: pgs, next: track('other')), isTrue);
+      expect(reopen(previous: pgs, next: null), isTrue);
+      expect(reopen(previous: pgs, next: text), isTrue);
+      expect(reopen(previous: pgs, next: track('pgs')), isFalse);
+      expect(reopen(previous: text, next: null), isFalse);
+      expect(reopen(previous: text, next: track('ext', external: 1)), isFalse);
+    },
+  );
+
   setUpAll(() {
     registerFallbackValue(
       PlayPlayRequest(
@@ -338,6 +364,104 @@ video/main.m3u8
 
   group('PlayerSessionCoordinator.getDirectPlayLink', () {
     test(
+      'STRM session rejects missing links before opening a source',
+      () async {
+        when(
+          () => playerService.getPlayInfo(
+            any(),
+            mediaGuid: any(named: 'mediaGuid'),
+          ),
+        ).thenAnswer((_) async => _buildPlayInfoResponse());
+        when(() => playerService.getIpHash(any())).thenReturn('ip-hash');
+        when(
+          () => playerService.getStreamInfo(
+            any(),
+            ip: any(named: 'ip'),
+            level: any(named: 'level'),
+          ),
+        ).thenAnswer(
+          (_) async => StreamResponse(
+            cloudStorageInfo: CloudStorageInfo(cloudStorageType: 9001),
+          ),
+        );
+        await expectLater(
+          coordinator.loadSession(
+            const PlayerRouteTarget(guid: 'item-guid', userGuid: 'user-1'),
+          ),
+          throwsA(isA<MissingStrmLink>()),
+        );
+        verifyNever(() => playerService.playVideo(any()));
+      },
+    );
+
+    test('external STRM HLS is not prefetched by the NAS client', () async {
+      var requests = 0;
+      dio.interceptors.insert(
+        0,
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            requests++;
+            handler.reject(DioException(requestOptions: options));
+          },
+        ),
+      );
+      const url = 'https://media.example/playlist.m3u8?sig=a%2Fb';
+      final source = await coordinator.preparePlaySourceForMediaKit(
+        playUri: url,
+        isStrm: true,
+        currentSubtitleStream: null,
+      );
+      expect(source.playUri, url);
+      expect(requests, 0);
+    });
+
+    test(
+      'STRM preserves selection and falls back only to nonempty links',
+      () async {
+        const signed = 'https://example.org/stream?sig=a%2Fb+c&ts=1';
+        for (final index in [null, -1, 0, 1, 2, 3]) {
+          final result = await coordinator.getDirectPlayLink(
+            mediaGuid: 'media',
+            startPositionMs: 3700,
+            directLinkQualityIndex: index,
+            cloudStorageType: CloudStorageType.strm.value,
+            directLinkQualities: [
+              DirectLinkQuality(resolution: 'empty', url: '  '),
+              DirectLinkQuality(resolution: 'HD', url: signed),
+              DirectLinkQuality(
+                resolution: 'SD',
+                url: 'https://example.org/sd',
+              ),
+            ],
+          );
+          expect(
+            result.playUri,
+            index == 2 ? 'https://example.org/sd' : signed,
+          );
+          expect(result.effectiveStartMs, 3700);
+        }
+      },
+    );
+
+    test('missing STRM links do not fall back to NAS range', () async {
+      for (final list in [
+        null,
+        <DirectLinkQuality>[],
+        [DirectLinkQuality(resolution: 'empty')],
+      ]) {
+        await expectLater(
+          coordinator.getDirectPlayLink(
+            mediaGuid: 'media',
+            startPositionMs: 0,
+            directLinkQualities: list,
+            cloudStorageType: CloudStorageType.strm.value,
+          ),
+          throwsA(isA<MissingStrmLink>()),
+        );
+      }
+    });
+
+    test(
       'Given STRM media, When resolving the direct play link, Then it plays the NAS-resolved URL directly',
       () async {
         const strmUrl = 'http://192.168.31.73:8024/smartstrm_fid/movie.mkv?sign=abc';
@@ -541,6 +665,7 @@ SubtitleStream _buildSubtitleStream({
   required int index,
   required int isExternal,
   required String format,
+  int isBitmap = 0,
 }) {
   return SubtitleStream(
     mediaGuid: 'media-guid',
@@ -560,7 +685,7 @@ SubtitleStream _buildSubtitleStream({
     createTime: 0,
     updateTime: 0,
     extraFile: 0,
-    isBitmap: 0,
+    isBitmap: isBitmap,
     fileSize: 0,
   );
 }

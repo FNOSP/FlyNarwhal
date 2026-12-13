@@ -161,7 +161,8 @@ class ToastManager extends StateNotifier<List<ToastMessage>> {
   final Uuid _uuid;
   int _nextRevision = 0;
 
-  /// Shows a toast.
+  /// Shows a toast. Set [duration] to keep longer messages on screen longer;
+  /// the default is two seconds.
   ///
   /// By default every call stacks a brand-new toast under the ones already on
   /// screen, and [category] is merely a label with no effect. Pass

@@ -1,5 +1,6 @@
 import 'package:talker/talker.dart';
 
+import 'process_id.dart';
 import 'talker_log_sanitizer.dart';
 
 /// Shared formatter for console and file outputs.
@@ -13,6 +14,11 @@ class AppTalkerMessageFormatter {
   static final AnsiPen _timePen = AnsiPen()..white();
   static final AnsiPen _tagPen = AnsiPen()..cyan();
 
+  /// Process id of the emitting instance. The app has no single-instance
+  /// guard, so one log file can hold lines from several concurrent processes;
+  /// without the pid their interleaved timelines cannot be told apart.
+  static final String _processLabel = '[pid=$processId]';
+
   static String formatConsoleMessage(
     String rawMessage,
     LogLevel level, {
@@ -25,8 +31,8 @@ class AppTalkerMessageFormatter {
     final timestamp = _formatTimestamp(DateTime.now());
     final levelLabel = level.name.toUpperCase().padRight(7);
     final formattedFirstLine = enableColors
-        ? '${_timePen.write('[$timestamp]')} ${_levelPen(level).write('[$levelLabel]')} ${_colorizeTag(firstLine)}'
-        : '[$timestamp] [$levelLabel] $firstLine';
+        ? '${_timePen.write('[$timestamp]')} ${_levelPen(level).write('[$levelLabel]')} $_processLabel ${_colorizeTag(firstLine)}'
+        : '[$timestamp] [$levelLabel] $_processLabel $firstLine';
 
     if (remainingLines.isEmpty) {
       return formattedFirstLine;
@@ -43,7 +49,7 @@ class AppTalkerMessageFormatter {
     final lines = normalizedMessage.split('\n');
     final timestamp = _formatTimestamp(data.time);
     final level = (data.logLevel ?? LogLevel.info).name.toUpperCase().padRight(7);
-    final firstLine = '[$timestamp] [$level] ${lines.first}';
+    final firstLine = '[$timestamp] [$level] $_processLabel ${lines.first}';
 
     if (lines.length == 1) {
       return firstLine;

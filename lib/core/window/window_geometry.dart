@@ -19,6 +19,52 @@ class DesktopDisplayGeometry {
 class WindowGeometry {
   const WindowGeometry._();
 
+  /// Hard floor shared by every non-PiP window clamp.
+  ///
+  /// A reported work area that is not strictly larger than this on every axis
+  /// is treated as untrustworthy (a display-mode/DPI transition, or a
+  /// mis-scaled rectangle) and is ignored instead of being clamped to.
+  ///
+  /// Without it a single bad enumeration collapses the window permanently:
+  /// the old clamp shrank the requested size down to whatever the work area
+  /// reported, dragging the app's own minimum along with it, and nothing ever
+  /// restored the window afterwards. The comparison is inclusive because the
+  /// reading that produced the reported bug was exactly 640x360.
+  static const Size absoluteMinimumSize = Size(640, 360);
+
+  /// Smallest size the main (non-player) window may legitimately have.
+  /// Bounds below it are never persisted.
+  static const Size mainWindowMinimumSize = Size(800, 450);
+
+  /// Device pixel ratio of the Flutter view — the exact divisor
+  /// window_manager applies in `getBounds`/`setBounds`.
+  ///
+  /// Native rectangles are reported in physical pixels and must be converted
+  /// with this value, never with a monitor's own DPI: the two diverge while
+  /// the engine has not caught up with a `WM_DPICHANGED`, when the window
+  /// crosses screens, and during display-mode transitions. Mixing the two
+  /// bases compares window bounds against work areas in different units and
+  /// collapses the window to the ratio between them.
+  static double get windowScaleFactor {
+    final ratio = PlatformDispatcher.instance.implicitView?.devicePixelRatio;
+    return (ratio != null && ratio > 0) ? ratio : 1.0;
+  }
+
+  /// Converts a native rectangle reported in physical pixels into the
+  /// coordinate space window_manager uses for window bounds.
+  static Rect physicalToWindowUnits(Rect physical, {double? scaleFactor}) {
+    final scale = scaleFactor ?? windowScaleFactor;
+    if (scale <= 0 || scale == 1.0) {
+      return physical;
+    }
+    return Rect.fromLTWH(
+      physical.left / scale,
+      physical.top / scale,
+      physical.width / scale,
+      physical.height / scale,
+    );
+  }
+
   static bool isValidBounds(Rect bounds) {
     return bounds.left.isFinite &&
         bounds.top.isFinite &&
@@ -65,10 +111,14 @@ class WindowGeometry {
   /// display containing that rect), otherwise the primary display is used.
   /// Sizes are compared in logical (scale-adjusted) units, matching how
   /// [DesktopDisplayGeometry.workArea] is reported.
+  ///
+  /// A work area below [trustFloor] on any axis is ignored rather than
+  /// clamped to, so an implausible reading can never collapse the window.
   static Size fitSizeToWorkArea(
     Size size,
     List<DesktopDisplayGeometry> displays, {
     Rect? anchorBounds,
+    Size? trustFloor = absoluteMinimumSize,
   }) {
     if (displays.isEmpty) {
       return size;
@@ -80,10 +130,73 @@ class WindowGeometry {
     if (workArea.width <= 0 || workArea.height <= 0) {
       return size;
     }
+    if (isImplausibleWorkArea(workArea, floor: trustFloor)) {
+      return size;
+    }
     return Size(
       size.width > workArea.width ? workArea.width : size.width,
       size.height > workArea.height ? workArea.height : size.height,
     );
+  }
+
+  /// Whether [workArea] is too small to be a real desktop work area and must
+  /// therefore never drive a clamp.
+  ///
+  /// Pass `floor: null` to disable the check (PiP windows are legitimately
+  /// tiny and must keep clamping to whatever the screen offers).
+  static bool isImplausibleWorkArea(
+    Rect workArea, {
+    Size? floor = absoluteMinimumSize,
+  }) {
+    if (floor == null) {
+      return false;
+    }
+    return workArea.width <= floor.width || workArea.height <= floor.height;
+  }
+
+  /// Whether [bounds] may be persisted as a main/player window geometry.
+  ///
+  /// A collapsed window must never be written back to storage, otherwise the
+  /// collapse survives restarts and the user has no way back to a usable
+  /// window. [floor] is the smallest size that window type may legitimately
+  /// have — the player may go down to [absoluteMinimumSize], the main window
+  /// only to [mainWindowMinimumSize]. PiP bounds are intentionally tiny and
+  /// are not guarded.
+  static bool isPersistableBounds(
+    Rect bounds, {
+    Size floor = mainWindowMinimumSize,
+  }) {
+    return isValidBounds(bounds) &&
+        bounds.width >= floor.width &&
+        bounds.height >= floor.height;
+  }
+
+  /// Formats [rect] as `left,top WxH` so log lines stay readable in release
+  /// builds (a bare `Rect` prints as `Instance of 'Rect'` once obfuscated).
+  static String describeRect(Rect? rect) {
+    if (rect == null) {
+      return 'none';
+    }
+    return '${rect.left.toStringAsFixed(0)},${rect.top.toStringAsFixed(0)} '
+        '${rect.width.toStringAsFixed(0)}x${rect.height.toStringAsFixed(0)}';
+  }
+
+  /// Formats [displays] as one bracketed entry per monitor, including the
+  /// scale factor and both rectangles — the single most useful line when
+  /// diagnosing window-geometry problems.
+  static String describeDisplays(List<DesktopDisplayGeometry> displays) {
+    if (displays.isEmpty) {
+      return 'none';
+    }
+    return displays
+        .map(
+          (display) =>
+              '[${display.id} primary=${display.isPrimary} '
+              'scale=${display.scaleFactor.toStringAsFixed(2)} '
+              'monitor=${describeRect(display.monitorBounds)} '
+              'work=${describeRect(display.workArea)}]',
+        )
+        .join(' ');
   }
 
   static Rect normalizeMainWindowBounds(
@@ -104,7 +217,12 @@ class WindowGeometry {
         : _primaryDisplay(displays);
     final workArea = targetDisplay.workArea;
     final sourceSize = hasValidBounds ? requestedBounds.size : fallbackSize;
-    final fittedSize = _fitSizeToWorkArea(sourceSize, workArea, minimumSize);
+    final fittedSize = _fitSizeToWorkArea(
+      sourceSize,
+      workArea,
+      minimumSize,
+      trustFloor: absoluteMinimumSize,
+    );
 
     if (!hasValidBounds || !_intersectsAnyDisplay(requestedBounds, displays)) {
       return _centerInWorkArea(fittedSize, workArea);
@@ -167,8 +285,12 @@ class WindowGeometry {
     // The main window moved to a different display (or the player's display
     // is gone): follow the main window, centered on its center.
     final workArea = anchorDisplay.workArea;
-    final fittedSize =
-        _fitSizeToWorkArea(savedBounds.size, workArea, minimumSize);
+    final fittedSize = _fitSizeToWorkArea(
+      savedBounds.size,
+      workArea,
+      minimumSize,
+      trustFloor: absoluteMinimumSize,
+    );
     final centered = Rect.fromCenter(
       center: anchorBounds.center,
       width: fittedSize.width,
@@ -202,6 +324,9 @@ class WindowGeometry {
       sourceSize,
       workArea.deflate(margin),
       const Size(1, 1),
+      // PiP windows are legitimately tiny; they must keep clamping to whatever
+      // the screen offers instead of being let loose by the trust floor.
+      trustFloor: null,
     );
 
     if (!intersectsDisplay) {
@@ -245,8 +370,14 @@ class WindowGeometry {
   static Size _fitSizeToWorkArea(
     Size requestedSize,
     Rect workArea,
-    Size minimumSize,
-  ) {
+    Size minimumSize, {
+    Size? trustFloor = absoluteMinimumSize,
+  }) {
+    if (isImplausibleWorkArea(workArea, floor: trustFloor)) {
+      // Never clamp to a reading that cannot be a real work area: doing so
+      // collapses the window permanently and nothing restores it later.
+      return requestedSize;
+    }
     final availableWidth = workArea.width <= 0 ? 1.0 : workArea.width;
     final availableHeight = workArea.height <= 0 ? 1.0 : workArea.height;
     final minimumWidth =
@@ -272,10 +403,20 @@ class WindowGeometry {
     final maximumLeft = workArea.right - bounds.width;
     final maximumTop = workArea.bottom - bounds.height;
     return Rect.fromLTWH(
-      bounds.left.clamp(workArea.left, maximumLeft).toDouble(),
-      bounds.top.clamp(workArea.top, maximumTop).toDouble(),
+      _clampAxis(bounds.left, workArea.left, maximumLeft),
+      _clampAxis(bounds.top, workArea.top, maximumTop),
       bounds.width,
       bounds.height,
     );
+  }
+
+  /// Clamps [value] into `[lower, upper]`, tolerating an inverted range
+  /// (the window being larger than the work area, which the trust floor can
+  /// now produce) instead of letting `num.clamp` throw an ArgumentError.
+  static double _clampAxis(double value, double lower, double upper) {
+    if (upper < lower) {
+      return lower;
+    }
+    return value.clamp(lower, upper).toDouble();
   }
 }

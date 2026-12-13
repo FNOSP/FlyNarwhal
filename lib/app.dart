@@ -20,6 +20,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart' as acrylic;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'core/window/player_shutdown.dart';
 import 'core/config/config_namespace.dart';
 import 'core/config/runtime_configuration.dart';
 import 'core/config/secret_bridge_selector.dart';
@@ -28,6 +29,7 @@ import 'core/network/ssl/ssl_trust_manager.dart';
 import 'core/network/ssl/ssl_trust_persistence.dart';
 import 'core/security/password_cipher.dart';
 import 'core/window/desktop_display_service.dart';
+import 'core/window/display_change_reconciler.dart';
 import 'core/window/app_shutdown.dart';
 import 'core/window/window_geometry.dart';
 import 'data/storage/main_window_settings_store.dart';
@@ -117,6 +119,7 @@ Future<void> bootstrapApp() async {
 
     // Initialize MediaKit before any player widgets are built.
     MediaKit.ensureInitialized();
+    PlayerShutdown.install();
     AppTalker.info('Bootstrap', 'MediaKit initialized');
 
     // Local development builds use their own preference namespace so the
@@ -224,7 +227,13 @@ Future<void> bootstrapApp() async {
             '${defaultWindowSize.height.toStringAsFixed(0)}, '
             'minimum ${minimumSize.width.toStringAsFixed(0)}x'
             '${minimumSize.height.toStringAsFixed(0)}, '
-            'displays=${displays.length}, restored=$restoredBounds)',
+            'displays=${displays.length}, '
+            'restored=${WindowGeometry.describeRect(restoredBounds)}, '
+            'saved=${WindowGeometry.describeRect(savedState?.bounds)})',
+      );
+      AppTalker.info(
+        'Window',
+        'Startup displays: ${WindowGeometry.describeDisplays(displays)}',
       );
 
       final windowOptions = WindowOptions(
@@ -257,6 +266,11 @@ Future<void> bootstrapApp() async {
         prefs,
         onBeforeClose: watchTimeTracker.checkpoint,
       )..start();
+      // Re-fit the window whenever the display arrangement changes, so a
+      // window clamped against a transitional or since-removed screen does
+      // not stay stranded there for the rest of the session. The observer is
+      // retained by the binding for the app's lifetime.
+      DisplayChangeReconciler(minimumSize: mainWindowMinimumSize).start();
       AppShutdown.register(() {
         watchTimeTracker.checkpoint();
         return mainWindowLifecycleController!.requestShutdown();
@@ -488,14 +502,14 @@ class _UpdateSchedulerHostState extends ConsumerState<_UpdateSchedulerHost>
     // (settings -> data source) are invalidated when the user guid arrives,
     // and a cached probe would carry the previous (unscoped) authorization
     // code — which the server rejects.
-    ref.invalidate(serverVersionProbeProvider);
-    await ref.read(serverVersionProbeProvider.future);
+    final probe = await ref.refresh(serverVersionProbeProvider.future);
+    if (!mounted || !probe.capabilities.versionKnown) return;
+
+    final version = await ref
+        .read(flyNarwhalServerUpdateAvailableProvider.notifier)
+        .check(probe.capabilities.rawVersion);
     if (!mounted) return;
-    showServerUpdateAvailableToast(
-      ref,
-      l10n,
-      ref.read(flyNarwhalServerUpdateAvailableProvider),
-    );
+    showServerUpdateAvailableToast(ref, l10n, version);
   }
 
   /// True once the launch server check has been started this session.

@@ -80,20 +80,22 @@ final class FlyNarwhalServerUpdateAvailableNotifier
   }
 }
 
-/// Shows the "new server release" toast for [version], if a check found one.
-///
-/// One category, so the startup check and a settings-page check that both see
-/// the same release collapse into a single toast instead of stacking.
+// Shared by startup and settings for the lifetime of the root ProviderScope.
+final _serverUpdateToastShownProvider = StateProvider<bool>((ref) => false);
+
+/// Shows the first available server update once per app launch.
 void showServerUpdateAvailableToast(
   WidgetRef ref,
   AppLocalizations l10n,
   String? version,
 ) {
-  if (version == null) return;
-  ref.read(toastManagerProvider.notifier).showToast(
+  if (version == null || ref.read(_serverUpdateToastShownProvider)) return;
+  ref.read(_serverUpdateToastShownProvider.notifier).state = true;
+  ref
+      .read(toastManagerProvider.notifier)
+      .showToast(
         l10n.settingsServerUpdateAvailable(version),
         type: ToastType.info,
-        category: 'fly-narwhal-server-update',
-        coalesce: true,
+        duration: const Duration(seconds: 8),
       );
 }

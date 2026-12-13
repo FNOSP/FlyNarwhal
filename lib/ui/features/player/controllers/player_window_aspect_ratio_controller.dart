@@ -32,9 +32,11 @@ class PlayerWindowAspectRatioController {
     '21:9': 21 / 9,
   };
   static const String autoSetting = 'AUTO';
+
   /// The standard window minimum restored by [release] so non-player routes
   /// keep the app's normal window limits.
   static const Size _normalWindowMinimumSize = Size(800, 450);
+
   /// The smallest the player window may be shrunk to while a ratio lock is
   /// active. Lower than [_normalWindowMinimumSize] so the user can make the
   /// player window smaller; both the ratio-locked OS minimum and the
@@ -60,6 +62,7 @@ class PlayerWindowAspectRatioController {
   // Actual size after the latest programmatic setBounds, used to tell our own
   // resize echoes apart from user gestures in [observeSettledBounds].
   Size? _lastProgrammaticSize;
+  Size? _lastLinuxCorrectionInput;
 
   /// The setting currently locked onto the window, if any.
   String? get appliedSetting => _appliedSetting;
@@ -134,8 +137,10 @@ class PlayerWindowAspectRatioController {
     _lockedRatio = targetRatio;
 
     try {
-      final alreadyLocked = previousLockedRatio != null &&
+      final alreadyLocked =
+          previousLockedRatio != null &&
           (previousLockedRatio - targetRatio).abs() < _ratioEpsilon;
+      if (!alreadyLocked) _lastLinuxCorrectionInput = null;
 
       // The user may have maximized the window during playback (e.g. by
       // double-clicking the title bar). Maximize owns the window shape just
@@ -155,13 +160,18 @@ class PlayerWindowAspectRatioController {
       _baselineArea ??= WindowGeometry.isValidBounds(bounds)
           ? bounds.width * bounds.height
           : null;
-      final currentRatio =
-          bounds.height > 0 ? bounds.width / bounds.height : targetRatio;
+      final currentRatio = bounds.height > 0
+          ? bounds.width / bounds.height
+          : targetRatio;
       final alreadyMatching =
           (currentRatio - targetRatio).abs() < _ratioEpsilon;
       final displays = await _tryGetDisplays();
-      final workArea =
-          WindowGeometry.selectDisplay(bounds, displays)?.workArea;
+      // A work area too small to be a real desktop must not drive a
+      // downscale: both the OS minimum and the target size are derived from
+      // it, so one bad reading would otherwise shrink the window for good.
+      final workArea = _trustworthyWorkArea(
+        WindowGeometry.selectDisplay(bounds, displays)?.workArea,
+      );
 
       // Keep the OS minimum size consistent with the locked ratio. A plain
       // normal-window minimum fights the ratio lock for wide videos: the
@@ -202,10 +212,16 @@ class PlayerWindowAspectRatioController {
           ),
           displays,
           fallbackSize: _normalWindowMinimumSize,
-          minimumSize: _playerWindowMinimumSize,
+          // The regular player minimum clamps each axis independently. On
+          // a narrow work area it would grow the height back out of ratio.
+          minimumSize: minimumSize,
         );
         await windowManager.setBounds(targetBounds);
-        _lastProgrammaticSize = await _measureSettledSize(targetBounds.size);
+        // GTK requests the resize asynchronously; an immediate read can
+        // still report the pre-resize size on Wayland.
+        _lastProgrammaticSize = defaultTargetPlatform == TargetPlatform.linux
+            ? targetBounds.size
+            : await _measureSettledSize(targetBounds.size);
       }
 
       // Lock the ratio last so the resize above is not constrained by a
@@ -237,21 +253,32 @@ class PlayerWindowAspectRatioController {
   /// Programmatic setBounds echoes are recognized via [_lastProgrammaticSize]
   /// and ignored; a genuine user resize under the ratio lock updates the
   /// baseline area so subsequent ratio changes scale from the user's size.
-  void observeSettledBounds(Rect bounds) {
-    if (_lockedRatio == null) {
-      // No active ratio lock: the window shape is owned by fullscreen/PiP
-      // transitions or the plain app window; never touch the baseline.
-      return;
+  /// Returns true when Linux settled off-ratio and the caller should reapply
+  /// the lock. Wayland does not enforce GTK's aspect-ratio hint during a drag.
+  bool observeSettledBounds(Rect bounds) {
+    final ratio = _lockedRatio;
+    if (ratio == null || !WindowGeometry.isValidBounds(bounds)) {
+      return false;
     }
-    if (!WindowGeometry.isValidBounds(bounds)) {
-      return;
-    }
+
+    // Allow rounding on small windows as well as normal ratio tolerance.
+    final matchesRatio =
+        (bounds.width / bounds.height - ratio).abs() <
+        math.max(_ratioEpsilon, (1 + ratio) / bounds.height);
+    if (matchesRatio) _lastLinuxCorrectionInput = null;
+
     final lastProgrammaticSize = _lastProgrammaticSize;
     if (lastProgrammaticSize != null &&
-        (bounds.width - lastProgrammaticSize.width).abs() < _sizeEpsilonPx &&
-        (bounds.height - lastProgrammaticSize.height).abs() < _sizeEpsilonPx) {
-      // Echo of our own setBounds, not a user gesture.
-      return;
+        _sizesMatch(bounds.size, lastProgrammaticSize)) {
+      return false;
+    }
+    final lastCorrectionInput = _lastLinuxCorrectionInput;
+    if (!matchesRatio &&
+        lastCorrectionInput != null &&
+        _sizesMatch(bounds.size, lastCorrectionInput)) {
+      // The compositor can still report the old size or decline the request.
+      // Do not turn that echo into a new baseline or request the same size.
+      return false;
     }
     _baselineArea = bounds.width * bounds.height;
     _lastProgrammaticSize = bounds.size;
@@ -260,7 +287,17 @@ class PlayerWindowAspectRatioController {
       'baseline updated from user resize: '
           '${bounds.width.toStringAsFixed(0)}x${bounds.height.toStringAsFixed(0)}',
     );
+
+    if (defaultTargetPlatform != TargetPlatform.linux || matchesRatio) {
+      return false;
+    }
+    _lastLinuxCorrectionInput = bounds.size;
+    return true;
   }
+
+  static bool _sizesMatch(Size first, Size second) =>
+      (first.width - second.width).abs() < _sizeEpsilonPx &&
+      (first.height - second.height).abs() < _sizeEpsilonPx;
 
   /// Removes the aspect ratio lock, e.g. when leaving the player route or
   /// entering fullscreen/PiP where the window shape is managed elsewhere.
@@ -368,10 +405,7 @@ class PlayerWindowAspectRatioController {
       height *= scale;
     }
 
-    return Size(
-      width.roundToDouble(),
-      height.roundToDouble(),
-    );
+    return Size(width.roundToDouble(), height.roundToDouble());
   }
 
   /// Reads back the actual window size after a programmatic setBounds so the
@@ -404,4 +438,11 @@ class PlayerWindowAspectRatioController {
     }
   }
 
+  /// Drops a work area that cannot be real so it never shrinks the window.
+  static Rect? _trustworthyWorkArea(Rect? workArea) {
+    if (workArea == null || WindowGeometry.isImplausibleWorkArea(workArea)) {
+      return null;
+    }
+    return workArea;
+  }
 }

@@ -708,13 +708,15 @@ class CloudPlaybackErrorDialog extends StatelessWidget {
   final VoidCallback onBack;
   final bool isProxyMode;
 
-  /// STRM media has no quality list and no direct/proxy switch: the error
-  /// page shows the STRM-specific cause hint and only 返回 / 重试 (mirrors
-  /// the web player's STRM playback-error page).
+  /// Reopens a stalled STRM file without fetching its remote seek index.
+  final VoidCallback? onRestart;
+
+  /// STRM media has no quality list and no direct/proxy switch.
   final bool isStrm;
 
   const CloudPlaybackErrorDialog({
     super.key,
+    this.onRestart,
     required this.onRetry,
     required this.onSwitchQuality,
     required this.onSwitchProxy,
@@ -782,6 +784,14 @@ class CloudPlaybackErrorDialog extends StatelessWidget {
                     primary: isStrm,
                     onPressed: onRetry,
                   ),
+                  if (isStrm && onRestart != null) ...[
+                    const SizedBox(width: 16),
+                    _ErrorPageActionButton(
+                      key: const ValueKey('player-strm-restart'),
+                      label: l10n.homeMenuRestart,
+                      onPressed: onRestart!,
+                    ),
+                  ],
                   if (!isStrm && !isProxyMode) ...[
                     const SizedBox(width: 16),
                     _ErrorPageActionButton(

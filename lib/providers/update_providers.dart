@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
+import '../core/window/player_shutdown.dart';
 import '../core/constants/app_constants.dart';
 import '../core/utils/log/app_talker.dart';
 import '../core/window/app_shutdown.dart';
@@ -315,6 +316,7 @@ final updateExitRequesterProvider = Provider<UpdateExitRequester>((ref) {
         'UpdateInstall',
         'Exit requester terminating the process so the install worker can proceed.',
       );
+      await PlayerShutdown.drain();
       exit(0);
     };
   }
