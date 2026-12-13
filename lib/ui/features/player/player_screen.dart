@@ -7846,9 +7846,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         }
         final bounds = await windowManager.getBounds();
         if (!mounted) return;
-        // User resizes under the ratio lock update the window-ratio
-        // baseline; programmatic setBounds echoes are ignored there.
-        _windowAspectRatioController.observeSettledBounds(bounds);
+        if (!_isFullscreen &&
+            !_isRestoringWindowSession &&
+            !_fullscreenController.isTransitioning &&
+            !_isPipMode &&
+            !_pipController.isPipMode &&
+            _windowAspectRatioController.observeSettledBounds(bounds)) {
+          // Persist the corrected geometry on the next settled resize,
+          // not the intermediate size left by the compositor's drag.
+          await _applyWindowAspectRatio();
+          return;
+        }
         await ref
             .read(playerSettingsManagerProvider)
             .setPlayerWindowBounds(bounds);
@@ -8038,6 +8046,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void onWindowMoved() {
     _schedulePipBoundsSave();
     _schedulePlayerWindowBoundsSave();
+  }
+
+  @override
+  void onWindowResize() {
+    // The GTK plugin emits resize, not the end-of-gesture resized event.
+    if (defaultTargetPlatform == TargetPlatform.linux) {
+      _schedulePlayerWindowBoundsSave();
+    }
   }
 
   @override
