@@ -20,6 +20,32 @@ void main() {
   late PlayerSettingsManager playerSettingsManager;
   late PlayerSessionCoordinator coordinator;
 
+  test(
+    'HLS reopens only when entering, changing or leaving burned subtitles',
+    () {
+      SubtitleStream track(String guid, {int external = 0, int bitmap = 1}) =>
+          _buildSubtitleStream(
+            guid: guid,
+            title: guid,
+            language: 'zh',
+            index: 3,
+            isExternal: external,
+            format: bitmap == 1 ? 'sup' : 'srt',
+            isBitmap: bitmap,
+          );
+      final pgs = track('pgs');
+      final text = track('text', bitmap: 0);
+      const reopen = PlayerSessionCoordinator.requiresSubtitleReopen;
+      expect(reopen(previous: null, next: pgs), isTrue);
+      expect(reopen(previous: pgs, next: track('other')), isTrue);
+      expect(reopen(previous: pgs, next: null), isTrue);
+      expect(reopen(previous: pgs, next: text), isTrue);
+      expect(reopen(previous: pgs, next: track('pgs')), isFalse);
+      expect(reopen(previous: text, next: null), isFalse);
+      expect(reopen(previous: text, next: track('ext', external: 1)), isFalse);
+    },
+  );
+
   setUpAll(() {
     registerFallbackValue(
       PlayPlayRequest(
@@ -639,6 +665,7 @@ SubtitleStream _buildSubtitleStream({
   required int index,
   required int isExternal,
   required String format,
+  int isBitmap = 0,
 }) {
   return SubtitleStream(
     mediaGuid: 'media-guid',
@@ -658,7 +685,7 @@ SubtitleStream _buildSubtitleStream({
     createTime: 0,
     updateTime: 0,
     extraFile: 0,
-    isBitmap: 0,
+    isBitmap: isBitmap,
     fileSize: 0,
   );
 }

@@ -2620,6 +2620,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       return;
     }
     try {
+      final player = _player;
+      final link = cache.playLink;
+      if (player != null &&
+          !cache.isUseDirectLink &&
+          link != null &&
+          _sessionCoordinator.looksLikeM3u8(link) &&
+          PlayerSessionCoordinator.requiresSubtitleReopen(
+            previous: cache.previousSubtitle,
+            next: cache.currentSubtitleStream,
+          )) {
+        final source = await _reopenPlaybackFromPlayLink(
+          playLink: link,
+          startPositionMs: player.state.position.inMilliseconds,
+          resumeWhenReady: player.state.playing,
+        );
+        if (!mounted || source == null || !source.isCurrent) return;
+        setState(() {
+          _isSubtitleSwitching = false;
+          _isLoading = false;
+          _selectedSubtitleGuid = cache.currentSubtitleStream?.guid;
+        });
+        return;
+      }
       final dio = ref.read(dioClientProvider).dio;
       final baseUrl = ref.read(preferencesManagerProvider).getBaseUrl() ?? '';
       final subtitlePlaylistUrl = cache.playLink != null &&
