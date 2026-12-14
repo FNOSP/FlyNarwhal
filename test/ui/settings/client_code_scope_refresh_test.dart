@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fly_narwhal/core/network/api_result.dart';
@@ -14,6 +16,8 @@ import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fly_narwhal/providers/update_providers.dart';
 import 'package:fly_narwhal/ui/features/settings/settings_screen.dart';
 import 'package:fly_narwhal/ui/settings/settings_section.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
+import 'package:fly_narwhal/ui/shared/painting_glass.dart';
 import 'package:fly_narwhal/ui/shared/toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -30,13 +34,13 @@ const String _guid = 'e1c5e2b7-8a7d-4d4c-9a52-6f3c2a1b0d9e';
 /// the app, which is exactly how an admin change reaches a running client.
 class _FakeServer extends FlyNarwhalRemoteDataSource {
   _FakeServer({this.info, this.failureCode})
-      : super(
-          getToken: () => '',
-          getCookie: () => '',
-          getFnBaseUrl: () => '',
-          getFlyNarwhalBaseUrl: () => '',
-          getAuthCode: () => '',
-        );
+    : super(
+        getToken: () => '',
+        getCookie: () => '',
+        getFnBaseUrl: () => '',
+        getFlyNarwhalBaseUrl: () => '',
+        getAuthCode: () => '',
+      );
 
   ClientCodeInfo? info;
   final int? failureCode;
@@ -55,12 +59,17 @@ class _FakeServer extends FlyNarwhalRemoteDataSource {
   }
 
   @override
-  Future<ApiResult<SmartAnalysisResult<ClientCodeInfo>>> getClientCodeInfo() async {
+  Future<ApiResult<SmartAnalysisResult<ClientCodeInfo>>>
+  getClientCodeInfo() async {
     clientCodeCalls++;
     final code = failureCode;
     if (code != null) {
       return ResultFailure(
-        FailureInfo(code: code, message: 'rejected', displayMessage: 'rejected'),
+        FailureInfo(
+          code: code,
+          message: 'rejected',
+          displayMessage: 'rejected',
+        ),
       );
     }
     return Success(
@@ -119,7 +128,9 @@ void main() {
   Future<void> seedConfiguredServer({String code = _fnk2Code}) async {
     await prefs.setBool('$_guid::fly_narwhal_server_enabled', true);
     await prefs.setString(
-        '$_guid::fly_narwhal_server_base_url', 'http://192.168.1.1:5365');
+      '$_guid::fly_narwhal_server_base_url',
+      'http://192.168.1.1:5365',
+    );
     await prefs.setString('$_guid::fly_narwhal_server_auth_code', code);
   }
 
@@ -132,8 +143,9 @@ void main() {
 
   Future<ProviderContainer> pumpSettings(
     WidgetTester tester,
-    _FakeServer server,
-  ) async {
+    _FakeServer server, {
+    PaintingGlass? glass,
+  }) async {
     // The write-gated cards sit far down the page; a tall viewport keeps them
     // built so their presence can be asserted directly.
     tester.view.physicalSize = const Size(1400, 6000);
@@ -158,6 +170,9 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: FluentApp(
+          builder: glass == null
+              ? null
+              : (context, child) => OverlayGlass(palette: glass, child: child!),
           localizationsDelegates: const [
             AppLocalizations.delegate,
             ...FluentLocalizations.localizationsDelegates,
@@ -182,8 +197,9 @@ void main() {
     prefs = await SharedPreferences.getInstance();
   });
 
-  testWidgets('entering settings pulls the current scope from /me',
-      (tester) async {
+  testWidgets('entering settings pulls the current scope from /me', (
+    tester,
+  ) async {
     await seedConfiguredServer();
     final server = _FakeServer(info: _info(scope: 'READ_ONLY'));
     final container = await pumpSettings(tester, server);
@@ -193,27 +209,29 @@ void main() {
     expect(container.read(flyNarwhalCanWriteServerConfigProvider), isFalse);
   });
 
-  testWidgets('a scope change made while the page is open hides the write cards',
-      (tester) async {
-    await seedConfiguredServer();
-    final server = _FakeServer(info: _info(scope: 'READ_WRITE'));
-    final container = await pumpSettings(tester, server);
-    const cardKey = ValueKey('settings-fly-narwhal-smart-skip-config');
+  testWidgets(
+    'a scope change made while the page is open hides the write cards',
+    (tester) async {
+      await seedConfiguredServer();
+      final server = _FakeServer(info: _info(scope: 'READ_WRITE'));
+      final container = await pumpSettings(tester, server);
+      const cardKey = ValueKey('settings-fly-narwhal-smart-skip-config');
 
-    expect(find.byKey(cardKey), findsOneWidget);
-    expect(container.read(flyNarwhalCanWriteServerConfigProvider), isTrue);
+      expect(find.byKey(cardKey), findsOneWidget);
+      expect(container.read(flyNarwhalCanWriteServerConfigProvider), isTrue);
 
-    // The admin flips the code to read-only in another window; coming back to
-    // the app must be enough — no button, no re-entry.
-    server.info = _info(scope: 'READ_ONLY');
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
+      // The admin flips the code to read-only in another window; coming back to
+      // the app must be enough — no button, no re-entry.
+      server.info = _info(scope: 'READ_ONLY');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
 
-    expect(server.clientCodeCalls, 2);
-    expect(find.byKey(cardKey), findsNothing);
-    expect(find.textContaining('dev · 永久 · 只读'), findsOneWidget);
-    expect(container.read(flyNarwhalCanWriteServerConfigProvider), isFalse);
-  });
+      expect(server.clientCodeCalls, 2);
+      expect(find.byKey(cardKey), findsNothing);
+      expect(find.textContaining('dev · 永久 · 只读'), findsOneWidget);
+      expect(container.read(flyNarwhalCanWriteServerConfigProvider), isFalse);
+    },
+  );
 
   testWidgets('regaining write access brings the cards back', (tester) async {
     await seedConfiguredServer();
@@ -240,6 +258,55 @@ void main() {
       reason: 'a rejected code must not keep advertising its old scope',
     );
     expect(find.textContaining('已填写飞鲸服务端授权码'), findsOneWidget);
+  });
+
+  testWidgets('glass auth dialog uses hand cursors only over its actions', (
+    tester,
+  ) async {
+    await seedConfiguredServer(code: 'FN1_TEST');
+    await pumpSettings(
+      tester,
+      _FakeServer(info: _info(scope: 'READ_ONLY')),
+      glass: PaintingGlass.rhone,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('settings-fly-narwhal-auth-code-edit')),
+    );
+    await tester.pumpAndSettle();
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    addTearDown(mouse.removePointer);
+    final cancel = tester.getRect(
+      find.byKey(const ValueKey('app-dialog-secondary')),
+    );
+    final confirm = tester.getRect(
+      find.byKey(const ValueKey('app-dialog-primary')).first,
+    );
+    Future<void> checkCursor(Offset point, MouseCursor expected) async {
+      await mouse.moveTo(point);
+      await tester.pump();
+      expect(
+        RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
+        expected,
+        reason: 'at $point',
+      );
+    }
+
+    await checkCursor(cancel.center, SystemMouseCursors.click);
+    await checkCursor(
+      cancel.centerRight - const Offset(4, 0),
+      SystemMouseCursors.click,
+    );
+    await checkCursor(
+      (cancel.centerRight + confirm.centerLeft) / 2,
+      SystemMouseCursors.basic,
+    );
+    await checkCursor(
+      confirm.centerLeft + const Offset(4, 0),
+      SystemMouseCursors.click,
+    );
+    await checkCursor(confirm.center, SystemMouseCursors.click);
   });
 
   testWidgets('auth code is saved only by the confirm button', (tester) async {
