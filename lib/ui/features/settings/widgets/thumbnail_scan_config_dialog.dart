@@ -463,7 +463,7 @@ class _ThumbnailScanConfigDialogState
                       child: Text(l10n.settingsGroupManageScanDirectories),
                     ),
                     const SizedBox(width: 6),
-                    HoverTip(richMessage: _buildPermHintSpan(l10n, theme)),
+                    HoverTip(tipText: l10n.settingsThumbnailScanPermHint),
                   ],
                 ),
                 caption: Text(l10n.settingsScanDirectoriesCount(_dirs.length)),
@@ -472,7 +472,13 @@ class _ThumbnailScanConfigDialogState
               ),
               CardExpanderItem(
                 icon: const Icon(FluentIcons.permissions),
-                heading: Text(l10n.settingsScanPermissionRepair),
+                heading: Row(
+                  children: [
+                    Flexible(child: Text(l10n.settingsScanPermissionRepair)),
+                    const SizedBox(width: 6),
+                    HoverTip(tipText: l10n.settingsScanPermissionRepairHint),
+                  ],
+                ),
                 trailing: Button(
                   key: const ValueKey('thumbnail-scan-export-repair-script'),
                   onPressed: _saveAclFixScript,
@@ -733,40 +739,6 @@ class _ThumbnailScanConfigDialogState
     );
   }
 
-  /// The permission hint with "脚本" rendered as a link that saves the
-  /// bundled repair script through the platform save dialog. The span is
-  /// cached so its TapGestureRecognizer isn't rebuilt on every build;
-  /// TipBox disposes the recognizer it collects from the span.
-  InlineSpan? _permHintSpan;
-
-  InlineSpan _buildPermHintSpan(AppLocalizations l10n, FluentThemeData theme) {
-    final cached = _permHintSpan;
-    if (cached != null) return cached;
-    final label = l10n.thumbnailScanScriptLinkLabel;
-    final text = l10n.settingsThumbnailScanPermHint(label);
-    final index = text.indexOf(label);
-    const baseStyle = TextStyle(fontSize: 12);
-    if (index < 0) {
-      return _permHintSpan = TextSpan(text: text, style: baseStyle);
-    }
-    return _permHintSpan = TextSpan(
-      style: baseStyle,
-      children: [
-        TextSpan(text: text.substring(0, index)),
-        TextSpan(
-          text: label,
-          style: TextStyle(
-            color: theme.accentColor.defaultBrushFor(theme.brightness),
-            decoration: TextDecoration.underline,
-          ),
-          mouseCursor: SystemMouseCursors.click,
-          recognizer: TapGestureRecognizer()..onTap = _saveAclFixScript,
-        ),
-        TextSpan(text: text.substring(index + label.length)),
-      ],
-    );
-  }
-
   Future<void> _saveAclFixScript() async {
     final l10n = AppLocalizations.of(context);
     try {
@@ -822,7 +794,7 @@ class _ThumbnailScanConfigDialogState
             children: [
               Flexible(child: Text(l10n.thumbnailScanDialogDirsLabel)),
               const SizedBox(width: 6),
-              HoverTip(richMessage: _buildPermHintSpan(l10n, theme)),
+              HoverTip(tipText: l10n.settingsThumbnailScanPermHint),
             ],
           ),
           caption: Text(

@@ -3635,12 +3635,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String settingsThumbnailScanPermHint(String script) {
-    return 'Access permission for the directories to be scanned must be added in fnOS -> System Settings -> Apps -> FlyNarwhal; otherwise video previews cannot be generated. If access still fails after granting directory permissions, connect to the NAS over SSH, switch to the root user, and run this $script to fix it';
-  }
-
-  @override
-  String get thumbnailScanScriptLinkLabel => 'script';
+  String get settingsThumbnailScanPermHint =>
+      'Access permission for the directories to be scanned must be added in fnOS -> System Settings -> Apps -> FlyNarwhal; otherwise video previews cannot be generated. ';
 
   @override
   String thumbnailScanScriptSavedToast(String path) {
@@ -3702,6 +3698,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsGroupManageScanDirectories => 'Manage Scan Directories';
+
+  @override
+  String get settingsScanPermissionRepairHint =>
+      'If access still fails after granting directory permissions, connect to the NAS over SSH, switch to the root user, and run this script to fix it.';
 
   @override
   String get settingsScanPermissionRepair => 'Directory Permission Repair';

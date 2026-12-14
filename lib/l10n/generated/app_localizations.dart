@@ -6392,17 +6392,11 @@ abstract class AppLocalizations {
   /// **'最多选择 {max} 个目录'**
   String nasDirPickerLimitReached(String max);
 
-  /// Hover tip next to the scan-directories label. {script} is rendered as a clickable link that saves the repair script.
+  /// No description provided for @settingsThumbnailScanPermHint.
   ///
   /// In zh, this message translates to:
-  /// **'需要在飞牛 -> 系统设置 -> 应用 -> 飞鲸影视中添加所要扫描的目录的访问权限，否则无法获取视频预览图。如已配置目录访问权限仍然出现无法访问的情况，请连接 NAS SSH，切换到 root 用户下，执行此{script}进行修复'**
-  String settingsThumbnailScanPermHint(String script);
-
-  /// Clickable word inside settingsThumbnailScanPermHint; tapping saves the bundled repair script.
-  ///
-  /// In zh, this message translates to:
-  /// **'脚本'**
-  String get thumbnailScanScriptLinkLabel;
+  /// **'需要在飞牛 -> 系统设置 -> 应用 -> 飞鲸影视中添加所要扫描的目录的访问权限，否则无法获取视频预览图。'**
+  String get settingsThumbnailScanPermHint;
 
   /// Toast after the repair script was saved via the file picker.
   ///
@@ -6517,6 +6511,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'管理扫描目录'**
   String get settingsGroupManageScanDirectories;
+
+  /// No description provided for @settingsScanPermissionRepairHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'如已配置目录访问权限仍然出现无法访问的情况，请连接 NAS SSH，切换到 root 用户下，执行此脚本进行修复。'**
+  String get settingsScanPermissionRepairHint;
 
   /// No description provided for @settingsScanPermissionRepair.
   ///
