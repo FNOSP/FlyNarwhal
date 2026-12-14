@@ -30,49 +30,34 @@ Future<void> _build(List<String> arguments) async {
   final whiteboxDirectory = _requiredEnvironmentValue(
     'WHITEBOX_TOOL_DIRECTORY',
   );
-  final whiteboxGoArchitecture = _requiredEnvironmentValue('WHITEBOX_GOARCH');
-  final whiteboxLibraryName = _requiredEnvironmentValue('WHITEBOX_LIBNAME');
   final dryRun = parsedArguments.dryRun;
   _validateGitHubTagVersion(_packageVersion());
 
-  // macOS uses the combined script's EXIT trap and never claims Dart outputs.
-  final owned = <File>[];
+  // The combined script cleans up generated sources while this lock is held.
   final lock = File('$whiteboxDirectory/.desktop-build.lock');
   if (!dryRun) {
     await lock.create(exclusive: true);
   }
   try {
     await _runProtectedBuild(
-      owned: owned,
       platform: platform,
       architecture: architecture,
       goArchitecture: goArchitecture,
       libraryName: libraryName,
       whiteboxDirectory: whiteboxDirectory,
-      whiteboxGoArchitecture: whiteboxGoArchitecture,
-      whiteboxLibraryName: whiteboxLibraryName,
       dryRun: dryRun,
     );
   } finally {
-    try {
-      await Future.wait(owned.map((file) async {
-        if (await file.exists()) await file.delete();
-      }));
-    } finally {
-      if (!dryRun) await lock.delete();
-    }
+    if (!dryRun) await lock.delete();
   }
 }
 
 Future<void> _runProtectedBuild({
-  required List<File> owned,
   required String platform,
   required String architecture,
   required String goArchitecture,
   required String libraryName,
   required String whiteboxDirectory,
-  required String whiteboxGoArchitecture,
-  required String whiteboxLibraryName,
   required bool dryRun,
 }) async {
   final nativeLibraryPath = _nativeLibraryPath(
@@ -81,97 +66,14 @@ Future<void> _runProtectedBuild({
     goArchitecture: goArchitecture,
     libraryName: libraryName,
   );
-  if (!dryRun) {
-    await Directory(nativeLibraryPath).parent.create(recursive: true);
-  }
-  final singleRuntime = platform == 'macos';
-  if (!singleRuntime) {
-    if (!dryRun) {
-      await _claimOutputs(owned, [
-        File('$whiteboxDirectory/internal/obfuscator/secret/config_gen.go'),
-      ]);
-    }
-    await _runProcess(
-      executable: 'go',
-      arguments: const <String>['run', './cmd/gensecret'],
-      workingDirectory: whiteboxDirectory,
-      environment: Platform.environment,
-      dryRun: dryRun,
-    );
-    await _runProcess(
-      executable: 'go',
-      arguments: <String>[
-        'build',
-        '-tags',
-        'secretgen',
-        '-buildmode=c-shared',
-        '-trimpath',
-        '-ldflags',
-        '-s -w',
-        '-o',
-        nativeLibraryPath,
-        './cmd/shared',
-      ],
-      workingDirectory: whiteboxDirectory,
-      environment: <String, String>{
-        ...Platform.environment,
-        'CGO_ENABLED': '1',
-        'GOOS': platform,
-        'GOARCH': goArchitecture,
-      },
-      dryRun: dryRun,
-    );
-  }
-
-  // White-box V2 build proof: generate the randomized AES lookup tables from
-  // FLY_NARWHAL_API_SECRET_V2, then compile the c-shared signer. The secret
-  // exists only inside the generated tables, never in the Dart application.
-  if (!singleRuntime) {
-    if (!dryRun) {
-      await _claimOutputs(owned, [
-        for (final package in ['signertab', 'verifiertab'])
-          for (final name in ['tables_gen.go', 'aux_gen.go'])
-            File('$whiteboxDirectory/internal/tables/$package/$name'),
-      ]);
-    }
-    await _runProcess(
-      executable: 'go',
-      arguments: const <String>['run', './cmd/genwb'],
-      workingDirectory: whiteboxDirectory,
-      environment: Platform.environment,
-      dryRun: dryRun,
-    );
-  }
-
-  final whiteboxLibraryPath = _nativeLibraryPath(
-    obfuscatorDirectory: whiteboxDirectory,
-    platform: platform,
-    goArchitecture: whiteboxGoArchitecture,
-    libraryName: whiteboxLibraryName,
-  );
-  if (!singleRuntime && !dryRun) {
-    await Directory(whiteboxLibraryPath).parent.create(recursive: true);
-  }
   await _runProcess(
-    executable: singleRuntime ? 'bash' : 'go',
-    arguments: singleRuntime
-        ? <String>[
-            'scripts/build_macos_combined.sh',
-            goArchitecture,
-            File(nativeLibraryPath).absolute.path,
-          ]
-        : <String>[
-            'build',
-            '-tags',
-            'wbgen',
-            '-buildmode=c-shared',
-            '-trimpath',
-            '-ldflags',
-            '-s -w',
-            '-o',
-            whiteboxLibraryPath,
-            './cmd/signer',
-          ],
+    executable: Platform.environment['DESKTOP_BUILD_BASH'] ?? 'bash',
+    arguments: <String>[
+      'scripts/build_combined.sh',
+      platform == 'macos' ? 'darwin' : platform,
+      goArchitecture,
+      File(nativeLibraryPath).absolute.path,
+    ],
     workingDirectory: whiteboxDirectory,
     environment: <String, String>{
       ...Platform.environment,
@@ -182,9 +84,6 @@ Future<void> _runProtectedBuild({
         'CGO_LDFLAGS':
             '${Platform.environment['CGO_LDFLAGS'] ?? '-O2 -g'} -mmacosx-version-min=12.0',
       },
-      'CGO_ENABLED': '1',
-      'GOOS': platform == 'macos' ? 'darwin' : platform,
-      'GOARCH': whiteboxGoArchitecture,
     },
     dryRun: dryRun,
   );
@@ -217,13 +116,8 @@ Future<void> _runProtectedBuild({
   final bundleDirectory = _bundleDirectory(platform, architecture);
   final bundleLibraryPath =
       '$bundleDirectory${Platform.pathSeparator}$libraryName';
-  final bundleWhiteboxLibraryPath =
-      '$bundleDirectory${Platform.pathSeparator}$whiteboxLibraryName';
   if (dryRun) {
     stdout.writeln('Copy $nativeLibraryPath -> $bundleLibraryPath');
-    if (!singleRuntime) {
-      stdout.writeln('Copy $whiteboxLibraryPath -> $bundleWhiteboxLibraryPath');
-    }
     stdout.writeln(
       'Scan $bundleDirectory for plaintext configuration via '
       'scripts/release/verify_plaintext.dart.',
@@ -253,30 +147,32 @@ Future<void> _runProtectedBuild({
         'Ad-hoc sign .app with codesign to avoid "app is damaged" on '
         'first launch.',
       );
-      stdout.writeln(
-        'Package .app into a distributable .dmg via hdiutil.',
-      );
+      stdout.writeln('Package .app into a distributable .dmg via hdiutil.');
     }
     return;
   }
   final nativeLibrary = File(nativeLibraryPath);
   if (!await nativeLibrary.exists()) {
-    _fail('Native obfuscator library is missing after the Go build');
-  }
-  final whiteboxLibrary = File(whiteboxLibraryPath);
-  if (!singleRuntime && !await whiteboxLibrary.exists()) {
-    _fail('Native white-box signer library is missing after the Go build');
+    _fail('Combined native library is missing after the Go build');
   }
   final bundle = Directory(bundleDirectory);
   if (!await bundle.exists()) {
     _fail('Desktop release bundle is missing after the Flutter build');
   }
-  await nativeLibrary.copy(bundleLibraryPath);
-  if (!singleRuntime) {
-    await whiteboxLibrary.copy(bundleWhiteboxLibraryPath);
-  } else if (await File(bundleWhiteboxLibraryPath).exists()) {
-    _fail('Stale standalone signer in the macOS bundle; rebuild from clean output');
+  final standaloneSignerName = switch (platform) {
+    'windows' => 'fly_narwhal_wb.dll',
+    'macos' => 'libfly_narwhal_wb.dylib',
+    _ => 'libfly_narwhal_wb.so',
+  };
+  final standaloneSignerPath =
+      '$bundleDirectory${Platform.pathSeparator}$standaloneSignerName';
+  if (await FileSystemEntity.type(standaloneSignerPath, followLinks: false) !=
+      FileSystemEntityType.notFound) {
+    _fail(
+      'Stale standalone signer at $standaloneSignerPath; rebuild from clean output',
+    );
   }
+  await nativeLibrary.copy(bundleLibraryPath);
   await _runPlaintextVerification(bundleDirectory);
   if (platform == 'linux') {
     await _applyLinuxArm64EnginePatch(
@@ -316,16 +212,6 @@ Future<void> _runProtectedBuild({
 
 // Under the exclusive build lock, only claim absent paths for the generator
 // about to run. Reject the entire group if any output (even a link) exists.
-Future<void> _claimOutputs(List<File> owned, List<File> outputs) async {
-  for (final file in outputs) {
-    final type = await FileSystemEntity.type(file.path, followLinks: false);
-    if (type != FileSystemEntityType.notFound) {
-      _fail('Refusing to overwrite existing generated file: ${file.path}');
-    }
-  }
-  owned.addAll(outputs);
-}
-
 Future<void> _runPlaintextVerification(String bundleDirectory) async {
   await _runProcess(
     executable: 'dart',

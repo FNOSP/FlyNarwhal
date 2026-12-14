@@ -5,8 +5,8 @@ import 'wb_signer_bridge_ffi.dart';
 WbSigner? _cachedSigner;
 bool _reportedFailure = false;
 
-/// macOS ships fnob_* and fnwb_* in libfly_narwhal_obfuscator.dylib.
-/// Windows and Linux ship a separate signer. Development builds may omit it.
+/// Desktop release bundles ship both native ABIs in one library.
+/// Development builds may omit the library.
 /// Cache only a successful load. The V2 secret must never exist in Dart.
 WbSigner? tryLoadWbSigner() {
   try {

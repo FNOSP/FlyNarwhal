@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:ffi';
-import 'dart:io';
 
 import 'package:ffi/ffi.dart';
-import 'package:path/path.dart' as path;
+
+import 'native_library_path.dart';
 
 /// Signs the canonical FNWB2 message with the white-box CMAC library.
 ///
@@ -135,13 +135,5 @@ class FfiWbSigner implements WbSigner {
     return StateError('White-box signing failed ($returnCode): $code');
   }
 
-  static String get libraryPath {
-    final executableDirectory = File(Platform.resolvedExecutable).parent.path;
-    final libraryName = switch (Platform.operatingSystem) {
-      'windows' => 'fly_narwhal_wb.dll',
-      'macos' => 'libfly_narwhal_obfuscator.dylib',
-      _ => 'libfly_narwhal_wb.so',
-    };
-    return path.join(executableDirectory, libraryName);
-  }
+  static String get libraryPath => resolveNativeLibraryPath();
 }

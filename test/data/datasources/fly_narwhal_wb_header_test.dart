@@ -154,8 +154,7 @@ void main() {
     });
 
     test('dev selector returns null when no library is bundled', () {
-      // The test runner executable directory has no libfly_narwhal_wb; the
-      // failed load is cached, so repeated calls stay null without retrying.
+      // The test runner executable directory has no combined native library.
       expect(tryLoadWbSigner(), isNull);
       expect(tryLoadWbSigner(), isNull);
     });
