@@ -58,7 +58,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   final FocusNode _flyNarwhalServerUrlFocusNode = FocusNode();
   final TextEditingController _flyNarwhalServerUrlController =
       TextEditingController();
-  final FocusNode _flyNarwhalAuthFocus = FocusNode();
   bool _savingFlyNarwhalAuthCode = false;
   final TextEditingController _flyNarwhalAuthCodeController =
       TextEditingController();
@@ -115,9 +114,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   void initState() {
     super.initState();
     _flyNarwhalServerUrlFocusNode.addListener(_saveServerAddressOnBlur);
-    _flyNarwhalAuthFocus.addListener(() {
-      if (!_flyNarwhalAuthFocus.hasFocus && mounted) _saveFlyNarwhalAuthCode();
-    });
     _flyNarwhalServerUrlController.text = ref
         .read(settingsProvider)
         .flyNarwhalServerBaseUrl;
@@ -148,7 +144,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _flyNarwhalAuthFocus.dispose();
     _flyNarwhalAuthCodeController.dispose();
     _updateProxyUrlController.dispose();
     _flyNarwhalServerUrlController.dispose();
@@ -414,8 +409,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               key: const ValueKey('settings-fly-narwhal-auth-code-input'),
               controller: _flyNarwhalAuthCodeController,
               obscureText: !_isFlyNarwhalAuthCodeVisible,
-              focusNode: _flyNarwhalAuthFocus,
-              onTapOutside: (_) => _flyNarwhalAuthFocus.unfocus(),
               suffix: AppIconButton(
                 icon: Icon(
                   _isFlyNarwhalAuthCodeVisible
@@ -438,8 +431,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           ],
         ),
       ),
-      secondaryButtonText: l10n.updateActionClose,
-      onSecondaryPressed: _saveFlyNarwhalAuthCode,
+      secondaryButtonText: l10n.commonCancel,
+      primaryButtonText: l10n.commonConfirm,
+      onPrimaryPressed: _saveFlyNarwhalAuthCode,
       autoDismiss: true,
       // 授权码约 48 字符，默认 460 宽度放不下；按实测留出约 5 字符余量。
       constraints: const BoxConstraints(

@@ -242,6 +242,47 @@ void main() {
     expect(find.textContaining('已填写飞鲸服务端授权码'), findsOneWidget);
   });
 
+  testWidgets('auth code is saved only by the confirm button', (tester) async {
+    const prefKey = '$_guid::fly_narwhal_server_auth_code';
+    const originalCode = 'FN1_TEST';
+    const changedCode = 'FN1_CHANGED';
+    await seedConfiguredServer(code: originalCode);
+    await pumpSettings(tester, _FakeServer(info: _info(scope: 'READ_ONLY')));
+
+    final edit = find.byKey(
+      const ValueKey('settings-fly-narwhal-auth-code-edit'),
+    );
+    final input = find.byKey(
+      const ValueKey('settings-fly-narwhal-auth-code-input'),
+    );
+
+    Future<void> openAndEdit() async {
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      await tester.enterText(input, changedCode);
+    }
+
+    await openAndEdit();
+    final cancel = find.text('取消');
+    final confirm = find.text('确定');
+    expect(tester.getCenter(cancel).dx, lessThan(tester.getCenter(confirm).dx));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(input, findsOneWidget);
+    expect(prefs.getString(prefKey), originalCode);
+
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(input, findsNothing);
+    expect(prefs.getString(prefKey), originalCode);
+
+    await openAndEdit();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(input, findsNothing);
+    expect(prefs.getString(prefKey), changedCode);
+  });
+
   testWidgets('a legacy FN1 code never asks /me', (tester) async {
     await seedConfiguredServer(code: 'FN1_TEST');
     final server = _FakeServer(info: _info(scope: 'READ_ONLY'));
