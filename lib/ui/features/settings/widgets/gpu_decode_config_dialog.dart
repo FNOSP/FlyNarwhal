@@ -9,6 +9,8 @@ import '../../../../providers/gpu_decode_config_controller.dart';
 import '../../../../providers/providers.dart';
 import '../../../shared/dialogs/app_dialog.dart';
 import '../../../shared/hover_tip.dart';
+import '../../../shared/overlay_glass.dart';
+import '../../../shared/painting_glass.dart';
 import '../../../shared/toast.dart';
 import 'settings_glass_controls.dart';
 
@@ -129,6 +131,18 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
     final selectedId = _selectedGpuId(config, info);
     final selectedDevice = _deviceById(info, selectedId);
 
+    final selector = _GpuSelector(
+      selectedId: selectedId,
+      expanded: !widget.inline,
+      labels: {
+        for (final id in _gpuOptionValues(info, config.hwAccel))
+          id: _gpuLabel(l10n, info, id),
+      },
+      onChanged: editable
+          ? (id) => _update((current) => current.copyWith(hwAccel: id))
+          : null,
+    );
+
     if (widget.inline) {
       if (state.config.isLoading && !state.config.hasValue) {
         return const Center(child: ProgressRing());
@@ -159,27 +173,7 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                 CardExpanderItem(
                   icon: const Icon(FluentIcons.devices3),
                   heading: Text(l10n.settingsGpuDecodePreferred),
-                  trailing: ComboBox<String>(
-                    key: const ValueKey('settings-gpu-decode-selector'),
-                    value: selectedId,
-                    items: [
-                      for (final id in _gpuOptionValues(info, config.hwAccel))
-                        ComboBoxItem(
-                          key: ValueKey('settings-gpu-decode-option-$id'),
-                          value: id,
-                          child: Text(_gpuLabel(l10n, info, id)),
-                        ),
-                    ],
-                    onChanged: editable
-                        ? (value) {
-                            if (value != null) {
-                              _update(
-                                (current) => current.copyWith(hwAccel: value),
-                              );
-                            }
-                          }
-                        : null,
-                  ),
+                  trailing: selector,
                 ),
                 CardExpanderItem(
                   icon: const Icon(FluentIcons.switch_widget),
@@ -260,35 +254,7 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
                     style: theme.typography.bodyStrong,
                   ),
                   const SizedBox(height: 6),
-                  IgnorePointer(
-                    ignoring: !editable,
-                    child: Opacity(
-                      opacity: editable ? 1 : 0.6,
-                      child: ComboBox<String>(
-                        key: const ValueKey('settings-gpu-decode-selector'),
-                        value: selectedId,
-                        isExpanded: true,
-                        items: [
-                          for (final id in _gpuOptionValues(
-                            info,
-                            config.hwAccel,
-                          ))
-                            ComboBoxItem(
-                              key: ValueKey('settings-gpu-decode-option-$id'),
-                              value: id,
-                              child: Text(_gpuLabel(l10n, info, id)),
-                            ),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) {
-                            _update(
-                              (current) => current.copyWith(hwAccel: value),
-                            );
-                          }
-                        },
-                      ),
-                    ),
-                  ),
+                  selector,
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -361,5 +327,140 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
         ? ''
         : l10n.settingsGpuDecodeUnavailableSuffix;
     return '${device.name} · $kind$suffix';
+  }
+}
+
+class _GpuSelector extends StatefulWidget {
+  const _GpuSelector({
+    required this.selectedId,
+    required this.labels,
+    required this.expanded,
+    required this.onChanged,
+  });
+
+  final String selectedId;
+  final Map<String, String> labels;
+  final bool expanded;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  State<_GpuSelector> createState() => _GpuSelectorState();
+}
+
+class _GpuSelectorState extends State<_GpuSelector> {
+  final _flyout = FlyoutController();
+
+  @override
+  void dispose() {
+    _flyout.dispose();
+    super.dispose();
+  }
+
+  void _open() {
+    _flyout.showFlyout(
+      placementMode: FlyoutPlacementMode.bottomRight,
+      builder: (context) => RhoneCardGlass(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(4),
+          child: IntrinsicWidth(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final entry in widget.labels.entries)
+                  Semantics(
+                    selected: entry.key == widget.selectedId,
+                    child: Button(
+                      key: ValueKey('settings-gpu-decode-option-${entry.key}'),
+                      autofocus: entry.key == widget.selectedId,
+                      style: _style,
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        if (mounted &&
+                            widget.labels.containsKey(entry.key) &&
+                            entry.key != widget.selectedId) {
+                          widget.onChanged?.call(entry.key);
+                        }
+                      },
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(entry.value)),
+                          const SizedBox(width: 12),
+                          Icon(
+                            entry.key == widget.selectedId
+                                ? FluentIcons.check_mark
+                                : null,
+                            size: 12,
+                            color: PaintingGlass.rhone.accent,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static final _style = ButtonStyle(
+    backgroundColor: WidgetStateProperty.resolveWith(
+      (states) =>
+          states.isHovered || states.isPressed ? null : Colors.transparent,
+    ),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    const key = ValueKey('settings-gpu-decode-selector');
+    if (OverlayGlass.paletteOf(context) != PaintingGlass.rhone) {
+      return ComboBox<String>(
+        key: key,
+        value: widget.selectedId,
+        isExpanded: widget.expanded,
+        items: [
+          for (final entry in widget.labels.entries)
+            ComboBoxItem(
+              key: ValueKey('settings-gpu-decode-option-${entry.key}'),
+              value: entry.key,
+              child: Text(entry.value),
+            ),
+        ],
+        onChanged: widget.onChanged == null
+            ? null
+            : (value) {
+                if (value != null) widget.onChanged?.call(value);
+              },
+      );
+    }
+    return FlyoutTarget(
+      controller: _flyout,
+      child: RhoneCardGlass(
+        child: Button(
+          key: key,
+          style: _style,
+          onPressed: widget.onChanged == null || widget.labels.isEmpty
+              ? null
+              : _open,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  widget.labels[widget.selectedId] ?? '',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Icon(FluentIcons.chevron_down, size: 12),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
