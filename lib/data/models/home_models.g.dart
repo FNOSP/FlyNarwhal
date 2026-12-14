@@ -33,11 +33,9 @@ Map<String, dynamic> _$MediaDbListResponseToJson(
     };
 
 MediaStream _$MediaStreamFromJson(Map<String, dynamic> json) => MediaStream(
-      resolutions: (json['resolutions'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList(),
-      audioType: json['audio_type'] as String?,
-      colorRangeType: parseColorRangeType(json['color_range_type']),
+      resolutions: parseStringList(json['resolutions']),
+      audioType: parseStringOrFirstItem(json['audio_type']),
+      colorRangeType: parseStringOrFirstItem(json['color_range_type']),
     );
 
 Map<String, dynamic> _$MediaStreamToJson(MediaStream instance) =>
@@ -63,9 +61,7 @@ MediaItem _$MediaItemFromJson(Map<String, dynamic> json) => MediaItem(
       isFavorite: (json['is_favorite'] as num?)?.toInt() ?? 0,
       watched: (json['watched'] as num?)?.toInt(),
       voteAverage: json['vote_average'] as String?,
-      mediaStream: json['media_stream'] == null
-          ? null
-          : MediaStream.fromJson(json['media_stream'] as Map<String, dynamic>),
+      mediaStream: parseMediaStream(json['media_stream']),
       releaseDate: json['release_date'] as String?,
       seasonNumber: (json['season_number'] as num?)?.toInt() ?? 0,
       episodeNumber: (json['episode_number'] as num?)?.toInt() ?? 0,
@@ -163,9 +159,7 @@ PlayDetailResponse _$PlayDetailResponseFromJson(Map<String, dynamic> json) =>
       poster: json['poster'] as String?,
       isFavorite: (json['is_favorite'] as num?)?.toInt() ?? 0,
       watched: (json['watched'] as num?)?.toInt() ?? 0,
-      mediaStream: json['media_stream'] == null
-          ? null
-          : MediaStream.fromJson(json['media_stream'] as Map<String, dynamic>),
+      mediaStream: parseMediaStream(json['media_stream']),
       voteAverage: json['vote_average'] as String?,
       seasonNumber: (json['season_number'] as num?)?.toInt() ?? 0,
       episodeNumber: (json['episode_number'] as num?)?.toInt() ?? 0,

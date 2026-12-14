@@ -22,6 +22,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+## [2.5.6-alpha] - 2026-12-14
+
+> ⚠️ **此版本为测试版本（Alpha），仅供内部验证，禁止下载安装使用。**
+
+> 💡 **如遇自动更新失败，请访问 [https://github.com/FNOSP/FlyNarwhal/releases](https://github.com/FNOSP/FlyNarwhal/releases) 下载最新安装包后手动更新。**
+
+### Fixed
+
+- **媒体列表**：修复了部分媒体的分辨率、音频格式或色彩范围数据格式不一致时，媒体列表和播放列表可能加载失败的问题。
+
 ## [2.5.5] - 2026-12-13
 
 > 💡 **如遇自动更新失败，请访问 [https://github.com/FNOSP/FlyNarwhal/releases](https://github.com/FNOSP/FlyNarwhal/releases) 下载最新安装包后手动更新。**
