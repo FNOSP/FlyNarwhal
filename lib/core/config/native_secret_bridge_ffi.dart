@@ -1,10 +1,9 @@
 import 'dart:ffi';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
-import 'package:path/path.dart' as path;
 
+import 'native_library_path.dart';
 import 'runtime_configuration.dart';
 
 typedef _NativeGetAbiVersion = Uint32 Function();
@@ -27,7 +26,7 @@ typedef _DartZeroize = void Function(Pointer<Uint8> buffer, int length);
 /// Reads configuration bytes from the private c-shared library.
 class FfiSecretBridge implements NativeSecretBridge {
   FfiSecretBridge({DynamicLibrary? library})
-      : _library = library ?? DynamicLibrary.open(_resolveLibraryPath()) {
+      : _library = library ?? DynamicLibrary.open(resolveNativeLibraryPath()) {
     _getAbiVersion =
         _library.lookupFunction<_NativeGetAbiVersion, _DartGetAbiVersion>(
             'fnob_get_abi_version');
@@ -117,15 +116,5 @@ class FfiSecretBridge implements NativeSecretBridge {
       RuntimeSecret.reportUrl => 3,
       RuntimeSecret.reportApiSecret => 4,
     };
-  }
-
-  static String _resolveLibraryPath() {
-    final executableDirectory = File(Platform.resolvedExecutable).parent.path;
-    final libraryName = switch (Platform.operatingSystem) {
-      'windows' => 'fly_narwhal_obfuscator.dll',
-      'macos' => 'libfly_narwhal_obfuscator.dylib',
-      _ => 'libfly_narwhal_obfuscator.so',
-    };
-    return path.join(executableDirectory, libraryName);
   }
 }
