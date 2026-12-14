@@ -10,6 +10,15 @@ const _requiredSecrets = <String>[
 ];
 
 Future<void> main(List<String> arguments) async {
+  try {
+    await _build(arguments);
+  } on _BuildFailure catch (error) {
+    stderr.writeln(error.message);
+    exitCode = 1;
+  }
+}
+
+Future<void> _build(List<String> arguments) async {
   final parsedArguments = _parseArguments(arguments);
   final platform = parsedArguments.platform;
   final architecture = parsedArguments.architecture;
@@ -26,8 +35,15 @@ Future<void> main(List<String> arguments) async {
   final dryRun = parsedArguments.dryRun;
   _validateGitHubTagVersion(_packageVersion());
 
+  // macOS uses the combined script's EXIT trap and never claims Dart outputs.
+  final owned = <File>[];
+  final lock = File('$whiteboxDirectory/.desktop-build.lock');
+  if (!dryRun) {
+    await lock.create(exclusive: true);
+  }
   try {
     await _runProtectedBuild(
+      owned: owned,
       platform: platform,
       architecture: architecture,
       goArchitecture: goArchitecture,
@@ -38,12 +54,18 @@ Future<void> main(List<String> arguments) async {
       dryRun: dryRun,
     );
   } finally {
-    await _deleteGeneratedSecretSource(whiteboxDirectory, dryRun: dryRun);
-    await _deleteGeneratedWhiteboxSources(whiteboxDirectory, dryRun: dryRun);
+    try {
+      await Future.wait(owned.map((file) async {
+        if (await file.exists()) await file.delete();
+      }));
+    } finally {
+      if (!dryRun) await lock.delete();
+    }
   }
 }
 
 Future<void> _runProtectedBuild({
+  required List<File> owned,
   required String platform,
   required String architecture,
   required String goArchitecture,
@@ -59,9 +81,16 @@ Future<void> _runProtectedBuild({
     goArchitecture: goArchitecture,
     libraryName: libraryName,
   );
-  await Directory(nativeLibraryPath).parent.create(recursive: true);
+  if (!dryRun) {
+    await Directory(nativeLibraryPath).parent.create(recursive: true);
+  }
   final singleRuntime = platform == 'macos';
   if (!singleRuntime) {
+    if (!dryRun) {
+      await _claimOutputs(owned, [
+        File('$whiteboxDirectory/internal/obfuscator/secret/config_gen.go'),
+      ]);
+    }
     await _runProcess(
       executable: 'go',
       arguments: const <String>['run', './cmd/gensecret'],
@@ -98,6 +127,13 @@ Future<void> _runProtectedBuild({
   // FLY_NARWHAL_API_SECRET_V2, then compile the c-shared signer. The secret
   // exists only inside the generated tables, never in the Dart application.
   if (!singleRuntime) {
+    if (!dryRun) {
+      await _claimOutputs(owned, [
+        for (final package in ['signertab', 'verifiertab'])
+          for (final name in ['tables_gen.go', 'aux_gen.go'])
+            File('$whiteboxDirectory/internal/tables/$package/$name'),
+      ]);
+    }
     await _runProcess(
       executable: 'go',
       arguments: const <String>['run', './cmd/genwb'],
@@ -113,7 +149,7 @@ Future<void> _runProtectedBuild({
     goArchitecture: whiteboxGoArchitecture,
     libraryName: whiteboxLibraryName,
   );
-  if (!singleRuntime) {
+  if (!singleRuntime && !dryRun) {
     await Directory(whiteboxLibraryPath).parent.create(recursive: true);
   }
   await _runProcess(
@@ -278,45 +314,16 @@ Future<void> _runProtectedBuild({
   }
 }
 
-Future<void> _deleteGeneratedSecretSource(
-  String obfuscatorDirectory, {
-  required bool dryRun,
-}) async {
-  final sourceFile = File(
-    '$obfuscatorDirectory${Platform.pathSeparator}internal${Platform.pathSeparator}'
-    'obfuscator${Platform.pathSeparator}secret${Platform.pathSeparator}config_gen.go',
-  );
-  if (dryRun) {
-    stdout.writeln('Delete ${sourceFile.path}');
-    return;
-  }
-  if (await sourceFile.exists()) {
-    await sourceFile.delete();
-  }
-}
-
-/// Removes the genwb-generated table sources so no derived white-box material
-/// outlives the build on the runner.
-Future<void> _deleteGeneratedWhiteboxSources(
-  String whiteboxDirectory, {
-  required bool dryRun,
-}) async {
-  final separator = Platform.pathSeparator;
-  final generatedFiles = <File>[
-    for (final package in const <String>['signertab', 'verifiertab'])
-      for (final name in const <String>['tables_gen.go', 'aux_gen.go'])
-        File('$whiteboxDirectory${separator}internal${separator}tables'
-            '$separator$package$separator$name'),
-  ];
-  for (final file in generatedFiles) {
-    if (dryRun) {
-      stdout.writeln('Delete ${file.path}');
-      continue;
-    }
-    if (await file.exists()) {
-      await file.delete();
+// Under the exclusive build lock, only claim absent paths for the generator
+// about to run. Reject the entire group if any output (even a link) exists.
+Future<void> _claimOutputs(List<File> owned, List<File> outputs) async {
+  for (final file in outputs) {
+    final type = await FileSystemEntity.type(file.path, followLinks: false);
+    if (type != FileSystemEntityType.notFound) {
+      _fail('Refusing to overwrite existing generated file: ${file.path}');
     }
   }
+  owned.addAll(outputs);
 }
 
 Future<void> _runPlaintextVerification(String bundleDirectory) async {
@@ -1135,10 +1142,12 @@ void _validateTarget(String platform, String architecture) {
   }
 }
 
-Never _fail(String message) {
-  stderr.writeln(message);
-  exit(1);
+class _BuildFailure implements Exception {
+  const _BuildFailure(this.message);
+  final String message;
 }
+
+Never _fail(String message) => throw _BuildFailure(message);
 
 class _BuildArguments {
   const _BuildArguments({

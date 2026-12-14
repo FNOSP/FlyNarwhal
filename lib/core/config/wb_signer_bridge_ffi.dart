@@ -43,7 +43,7 @@ typedef _DartLastErrorCode = Pointer<Utf8> Function();
 /// FFI binding to the private fly-narwhal-whitebox c-shared signer library.
 class FfiWbSigner implements WbSigner {
   FfiWbSigner({DynamicLibrary? library})
-      : _library = library ?? DynamicLibrary.open(_resolveLibraryPath()) {
+      : _library = library ?? DynamicLibrary.open(libraryPath) {
     _getAbiVersion =
         _library.lookupFunction<_NativeGetAbiVersion, _DartGetAbiVersion>(
             'fnwb_get_abi_version');
@@ -135,7 +135,7 @@ class FfiWbSigner implements WbSigner {
     return StateError('White-box signing failed ($returnCode): $code');
   }
 
-  static String _resolveLibraryPath() {
+  static String get libraryPath {
     final executableDirectory = File(Platform.resolvedExecutable).parent.path;
     final libraryName = switch (Platform.operatingSystem) {
       'windows' => 'fly_narwhal_wb.dll',
