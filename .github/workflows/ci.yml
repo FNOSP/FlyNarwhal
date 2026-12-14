@@ -10,6 +10,10 @@ on:
         description: Build production artifacts for all desktop targets without publishing
         type: boolean
         default: false
+      verify_windows_abi:
+        description: Load Windows DLLs from single-library production run 49251366991
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,7 +24,7 @@ concurrency:
 
 jobs:
   analyze:
-    if: ${{ !inputs.production_artifact }}
+    if: ${{ !inputs.production_artifact && !inputs.verify_windows_abi }}
     name: Analyze
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -70,7 +74,7 @@ jobs:
           fi
 
   test:
-    if: ${{ !inputs.production_artifact }}
+    if: ${{ !inputs.production_artifact && !inputs.verify_windows_abi }}
     name: Tests (live excluded)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -102,7 +106,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   build:
-    if: ${{ !inputs.production_artifact }}
+    if: ${{ !inputs.production_artifact && !inputs.verify_windows_abi }}
     name: Build ${{ matrix.platform }} ${{ matrix.architecture }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
@@ -263,7 +267,7 @@ jobs:
           retention-days: 3
 
   production-build:
-    if: ${{ inputs.production_artifact }}
+    if: ${{ inputs.production_artifact && !inputs.verify_windows_abi }}
     name: Production ${{ matrix.artifact }}
     strategy:
       fail-fast: false
@@ -601,3 +605,42 @@ jobs:
         if: always()
         shell: bash
         run: rm -rf .private
+
+  verify-windows-abi:
+    if: ${{ inputs.verify_windows_abi }}
+    name: Windows ABI smoke test (${{ matrix.architecture }})
+    permissions:
+      actions: read
+      contents: read
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            architecture: x64
+          - runner: windows-11-arm
+            architecture: arm64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          architecture: ${{ matrix.architecture }}
+      - name: Download existing production artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/abi-artifact
+          github-token: ${{ github.token }}
+          run-id: 49251366991
+      - name: Load verified DLL and call both ABI version functions
+        shell: pwsh
+        env:
+          ARCH: ${{ matrix.architecture }}
+        run: |
+          python -I scripts/release/verify_windows_abi.py $env:ARCH (Join-Path $env:RUNNER_TEMP abi-artifact)
+          exit $LASTEXITCODE
