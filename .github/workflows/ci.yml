@@ -5,6 +5,11 @@ name: CI (manual)
 # or v* tags, and this workflow must never publish anything.
 on:
   workflow_dispatch:
+    inputs:
+      production_artifact:
+        description: Build only the macOS arm64 production artifact
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,6 +20,7 @@ concurrency:
 
 jobs:
   analyze:
+    if: ${{ !inputs.production_artifact }}
     name: Analyze
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -64,6 +70,7 @@ jobs:
           fi
 
   test:
+    if: ${{ !inputs.production_artifact }}
     name: Tests (live excluded)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -95,6 +102,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   build:
+    if: ${{ !inputs.production_artifact }}
     name: Build ${{ matrix.platform }} ${{ matrix.architecture }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
@@ -253,3 +261,78 @@ jobs:
             build/linux/${{ matrix.architecture }}/release/bundle/
           if-no-files-found: error
           retention-days: 3
+
+  macos-arm64-production:
+    if: ${{ inputs.production_artifact }}
+    name: macOS arm64 production DMG
+    runs-on: macos-15
+    timeout-minutes: 90
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          check-latest: true
+
+      - name: Check out private whitebox library
+        uses: actions/checkout@v4
+        with:
+          repository: Jankin-Wu/fly-narwhal-whitebox
+          ref: master
+          token: ${{ secrets.OBFUSCATOR_REPO_TOKEN }}
+          path: .private/whitebox
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up create-dmg
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/create-dmg.tar.gz \
+            https://github.com/create-dmg/create-dmg/archive/refs/tags/v1.3.0.tar.gz
+          tar -xzf /tmp/create-dmg.tar.gz -C /tmp
+          chmod +x /tmp/create-dmg-1.3.0/create-dmg
+          echo "/tmp/create-dmg-1.3.0" >> "$GITHUB_PATH"
+          /tmp/create-dmg-1.3.0/create-dmg --version
+
+      - name: Build production bundle
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '12.0'
+          FLY_NARWHAL_API_SECRET: ${{ secrets.FLY_NARWHAL_API_SECRET }}
+          FLY_NARWHAL_API_SECRET_V2: ${{ secrets.FLY_NARWHAL_API_SECRET_V2 }}
+          FLY_NARWHAL_SECRET: ${{ secrets.FLY_NARWHAL_SECRET }}
+          REPORT_URL: ${{ secrets.REPORT_URL }}
+          REPORT_API_SECRET: ${{ secrets.REPORT_API_SECRET }}
+          OBFUSCATOR_GOARCH: arm64
+          OBFUSCATOR_LIBNAME: libfly_narwhal_obfuscator.dylib
+          WHITEBOX_TOOL_DIRECTORY: ${{ github.workspace }}/.private/whitebox
+          WHITEBOX_GOARCH: arm64
+          WHITEBOX_LIBNAME: libfly_narwhal_wb.dylib
+          FLY_NARWHAL_CONFIG_NAMESPACE: release
+        run: dart run scripts/release/build_desktop.dart macos arm64
+
+      - name: Upload production DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: fly-narwhal-production-macos-arm64
+          path: build/macos/Build/Products/Release/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove private build material
+        if: always()
+        run: rm -rf .private

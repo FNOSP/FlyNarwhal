@@ -71,7 +71,7 @@ final class WbSigningWorker {
     final (reply, load) = args;
     final requests = ReceivePort();
     reply.send(requests.sendPort);
-    late final signer = load();
+    WbSigner? signer;
     // Both ports are FIFO and signing is synchronous, so replies stay ordered.
     requests.listen((message) {
       if (message == null) {
@@ -79,6 +79,7 @@ final class WbSigningWorker {
         return;
       }
       try {
+        signer ??= load();
         reply.send((signer?.sign(message as String),));
       } catch (error, stack) {
         reply.send((error.toString(), stack.toString()));

@@ -36,6 +36,17 @@ void main() {
     await failed;
   });
 
+  test('retries a missing signer and caches only success', () async {
+    var attempts = 0;
+    final worker = WbSigningWorker(
+      () => ++attempts == 1 ? null : _CountingSigner(),
+    );
+    addTearDown(worker.close);
+    expect(await worker.sign('first'), isNull);
+    expect(await worker.sign('second'), 'wb-signing:1:second');
+    expect(await worker.sign('third'), 'wb-signing:2:third');
+  });
+
   test('a missing development library produces no signature', () async {
     final worker = WbSigningWorker(() => null);
     addTearDown(worker.close);
