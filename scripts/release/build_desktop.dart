@@ -16,9 +16,6 @@ Future<void> main(List<String> arguments) async {
   _validateTarget(platform, architecture);
   _validateRequiredSecrets();
 
-  final obfuscatorDirectory = _requiredEnvironmentValue(
-    'OBFUSCATOR_TOOL_DIRECTORY',
-  );
   final goArchitecture = _requiredEnvironmentValue('OBFUSCATOR_GOARCH');
   final libraryName = _requiredEnvironmentValue('OBFUSCATOR_LIBNAME');
   final whiteboxDirectory = _requiredEnvironmentValue(
@@ -35,14 +32,13 @@ Future<void> main(List<String> arguments) async {
       architecture: architecture,
       goArchitecture: goArchitecture,
       libraryName: libraryName,
-      obfuscatorDirectory: obfuscatorDirectory,
       whiteboxDirectory: whiteboxDirectory,
       whiteboxGoArchitecture: whiteboxGoArchitecture,
       whiteboxLibraryName: whiteboxLibraryName,
       dryRun: dryRun,
     );
   } finally {
-    await _deleteGeneratedSecretSource(obfuscatorDirectory, dryRun: dryRun);
+    await _deleteGeneratedSecretSource(whiteboxDirectory, dryRun: dryRun);
     await _deleteGeneratedWhiteboxSources(whiteboxDirectory, dryRun: dryRun);
   }
 }
@@ -52,22 +48,13 @@ Future<void> _runProtectedBuild({
   required String architecture,
   required String goArchitecture,
   required String libraryName,
-  required String obfuscatorDirectory,
   required String whiteboxDirectory,
   required String whiteboxGoArchitecture,
   required String whiteboxLibraryName,
   required bool dryRun,
 }) async {
-  await _runProcess(
-    executable: 'go',
-    arguments: const <String>['run', './cmd/gensecret'],
-    workingDirectory: obfuscatorDirectory,
-    environment: Platform.environment,
-    dryRun: dryRun,
-  );
-
   final nativeLibraryPath = _nativeLibraryPath(
-    obfuscatorDirectory: obfuscatorDirectory,
+    obfuscatorDirectory: whiteboxDirectory,
     platform: platform,
     goArchitecture: goArchitecture,
     libraryName: libraryName,
@@ -75,6 +62,13 @@ Future<void> _runProtectedBuild({
   await Directory(nativeLibraryPath).parent.create(recursive: true);
   final singleRuntime = platform == 'macos';
   if (!singleRuntime) {
+    await _runProcess(
+      executable: 'go',
+      arguments: const <String>['run', './cmd/gensecret'],
+      workingDirectory: whiteboxDirectory,
+      environment: Platform.environment,
+      dryRun: dryRun,
+    );
     await _runProcess(
       executable: 'go',
       arguments: <String>[
@@ -89,7 +83,7 @@ Future<void> _runProtectedBuild({
         nativeLibraryPath,
         './cmd/shared',
       ],
-      workingDirectory: obfuscatorDirectory,
+      workingDirectory: whiteboxDirectory,
       environment: <String, String>{
         ...Platform.environment,
         'CGO_ENABLED': '1',
@@ -103,13 +97,15 @@ Future<void> _runProtectedBuild({
   // White-box V2 build proof: generate the randomized AES lookup tables from
   // FLY_NARWHAL_API_SECRET_V2, then compile the c-shared signer. The secret
   // exists only inside the generated tables, never in the Dart application.
-  await _runProcess(
-    executable: 'go',
-    arguments: const <String>['run', './cmd/genwb'],
-    workingDirectory: whiteboxDirectory,
-    environment: Platform.environment,
-    dryRun: dryRun,
-  );
+  if (!singleRuntime) {
+    await _runProcess(
+      executable: 'go',
+      arguments: const <String>['run', './cmd/genwb'],
+      workingDirectory: whiteboxDirectory,
+      environment: Platform.environment,
+      dryRun: dryRun,
+    );
+  }
 
   final whiteboxLibraryPath = _nativeLibraryPath(
     obfuscatorDirectory: whiteboxDirectory,
@@ -124,9 +120,8 @@ Future<void> _runProtectedBuild({
     executable: singleRuntime ? 'bash' : 'go',
     arguments: singleRuntime
         ? <String>[
-            'scripts/macos/build_single_runtime.sh',
-            obfuscatorDirectory,
-            whiteboxDirectory,
+            'scripts/build_macos_combined.sh',
+            goArchitecture,
             File(nativeLibraryPath).absolute.path,
           ]
         : <String>[
@@ -141,7 +136,7 @@ Future<void> _runProtectedBuild({
             whiteboxLibraryPath,
             './cmd/signer',
           ],
-    workingDirectory: singleRuntime ? null : whiteboxDirectory,
+    workingDirectory: whiteboxDirectory,
     environment: <String, String>{
       ...Platform.environment,
       if (platform == 'macos') ...{
@@ -289,7 +284,7 @@ Future<void> _deleteGeneratedSecretSource(
 }) async {
   final sourceFile = File(
     '$obfuscatorDirectory${Platform.pathSeparator}internal${Platform.pathSeparator}'
-    'secret${Platform.pathSeparator}config_gen.go',
+    'obfuscator${Platform.pathSeparator}secret${Platform.pathSeparator}config_gen.go',
   );
   if (dryRun) {
     stdout.writeln('Delete ${sourceFile.path}');
