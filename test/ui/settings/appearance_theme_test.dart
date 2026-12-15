@@ -10,6 +10,7 @@ import 'package:fly_narwhal/ui/features/settings/widgets/card_expander_item.dart
 import 'package:fly_narwhal/ui/features/settings/widgets/changelog_dialog.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/settings_form_section.dart';
 import 'package:fly_narwhal/ui/shared/tip_box.dart';
+import 'package:fly_narwhal/ui/shared/painting_glass.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
     show GlassButton, GlassContainer;
 import 'package:flutter/foundation.dart';
@@ -41,25 +42,22 @@ void main() {
           ),
         ),
       );
-      if (appearance == AppearanceTheme.rhone) {
-        expect(find.byType(GlassContainer), findsOneWidget);
-        expect(find.byType(Card), findsNothing);
+      if (appearance == AppearanceTheme.carbon) {
+        expect(find.byType(GlassContainer), findsNothing);
+        expect(find.byType(Card), findsOneWidget);
         continue;
       }
-      expect(find.byType(GlassContainer), findsNothing);
-      final filter = find.descendant(
-        of: find.byType(GroupedSettingsRows),
-        matching: find.byType(BackdropFilter),
-      );
-      expect(filter, findsOneWidget);
-      expect(
-        tester.widget<BackdropFilter>(filter).enabled,
-        appearance != AppearanceTheme.carbon,
+      final surface = tester.widget<GlassContainer>(
+        find.byType(GlassContainer),
       );
       expect(
-        tester.getRect(filter),
-        tester.getRect(find.byType(Card)).deflate(1),
+        surface.settings?.glassColor,
+        appearance == AppearanceTheme.rhone
+            ? PaintingGlass.rhone.tint
+            : Colors.white.withValues(alpha: .05),
       );
+      expect(surface.settings?.blur, 4);
+      expect(find.byType(Card), findsNothing);
     }
   });
 
@@ -83,11 +81,13 @@ void main() {
     );
   });
 
-  testWidgets('only Rhone replaces Fluent form cards in subpages', (
+  testWidgets('Painting themes replace Fluent form cards in subpages', (
     tester,
   ) async {
     for (final appearance in [
       AppearanceTheme.rhone,
+      AppearanceTheme.veryPeri,
+      AppearanceTheme.waterLilies,
       AppearanceTheme.starryNight,
       AppearanceTheme.carbon,
     ]) {
@@ -95,19 +95,18 @@ void main() {
         FluentApp(
           home: SettingsCardTheme(
             appearance: appearance,
-            enableBackdrop: false,
             child: const SettingsFormSection(
               children: [Text('One'), Text('Two')],
             ),
           ),
         ),
       );
-      final rhone = appearance == AppearanceTheme.rhone;
+      final glass = appearance != AppearanceTheme.carbon;
       expect(
         find.byType(GlassContainer),
-        rhone ? findsOneWidget : findsNothing,
+        glass ? findsOneWidget : findsNothing,
       );
-      expect(find.byType(Card), rhone ? findsNothing : findsOneWidget);
+      expect(find.byType(Card), glass ? findsNothing : findsOneWidget);
       expect(find.text('Two'), findsOneWidget);
     }
   });
@@ -117,8 +116,9 @@ void main() {
   ) async {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMessageHandler('flutter/assets', (message) async {
-      if (const StringCodec().decodeMessage(message) != 'CHANGELOG.md')
+      if (const StringCodec().decodeMessage(message) != 'CHANGELOG.md') {
         return null;
+      }
       return const StringCodec().encodeMessage(
         '## [1.0]\n\n### Fixed\n\n${List.filled(60, '- Example').join('\n')}',
       );

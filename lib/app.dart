@@ -669,6 +669,7 @@ class _MyAppState extends ConsumerState<MyApp> {
       _shellAppearance.sync(settings.appearanceMode.name);
     }
 
+    final glass = PaintingGlass.forTheme(settings.appearanceTheme);
     return FluentApp.router(
       title: '飞鲸影视',
       debugShowCheckedModeBanner: false,
@@ -684,21 +685,17 @@ class _MyAppState extends ConsumerState<MyApp> {
       ],
       theme: FluentThemeData(
         brightness: isDark ? Brightness.dark : Brightness.light,
-        accentColor: switch (settings.appearanceTheme) {
-          AppearanceTheme.waterLilies => const Color(
-            0xfff9c5d1,
-          ).toAccentColor(),
-          AppearanceTheme.almondBlossom => const Color(
-            0xff006258,
-          ).toAccentColor(),
-          AppearanceTheme.rhone || AppearanceTheme.starryNight => const Color(
-            0xffffda78,
-          ).toAccentColor(),
-          AppearanceTheme.impressionSunrise => const Color(
-            0xffb03c21,
-          ).toAccentColor(),
-          _ => Colors.blue,
-        },
+        accentColor:
+            glass?.accent.toAccentColor() ??
+            switch (settings.appearanceTheme) {
+              AppearanceTheme.almondBlossom => const Color(
+                0xff006258,
+              ).toAccentColor(),
+              AppearanceTheme.impressionSunrise => const Color(
+                0xffb03c21,
+              ).toAccentColor(),
+              _ => Colors.blue,
+            },
         fontFamily: AppFonts.primaryFor(settings.language),
       ),
       routeInformationParser: router.routeInformationParser,
@@ -708,7 +705,7 @@ class _MyAppState extends ConsumerState<MyApp> {
         // Applied above the Navigator, so the scale reaches every route,
         // dialog and the self-drawn window caption.
         final content = OverlayGlass(
-          palette: PaintingGlass.forTheme(settings.appearanceTheme),
+          palette: glass,
           child: MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(

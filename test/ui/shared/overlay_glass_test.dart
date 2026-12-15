@@ -50,13 +50,36 @@ void main() {
       expect(tester.getSize(find.byType(ToastGlass)).height, closeTo(40, 1));
       for (final palette in PaintingGlass.values) {
         await tester.pumpWidget(app(palette));
-        final surfaces = tester.widgetList<GlassContainer>(
-          find.byType(GlassContainer),
-        );
-        expect(surfaces, hasLength(2));
-        for (final surface in surfaces) {
+        for (final type in [DialogGlass, ToastGlass]) {
+          final surface = tester.widget<GlassContainer>(
+            find.descendant(
+              of: find.byType(type),
+              matching: find.byType(GlassContainer),
+            ),
+          );
           expect(surface.settings?.blur, palette.blur);
-          expect(surface.settings?.glassColor, palette.tint);
+          final layer = surface.child as DecoratedBox;
+          final decoration = layer.decoration as BoxDecoration;
+          final gradient = decoration.gradient as LinearGradient;
+          if (type == DialogGlass || palette == PaintingGlass.rhone) {
+            expect(surface.settings?.glassColor, palette.dialogTint);
+            expect(
+              gradient.colors.first,
+              palette.highlight.withValues(alpha: .12),
+            );
+            expect(
+              gradient.colors.last,
+              palette.accent.withValues(alpha: .065),
+            );
+          } else {
+            for (final color in [
+              surface.settings!.glassColor,
+              ...gradient.colors,
+            ]) {
+              expect(color.r, color.g);
+              expect(color.g, color.b);
+            }
+          }
         }
       }
       expect(tester.getSize(find.byType(DialogGlass)).height, lessThan(300));

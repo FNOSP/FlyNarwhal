@@ -14,7 +14,7 @@ import 'package:mocktail/mocktail.dart';
 class _Server extends Mock implements FlyNarwhalRemoteDataSource {}
 
 void main() {
-  testWidgets('Only Rhône uses glass for the GPU selector and its popup', (
+  testWidgets('Painting themes use glass for the GPU selector and its popup', (
     tester,
   ) async {
     final server = _Server();
@@ -55,9 +55,10 @@ void main() {
         SmartAnalysisResult(data: GpuDecodeConfig(hwAccel: 'b')),
       ),
     );
-    for (final palette in [null, PaintingGlass.rhone]) {
+    for (final palette in [null, ...PaintingGlass.values]) {
       await tester.pumpWidget(
         ProviderScope(
+          key: ValueKey(palette),
           overrides: [
             flyNarwhalRemoteDataSourceProvider.overrideWithValue(server),
           ],
@@ -76,32 +77,37 @@ void main() {
         find.byType(ComboBox<String>),
         palette == null ? findsOneWidget : findsNothing,
       );
+      if (palette == null) continue;
+      final selector = find.byKey(
+        const ValueKey('settings-gpu-decode-selector'),
+      );
+      PaintingGlass paletteFor(Finder control) => tester
+          .widget<PaintingCardGlass>(
+            find.ancestor(
+              of: control,
+              matching: find.byType(PaintingCardGlass),
+            ),
+          )
+          .palette;
+      expect(paletteFor(selector), palette);
+      await tester.tap(selector);
+      await tester.pumpAndSettle();
+      final other = find.byKey(const ValueKey('settings-gpu-decode-option-b'));
+      expect(paletteFor(other), palette);
+      await tester.tap(other);
+      await tester.pumpAndSettle();
+      expect(other, findsNothing);
+      expect(
+        find.descendant(of: selector, matching: find.textContaining('NVIDIA')),
+        findsOneWidget,
+      );
+      verify(
+        () => server.saveGpuDecodeConfig(
+          hwAccel: 'b',
+          hwAccelEnabled: true,
+          hwAccelCpuFallback: true,
+        ),
+      ).called(1);
     }
-    final selector = find.byKey(const ValueKey('settings-gpu-decode-selector'));
-    expect(
-      find.ancestor(of: selector, matching: find.byType(RhoneCardGlass)),
-      findsOneWidget,
-    );
-    await tester.tap(selector);
-    await tester.pumpAndSettle();
-    final other = find.byKey(const ValueKey('settings-gpu-decode-option-b'));
-    expect(
-      find.ancestor(of: other, matching: find.byType(RhoneCardGlass)),
-      findsOneWidget,
-    );
-    await tester.tap(other);
-    await tester.pumpAndSettle();
-    expect(other, findsNothing);
-    expect(
-      find.descendant(of: selector, matching: find.textContaining('NVIDIA')),
-      findsOneWidget,
-    );
-    verify(
-      () => server.saveGpuDecodeConfig(
-        hwAccel: 'b',
-        hwAccelEnabled: true,
-        hwAccelCpuFallback: true,
-      ),
-    ).called(1);
   });
 }

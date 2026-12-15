@@ -152,7 +152,6 @@ class SettingsSubpage extends ConsumerWidget {
     final changelog = page == SettingsPage.changelog;
     return SettingsCardTheme(
       appearance: ref.watch(settingsProvider.select((s) => s.appearanceTheme)),
-      enableBackdrop: changelog,
       child: changelog
           ? Padding(key: key, padding: padding, child: content)
           : SingleChildScrollView(key: key, padding: padding, child: content),

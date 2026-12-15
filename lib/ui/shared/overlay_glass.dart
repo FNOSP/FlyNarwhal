@@ -23,17 +23,29 @@ class OverlayGlass extends InheritedWidget {
       palette != oldWidget.palette;
 }
 
-/// A settings surface with the same reflections as the Rhône overlays.
-class RhoneCardGlass extends StatelessWidget {
+/// A settings surface with the same reflections as the active painting overlays.
+class PaintingCardGlass extends StatelessWidget {
   /// Keeps the Fluent card's one-pixel stroke inset inside the glass.
-  const RhoneCardGlass({super.key, required this.child});
+  const PaintingCardGlass({
+    super.key,
+    required this.palette,
+    this.tint,
+    required this.child,
+  });
+
+  /// Tint and reflections shared by the card and its flyout.
+  final PaintingGlass palette;
+
+  /// Overrides the backing color without changing the reflections.
+  final Color? tint;
 
   /// Content inside the card padding.
   final Widget child;
 
   @override
   Widget build(BuildContext context) => _OverlaySurface(
-    palette: PaintingGlass.rhone,
+    palette: palette,
+    tint: tint,
     blur: 4,
     dark: true,
     radius: 8,
@@ -56,13 +68,14 @@ class DialogGlass extends StatelessWidget {
   Widget build(BuildContext context) {
     return _OverlaySurface(
       dark: dark,
+      dialog: true,
       radius: 24,
       child: Listener(behavior: HitTestBehavior.opaque, child: child),
     );
   }
 }
 
-/// A compact notification using the same light and tint as [DialogGlass].
+/// A compact notification using the active painting’s blur.
 class ToastGlass extends StatelessWidget {
   /// Wraps a notification icon and message.
   const ToastGlass({super.key, required this.child});
@@ -84,7 +97,9 @@ class ToastGlass extends StatelessWidget {
 class _OverlaySurface extends StatelessWidget {
   const _OverlaySurface({
     this.palette,
+    this.tint,
     this.blur,
+    this.dialog = false,
     required this.dark,
     required this.radius,
     required this.child,
@@ -92,7 +107,9 @@ class _OverlaySurface extends StatelessWidget {
 
   final bool dark;
   final PaintingGlass? palette;
+  final Color? tint;
   final double? blur;
+  final bool dialog;
   final double radius;
   final Widget child;
 
@@ -102,13 +119,18 @@ class _OverlaySurface extends StatelessWidget {
         this.palette ?? OverlayGlass.paletteOf(context) ?? PaintingGlass.rhone;
     final isDark =
         dark || FluentTheme.of(context).brightness == Brightness.dark;
+    final tint = this.tint ?? (dialog ? palette.dialogTint : palette.tint);
+    final highlight = dialog ? palette.highlight : Colors.white;
+    final reflection = dialog || palette == PaintingGlass.rhone
+        ? palette.accent
+        : Colors.white;
     return GlassContainer(
       useOwnLayer: true,
       quality: GlassQuality.standard,
       shape: LiquidRoundedSuperellipse(borderRadius: radius),
       padding: EdgeInsets.zero,
       settings: LiquidGlassSettings(
-        glassColor: isDark ? palette.tint : Colors.white.withValues(alpha: .42),
+        glassColor: isDark ? tint : Colors.white.withValues(alpha: .42),
         thickness: 18,
         blur: blur ?? palette.blur,
         refractiveIndex: 1.35,
@@ -124,9 +146,9 @@ class _OverlaySurface extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              palette.highlight.withValues(alpha: .12),
+              highlight.withValues(alpha: .12),
               Colors.white.withValues(alpha: .025),
-              palette.accent.withValues(alpha: .065),
+              reflection.withValues(alpha: .065),
             ],
           ),
         ),

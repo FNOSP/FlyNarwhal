@@ -356,10 +356,11 @@ class _GpuSelectorState extends State<_GpuSelector> {
     super.dispose();
   }
 
-  void _open() {
+  void _open(PaintingGlass palette) {
     _flyout.showFlyout(
       placementMode: FlyoutPlacementMode.bottomRight,
-      builder: (context) => RhoneCardGlass(
+      builder: (context) => PaintingCardGlass(
+        palette: palette,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(4),
           child: IntrinsicWidth(
@@ -390,7 +391,7 @@ class _GpuSelectorState extends State<_GpuSelector> {
                                 ? FluentIcons.check_mark
                                 : null,
                             size: 12,
-                            color: PaintingGlass.rhone.accent,
+                            color: palette.accent,
                           ),
                         ],
                       ),
@@ -417,7 +418,8 @@ class _GpuSelectorState extends State<_GpuSelector> {
   @override
   Widget build(BuildContext context) {
     const key = ValueKey('settings-gpu-decode-selector');
-    if (OverlayGlass.paletteOf(context) != PaintingGlass.rhone) {
+    final palette = OverlayGlass.paletteOf(context);
+    if (palette == null) {
       return ComboBox<String>(
         key: key,
         value: widget.selectedId,
@@ -439,13 +441,14 @@ class _GpuSelectorState extends State<_GpuSelector> {
     }
     return FlyoutTarget(
       controller: _flyout,
-      child: RhoneCardGlass(
+      child: PaintingCardGlass(
+        palette: palette,
         child: Button(
           key: key,
           style: _style,
           onPressed: widget.onChanged == null || widget.labels.isEmpty
               ? null
-              : _open,
+              : () => _open(palette),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

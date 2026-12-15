@@ -16,10 +16,13 @@ enum PaintingGlass {
   /// Indigo glass softens the brush strokes around the yellow stars.
   starryNight(Color(0x59102350), Color(0xffadceff), Color(0xffffda78), 12);
 
-  const PaintingGlass(this.tint, this.highlight, this.accent, this.blur);
+  const PaintingGlass(this.dialogTint, this.highlight, this.accent, this.blur);
 
-  /// Translucent backing behind white text.
-  final Color tint;
+  /// Translucent backing for dark dialogs.
+  final Color dialogTint;
+
+  /// Cards and notifications retain the same opacity without the hue.
+  Color get tint => Colors.black.withValues(alpha: dialogTint.a);
 
   /// Reflected light at the top edge.
   final Color highlight;

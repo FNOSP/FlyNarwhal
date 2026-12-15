@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../../../core/config/appearance_theme.dart';
@@ -12,20 +10,15 @@ class SettingsCardTheme extends InheritedWidget {
   const SettingsCardTheme({
     super.key,
     required this.appearance,
-    this.enableBackdrop = true,
     required super.child,
   });
 
   /// The active page background.
   final AppearanceTheme appearance;
 
-  /// Only the main page and changelog use blurred Fluent cards on other themes.
-  final bool enableBackdrop;
-
   @override
   bool updateShouldNotify(SettingsCardTheme oldWidget) =>
-      appearance != oldWidget.appearance ||
-      enableBackdrop != oldWidget.enableBackdrop;
+      appearance != oldWidget.appearance;
 }
 
 /// A rounded settings surface with a theme-dependent backdrop.
@@ -36,17 +29,15 @@ class SettingsCard extends StatelessWidget {
     required this.child,
     this.margin = EdgeInsets.zero,
     this.padding = EdgeInsets.zero,
-  }) : _plain = false;
+  });
 
-  /// Keeps native Fluent padding and decoration outside the Rhône theme.
+  /// Uses the standard Fluent form padding.
   const SettingsCard.form({
     super.key,
     required this.child,
     this.margin = EdgeInsets.zero,
     this.padding = const EdgeInsetsDirectional.all(12),
-  }) : _plain = true;
-
-  final bool _plain;
+  });
 
   /// Space outside the blurred surface.
   final EdgeInsetsGeometry margin;
@@ -62,14 +53,10 @@ class SettingsCard extends StatelessWidget {
     const radius = BorderRadius.all(Radius.circular(8));
     final theme = context
         .dependOnInheritedWidgetOfExactType<SettingsCardTheme>();
-    final content = Padding(padding: padding, child: child);
-    if (theme?.appearance == AppearanceTheme.rhone) {
-      return Padding(
-        padding: margin,
-        child: RhoneCardGlass(child: content),
-      );
-    }
-    if (_plain) {
+    final palette = theme == null
+        ? null
+        : PaintingGlass.forTheme(theme.appearance);
+    if (palette == null) {
       return Card(
         margin: margin,
         padding: padding,
@@ -77,34 +64,14 @@ class SettingsCard extends StatelessWidget {
         child: child,
       );
     }
-    final glass = theme != null && theme.enableBackdrop
-        ? PaintingGlass.forTheme(theme.appearance)
-        : null;
-    return Card(
-      margin: margin,
-      padding: EdgeInsets.zero,
-      borderRadius: radius,
-      child: ClipRRect(
-        borderRadius: radius,
-        child: BackdropFilter(
-          enabled: glass != null,
-          filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-          child: glass == null
-              ? content
-              : DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        glass.highlight.withValues(alpha: .055),
-                        glass.tint.withValues(alpha: glass.tint.a * .4),
-                      ],
-                    ),
-                  ),
-                  child: content,
-                ),
-        ),
+    return Padding(
+      padding: margin,
+      child: PaintingCardGlass(
+        palette: palette,
+        tint: palette == PaintingGlass.rhone
+            ? palette.tint
+            : Colors.white.withValues(alpha: .05),
+        child: Padding(padding: padding, child: child),
       ),
     );
   }
