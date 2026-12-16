@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../navigation/poster_transition.dart';
+import 'metadata_dialog.dart';
 import '../../domain/entities/media_type.dart';
 import '../../providers/providers.dart';
 import '../shared/common/fn_cached_image.dart';
@@ -39,6 +40,8 @@ class MoviePoster extends ConsumerStatefulWidget {
   final VoidCallback? onFavoriteTap;
   final VoidCallback? onWatchedTap;
   final VoidCallback? onMoreTap;
+  /// Additional per-item menu actions, anchored to this poster.
+  final MenuFlyoutItem Function(BuildContext)? extraAction;
   /// 「更多」按钮的 flyout 锚点。调用方若用 FlyoutController 弹菜单，必须把该
   /// controller 传进来，否则 showFlyout 的 isAttached 断言会失败；每张海报须各
   /// 自持有一个 controller（flyout 一次只能 attach 一个 target）。
@@ -71,6 +74,7 @@ class MoviePoster extends ConsumerStatefulWidget {
     this.onFavoriteTap,
     this.onWatchedTap,
     this.onMoreTap,
+    this.extraAction,
     this.moreFlyoutController,
     this.type,
     this.guid,
@@ -359,28 +363,15 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                                       onPressed: _handleFavoriteToggle,
                                     ),
                                   ],
-                                  // 更多按钮始终显示（与 Web 一致）：无
-                                  // onMoreTap 时按钮不可点但仍在位。
                                   SizedBox(width: 12 * scaleFactor),
-                                  if (widget.moreFlyoutController != null)
-                                    FlyoutTarget(
-                                      controller: widget.moreFlyoutController!,
-                                      child: PosterIconButton(
-                                        icon: FluentIcons.more,
-                                        isActive: false,
-                                        activeColor: Colors.white,
-                                        scaleFactor: scaleFactor,
-                                        onPressed: widget.onMoreTap,
-                                      ),
-                                    )
-                                  else
-                                    PosterIconButton(
-                                      icon: FluentIcons.more,
-                                      isActive: false,
-                                      activeColor: Colors.white,
-                                      scaleFactor: scaleFactor,
-                                      onPressed: widget.onMoreTap,
-                                    ),
+                                  _PosterMenu(
+                                    posterGuid: widget.guid,
+                                    type: widget.type,
+                                    scale: scaleFactor,
+                                    controller: widget.moreFlyoutController,
+                                    onTap: widget.onMoreTap,
+                                    extra: widget.extraAction,
+                                  ),
                                 ],
                               ),
                             ),
@@ -548,6 +539,8 @@ class BannerPoster extends StatefulWidget {
   final VoidCallback? onTap;
   final ValueChanged<PosterOrigin?>? onPlayTap;
   final VoidCallback? onMoreTap;
+  /// Additional per-item menu actions, anchored to this poster.
+  final MenuFlyoutItem Function(BuildContext)? extraAction;
   final Function(
           String guid, bool currentState, Function(bool success) callback)?
       onFavoriteToggle;
@@ -569,6 +562,7 @@ class BannerPoster extends StatefulWidget {
     this.onTap,
     this.onPlayTap,
     this.onMoreTap,
+    this.extraAction,
     this.onFavoriteToggle,
     this.onWatchedToggle,
   });
@@ -629,7 +623,7 @@ class _BannerPosterState extends State<BannerPoster> {
     final showScore = formattedScore != '0.0';
     final showFavoriteButton = mediaType != MediaType.season;
     final showWatchedButton = widget.onWatchedToggle != null;
-    final showMoreButton = widget.onMoreTap != null;
+    final showMoreButton = widget.onMoreTap != null || widget.extraAction != null || (mediaType != MediaType.liveChannel && widget.guid != null);
     final actionInset = 8.0 * scaleFactor;
     // Web's banner card lifts the play button 12px above the card's vertical
     // center (play-mask__btn--with-offset), clearing the icon row below it.
@@ -792,12 +786,12 @@ class _BannerPosterState extends State<BannerPoster> {
                           ],
                           if (showMoreButton) ...[
                             SizedBox(width: 12 * scaleFactor),
-                            PosterIconButton(
-                              icon: FluentIcons.more,
-                              isActive: false,
-                              activeColor: Colors.white,
-                              scaleFactor: scaleFactor,
-                              onPressed: widget.onMoreTap,
+                            _PosterMenu(
+                              posterGuid: widget.guid,
+                              type: widget.type,
+                              scale: scaleFactor,
+                              onTap: widget.onMoreTap,
+                              extra: widget.extraAction,
                             ),
                           ],
                         ],
@@ -918,4 +912,72 @@ double resolveWindowScaleFactor(BuildContext context) {
   }
   final scaled = 1 + (windowScaleFactor - 1) * 0.3;
   return scaled.clamp(1.0, 1.1);
+}
+
+class _PosterMenu extends ConsumerStatefulWidget {
+  const _PosterMenu({
+    required this.posterGuid,
+    required this.type,
+    required this.scale,
+    this.controller,
+    this.onTap,
+    this.extra,
+  });
+  final String? posterGuid;
+  final String? type;
+  final double scale;
+  final FlyoutController? controller;
+  final VoidCallback? onTap;
+  final MenuFlyoutItem Function(BuildContext)? extra;
+  @override
+  ConsumerState<_PosterMenu> createState() => _PosterMenuState();
+}
+
+class _PosterMenuState extends ConsumerState<_PosterMenu> {
+  final controller = FlyoutController();
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final guid = widget.posterGuid ?? '';
+    final anchor = widget.controller ?? controller;
+    void open() {
+      if (anchor.isOpen) {
+        anchor.close();
+        return;
+      }
+      if (widget.extra == null &&
+          (guid.isEmpty ||
+              MediaType.tryParse(widget.type) == null ||
+              widget.type == 'LiveChannel' ||
+              ref.read(userInfoProvider).valueOrNull?.isAdmin != 1)) {
+        return;
+      }
+      anchor.showFlyout<void>(
+        placementMode: FlyoutPlacementMode.bottomRight,
+        builder: (menu) => MenuFlyout(
+          items: [
+            ...metadataActions(context, menu, guid, widget.type),
+            if (widget.extra case final extra?) extra(menu),
+          ],
+        ),
+      );
+    }
+
+    return FlyoutTarget(
+      controller: anchor,
+      child: PosterIconButton(
+        key: ValueKey('poster-more-$guid'),
+        icon: FluentIcons.more,
+        isActive: false,
+        activeColor: Colors.white,
+        scaleFactor: widget.scale,
+        onPressed: widget.onTap ?? open,
+      ),
+    );
+  }
 }

@@ -1,3 +1,4 @@
+import '../../shared/metadata_dialog.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -393,6 +394,7 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
       placementMode: FlyoutPlacementMode.bottomRight,
       builder: (flyoutContext) => MenuFlyout(
         items: [
+          ...metadataActions(context, flyoutContext, widget.guid, widget.state.item?.type),
           MenuFlyoutItem(
             key: ValueKey('movie-detail-thumbnails-$guid'),
             leading: SemiIcons.thumbnails(

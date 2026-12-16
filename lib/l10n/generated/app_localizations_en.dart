@@ -1794,6 +1794,68 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get metadataEdit => 'Edit metadata';
+
+  @override
+  String get metadataLock => 'Lock all metadata';
+
+  @override
+  String get metadataTitle => 'Title';
+
+  @override
+  String get metadataOverview => 'Overview';
+
+  @override
+  String get metadataRating => 'Rating';
+
+  @override
+  String get metadataAir => 'Release date';
+
+  @override
+  String get metadataFirst => 'First air date';
+
+  @override
+  String get metadataLast => 'Last air date';
+
+  @override
+  String get metadataCountry => 'Country/region';
+
+  @override
+  String get metadataClassification => 'Content rating';
+
+  @override
+  String get metadataCast => 'Cast and crew';
+
+  @override
+  String get metadataSaved => 'Saved';
+
+  @override
+  String get metadataInvalid =>
+      'Enter a title. Leave rating empty or use 0.1–10 with at most one decimal place.';
+
+  @override
+  String get metadataInvalidDate => 'Check the date format and order.';
+
+  @override
+  String get metadataRefresh => 'Refresh';
+
+  @override
+  String get metadataMethod => 'Choose a refresh method:';
+
+  @override
+  String get metadataReplace => 'Replace all metadata';
+
+  @override
+  String get metadataMissing => 'Fill missing metadata only';
+
+  @override
+  String get metadataStarted => 'Refreshing metadata. Reload the page later.';
+
+  @override
+  String get metadataDescription =>
+      'This updates media information, posters and other images, and subtitles. Each item can only be refreshed once every 10 minutes.';
+
+  @override
   String get folderRefreshMetadata => 'Refresh metadata';
 
   @override

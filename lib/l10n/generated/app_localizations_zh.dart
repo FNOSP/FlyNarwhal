@@ -1725,6 +1725,67 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get metadataEdit => '编辑元数据';
+
+  @override
+  String get metadataLock => '锁定全部数据';
+
+  @override
+  String get metadataTitle => '标题';
+
+  @override
+  String get metadataOverview => '简介';
+
+  @override
+  String get metadataRating => '评分';
+
+  @override
+  String get metadataAir => '上映日期';
+
+  @override
+  String get metadataFirst => '首次播出日期';
+
+  @override
+  String get metadataLast => '最后播出日期';
+
+  @override
+  String get metadataCountry => '国家/地区';
+
+  @override
+  String get metadataClassification => '分级';
+
+  @override
+  String get metadataCast => '演职人员';
+
+  @override
+  String get metadataSaved => '保存成功';
+
+  @override
+  String get metadataInvalid => '请输入标题，评分留空或填写 0.1 至 10，最多一位小数。';
+
+  @override
+  String get metadataInvalidDate => '请检查日期格式和先后顺序。';
+
+  @override
+  String get metadataRefresh => '确认刷新';
+
+  @override
+  String get metadataMethod => '请选择刷新方式：';
+
+  @override
+  String get metadataReplace => '替换所有元数据';
+
+  @override
+  String get metadataMissing => '仅补充缺失的元数据';
+
+  @override
+  String get metadataStarted => '刷新元数据中，请稍后刷新页面';
+
+  @override
+  String get metadataDescription =>
+      '此操作将更新所选影片的元数据，包括：媒体元数据信息、海报等图像、字幕。同项内容在 10 分钟内仅会执行一次刷新。';
+
+  @override
   String get folderRefreshMetadata => '刷新元数据';
 
   @override
@@ -5527,6 +5588,67 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String folderRescrapFailedWithError(String error) {
     return '重新識別失敗：$error';
   }
+
+  @override
+  String get metadataEdit => '編輯中繼資料';
+
+  @override
+  String get metadataLock => '鎖定全部資料';
+
+  @override
+  String get metadataTitle => '標題';
+
+  @override
+  String get metadataOverview => '簡介';
+
+  @override
+  String get metadataRating => '評分';
+
+  @override
+  String get metadataAir => '上映日期';
+
+  @override
+  String get metadataFirst => '首次播出日期';
+
+  @override
+  String get metadataLast => '最後播出日期';
+
+  @override
+  String get metadataCountry => '國家/地區';
+
+  @override
+  String get metadataClassification => '分級';
+
+  @override
+  String get metadataCast => '演職人員';
+
+  @override
+  String get metadataSaved => '儲存成功';
+
+  @override
+  String get metadataInvalid => '請輸入標題，評分留空或填寫 0.1 至 10，最多一位小數。';
+
+  @override
+  String get metadataInvalidDate => '請檢查日期格式和先後順序。';
+
+  @override
+  String get metadataRefresh => '確認重新整理';
+
+  @override
+  String get metadataMethod => '請選擇重新整理方式：';
+
+  @override
+  String get metadataReplace => '取代所有中繼資料';
+
+  @override
+  String get metadataMissing => '僅補充缺少的中繼資料';
+
+  @override
+  String get metadataStarted => '正在重新整理中繼資料，請稍後重新整理頁面';
+
+  @override
+  String get metadataDescription =>
+      '此操作將更新所選影片的中繼資料，包括媒體資訊、海報等圖像、字幕。同一項內容在 10 分鐘內只會重新整理一次。';
 
   @override
   String get folderRefreshMetadata => '重新整理中繼資料';

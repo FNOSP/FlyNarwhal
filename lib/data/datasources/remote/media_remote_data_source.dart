@@ -1,8 +1,6 @@
 import 'dart:collection';
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
-
 import '../../../core/network/api_result.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/constants/app_constants.dart';
@@ -15,6 +13,7 @@ import '../../models/movie_detail_models.dart';
 import '../../models/person_models.dart';
 import '../../models/player_models.dart';
 import '../../models/season_list_response.dart';
+import 'metadata_image_remote_data_source.dart';
 
 /// 内存 LRU 缓存，附带 TTL 过期，用于 guid 详情类请求（getItemDetail/getStreamList 等）。
 class _DetailCache {
@@ -84,25 +83,13 @@ class MediaRemoteDataSource {
   }
 
   /// Uploads the cropped image and returns its server hash path.
-  Future<ApiResult<String>> uploadLibraryCover(Uint8List png) {
-    return _dioClient.post(
-      ApiEndpoints.imageTempUpload,
-      data: FormData.fromMap({
-        'image_type': 'poster',
-        'file': MultipartFile.fromBytes(
-          png,
-          filename: 'cover.png',
-          contentType: DioMediaType('image', 'png'),
-        ),
-      }),
-      converter: (data) => _parseCoverResponse(data, (json) {
-        final path = (json as Map<String, dynamic>)['hash_path'] as String?;
-        if (path == null || path.trim().isEmpty) {
-          throw const FormatException('Missing uploaded cover path');
-        }
-        return path;
-      }),
+  Future<ApiResult<String>> uploadLibraryCover(Uint8List png) async {
+    final result = await MetadataImageRemoteDataSource(_dioClient).upload(
+      bytes: png,
+      filename: 'cover.png',
+      imageType: 'poster',
     );
+    return result.map((image) => image.hashPath);
   }
 
   /// Saves the selected mode without discarding the last custom image.
@@ -115,7 +102,7 @@ class MediaRemoteDataSource {
       ApiEndpoints.mediaDbSetPoster,
       data: {'guid': guid, 'poster_type': isCustom ? 1 : 0, 'poster': poster},
       converter: (data) {
-        _checkCoverResponse(FnBaseResponse<Object?>.fromJson(data, (json) => json));
+        _checkResponse(FnBaseResponse<Object?>.fromJson(data, (json) => json));
         return true;
       },
     );
@@ -123,11 +110,11 @@ class MediaRemoteDataSource {
 
   T _parseCoverResponse<T>(dynamic data, T Function(Object?) parse) {
     final response = FnBaseResponse<Object?>.fromJson(data, (json) => json);
-    _checkCoverResponse(response);
+    _checkResponse(response);
     return parse(response.data);
   }
 
-  void _checkCoverResponse(FnBaseResponse<Object?> response) {
+  void _checkResponse(FnBaseResponse<Object?> response) {
     if (response.code != ResponseCodes.success) {
       throw FailureInfo.fromResponse(code: response.code, msg: response.msg);
     }
@@ -526,14 +513,73 @@ class MediaRemoteDataSource {
     _cache.invalidate(guid);
   }
 
-  /// 刷新条目元数据（对齐 Web `POST /item/refresh`，文件夹“更多”菜单用）。
-  Future<ApiResult<bool>> refreshItemMetadata(String itemGuid) async {
+  /// Looks up existing people when assigning a cast or crew credit.
+  Future<ApiResult<List<Map<String, dynamic>>>> searchCredit(String keyword) =>
+      _dioClient.post<List<Map<String, dynamic>>>(
+        ApiEndpoints.metadataPersonSearch,
+        data: {'keyword': keyword, 'page': 1, 'page_size': 200},
+        converter: (data) => List<Map<String, dynamic>>.from(
+          _editData(data)['list'] ?? const [],
+        ),
+      );
+
+  /// Creates a new person only after confirming the entire editor.
+  Future<ApiResult<String>> createCredit(String name) =>
+      _dioClient.post<String>(
+        ApiEndpoints.metadataPersonCreate,
+        data: {'name': name},
+        converter: (data) {
+          final guid = _editData(data)['guid'];
+          if (guid is! String || guid.isEmpty) {
+            throw const FormatException('Missing person GUID');
+          }
+          return guid;
+        },
+      );
+
+  /// Fetches editable fields, including server-supplied image and tag options.
+  Future<ApiResult<Map<String, dynamic>>> getEditDetail(String guid) =>
+      _dioClient.post<Map<String, dynamic>>(
+        ApiEndpoints.itemEditDetail,
+        data: {'item_guid': guid},
+        converter: _editData,
+      );
+
+  Map<String, dynamic> _editData(dynamic data) {
+    final response = FnBaseResponse<Object?>.fromJson(data, (json) => json);
+    _checkResponse(response);
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  /// Saves the complete edit form so untouched locks are preserved.
+  Future<ApiResult<bool>> saveEditDetail(
+    String guid,
+    Map<String, dynamic> fields,
+  ) => _updateMetadata(ApiEndpoints.itemSaveDetail, guid, fields);
+
+  /// Requests a refresh without overriding locked fields.
+  Future<ApiResult<bool>> refreshItemMetadata(
+    String itemGuid, {
+    bool missingOnly = false,
+  }) => _updateMetadata(ApiEndpoints.itemRefresh, itemGuid, {
+    'refresh_mode': missingOnly ? 1 : 0,
+  });
+
+  Future<ApiResult<bool>> _updateMetadata(
+    String endpoint,
+    String guid,
+    Map<String, dynamic> fields,
+  ) async {
     final result = await _dioClient.post<bool>(
-      ApiEndpoints.itemRefresh,
-      data: ItemGuidRequest(itemGuid: itemGuid).toJson(),
-      converter: (data) => _parseSuccessResponse(data),
+      endpoint,
+      data: {...fields, 'item_guid': guid},
+      converter: (data) {
+        final response = FnBaseResponse<Object?>.fromJson(data, (json) => json);
+        _checkResponse(response);
+        return true;
+      },
     );
-    if (result.isSuccess) _cache.invalidate(itemGuid);
+    if (result.isSuccess) _cache.invalidate(guid);
     return result;
   }
 

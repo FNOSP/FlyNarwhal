@@ -181,6 +181,44 @@ class MediaItem {
   }
 }
 
+/// Metadata changes applied to already loaded list pages without resetting filters.
+class ItemMetadataUpdate {
+  /// A null [fields] means a background refresh was requested rather than an edit.
+  const ItemMetadataUpdate(this.guid, this.fields);
+
+  /// Identifier shared by detail and list responses.
+  final String guid;
+
+  /// Confirmed values only, never a mutable in-progress form.
+  final Map<String, dynamic>? fields;
+
+  /// Returns the original list if this page does not contain the edited item.
+  List<MediaItem> apply(List<MediaItem> items) {
+    final data = fields;
+    if (data == null || !items.any((item) => item.guid == guid)) return items;
+    return [
+      for (final item in items)
+        if (item.guid != guid)
+          item
+        else
+          MediaItem.fromJson({
+            ...item.toJson(),
+            'media_stream': item.mediaStream?.toJson(),
+            'poster': data['posters'],
+            'poster_list': data['poster_list'],
+            if (item.type != 'Directory') ...{
+              'title': data['title'],
+              'overview': data['overview'],
+              'vote_average': data['rating']?.toString(),
+              'release_date': data['air_date'],
+              'first_air_date': data['first_air_date'],
+              'last_air_date': data['last_air_date'],
+            },
+          }),
+    ];
+  }
+}
+
 String? buildPosterSubtitle(MediaItem item, AppLocalizations l10n) {
   final mediaType = MediaType.tryParse(item.type);
   if (mediaType == MediaType.tv) {

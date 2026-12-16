@@ -333,6 +333,22 @@ class FavoritesBrowseNotifier extends _$FavoritesBrowseNotifier {
     );
   }
 
+  /// The same item may occur in several cached tabs or filter combinations.
+  void applyMetadata(ItemMetadataUpdate update) {
+    final entries = {...state.cacheEntries};
+    for (final MapEntry(key: key, value: entry) in state.cacheEntries.entries) {
+      final items = update.apply(entry.items);
+      if (identical(items, entry.items)) continue;
+      entries[key] = FavoritesCacheEntry(
+        items: items,
+        page: entry.page,
+        isLastPage: entry.isLastPage,
+        mdbName: entry.mdbName,
+      );
+    }
+    state = state.copyWith(cacheEntries: entries);
+  }
+
   Future<void> refreshCurrent() async {
     _backgroundWarmSerial++;
     state = state.copyWith(isRefreshingSelected: true, isLoadingMore: false);

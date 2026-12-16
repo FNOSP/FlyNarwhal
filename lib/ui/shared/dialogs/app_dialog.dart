@@ -137,6 +137,7 @@ class AppDialog<T> extends StatelessWidget {
     this.onClose,
     this.autoDismiss = false,
     this.tertiaryKeepsOpen = false,
+    this.actionLeading,
   });
 
   final String title;
@@ -169,6 +170,9 @@ class AppDialog<T> extends StatelessWidget {
   final T? tertiaryResult;
   final BoxConstraints constraints;
   final Widget? titleIcon;
+
+  /// Optional control pinned to the leading side of the action row.
+  final Widget? actionLeading;
 
   /// When non-null, renders a close button on the title's trailing edge.
   final FutureOr<void> Function()? onClose;
@@ -248,6 +252,7 @@ class AppDialog<T> extends StatelessWidget {
         OverlayGlass.of(context) &&
         constraints == _defaultDialogConstraints &&
         content is Text &&
+        actionLeading == null &&
         tertiary == null &&
         hasActions;
     return ContentDialog(
@@ -324,6 +329,7 @@ class AppDialog<T> extends StatelessWidget {
               else
                 Row(
                   children: [
+                    ?actionLeading,
                     ?tertiary,
                     const Spacer(),
                     ?secondary,

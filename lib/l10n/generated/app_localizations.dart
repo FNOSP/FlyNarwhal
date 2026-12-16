@@ -3228,6 +3228,126 @@ abstract class AppLocalizations {
   /// **'重新识别失败：{error}'**
   String folderRescrapFailedWithError(String error);
 
+  /// No description provided for @metadataEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑元数据'**
+  String get metadataEdit;
+
+  /// No description provided for @metadataLock.
+  ///
+  /// In zh, this message translates to:
+  /// **'锁定全部数据'**
+  String get metadataLock;
+
+  /// No description provided for @metadataTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'标题'**
+  String get metadataTitle;
+
+  /// No description provided for @metadataOverview.
+  ///
+  /// In zh, this message translates to:
+  /// **'简介'**
+  String get metadataOverview;
+
+  /// No description provided for @metadataRating.
+  ///
+  /// In zh, this message translates to:
+  /// **'评分'**
+  String get metadataRating;
+
+  /// No description provided for @metadataAir.
+  ///
+  /// In zh, this message translates to:
+  /// **'上映日期'**
+  String get metadataAir;
+
+  /// No description provided for @metadataFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'首次播出日期'**
+  String get metadataFirst;
+
+  /// No description provided for @metadataLast.
+  ///
+  /// In zh, this message translates to:
+  /// **'最后播出日期'**
+  String get metadataLast;
+
+  /// No description provided for @metadataCountry.
+  ///
+  /// In zh, this message translates to:
+  /// **'国家/地区'**
+  String get metadataCountry;
+
+  /// No description provided for @metadataClassification.
+  ///
+  /// In zh, this message translates to:
+  /// **'分级'**
+  String get metadataClassification;
+
+  /// No description provided for @metadataCast.
+  ///
+  /// In zh, this message translates to:
+  /// **'演职人员'**
+  String get metadataCast;
+
+  /// No description provided for @metadataSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存成功'**
+  String get metadataSaved;
+
+  /// No description provided for @metadataInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入标题，评分留空或填写 0.1 至 10，最多一位小数。'**
+  String get metadataInvalid;
+
+  /// No description provided for @metadataInvalidDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'请检查日期格式和先后顺序。'**
+  String get metadataInvalidDate;
+
+  /// No description provided for @metadataRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认刷新'**
+  String get metadataRefresh;
+
+  /// No description provided for @metadataMethod.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择刷新方式：'**
+  String get metadataMethod;
+
+  /// No description provided for @metadataReplace.
+  ///
+  /// In zh, this message translates to:
+  /// **'替换所有元数据'**
+  String get metadataReplace;
+
+  /// No description provided for @metadataMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅补充缺失的元数据'**
+  String get metadataMissing;
+
+  /// No description provided for @metadataStarted.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新元数据中，请稍后刷新页面'**
+  String get metadataStarted;
+
+  /// No description provided for @metadataDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'此操作将更新所选影片的元数据，包括：媒体元数据信息、海报等图像、字幕。同项内容在 10 分钟内仅会执行一次刷新。'**
+  String get metadataDescription;
+
   /// Menu action that refreshes the current folder's metadata.
   ///
   /// In zh, this message translates to:

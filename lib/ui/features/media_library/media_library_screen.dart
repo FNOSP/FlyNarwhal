@@ -52,8 +52,6 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
   Map<String, String>? _iso3166;
 
   late final ScrollController _scrollController = ScrollController();
-  late final FlyoutController _smartAnalysisFlyoutController =
-      FlyoutController();
   final Map<String, Function(bool success)> _pendingFavoriteCallbacks = {};
   final Map<String, Function(bool success)> _pendingWatchedCallbacks = {};
 
@@ -102,7 +100,6 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
   @override
   void dispose() {
     _scrollController.dispose();
-    _smartAnalysisFlyoutController.dispose();
     super.dispose();
   }
 
@@ -386,6 +383,15 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
   }
 
   Future<void> _handleGlobalRefresh(GlobalRefreshRequest request) async {
+    if (request.metadata case final update?) {
+      final notifier = ref.read(mediaLibraryNotifierProvider(_providerGuid).notifier);
+      if (update.fields != null) {
+        notifier.applyMetadata(update);
+      } else {
+        await notifier.refreshWithQuery(_buildBrowseRequest());
+      }
+      return;
+    }
     // Run the shared media-library refresh before updating this page.
     await request.runBaseMediaLibraryRefresh();
     if (!mounted) {
@@ -630,9 +636,9 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                       },
                 onFavoriteToggle: _handleFavoriteToggle,
                 onWatchedToggle: _handleWatchedToggle,
-                onMoreTap: smartAnalysisEnabled &&
+                extraAction: smartAnalysisEnabled &&
                         (item.type == 'Season' || item.type == 'TV')
-                    ? () => _showSmartAnalysisFlyout(item)
+                    ? (menu) => _smartAnalysisAction(menu, item)
                     : null,
               ),
             ),
@@ -735,12 +741,7 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
     });
   }
 
-  // Show smart analysis flyout for Season/TV items
-  void _showSmartAnalysisFlyout(MediaItem item) {
-    if (_smartAnalysisFlyoutController.isOpen) {
-      _smartAnalysisFlyoutController.close();
-      return;
-    }
+  MenuFlyoutItem _smartAnalysisAction(BuildContext menu, MediaItem item) {
     final isSeason = MediaType.tryParse(item.type) == MediaType.season;
     final isSubmitting = ref.read(smartAnalysisControllerProvider).isSubmitting(
           isSeason
@@ -748,22 +749,13 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
               : SmartAnalysisTargetType.tv,
           item.guid,
         );
-    _smartAnalysisFlyoutController.showFlyout<void>(
-      placementMode: FlyoutPlacementMode.bottomCenter,
-      builder: (context) => MenuFlyout(
-        items: [
-          MenuFlyoutItem(
-            key: ValueKey('smart-analysis-${item.guid}'),
-            text: Text(AppLocalizations.of(context).tvDetailSmartAnalysis),
-            onPressed: isSubmitting
-                ? null
-                : () {
-                    Flyout.of(context).close();
-                    _handleSmartAnalysis(item);
-                  },
-          ),
-        ],
-      ),
+    return MenuFlyoutItem(
+      key: ValueKey('smart-analysis-${item.guid}'),
+      text: Text(AppLocalizations.of(menu).tvDetailSmartAnalysis),
+      onPressed: isSubmitting ? null : () {
+        Flyout.of(menu).close();
+        _handleSmartAnalysis(item);
+      },
     );
   }
 
@@ -1272,11 +1264,11 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                                           onFavoriteToggle:
                                               _handleFavoriteToggle,
                                           onWatchedToggle: _handleWatchedToggle,
-                                          onMoreTap: smartAnalysisEnabled &&
+                                          extraAction: smartAnalysisEnabled &&
                                                   (item.type == 'Season' ||
                                                       item.type == 'TV')
-                                              ? () =>
-                                                  _showSmartAnalysisFlyout(item)
+                                              ? (menu) =>
+                                                  _smartAnalysisAction(menu, item)
                                               : null,
                                         );
                                         });

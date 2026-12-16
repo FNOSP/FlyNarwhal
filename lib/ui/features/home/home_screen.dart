@@ -256,6 +256,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _handleGlobalRefresh(GlobalRefreshRequest request) async {
+    if (request.metadata case final update?) {
+      for (final library in ref.read(mediaDbListNotifierProvider).valueOrNull ?? const <MediaDbListResponse>[]) {
+        final provider = itemListNotifierProvider(library.guid);
+        if (update.fields == null) {
+          ref.invalidate(provider);
+        } else if (ref.exists(provider)) {
+          ref.read(provider.notifier).applyMetadata(update);
+        }
+      }
+      await ref.read(playListNotifierProvider.notifier).refresh();
+      return;
+    }
     // Run the shared media-library refresh before page-specific refresh work.
     await request.runBaseMediaLibraryRefresh();
     if (!mounted) {

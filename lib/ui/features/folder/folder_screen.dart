@@ -1,3 +1,4 @@
+import '../../shared/metadata_dialog.dart';
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
@@ -309,6 +310,16 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
   }
 
   Future<void> _handleGlobalRefresh(GlobalRefreshRequest request) async {
+    if (request.metadata case final update?) {
+      if (update.guid == widget.guid) await _loadFolderInfo();
+      if (!mounted) return;
+      if (update.fields != null) {
+        ref.read(mediaLibraryNotifierProvider(widget.guid).notifier).applyMetadata(update);
+      } else {
+        await _refreshBrowse();
+      }
+      return;
+    }
     await request.runBaseMediaLibraryRefresh();
     if (!mounted) return;
     // _loadFolderInfo reads through the data source's detail cache, which
@@ -434,17 +445,7 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
                     _rescrap();
                   },
           ),
-          MenuFlyoutItem(
-            key: ValueKey('folder-refresh-${widget.guid}'),
-            leading: const Icon(FluentIcons.sync, size: 16),
-            text: Text(l10n.folderRefreshMetadata),
-            onPressed: _moreActionLoading
-                ? null
-                : () {
-                    Flyout.of(flyoutContext).close();
-                    _refreshMetadata();
-                  },
-          ),
+          ...metadataActions(context, flyoutContext, widget.guid, 'Directory'),
           if (!isLibraryRoot) ...[
             const MenuFlyoutSeparator(),
             MenuFlyoutItem(
@@ -484,31 +485,6 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
             l10n.folderRescrapFailedWithError('$e'),
             type: ToastType.failed,
             category: 'folder-rescrap:${widget.guid}',
-          );
-    } finally {
-      if (mounted) setState(() => _moreActionLoading = false);
-    }
-  }
-
-  Future<void> _refreshMetadata() async {
-    final l10n = AppLocalizations.of(context);
-    setState(() => _moreActionLoading = true);
-    final dataSource = ref.read(mediaRemoteDataSourceProvider);
-    try {
-      final result = await dataSource.refreshItemMetadata(widget.guid);
-      final ok = result.isSuccess && result.dataOrNull == true;
-      ref.read(toastManagerProvider.notifier).showToast(
-            ok
-                ? l10n.folderRefreshMetadataStarted
-                : l10n.folderRefreshMetadataFailed,
-            type: ok ? ToastType.success : ToastType.failed,
-            category: 'folder-refresh:${widget.guid}',
-          );
-    } catch (e) {
-      ref.read(toastManagerProvider.notifier).showToast(
-            l10n.folderRefreshMetadataFailedWithError('$e'),
-            type: ToastType.failed,
-            category: 'folder-refresh:${widget.guid}',
           );
     } finally {
       if (mounted) setState(() => _moreActionLoading = false);

@@ -1,3 +1,4 @@
+import '../../shared/metadata_dialog.dart';
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
@@ -96,6 +97,15 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
   }
 
   Future<void> _handleGlobalRefresh(GlobalRefreshRequest request) async {
+    if (request.metadata case final update?) {
+      final notifier = ref.read(favoritesBrowseNotifierProvider.notifier);
+      if (update.fields != null) {
+        notifier.applyMetadata(update);
+      } else {
+        await notifier.refreshCurrent();
+      }
+      return;
+    }
     await request.runBaseMediaLibraryRefresh();
     if (!mounted) {
       return;
@@ -212,6 +222,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
       placementMode: FlyoutPlacementMode.bottomCenter,
       builder: (context) => MenuFlyout(
         items: [
+          ...metadataActions(this.context, context, item.guid, item.type),
           MenuFlyoutItem(
             key: ValueKey('smart-analysis-${item.guid}'),
             text: Text(AppLocalizations.of(context).tvDetailSmartAnalysis),

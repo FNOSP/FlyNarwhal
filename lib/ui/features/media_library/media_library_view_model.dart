@@ -54,6 +54,16 @@ class MediaLibraryNotifier extends _$MediaLibraryNotifier {
     return _fetch(request);
   }
 
+  /// Patch the loaded pages without discarding the active query or page cursor.
+  void applyMetadata(ItemMetadataUpdate update) {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final items = update.apply(current.items);
+    if (!identical(items, current.items)) {
+      state = AsyncData(current.copyWith(items: items));
+    }
+  }
+
   Future<void> refreshWithQuery(MediaLibraryBrowseRequest request) async {
     _currentRequest = request.copyWith(page: 1);
     state = const AsyncValue.loading();

@@ -1,3 +1,4 @@
+import '../../shared/metadata_dialog.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -297,6 +298,7 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
       placementMode: FlyoutPlacementMode.bottomCenter,
       builder: (context) => MenuFlyout(
         items: [
+          ...metadataActions(this.context, context, widget.guid, 'TV'),
           if (ref.read(settingsProvider).flyNarwhalServerEnabled)
             MenuFlyoutItem(
               key: const ValueKey('tv-smart-analysis'),
@@ -771,6 +773,7 @@ class _SeasonPosterCardState extends State<_SeasonPosterCard> {
       placementMode: FlyoutPlacementMode.bottomCenter,
       builder: (context) => MenuFlyout(
         items: [
+          ...metadataActions(this.context, context, season.guid, season.type),
           MenuFlyoutItem(
             key: ValueKey('season-smart-analysis-${season.guid}'),
             text: Text(AppLocalizations.of(context).tvDetailSmartAnalysis),

@@ -110,6 +110,20 @@ class PlayListNotifier extends _$PlayListNotifier {
 
 @riverpod
 class ItemListNotifier extends _$ItemListNotifier {
+  /// Update a gallery in place while retaining the horizontal scroll position.
+  void applyMetadata(ItemMetadataUpdate update) {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final items = update.apply(current.list);
+    if (identical(items, current.list)) return;
+    state = AsyncData(ItemListQueryResponse(
+      list: items,
+      total: current.total,
+      mdbName: current.mdbName,
+      jumpList: current.jumpList,
+    ));
+  }
+
   @override
   FutureOr<ItemListQueryResponse> build(String guid) async {
     final request = ItemListQueryRequest(

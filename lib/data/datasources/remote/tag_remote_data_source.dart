@@ -15,6 +15,23 @@ class TagRemoteDataSource {
 
   TagRemoteDataSource(this._dioClient);
 
+  /// Resolves custom names to genre IDs before the item can be saved.
+  Future<ApiResult<List<int>>> createGenres(List<String> names) async {
+    final result = await _dioClient.post<List<int>>(
+      ApiEndpoints.customGenresBatch,
+      data: {'values': names},
+      converter: (data) {
+        final ids = _parseGenresResponse(data).map((genre) => genre.id).toList();
+        if (ids.isEmpty || ids.any((id) => id <= 0)) {
+          throw const FormatException('Missing genre IDs');
+        }
+        return ids;
+      },
+    );
+    if (result.isSuccess) _genresCache.clear();
+    return result;
+  }
+
   /// Get genres list
   Future<ApiResult<List<GenresResponse>>> getGenres({
     required String language,
