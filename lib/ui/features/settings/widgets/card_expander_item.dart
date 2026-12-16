@@ -53,9 +53,12 @@ class SettingsCard extends StatelessWidget {
     const radius = BorderRadius.all(Radius.circular(8));
     final theme = context
         .dependOnInheritedWidgetOfExactType<SettingsCardTheme>();
-    final palette = theme == null
-        ? null
-        : PaintingGlass.forTheme(theme.appearance);
+    final palette = switch (theme?.appearance) {
+      null => null,
+      AppearanceTheme.starryNight ||
+      AppearanceTheme.waterLilies => PaintingGlass.rhone,
+      final appearance => PaintingGlass.forTheme(appearance),
+    };
     if (palette == null) {
       return Card(
         margin: margin,

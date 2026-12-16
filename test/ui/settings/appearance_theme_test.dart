@@ -50,11 +50,24 @@ void main() {
       final surface = tester.widget<GlassContainer>(
         find.byType(GlassContainer),
       );
+      final usesRhoneGlass =
+          appearance == AppearanceTheme.rhone ||
+          appearance == AppearanceTheme.waterLilies ||
+          appearance == AppearanceTheme.starryNight;
       expect(
         surface.settings?.glassColor,
-        appearance == AppearanceTheme.rhone
+        usesRhoneGlass
             ? PaintingGlass.rhone.tint
             : Colors.white.withValues(alpha: .05),
+      );
+      final layer = surface.child as DecoratedBox;
+      final gradient =
+          (layer.decoration as BoxDecoration).gradient as LinearGradient;
+      expect(
+        gradient.colors.last,
+        (usesRhoneGlass ? PaintingGlass.rhone.accent : Colors.white).withValues(
+          alpha: .065,
+        ),
       );
       expect(surface.settings?.blur, 4);
       expect(find.byType(Card), findsNothing);
