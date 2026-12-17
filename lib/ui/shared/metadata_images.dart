@@ -14,6 +14,8 @@ import '../../data/datasources/remote/metadata_image_remote_data_source.dart';
 import '../../providers/metadata_image_providers.dart';
 import '../../providers/providers.dart';
 import 'common/fn_cached_image.dart';
+import 'metadata_icon.dart';
+import 'app_button.dart';
 
 /// Metadata image fields. Keep a [GlobalKey] to call [MetadataImagesState.uploadPending]
 /// before saving the enclosing metadata form.
@@ -154,6 +156,7 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
       widget.onChanged('poster_type', 1);
     }
     widget.onChanged(field, value);
+    widget.onChanged('${field}_locked', true);
   }
 
   Future<void> _pick(String field) async {
@@ -204,7 +207,7 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
       } finally {
         source.dispose();
       }
-      if (!mounted || png == null) return;
+      if (!mounted || widget.disabled || png == null) return;
       setState(() {
         _pending[field] = _PendingImage(png!, 'crop.png');
         _previews.remove(field);
@@ -238,7 +241,7 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
         selected: widget.values[field]?.toString() ?? '',
       ),
     );
-    if (result != null && mounted) {
+    if (result != null && mounted && !widget.disabled) {
       _change(field, result.hashPath, preview: result);
     }
   }
@@ -252,6 +255,7 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
       widget.onChanged('poster_type', 0);
       widget.onChanged('poster_list', List<dynamic>.from(_initialPosterList));
       widget.onChanged(field, '');
+      widget.onChanged('${field}_locked', true);
       return;
     }
     setState(() => _busy = true);
@@ -261,7 +265,9 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
                   .read(metadataImageRemoteDataSourceProvider)
                   .screenshot(widget.guid))
               .getOrThrow();
-      if (mounted) _change(field, image.hashPath, preview: image);
+      if (mounted && !widget.disabled) {
+        _change(field, image.hashPath, preview: image);
+      }
     } catch (error) {
       if (mounted) await _error(error);
     } finally {
@@ -271,7 +277,6 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = FluentTheme.of(context);
     final category = widget.type.toLowerCase();
     final canSearch = const {
       'movie',
@@ -285,7 +290,9 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
         widget.values['is_official'] == 1;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = (constraints.maxWidth - 32) / 3;
+        final available = constraints.maxWidth;
+        final columns = available >= 480 ? 3 : (available >= 272 ? 2 : 1);
+        final width = (available - 16 * (columns - 1)) / columns;
         return Wrap(
           spacing: 16,
           runSpacing: 16,
@@ -293,117 +300,74 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
             for (final field in widget.fields)
               SizedBox(
                 key: ValueKey('metadata-image-$field'),
-                width: width > 120 ? width : constraints.maxWidth,
-                child: Column(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        color: theme.resources.cardBackgroundFillColorDefault,
-                        child: Column(
-                          children: [
-                            AspectRatio(
-                              aspectRatio: 16 / 9,
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  _image(field),
-                                  Align(
-                                    alignment: Alignment.bottomCenter,
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(4),
-                                      child: Wrap(
-                                        spacing: 3,
-                                        children: [
-                                          _action(
-                                            'metadata-delete-$field',
-                                            FluentIcons.delete,
-                                            _text('Remove', '移除', '移除'),
-                                            widget.disabled || _busy
-                                                ? null
-                                                : () {
-                                                    if (_isFolder &&
-                                                        field == 'posters') {
-                                                      widget.onChanged(
-                                                        'poster_list',
-                                                        <dynamic>[],
-                                                      );
-                                                      widget.onChanged(
-                                                        'poster_type',
-                                                        1,
-                                                      );
-                                                    }
-                                                    _change(field, '');
-                                                  },
-                                          ),
-                                          if (canSearch)
-                                            _action(
-                                              'metadata-search-$field',
-                                              FluentIcons.search,
-                                              _text('Search', '搜索', '搜尋'),
-                                              widget.disabled ||
-                                                      _busy ||
-                                                      !official
-                                                  ? null
-                                                  : () => _search(field),
-                                            ),
-                                          _action(
-                                            'metadata-upload-$field',
-                                            FluentIcons.upload,
-                                            _text('Upload', '上传', '上傳'),
-                                            widget.disabled || _busy
-                                                ? null
-                                                : () => _pick(field),
-                                          ),
-                                          if (field == 'posters' &&
-                                              (_isVideo ||
-                                                  (_isFolder &&
-                                                      _initialPosterList
-                                                          .isNotEmpty)))
-                                            _action(
-                                              'metadata-refresh-$field',
-                                              FluentIcons.refresh,
-                                              _text('Reset', '重置'),
-                                              widget.disabled || _busy
-                                                  ? null
-                                                  : () => _reset(field),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(child: Text(_label(field))),
-                                  _action(
-                                    'metadata-lock-$field',
-                                    widget.values['${field}_locked'] == true
-                                        ? FluentIcons.lock
-                                        : FluentIcons.unlock,
-                                    _text('Toggle lock', '切换锁定', '切換鎖定'),
-                                    widget.disabled || _busy
-                                        ? null
-                                        : () => widget.onChanged(
-                                            '${field}_locked',
-                                            widget.values['${field}_locked'] !=
-                                                true,
-                                          ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                width: width,
+                child: _ImageCard(
+                  disabled: widget.disabled,
+                  busy: _busy,
+                  image: _image(field),
+                  label: _label(field),
+                  guide: _uploadGuide(field),
+                  lock: _action(
+                    'metadata-lock-$field',
+                    widget.values['${field}_locked'] == true
+                        ? FluentIcons.lock
+                        : FluentIcons.unlock,
+                    _text('Toggle lock', '切换锁定', '切換鎖定'),
+                    widget.disabled || _busy
+                        ? null
+                        : () => widget.onChanged(
+                            '${field}_locked',
+                            widget.values['${field}_locked'] != true,
+                          ),
+                    color: widget.values['${field}_locked'] == true
+                        ? appDialogPrimaryColor
+                        : null,
+                  ),
+                  actions: [
+                    _action(
+                      'metadata-delete-$field',
+                      FluentIcons.delete,
+                      AppLocalizations.of(context).metadataClear,
+                      widget.disabled || _busy || !_hasImage(field)
+                          ? null
+                          : () {
+                              if (_isFolder && field == 'posters') {
+                                widget.onChanged('poster_list', <dynamic>[]);
+                                widget.onChanged('poster_type', 1);
+                              }
+                              _change(field, '');
+                            },
+                      overlay: true,
                     ),
+                    if (canSearch)
+                      _action(
+                        'metadata-search-$field',
+                        FluentIcons.search,
+                        _text('Search', '搜索', '搜尋'),
+                        widget.disabled || _busy || !official
+                            ? null
+                            : () => _search(field),
+                        overlay: true,
+                      ),
+                    _action(
+                      'metadata-upload-$field',
+                      FluentIcons.upload,
+                      _text('Upload from computer', '从电脑上传', '從電腦上傳'),
+                      widget.disabled || _busy ? null : () => _pick(field),
+                      overlay: true,
+                    ),
+                    if (field == 'posters' &&
+                        (_isVideo ||
+                            (_isFolder && _initialPosterList.isNotEmpty)))
+                      _action(
+                        'metadata-refresh-$field',
+                        FluentIcons.refresh,
+                        _text('Reset', '重置'),
+                        widget.disabled || _busy || _isDefaultImage(field)
+                            ? null
+                            : () => _reset(field),
+                        overlay: true,
+                      ),
                   ],
                 ),
               ),
@@ -413,19 +377,72 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
     );
   }
 
+  String _uploadGuide(String field) {
+    final ratio = switch (field) {
+      'logos' => _text('16:9 / unrestricted', '16:9 / 不限制', '16:9 / 不限制'),
+      'posters' when widget.type.toLowerCase() != 'episode' => '2:3 / 16:9',
+      _ => '16:9',
+    };
+    return _text(
+      'JPG, JPEG, PNG, WEBP\nUp to 5 MB\nAspect ratio $ratio',
+      '支持 JPG、JPEG、PNG、\nWEBP 格式，大小 ≤ 5MB，\n宽高比 $ratio',
+      '支援 JPG、JPEG、PNG、\nWEBP 格式，大小 ≤ 5MB，\n寬高比 $ratio',
+    );
+  }
+
+  bool _hasImage(String field) =>
+      _pending.containsKey(field) ||
+      (widget.values[field]?.toString().isNotEmpty ?? false) ||
+      (_isFolder &&
+          field == 'posters' &&
+          widget.values['poster_type'] == 0 &&
+          (widget.values['poster_list'] is List) &&
+          (widget.values['poster_list'] as List).isNotEmpty);
+
+  bool _isDefaultImage(String field) {
+    if (_pending.containsKey(field)) return false;
+    if (_isFolder && field == 'posters') {
+      final list = widget.values['poster_list'];
+      return widget.values['poster_type'] == 0 &&
+          list is List &&
+          list.length == _initialPosterList.length &&
+          List.generate(
+            list.length,
+            (index) => list[index] == _initialPosterList[index],
+          ).every((equal) => equal);
+    }
+    final value = widget.values[field]?.toString() ?? '';
+    return value.contains('/poster-');
+  }
+
   Widget _action(
     String id,
     IconData icon,
     String tooltip,
-    VoidCallback? onPressed,
-  ) => Tooltip(
-    message: tooltip,
-    child: IconButton(
-      key: ValueKey(id),
-      icon: Icon(icon, size: 16),
-      onPressed: onPressed,
-    ),
-  );
+    VoidCallback? onPressed, {
+    Color? color,
+    bool overlay = false,
+  }) {
+    final action = Clickable(
+      enabled: onPressed != null,
+      child: IconButton(
+        key: ValueKey(id),
+        icon: MetadataIcon(
+          icon,
+          color: overlay
+              ? Colors.white.withValues(alpha: onPressed == null ? 0.3 : 1)
+              : color,
+        ),
+        onPressed: onPressed,
+      ),
+    );
+    return overlay
+        ? Tooltip(
+            message: tooltip,
+            child: SizedBox(width: 32, height: 36, child: action),
+          )
+        : Semantics(label: tooltip, child: action);
+  }
 
   Widget _image(String field) {
     final pending = _pending[field];
@@ -451,14 +468,16 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
             const Center(child: Icon(FluentIcons.file_image)),
       );
     }
+    final posterList = widget.values['poster_list'];
     if (_isFolder &&
         field == 'posters' &&
         widget.values['poster_type'] == 0 &&
-        _initialPosterList.isNotEmpty) {
+        posterList is List &&
+        posterList.isNotEmpty) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final path in _initialPosterList.whereType<String>().take(3))
+          for (final path in posterList.whereType<String>().take(3))
             Expanded(child: FnCachedImage(posterPath: path)),
         ],
       );
@@ -467,6 +486,141 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
       return const Center(child: Icon(FluentIcons.file_image, size: 32));
     }
     return FnCachedImage(posterPath: value, fit: BoxFit.contain);
+  }
+}
+
+class _ImageCard extends StatefulWidget {
+  const _ImageCard({
+    required this.disabled,
+    required this.busy,
+    required this.image,
+    required this.label,
+    required this.guide,
+    required this.lock,
+    required this.actions,
+  });
+
+  final bool disabled;
+  final bool busy;
+  final Widget image;
+  final String label;
+  final String guide;
+  final Widget lock;
+  final List<Widget> actions;
+
+  @override
+  State<_ImageCard> createState() => _ImageCardState();
+}
+
+class _ImageCardState extends State<_ImageCard> {
+  bool _hovering = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = !widget.disabled && (_hovering || _focused || widget.busy);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        color: FluentTheme.of(context).resources.cardBackgroundFillColorDefault,
+        child: Column(
+          children: [
+            MouseRegion(
+              onEnter: (_) => setState(() => _hovering = true),
+              onExit: (_) => setState(() => _hovering = false),
+              child: Focus(
+                canRequestFocus: false,
+                onFocusChange: (focused) => setState(() => _focused = focused),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      widget.image,
+                      IgnorePointer(
+                        ignoring: !visible || widget.busy,
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 200),
+                          opacity: visible ? 1 : 0,
+                          child: ColoredBox(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            child: widget.busy
+                                ? const Center(child: ProgressRing())
+                                : Stack(
+                                    children: [
+                                      Positioned(
+                                        top: 8,
+                                        bottom: 46,
+                                        left: 10,
+                                        right: 10,
+                                        child: Center(
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              widget.guide,
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 12,
+                                                height: 1.3,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Align(
+                                        alignment: Alignment.bottomCenter,
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 8,
+                                            left: 4,
+                                            right: 4,
+                                          ),
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Container(
+                                              decoration: BoxDecoration(
+                                                color: Colors.black.withValues(
+                                                  alpha: 0.55,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                border: Border.all(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.1),
+                                                ),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: widget.actions,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              child: Row(
+                children: [
+                  Expanded(child: Text(widget.label)),
+                  widget.lock,
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -531,7 +685,7 @@ class _ImageSearchDialogState extends ConsumerState<_ImageSearchDialog> {
             }
             if (snapshot.hasError) {
               return Center(
-                child: Button(
+                child: AppButton(
                   onPressed: () => setState(_load),
                   child: Text(zh ? '重试' : 'Retry'),
                 ),
@@ -560,6 +714,7 @@ class _ImageSearchDialogState extends ConsumerState<_ImageSearchDialog> {
                 return HoverButton(
                   key: ValueKey('metadata-choice-${widget.photoType}-$index'),
                   onPressed: () => setState(() => _selected = image),
+                  cursor: SystemMouseCursors.click,
                   builder: (context, states) => Container(
                     decoration: BoxDecoration(
                       border: Border.all(
@@ -574,17 +729,19 @@ class _ImageSearchDialogState extends ConsumerState<_ImageSearchDialog> {
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(7),
-                      child: Image.network(
-                        '${prefs.getBaseUrl() ?? ''}${ApiEndpoints.metadataImagePreview(image.filename)}',
-                        fit: BoxFit.contain,
-                        headers: {
-                          'Authorization': prefs.getToken() ?? '',
-                          if ((prefs.getCookie() ?? '').isNotEmpty)
-                            'Cookie': prefs.getCookie()!,
-                        },
-                        errorBuilder: (_, _, _) =>
-                            const Center(child: Icon(FluentIcons.error)),
-                      ),
+                      child: image.filename.isEmpty
+                          ? const Center(child: Icon(FluentIcons.file_image))
+                          : Image.network(
+                              '${prefs.getBaseUrl() ?? ''}${ApiEndpoints.metadataImagePreview(image.filename)}',
+                              fit: BoxFit.contain,
+                              headers: {
+                                'Authorization': prefs.getToken() ?? '',
+                                if ((prefs.getCookie() ?? '').isNotEmpty)
+                                  'Cookie': prefs.getCookie()!,
+                              },
+                              errorBuilder: (_, _, _) =>
+                                  const Center(child: Icon(FluentIcons.error)),
+                            ),
                     ),
                   ),
                 );

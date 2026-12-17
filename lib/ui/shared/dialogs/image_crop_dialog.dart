@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
+import '../app_button.dart';
 import 'app_dialog.dart';
 
 /// Drag to position a cover within the selected aspect ratio.
@@ -123,22 +124,25 @@ class _ImageCropDialogState extends State<ImageCropDialog> {
             if (widget.outputs.length > 1)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: ComboBox<String>(
-                  value: _ratio,
-                  items: [
-                    for (final label in widget.outputs.keys)
-                      ComboBoxItem(value: label, child: Text(label)),
-                  ],
-                  onChanged: _saving
-                      ? null
-                      : (value) {
-                          if (value != null) {
-                            setState(() {
-                              _ratio = value;
-                              _alignment = Alignment.center;
-                            });
-                          }
-                        },
+                child: Clickable(
+                  enabled: !_saving,
+                  child: ComboBox<String>(
+                    value: _ratio,
+                    items: [
+                      for (final label in widget.outputs.keys)
+                        ComboBoxItem(value: label, child: Text(label)),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() {
+                                _ratio = value;
+                                _alignment = Alignment.center;
+                              });
+                            }
+                          },
+                  ),
                 ),
               ),
             Flexible(
@@ -146,15 +150,23 @@ class _ImageCropDialogState extends State<ImageCropDialog> {
                 aspectRatio: _output.aspectRatio,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    return GestureDetector(
-                      onPanUpdate: _saving
-                          ? null
-                          : (details) =>
-                                _moveCrop(details, constraints.biggest, _image),
-                      child: RawImage(
-                        image: _image,
-                        fit: BoxFit.cover,
-                        alignment: _alignment,
+                    return MouseRegion(
+                      cursor: _saving
+                          ? MouseCursor.defer
+                          : SystemMouseCursors.move,
+                      child: GestureDetector(
+                        onPanUpdate: _saving
+                            ? null
+                            : (details) => _moveCrop(
+                                details,
+                                constraints.biggest,
+                                _image,
+                              ),
+                        child: RawImage(
+                          image: _image,
+                          fit: BoxFit.cover,
+                          alignment: _alignment,
+                        ),
                       ),
                     );
                   },

@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/entities/media_type.dart';
+import 'metadata_image_providers.dart';
 import 'providers.dart';
 
 /// A detached draft: only confirmed edits should reach list and detail caches.
@@ -78,10 +81,13 @@ class MetadataDraft {
 
   /// ISO dates must be calendar dates and TV dates must be chronological.
   bool get validDates {
+    final now = DateTime.now();
     for (final key in fields.where((key) => key.endsWith('_date'))) {
       final date = values[key]?.toString() ?? '';
       if (date.isNotEmpty &&
-          DateTime.tryParse(date)?.toIso8601String().split('T').first != date) {
+          (DateTime.tryParse(date)?.toIso8601String().split('T').first !=
+                  date ||
+              DateTime.parse(date).isAfter(now))) {
         return false;
       }
     }
@@ -158,9 +164,23 @@ final prepareMetadataProvider = Provider(
       ref.invalidate(metadataTagsProvider('genres'));
     }
     for (final person in draft.values['credits'] as List) {
+      if (person['_pendingAvatar'] case final Uint8List bytes) {
+        final image =
+            (await ref
+                    .read(metadataImageRemoteDataSourceProvider)
+                    .upload(
+                      bytes: bytes,
+                      filename: 'profile.png',
+                      imageType: 'poster',
+                    ))
+                .getOrThrow();
+        person['profile_path'] = image.hashPath;
+        person.remove('_pendingAvatar');
+      }
       if (person['person_guid'] == '') {
         person['person_guid'] = (await source.createCredit(
           person['name'] as String,
+          profilePath: person['profile_path'] as String?,
         )).getOrThrow();
       }
     }

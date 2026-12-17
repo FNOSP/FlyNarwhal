@@ -19,7 +19,8 @@ import 'metadata_image_remote_data_source.dart';
 class _DetailCache {
   final int _maxEntries = 64;
   final Duration _ttl = const Duration(minutes: 5);
-  final LinkedHashMap<String, _CacheEntry> _map = LinkedHashMap<String, _CacheEntry>();
+  final LinkedHashMap<String, _CacheEntry> _map =
+      LinkedHashMap<String, _CacheEntry>();
 
   dynamic get(String key) {
     final entry = _map[key];
@@ -84,11 +85,8 @@ class MediaRemoteDataSource {
 
   /// Uploads the cropped image and returns its server hash path.
   Future<ApiResult<String>> uploadLibraryCover(Uint8List png) async {
-    final result = await MetadataImageRemoteDataSource(_dioClient).upload(
-      bytes: png,
-      filename: 'cover.png',
-      imageType: 'poster',
-    );
+    final result = await MetadataImageRemoteDataSource(_dioClient)
+        .upload(bytes: png, filename: 'cover.png', imageType: 'poster');
     return result.map((image) => image.hashPath);
   }
 
@@ -190,7 +188,8 @@ class MediaRemoteDataSource {
 
   /// Get play info by item guid
   Future<ApiResult<PlayInfoResponse?>> getPlayInfo(
-      ItemGuidRequest request) async {
+    ItemGuidRequest request,
+  ) async {
     // Playback position is volatile state that changes as soon as any episode
     // is played; even a short-lived cache makes detail pages position the
     // episode list on a stale episode. Always fetch fresh.
@@ -305,7 +304,8 @@ class MediaRemoteDataSource {
 
   /// Get episode list by guid
   Future<ApiResult<List<EpisodeListResponse>>> getEpisodeList(
-      String guid) async {
+    String guid,
+  ) async {
     final key = 'episodeList:$guid';
     final cached = _cache.get(key);
     if (cached is ApiResult<List<EpisodeListResponse>>) return cached;
@@ -367,7 +367,8 @@ class MediaRemoteDataSource {
 
   /// Quit media session from unified media/p endpoint.
   Future<ApiResult<MediaResetQualityResponse>> quit(
-      MediaPRequest request) async {
+    MediaPRequest request,
+  ) async {
     final result = await _dioClient.post<MediaResetQualityResponse>(
       ApiEndpoints.mediaP,
       data: request.toJson(),
@@ -398,7 +399,8 @@ class MediaRemoteDataSource {
 
   /// Persist live-channel (IPTV) playback progress.
   Future<ApiResult<bool>> updateLivePlayRecord(
-      LivePlayRecordRequest request) async {
+    LivePlayRecordRequest request,
+  ) async {
     final result = await _dioClient.post<bool>(
       ApiEndpoints.playRecord,
       data: request.toJson(),
@@ -524,10 +526,14 @@ class MediaRemoteDataSource {
       );
 
   /// Creates a new person only after confirming the entire editor.
-  Future<ApiResult<String>> createCredit(String name) =>
+  Future<ApiResult<String>> createCredit(String name, {String? profilePath}) =>
       _dioClient.post<String>(
         ApiEndpoints.metadataPersonCreate,
-        data: {'name': name},
+        data: {
+          'name': name,
+          if (profilePath != null && profilePath.isNotEmpty)
+            'profile_path': profilePath,
+        },
         converter: (data) {
           final guid = _editData(data)['guid'];
           if (guid is! String || guid.isEmpty) {
@@ -588,10 +594,7 @@ class MediaRemoteDataSource {
   Future<ApiResult<bool>> rescrapItem(String itemGuid, String type) async {
     final result = await _dioClient.post<bool>(
       ApiEndpoints.scrapRescrap,
-      data: <String, dynamic>{
-        'item_guid': itemGuid,
-        'type': type,
-      },
+      data: <String, dynamic>{'item_guid': itemGuid, 'type': type},
       converter: (data) => _parseSuccessResponse(data),
     );
     if (result.isSuccess) _cache.invalidate(itemGuid);
@@ -636,8 +639,9 @@ class MediaRemoteDataSource {
   Map<String, int> _parseMediaSumResponse(dynamic data) {
     final baseResponse = FnBaseResponse<Map<String, int>>.fromJson(
       data,
-      (json) => (json as Map<String, dynamic>)
-          .map((key, value) => MapEntry(key, value as int)),
+      (json) => (json as Map<String, dynamic>).map(
+        (key, value) => MapEntry(key, value as int),
+      ),
     );
     if (baseResponse.code != ResponseCodes.success) {
       throw FailureInfo.fromResponse(
@@ -708,8 +712,10 @@ class MediaRemoteDataSource {
       final payload = data['data'];
       buffer.write(', dataType=${payload.runtimeType}');
       if (payload is Map) {
-        final payloadKeys =
-            payload.keys.take(10).map((key) => key.toString()).join(', ');
+        final payloadKeys = payload.keys
+            .take(10)
+            .map((key) => key.toString())
+            .join(', ');
         buffer.write(', dataKeys=[$payloadKeys]');
       }
     }
@@ -808,8 +814,8 @@ class MediaRemoteDataSource {
   List<PersonItemList> _parsePersonItemListResponse(dynamic data) {
     final baseResponse = FnBaseResponse<PersonItemListQueryResponse>.fromJson(
       data,
-      (json) => PersonItemListQueryResponse.fromJson(
-          json as Map<String, dynamic>),
+      (json) =>
+          PersonItemListQueryResponse.fromJson(json as Map<String, dynamic>),
     );
     if (baseResponse.code != ResponseCodes.success) {
       throw FailureInfo.fromResponse(

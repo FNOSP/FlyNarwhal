@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:fly_narwhal/data/models/home_models.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -144,6 +146,22 @@ class QaApp extends StatelessWidget {
   );
 }
 
+Future<void> _imageAction(
+  WidgetTester tester,
+  String field,
+  String action,
+) async {
+  final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+  await mouse.addPointer();
+
+  await mouse.moveTo(
+    tester.getCenter(find.byKey(ValueKey('metadata-image-$field'))),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(ValueKey('metadata-$action-$field')));
+  await mouse.removePointer();
+}
+
 void main() {
   test(
     'a confirmed edit updates just the matching card and keeps stream data',
@@ -187,7 +205,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('qa-edit')));
       await tester.pumpAndSettle();
       for (final field in ['posters', 'backdrops', 'logos']) {
-        await tester.tap(find.byKey(ValueKey('metadata-search-$field')));
+        await _imageAction(tester, field, 'search');
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(ValueKey('metadata-choice-$field-0')));
         await tester.pumpAndSettle();
@@ -244,11 +262,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('qa-edit')));
     await tester.pumpAndSettle();
     for (final field in ['posters', 'backdrops', 'logos']) {
-      final container = find.byKey(ValueKey('metadata-image-$field'));
-      final remove = find
-          .descendant(of: container, matching: find.byType(IconButton))
-          .first;
-      await tester.tap(remove);
+      await _imageAction(tester, field, 'delete');
       await tester.pumpAndSettle();
     }
     await tester.tap(find.text('Cancel').last);
@@ -260,11 +274,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('qa-edit')));
     await tester.pumpAndSettle();
     for (final field in ['posters', 'backdrops', 'logos']) {
-      final container = find.byKey(ValueKey('metadata-image-$field'));
-      final remove = find
-          .descendant(of: container, matching: find.byType(IconButton))
-          .first;
-      await tester.tap(remove);
+      await _imageAction(tester, field, 'delete');
       await tester.pumpAndSettle();
     }
     for (final entry in {

@@ -1794,6 +1794,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get metadataRequired => 'Enter a title.';
+
+  @override
+  String get metadataDecimal => 'Use at most one decimal place.';
+
+  @override
+  String get metadataRange => 'Enter a rating from 0.1 to 10.';
+
+  @override
+  String get metadataCreateGenre => 'Create genre: ';
+
+  @override
+  String get metadataClear => 'Clear';
+
+  @override
+  String get metadataFutureDate => 'Date cannot be in the future.';
+
+  @override
   String get metadataEdit => 'Edit metadata';
 
   @override

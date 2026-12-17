@@ -2376,6 +2376,12 @@
       }
     }
   },
+  "metadataRequired": "请输入标题",
+  "metadataDecimal": "评分只能保留 1 位小数",
+  "metadataRange": "评分必须在 0.1 到 10 之间",
+  "metadataCreateGenre": "新增类型：",
+  "metadataClear": "清除",
+  "metadataFutureDate": "日期不能晚于今天",
   "metadataEdit": "编辑元数据",
   "metadataLock": "锁定全部数据",
   "metadataTitle": "标题",

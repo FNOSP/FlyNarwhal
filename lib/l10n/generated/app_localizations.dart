@@ -3228,6 +3228,42 @@ abstract class AppLocalizations {
   /// **'重新识别失败：{error}'**
   String folderRescrapFailedWithError(String error);
 
+  /// No description provided for @metadataRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入标题'**
+  String get metadataRequired;
+
+  /// No description provided for @metadataDecimal.
+  ///
+  /// In zh, this message translates to:
+  /// **'评分只能保留 1 位小数'**
+  String get metadataDecimal;
+
+  /// No description provided for @metadataRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'评分必须在 0.1 到 10 之间'**
+  String get metadataRange;
+
+  /// No description provided for @metadataCreateGenre.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增类型：'**
+  String get metadataCreateGenre;
+
+  /// No description provided for @metadataClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除'**
+  String get metadataClear;
+
+  /// No description provided for @metadataFutureDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'日期不能晚于今天'**
+  String get metadataFutureDate;
+
   /// No description provided for @metadataEdit.
   ///
   /// In zh, this message translates to:

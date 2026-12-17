@@ -1725,6 +1725,24 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get metadataRequired => '请输入标题';
+
+  @override
+  String get metadataDecimal => '评分只能保留 1 位小数';
+
+  @override
+  String get metadataRange => '评分必须在 0.1 到 10 之间';
+
+  @override
+  String get metadataCreateGenre => '新增类型：';
+
+  @override
+  String get metadataClear => '清除';
+
+  @override
+  String get metadataFutureDate => '日期不能晚于今天';
+
+  @override
   String get metadataEdit => '编辑元数据';
 
   @override
@@ -5588,6 +5606,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String folderRescrapFailedWithError(String error) {
     return '重新識別失敗：$error';
   }
+
+  @override
+  String get metadataRequired => '請輸入標題';
+
+  @override
+  String get metadataDecimal => '評分只能保留 1 位小數';
+
+  @override
+  String get metadataRange => '評分必須在 0.1 到 10 之間';
+
+  @override
+  String get metadataCreateGenre => '新增類型：';
+
+  @override
+  String get metadataClear => '清除';
+
+  @override
+  String get metadataFutureDate => '日期不能晚於今天';
 
   @override
   String get metadataEdit => '編輯中繼資料';

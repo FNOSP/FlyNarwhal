@@ -1,6 +1,7 @@
 import 'package:fly_narwhal/data/models/home_models.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../../core/network/api_result.dart';
 import '../../domain/entities/media_type.dart';
@@ -8,7 +9,10 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../providers/global_refresh.dart';
 import '../../providers/metadata.dart';
 import '../../providers/providers.dart';
+import 'app_button.dart';
 import 'dialogs/app_dialog.dart';
+import 'metadata_credits.dart';
+import 'metadata_icon.dart';
 import 'metadata_images.dart';
 import 'toast.dart';
 
@@ -69,6 +73,7 @@ class MetadataDialog extends ConsumerStatefulWidget {
 class _MetadataDialogState extends ConsumerState<MetadataDialog> {
   final images = GlobalKey<MetadataImagesState>();
   MetadataDraft? draft;
+  final editor = GlobalKey<FormState>();
   bool missing = false;
   bool busy = false;
   String? error;
@@ -101,6 +106,13 @@ class _MetadataDialogState extends ConsumerState<MetadataDialog> {
     final form = draft;
     final source = ref.read(mediaRemoteDataSourceProvider);
     final toast = ref.read(toastManagerProvider.notifier);
+    if (form != null) {
+      final invalid = editor.currentState?.validateGranularly();
+      if (invalid != null && invalid.isNotEmpty) {
+        await Scrollable.ensureVisible(invalid.first.context, alignment: .3);
+        return;
+      }
+    }
     if (form != null && (!form.valid || !form.validDates)) {
       toast.showToast(
         !form.valid ? l.metadataInvalid : l.metadataInvalidDate,
@@ -167,7 +179,7 @@ class _MetadataDialogState extends ConsumerState<MetadataDialog> {
         onSecondaryPressed: close,
         actionLeading: form == null
             ? null
-            : Flexible(
+            : Expanded(
                 flex: 4,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -179,12 +191,15 @@ class _MetadataDialogState extends ConsumerState<MetadataDialog> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    ToggleSwitch(
-                      key: const ValueKey('metadata-lock-all'),
-                      checked: form.locked,
-                      onChanged: busy
-                          ? null
-                          : (v) => setState(() => form.lockAll(v)),
+                    Clickable(
+                      enabled: !busy,
+                      child: ToggleSwitch(
+                        key: const ValueKey('metadata-lock-all'),
+                        checked: form.locked,
+                        onChanged: busy
+                            ? null
+                            : (v) => setState(() => form.lockAll(v)),
+                      ),
                     ),
                   ],
                 ),
@@ -207,12 +222,15 @@ class _MetadataDialogState extends ConsumerState<MetadataDialog> {
                       for (final value in [false, true])
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
-                          child: RadioButton<bool>(
-                            key: ValueKey('metadata-missing-$value'),
-                            value: value,
+                          child: Clickable(
                             enabled: !busy,
-                            content: Text(
-                              value ? l.metadataMissing : l.metadataReplace,
+                            child: RadioButton<bool>(
+                              key: ValueKey('metadata-missing-$value'),
+                              value: value,
+                              enabled: !busy,
+                              content: Text(
+                                value ? l.metadataMissing : l.metadataReplace,
+                              ),
                             ),
                           ),
                         ),
@@ -224,51 +242,57 @@ class _MetadataDialogState extends ConsumerState<MetadataDialog> {
             ? Center(
                 child: error == null
                     ? const ProgressRing()
-                    : Button(
+                    : AppButton(
                         onPressed: load,
                         child: Text('$error\n${l.homeRetryLoad}'),
                       ),
               )
-            : SingleChildScrollView(
-                padding: const EdgeInsets.only(right: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    MetadataImages(
-                      key: images,
-                      values: form.values,
-                      fields: form.fields
-                          .where(
-                            const ['posters', 'backdrops', 'logos'].contains,
-                          )
-                          .toList(),
-                      guid: widget.guid,
-                      type: widget.type.value,
-                      disabled: busy,
-                      onChanged: (key, value) {
-                        if (!mounted) return;
-                        setState(() {
-                          if (busy) {
-                            form.values[key] = value;
-                          } else {
-                            form.change(key, value);
-                          }
-                        });
-                      },
-                    ),
-                    for (final field in form.fields.where(
-                      (f) =>
-                          !const ['posters', 'backdrops', 'logos'].contains(f),
-                    ))
-                      _Field(
-                        key: ValueKey(field),
-                        field: field,
-                        form: form,
+            : Form(
+                key: editor,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      MetadataImages(
+                        key: images,
+                        values: form.values,
+                        fields: form.fields
+                            .where(
+                              const ['posters', 'backdrops', 'logos'].contains,
+                            )
+                            .toList(),
+                        guid: widget.guid,
+                        type: widget.type.value,
                         disabled: busy,
-                        changed: () => setState(() {}),
+                        onChanged: (key, value) {
+                          if (!mounted) return;
+                          setState(() {
+                            if (busy) {
+                              form.values[key] = value;
+                            } else {
+                              form.change(key, value);
+                            }
+                          });
+                        },
                       ),
-                  ],
+                      for (final field in form.fields.where(
+                        (f) => !const [
+                          'posters',
+                          'backdrops',
+                          'logos',
+                        ].contains(f),
+                      ))
+                        _Field(
+                          key: ValueKey(field),
+                          field: field,
+                          form: form,
+                          disabled: busy,
+                          changed: () => setState(() {}),
+                        ),
+                    ],
+                  ),
                 ),
               ),
       ),
@@ -293,7 +317,7 @@ class _Field extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final label = {
-      'title': '${l.metadataTitle} *',
+      'title': l.metadataTitle,
       'overview': l.metadataOverview,
       'rating': l.metadataRating,
       'air_date': l.metadataAir,
@@ -312,242 +336,132 @@ class _Field extends ConsumerWidget {
     }
 
     final Widget child;
-    if (field == 'genres' || field == 'production_countries') {
-      final selected = List<Object>.from(value ?? const []);
-      final options =
-          ref.watch(metadataTagsProvider(field)).valueOrNull ??
-          <Object, String>{};
-      child = Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          if (field == 'genres')
-            IconButton(
-              icon: const Icon(FluentIcons.add),
-              onPressed: disabled
-                  ? null
-                  : () async {
-                      final name = await showDialog<String>(
-                        context: context,
-                        builder: (_) => const _AddName(person: false),
-                      );
-                      if (name == null || !context.mounted) return;
-                      final id =
-                          options.entries
-                              .where((e) => e.value == name)
-                              .firstOrNull
-                              ?.key ??
-                          name;
-                      if (!selected.contains(id)) update(selected..add(id));
-                    },
-            ),
-          for (final id in selected)
-            Button(
-              onPressed: disabled ? null : () => update(selected..remove(id)),
-              child: Text('${options[id] ?? id}  ×'),
-            ),
-          if (options.keys.any((id) => !selected.contains(id)))
-            ComboBox<Object>(
-              placeholder: Text('+ $label'),
-              items: [
-                for (final entry in options.entries)
-                  if (!selected.contains(entry.key))
-                    ComboBoxItem(value: entry.key, child: Text(entry.value)),
-              ],
-              onChanged: disabled
-                  ? null
-                  : (v) {
-                      if (v != null) update(selected..add(v));
-                    },
-            ),
-        ],
-      );
-    } else if (field == 'content_rating') {
-      child = ComboBox<String>(
-        value: value ?? '',
-        items: [
-          for (final option in <String>{
-            '',
-            value ?? '',
-            ...List<String>.from(
-              form.values['content_rating_opts'] ?? const [],
-            ),
-          })
-            ComboBoxItem(
-              value: option,
-              child: Text(option.isEmpty ? '—' : option),
-            ),
-        ],
-        onChanged: disabled ? null : update,
-      );
-    } else if (field == 'credits') {
-      final credits = List<Map<String, dynamic>>.from(value ?? const []);
-      final jobs = List<String>.from(form.values['job_types_opts'] ?? const []);
-      void saveCredits() {
-        for (final (index, person) in credits.indexed) {
-          person['order'] = index;
-        }
-        update(credits);
-      }
-
-      child = Column(
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: IconButton(
-              icon: const Icon(FluentIcons.add),
-              onPressed: disabled || jobs.isEmpty
-                  ? null
-                  : () async {
-                      final person = await showDialog<Map<String, dynamic>>(
-                        context: context,
-                        builder: (_) => const _AddName(person: true),
-                      );
-                      if (person == null || !context.mounted) return;
-                      credits.add({
-                        'name': person['name'],
-                        'profile_path': person['profile'] ?? '',
-                        'person_guid': person['guid'] ?? '',
-                        'job': jobs.contains('Actor') ? 'Actor' : jobs.first,
-                        'role': '',
-                      });
-                      saveCredits();
-                    },
-            ),
-          ),
-          for (final (index, person) in credits.indexed)
-            Padding(
-              key: ObjectKey(person),
-              padding: const EdgeInsets.only(top: 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      person['name'] ?? '',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Expanded(
-                    child: ComboBox<String>(
-                      value: person['job'],
-                      items: [
-                        for (final job in <String>{
-                          ...jobs,
-                          if (person['job'] != null) person['job'],
-                        })
-                          ComboBoxItem(
-                            value: job,
-                            child: Text(switch (job) {
-                              'Actor' => l.castRoleActor,
-                              'Director' => l.castRoleDirector,
-                              'Writer' || 'Screenplay' => l.castRoleWriter,
-                              'Producer' => l.castRoleProducer,
-                              _ => job,
-                            }),
-                          ),
-                      ],
-                      onChanged: disabled
-                          ? null
-                          : (job) {
-                              if (job != null) {
-                                person['job'] = job;
-                                update(credits);
-                              }
-                            },
-                    ),
-                  ),
-                  Expanded(
-                    child: TextFormBox(
-                      initialValue: person['role'] ?? '',
-                      enabled: !disabled && person['job'] == 'Actor',
-                      maxLength: 100,
-                      onChanged: (role) {
-                        person['role'] = role;
-                        update(credits);
-                      },
-                    ),
-                  ),
-                  for (final delta in [-1, 1])
-                    IconButton(
-                      icon: Icon(delta < 0 ? FluentIcons.up : FluentIcons.down),
-                      onPressed:
-                          disabled ||
-                              index + delta < 0 ||
-                              index + delta >= credits.length
-                          ? null
-                          : () {
-                              credits.insert(
-                                index + delta,
-                                credits.removeAt(index),
-                              );
-                              saveCredits();
-                            },
-                    ),
-                  IconButton(
-                    icon: const Icon(FluentIcons.delete),
-                    onPressed: disabled
-                        ? null
-                        : () {
-                            credits.removeAt(index);
-                            saveCredits();
-                          },
-                  ),
-                ],
-              ),
-            ),
-        ],
-      );
-    } else {
-      final overview = field == 'overview';
-      final box = TextFormBox(
-        padding: overview
-            ? const EdgeInsetsDirectional.fromSTEB(10, 5, 2, 6)
-            : kTextBoxPadding,
-        key: ValueKey('metadata-$field'),
-        initialValue: value?.toString() ?? '',
-        enabled: !disabled,
-        placeholder: field.endsWith('_date') ? 'YYYY-MM-DD' : null,
-        minLines: overview ? 6 : 1,
-        maxLines: overview ? 6 : 1,
-        maxLength: overview
-            ? 5000
-            : field == 'title'
-            ? 2000
-            : null,
+    if (field == 'credits') {
+      child = MetadataCredits(
+        credits: List<Map<String, dynamic>>.from(value ?? const []),
+        jobs: List<String>.from(form.values['job_types_opts'] ?? const []),
+        disabled: disabled,
         onChanged: update,
       );
-      child = overview
-          ? ScrollConfiguration(
-              behavior: const _OverviewScrollBehavior(),
-              child: box,
-            )
-          : box;
+    } else if (field.endsWith('_date')) {
+      final date = DateTime.tryParse('$value');
+      final today = DateTime.now();
+      child = FormField<String>(
+        key: ValueKey('metadata-$field-$value'),
+        initialValue: value as String?,
+        validator: (v) {
+          if (v == null || v.isEmpty) return null;
+          if (date == null) return l.metadataInvalidDate;
+          if (date.isAfter(today)) return l.metadataFutureDate;
+          if (field == 'last_air_date' && !form.validDates) {
+            return l.metadataInvalidDate;
+          }
+          return null;
+        },
+        builder: (state) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _DateField(
+              field: field,
+              date: date,
+              disabled: disabled,
+              onChanged: update,
+            ),
+            if (state.errorText case final message?)
+              Text(
+                message,
+                style: const TextStyle(color: appDialogDangerColor),
+              ),
+          ],
+        ),
+      );
+    } else if (field == 'genres' ||
+        field == 'production_countries' ||
+        field == 'content_rating') {
+      final single = field == 'content_rating';
+      final options = single
+          ? <Object, String>{
+              for (final name in List<String>.from(
+                form.values['content_rating_opts'] ?? const [],
+              ))
+                name: name,
+            }
+          : ref.watch(metadataTagsProvider(field)).valueOrNull ??
+                <Object, String>{};
+      child = _MetadataSelector(
+        field: field,
+        label: label,
+        options: options,
+        selected: single
+            ? [if (value is String && value.isNotEmpty) value]
+            : List<Object>.from(value ?? const []),
+        disabled: disabled,
+        onChanged: (v) => update(single ? v.firstOrNull ?? '' : v),
+      );
+    } else {
+      child = _MetadataInput(
+        field: field,
+        initial: value?.toString() ?? '',
+        disabled: disabled,
+        onChanged: update,
+      );
+    }
+    final lock = Clickable(
+      enabled: !disabled,
+      child: IconButton(
+        key: ValueKey('metadata-lock-$field'),
+        icon: MetadataIcon(
+          locked ? FluentIcons.lock : FluentIcons.unlock,
+          size: 20,
+          color: locked ? appDialogPrimaryColor : null,
+        ),
+        onPressed: disabled
+            ? null
+            : () {
+                form.values['${field}_locked'] = !locked;
+                changed();
+              },
+      ),
+    );
+    final heading = Text.rich(
+      TextSpan(
+        text: label,
+        children: [
+          if (field == 'title')
+            const TextSpan(
+              text: ' *',
+              style: TextStyle(color: appDialogDangerColor),
+            ),
+        ],
+      ),
+      style: FluentTheme.of(context).typography.bodyStrong,
+    );
+    if (field == 'credits') {
+      return Padding(
+        padding: const EdgeInsets.only(top: 28),
+        child: Stack(
+          children: [
+            child,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [heading, const SizedBox(width: 10), lock],
+            ),
+          ],
+        ),
+      );
     }
     return Padding(
       padding: const EdgeInsets.only(top: 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: FluentTheme.of(context).typography.bodyStrong),
+          heading,
           const SizedBox(height: 8),
           Row(
             children: [
               Expanded(child: child),
               const SizedBox(width: 10),
-              IconButton(
-                key: ValueKey('metadata-lock-$field'),
-                icon: Icon(
-                  locked ? FluentIcons.lock : FluentIcons.unlock,
-                  size: 18,
-                  color: locked ? FluentTheme.of(context).accentColor : null,
-                ),
-                onPressed: disabled
-                    ? null
-                    : () {
-                        form.values['${field}_locked'] = !locked;
-                        changed();
-                      },
-              ),
+              lock,
             ],
           ),
         ],
@@ -572,70 +486,381 @@ class _OverviewScrollBehavior extends FluentScrollBehavior {
   );
 }
 
-class _AddName extends ConsumerStatefulWidget {
-  const _AddName({required this.person});
-  final bool person;
+class _MetadataInput extends StatefulWidget {
+  const _MetadataInput({
+    required this.field,
+    required this.initial,
+    required this.disabled,
+    required this.onChanged,
+  });
+  final String field, initial;
+  final bool disabled;
+  final ValueChanged<String> onChanged;
   @override
-  ConsumerState<_AddName> createState() => _AddNameState();
+  State<_MetadataInput> createState() => _MetadataInputState();
 }
 
-class _AddNameState extends ConsumerState<_AddName> {
-  String name = '';
-  String query = '';
+class _MetadataInputState extends State<_MetadataInput> {
+  late final controller = TextEditingController(text: widget.initial);
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final field = widget.field;
+    final overview = field == 'overview';
+    final rating = field == 'rating';
     final l = AppLocalizations.of(context);
-    final results = query.isEmpty
-        ? null
-        : ref.watch(metadataPeopleProvider(query));
-    void search() => setState(() => query = name);
-    return AppDialog<Object>(
-      title: widget.person ? l.metadataCast : l.filterRowGenre,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextBox(
-            autofocus: true,
-            maxLength: widget.person ? 2000 : 30,
-            onChanged: (v) => setState(() {
-              name = v.trim();
-              query = '';
-            }),
-            onSubmitted: widget.person ? (_) => search() : null,
-            suffix: widget.person
-                ? IconButton(
-                    icon: const Icon(FluentIcons.search),
-                    onPressed: search,
-                  )
-                : null,
-          ),
-          if (results != null)
-            Flexible(
-              child: results.when(
-                loading: () => const ProgressRing(),
-                error: (e, _) =>
-                    Text(e is FailureInfo ? e.displayMessage : '$e'),
-                data: (people) => ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: people.length,
-                  itemBuilder: (context, index) => Button(
-                    onPressed: () => Navigator.of(context).pop(people[index]),
-                    child: Text(people[index]['name'] ?? ''),
-                  ),
-                ),
-              ),
+    Widget buildBox(bool showClear) => TextFormBox(
+      controller: controller,
+      padding: overview
+          ? const EdgeInsetsDirectional.fromSTEB(10, 5, 2, 6)
+          : kTextBoxPadding,
+      key: ValueKey('metadata-$field'),
+      enabled: !widget.disabled,
+      minLines: overview ? 6 : 1,
+      maxLines: overview ? 6 : 1,
+      maxLength: overview
+          ? 5000
+          : rating
+          ? 6
+          : 2000,
+      keyboardType: rating
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : null,
+      autovalidateMode: AutovalidateMode.onUnfocus,
+      validator: (v) {
+        final text = v?.trim() ?? '';
+        if (field == 'title' && text.isEmpty) return l.metadataRequired;
+        if (!rating || text.isEmpty) return null;
+        final number = double.tryParse(text);
+        if (number == null || !number.isFinite || number < .1 || number > 10) {
+          return l.metadataRange;
+        }
+        if (!RegExp(r'^\d+(\.\d)?$').hasMatch(text)) return l.metadataDecimal;
+        return null;
+      },
+      suffix:
+          overview || controller.text.isEmpty || widget.disabled || !showClear
+          ? null
+          : _ClearField(
+              field: field,
+              onClear: () {
+                controller.clear();
+                widget.onChanged('');
+              },
             ),
-        ],
-      ),
-      primaryButtonText: widget.person
-          ? '+ ${l.metadataCast}'
-          : l.commonConfirm,
-      primaryEnabled: name.isNotEmpty,
-      secondaryButtonText: l.commonCancel,
-      onSecondaryPressed: () => Navigator.pop(context),
-      onClose: () => Navigator.pop(context),
-      onPrimaryPressed: () =>
-          Navigator.of(context).pop(widget.person ? {'name': name} : name),
+      onChanged: widget.onChanged,
+    );
+    if (!overview) return _HoverField(builder: buildBox);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        ScrollConfiguration(
+          behavior: const _OverviewScrollBehavior(),
+          child: buildBox(false),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 8, top: 3),
+          child: Text(
+            '${controller.text.characters.length}/5000',
+            style: FluentTheme.of(context).typography.caption,
+          ),
+        ),
+      ],
     );
   }
+}
+
+class _MetadataSelector extends StatefulWidget {
+  const _MetadataSelector({
+    required this.field,
+    required this.label,
+    required this.options,
+    required this.selected,
+    required this.disabled,
+    required this.onChanged,
+  });
+  final String field, label;
+  final Map<Object, String> options;
+  final List<Object> selected;
+  final bool disabled;
+  final ValueChanged<List<Object>> onChanged;
+  @override
+  State<_MetadataSelector> createState() => _MetadataSelectorState();
+}
+
+class _MetadataSelectorState extends State<_MetadataSelector> {
+  final flyout = FlyoutController();
+  @override
+  void dispose() {
+    flyout.dispose();
+    super.dispose();
+  }
+
+  void open() {
+    if (flyout.isOpen) return;
+    var query = '';
+    final l = AppLocalizations.of(context);
+    final current = [...widget.selected];
+    final single = widget.field == 'content_rating';
+    flyout.showFlyout<void>(
+      placementMode: FlyoutPlacementMode.bottomLeft,
+      builder: (menu) => StatefulBuilder(
+        builder: (context, refresh) {
+          final options = <Object, String>{
+            for (final id in current) id: widget.options[id] ?? '$id',
+            ...widget.options,
+          };
+          final matches = options.entries
+              .where(
+                (item) =>
+                    item.value.toLowerCase().contains(query.toLowerCase()),
+              )
+              .toList();
+          void choose(Object id) {
+            if (!mounted || widget.disabled) return;
+            if (single) {
+              widget.onChanged([id]);
+              Flyout.of(menu).close();
+              return;
+            }
+            refresh(() {
+              if (!current.remove(id)) current.add(id);
+            });
+            widget.onChanged([...current]);
+          }
+
+          return FlyoutContent(
+            child: SizedBox(
+              width: 280,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextBox(
+                    autofocus: true,
+                    key: ValueKey('metadata-filter-${widget.field}'),
+                    placeholder: l.shortcutsSearch,
+                    maxLength: widget.field == 'genres' ? 30 : null,
+                    onChanged: (v) => refresh(() => query = v.trim()),
+                  ),
+                  if (widget.field == 'genres' &&
+                      query.isNotEmpty &&
+                      !options.values.any(
+                        (v) => v.toLowerCase() == query.toLowerCase(),
+                      ))
+                    AppButton(
+                      onPressed: () => choose(query),
+                      child: Text('${l.metadataCreateGenre}$query'),
+                    ),
+                  Flexible(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 220),
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: matches.length,
+                        itemBuilder: (context, index) {
+                          final entry = matches[index];
+                          return HoverButton(
+                            cursor: SystemMouseCursors.click,
+                            onPressed: () => choose(entry.key),
+                            builder: (context, states) => Container(
+                              color: states.isHovered
+                                  ? FluentTheme.of(context)
+                                        .resources
+                                        .subtleFillColorSecondary
+                                  : null,
+                              padding: const EdgeInsets.all(8),
+                              child: Row(
+                                children: [
+                                  Expanded(child: Text(entry.value)),
+                                  if (current.contains(entry.key))
+                                    const Icon(
+                                      FluentIcons.check_mark,
+                                      size: 14,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = widget.selected;
+    return FlyoutTarget(
+      controller: flyout,
+      child: _PickerField(
+        field: 'select-${widget.field}',
+        clearKey: widget.field,
+        disabled: widget.disabled,
+        hasValue: current.isNotEmpty,
+        text: current.isEmpty
+            ? widget.label
+            : current.map((id) => widget.options[id] ?? '$id').join(' · '),
+        icon: FluentIcons.chevron_down,
+        onOpen: open,
+        onClear: () => widget.onChanged([]),
+      ),
+    );
+  }
+}
+
+class _DateField extends StatefulWidget {
+  const _DateField({
+    required this.field,
+    required this.date,
+    required this.disabled,
+    required this.onChanged,
+  });
+  final String field;
+  final DateTime? date;
+  final bool disabled;
+  final ValueChanged<String> onChanged;
+  @override
+  State<_DateField> createState() => _DateFieldState();
+}
+
+class _DateFieldState extends State<_DateField> {
+  final controller = FlyoutController();
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void open() {
+    if (controller.isOpen) return;
+    final today = DateTime.now();
+    controller.showFlyout<void>(
+      builder: (context) => FlyoutContent(
+        child: CalendarView(
+          initialStart: widget.date?.isAfter(today) == true
+              ? null
+              : widget.date,
+          minDate: DateTime(1),
+          maxDate: today,
+          onSelectionChanged: (selection) {
+            if (selection.startDate case final d?) {
+              Flyout.of(context).close();
+              widget.onChanged(DateFormat('yyyy-MM-dd').format(d));
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => FlyoutTarget(
+    controller: controller,
+    child: _PickerField(
+      field: widget.field,
+      clearKey: widget.field,
+      disabled: widget.disabled,
+      hasValue: widget.date != null,
+      text: widget.date == null
+          ? 'YYYY-MM-DD'
+          : DateFormat('yyyy-MM-dd').format(widget.date!),
+      icon: FluentIcons.calendar,
+      onOpen: open,
+      onClear: () => widget.onChanged(''),
+    ),
+  );
+}
+
+class _PickerField extends StatelessWidget {
+  const _PickerField({
+    required this.field,
+    required this.clearKey,
+    required this.disabled,
+    required this.hasValue,
+    required this.text,
+    required this.icon,
+    required this.onOpen,
+    required this.onClear,
+  });
+  final String field, clearKey, text;
+  final bool disabled, hasValue;
+  final IconData icon;
+  final VoidCallback onOpen, onClear;
+  @override
+  Widget build(BuildContext context) => _HoverField(
+    builder: (active) {
+      final clear = active && hasValue && !disabled;
+      return Stack(
+        alignment: Alignment.centerRight,
+        children: [
+          AppButton(
+            key: ValueKey('metadata-$field'),
+            onPressed: disabled ? null : onOpen,
+            child: Row(
+              children: [
+                Expanded(child: Text(text)),
+                SizedBox(width: 20, child: clear ? null : Icon(icon, size: 14)),
+              ],
+            ),
+          ),
+          if (clear) _ClearField(field: clearKey, onClear: onClear),
+        ],
+      );
+    },
+  );
+}
+
+class _ClearField extends StatelessWidget {
+  const _ClearField({required this.field, required this.onClear});
+  final String field;
+  final VoidCallback onClear;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: AppLocalizations.of(context).metadataClear,
+    child: Clickable(
+      child: IconButton(
+        key: ValueKey('metadata-clear-$field'),
+        icon: Icon(
+          FluentIcons.error_badge,
+          size: 14,
+          color: FluentTheme.of(context).resources.textFillColorSecondary,
+        ),
+        onPressed: onClear,
+      ),
+    ),
+  );
+}
+
+class _HoverField extends StatefulWidget {
+  const _HoverField({required this.builder});
+  final Widget Function(bool active) builder;
+  @override
+  State<_HoverField> createState() => _HoverFieldState();
+}
+
+class _HoverFieldState extends State<_HoverField> {
+  bool hovered = false, focused = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => setState(() => hovered = true),
+    onExit: (_) => setState(() => hovered = false),
+    child: Focus(
+      canRequestFocus: false,
+      onFocusChange: (v) => setState(() => focused = v),
+      child: widget.builder(hovered || focused),
+    ),
+  );
 }
