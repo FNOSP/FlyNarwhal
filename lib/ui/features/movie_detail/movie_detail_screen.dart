@@ -1016,9 +1016,6 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     final iso3166Map = widget.state.iso3166;
     final textColor = FluentTheme.of(context).typography.body?.color;
     final resolvedTextColor = textColor ?? Colors.white;
-    // Cover the final physical pixels at the moving sliver boundary where
-    // fractional scroll offsets can expose the backdrop below the gradient.
-    final backdropSeamCoverHeight = 2 / pixelRatio;
     final isFavorite = item.isFavorite == 1;
     final isWatched = item.isWatched == 1;
     // 剧集详情页（Web /v/tv/episode/:guid）复用本页面：识别 Episode 类型，
@@ -1206,38 +1203,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
                   fit: StackFit.expand,
                   children: [
                     if (backdropUrl.isNotEmpty)
-                      Positioned.fill(
-                        child: Image(
-                          image: fnCachedImageProvider(ref, backdropUrl),
-                          fit: BoxFit.cover,
-                          alignment: Alignment.topCenter,
-                          filterQuality: FilterQuality.high,
-                        ),
+                      _FadingBackdrop(
+                        image: fnCachedImageProvider(ref, backdropUrl),
                       ),
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.transparent,
-                              FluentTheme.of(context).scaffoldBackgroundColor,
-                            ],
-                            stops: const [0.45, 1.0],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: backdropSeamCoverHeight,
-                      child: ColoredBox(
-                        color: FluentTheme.of(context).scaffoldBackgroundColor,
-                      ),
-                    ),
                     Align(
                       alignment: Alignment.bottomLeft,
                       child: Padding(
@@ -1461,6 +1429,54 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
       '?media_guid=$_currentMediaGuid'
       '&audio_guid=${_selectedAudioGuid ?? ''}'
       '&subtitle_guid=${_selectedSubtitleGuid ?? ''}',
+    );
+  }
+}
+
+class _FadingBackdrop extends StatelessWidget {
+  const _FadingBackdrop({required this.image});
+
+  final ImageProvider image;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final scrim = theme.resources.smokeFillColorDefault;
+    // The shell may paint moving artwork rather than a solid scaffold color.
+    // Fade the image and its contrast layer together, but not the title.
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          scrim.withAlpha(255),
+          scrim.withAlpha(223),
+          scrim.withAlpha(128),
+          scrim.withAlpha(32),
+          Colors.transparent,
+        ],
+        stops: theme.brightness == Brightness.light
+            ? const [0.45, 0.72, 0.85, 0.94, 0.99]
+            : const [0.45, 0.6, 0.73, 0.86, 0.99],
+      ).createShader,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.transparent, scrim, scrim.withValues(alpha: 0.65)],
+            stops: const [0.45, 0.7, 0.9],
+          ),
+        ),
+        child: Image(
+          image: image,
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+          filterQuality: FilterQuality.high,
+        ),
+      ),
     );
   }
 }
