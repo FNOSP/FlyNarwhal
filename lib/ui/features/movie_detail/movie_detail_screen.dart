@@ -1584,14 +1584,16 @@ class _FadingBackdrop extends StatelessWidget {
         end: Alignment.bottomCenter,
         colors: [
           scrim.withAlpha(255),
-          scrim.withAlpha(223),
-          scrim.withAlpha(128),
-          scrim.withAlpha(32),
+          scrim.withAlpha(242),
+          scrim.withAlpha(204),
+          scrim.withAlpha(153),
+          scrim.withAlpha(96),
+          scrim.withAlpha(36),
           Colors.transparent,
         ],
         stops: theme.brightness == Brightness.light
-            ? const [0.45, 0.72, 0.85, 0.94, 0.99]
-            : const [0.45, 0.6, 0.73, 0.86, 0.99],
+            ? const [0.45, 0.64, 0.76, 0.84, 0.90, 0.96, 1.0]
+            : const [0.45, 0.58, 0.69, 0.78, 0.86, 0.94, 1.0],
       ).createShader,
       child: DecoratedBox(
         position: DecorationPosition.foreground,
@@ -1600,7 +1602,7 @@ class _FadingBackdrop extends StatelessWidget {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [Colors.transparent, scrim, scrim.withValues(alpha: 0.65)],
-            stops: const [0.45, 0.7, 0.9],
+            stops: const [0.45, 0.82, 1.0],
           ),
         ),
         child: Image(
