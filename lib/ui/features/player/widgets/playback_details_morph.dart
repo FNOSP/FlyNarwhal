@@ -1,8 +1,13 @@
 import 'dart:ui' show lerpDouble;
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+
+// Windows uses a single standard glass surface; other platforms retain blending.
+bool get useBlendedPlaybackDetailsGlass =>
+    kIsWeb || defaultTargetPlatform != TargetPlatform.windows;
 
 /// A top-right anchored liquid glass panel that morphs open and closed the
 /// same way `GlassMenu` morphs from its trigger button.
@@ -187,6 +192,10 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
       );
     }
 
+    if (!useBlendedPlaybackDetailsGlass) {
+      return _windowsPanel(MediaQuery.disableAnimationsOf(context));
+    }
+
     final clampedValue = _morph.value.clamp(0.0, 1.0);
     final current = _currentSize();
     final currentWidth = current.width;
@@ -249,6 +258,77 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
     );
   }
 
+  // The standard shader multiplies rim opacity by the refractive index.
+  // The blended preset would saturate the whole perimeter on Windows.
+  static const _windowsGlass = LiquidGlassSettings(
+    glassColor: Color(0x42090D12),
+    thickness: 14,
+    blur: 4,
+    saturation: 1.12,
+    refractiveIndex: 1.12,
+    lightAngle: 2.32,
+    lightIntensity: 0.38,
+    ambientStrength: 0.14,
+    fresnelStrength: 0.28,
+    edgeAbsorption: 0,
+  );
+
+  Widget _windowsPanel(bool reduceMotion) {
+    final size = _targetSize;
+    if (size.isEmpty) return const SizedBox.shrink();
+    final t = reduceMotion ? (_morph.isClosing ? 0.0 : 1.0)
+        : _morph.value.clamp(0.0, 1.035);
+    if (t <= 0) return const SizedBox.shrink();
+    // The leading edge stretches first. Both axes settle at one without
+    // changing the layout constraints of the text or the backdrop.
+    final stretch = t * (1 - t);
+    final origin = widget.spawnRect.center - widget.anchor;
+    final radius = lerpDouble(42, 19, t)!;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: widget.anchor.dx - size.width,
+          top: widget.anchor.dy,
+          width: size.width,
+          height: size.height,
+          child: IgnorePointer(
+            ignoring: t < 0.8,
+            child: Transform.translate(
+              offset: origin * (1 - t),
+              child: Transform.scale(
+                alignment: Alignment.topRight,
+                scaleX: t + 0.38 * stretch,
+                scaleY: t - 0.24 * stretch,
+                child: CustomPaint(
+                  foregroundPainter: _GlassRim(radius),
+                  child: GlassContainer(
+                    width: size.width,
+                    height: size.height,
+                    quality: GlassQuality.standard,
+                    settings: _windowsGlass,
+                    useOwnLayer: true,
+                    allowElevation: false,
+                    clipBehavior: Clip.antiAlias,
+                    shape: LiquidRoundedRectangle(borderRadius: radius),
+                    child: Opacity(
+                      opacity: Curves.easeOut.transform(
+                        ((t - 0.38) / 0.62).clamp(0.0, 1.0),
+                      ),
+                      child: RepaintBoundary(
+                        child: _panelContents(size.width, size.height),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildMeasurementHost({
     required double boxWidth,
     required double boxHeight,
@@ -271,6 +351,28 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
       ),
     );
   }
+
+  Widget _panelContents(double boxWidth, double boxHeight) => Stack(
+        children: [
+          Align(
+            alignment: Alignment.topRight,
+            child: SizedBox(
+              width: boxWidth,
+              height: boxHeight,
+              child: _buildMeasurementHost(
+                boxWidth: boxWidth,
+                boxHeight: boxHeight,
+              ),
+            ),
+          ),
+          if (widget.header != null)
+            Positioned(
+              top: _contentPadding,
+              right: _contentPadding,
+              child: widget.header!,
+            ),
+        ],
+      );
 
   Widget _buildPanelBody(
     LiquidMorphState state,
@@ -311,31 +413,41 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
           //
           // The header is layered above the scroll view via a Stack so it
           // stays fixed while the body scrolls.
-          child: Stack(
-            children: [
-              Align(
-                alignment: Alignment.topRight,
-                child: SizedBox(
-                  width: boxWidth,
-                  height: boxHeight,
-                  child: _buildMeasurementHost(
-                    boxWidth: boxWidth,
-                    boxHeight: boxHeight,
-                  ),
-                ),
-              ),
-              if (widget.header != null)
-                Positioned(
-                  top: _contentPadding,
-                  right: _contentPadding,
-                  child: widget.header!,
-                ),
-            ],
-          ),
+          child: _panelContents(boxWidth, boxHeight),
         ),
       ),
     );
   }
+}
+
+class _GlassRim extends CustomPainter {
+  const _GlassRim(this.radius);
+  final double radius;
+
+  static const _reflection = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Color(0xB8FFFFFF), Color(0x32DEF3FF), Color(0x00DEF3FF),
+      Color(0x00DEF3FF), Color(0x22C8E7FF), Color(0x80EAF7FF),
+    ],
+    stops: [0, 0.13, 0.35, 0.68, 0.87, 1],
+  );
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, Radius.circular(radius)).deflate(0.45),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.9
+        ..shader = _reflection.createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GlassRim oldDelegate) => radius != oldDelegate.radius;
 }
 
 /// Lays its child out at its intrinsic (natural) size and reports it via

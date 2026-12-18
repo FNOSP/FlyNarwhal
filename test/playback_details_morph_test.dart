@@ -30,6 +30,35 @@ Finder _panelBodyFinder(double minWidth) {
 }
 
 void main() {
+  testWidgets('Windows stretches one fixed glass surface from the trigger',
+      (tester) async {
+    final controller = PlaybackDetailsMorphController();
+    await tester.pumpWidget(_wrap(PlaybackDetailsMorph(
+      controller: controller,
+      maxSize: const Size(560, 530),
+      anchor: const Offset(780, 56),
+      spawnRect: const Rect.fromLTWH(746, 22, 34, 34),
+      onSettled: () {},
+      header: const Text('Close'),
+      child: const SizedBox(width: 300, height: 700),
+    )));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final glass = find.byType(GlassContainer);
+    expect(glass, findsOneWidget);
+    expect(tester.widget<GlassContainer>(glass).quality, GlassQuality.standard);
+    final size = tester.getSize(glass);
+    final rect = tester.getRect(glass);
+    expect(rect.width / size.width, greaterThan(rect.height / size.height));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(glass), size);
+    expect(tester.getTopRight(glass), const Offset(780, 56));
+    expect(find.text('Close').hitTestable(), findsOneWidget);
+    controller.close();
+    await tester.pumpAndSettle();
+    expect(glass, findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('keeps the pre-measure frame offstage', (
     WidgetTester tester,
   ) async {
