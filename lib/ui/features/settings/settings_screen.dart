@@ -412,8 +412,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               suffix: AppIconButton(
                 icon: Icon(
                   _isFlyNarwhalAuthCodeVisible
-                      ? FluentIcons.hide3
-                      : FluentIcons.view,
+                      ? FluentIcons.view
+                      : FluentIcons.hide3,
                 ),
                 onPressed: () {
                   setDialogState(() {
