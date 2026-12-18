@@ -133,7 +133,14 @@ class _SegmentedSliderState<T> extends State<SegmentedSlider<T>> {
           selectedTextStyle: selectedStyle,
           unselectedTextStyle: labelStyle,
           useOwnLayer: true,
-          quality: GlassQuality.standard,
+          quality: GlassQuality.premium,
+          indicatorPinchStrength: 0.72,
+          indicatorSettings: const LiquidGlassSettings(
+            blur: 0,
+            refractiveIndex: 1.32,
+            lightIntensity: 2.0,
+            ambientRim: 0.13,
+          ),
         ),
       ),
     );
