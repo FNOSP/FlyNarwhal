@@ -39,6 +39,23 @@ class MainLayout extends ConsumerStatefulWidget {
 
   const MainLayout({super.key, required this.child, required this.state});
 
+  /// Settings has its own sidebar. Like detail routes, it must preserve the
+  /// main sidebar selection until another main destination is opened.
+  static String? resolveMainNavigationKey(String path, String? previous) {
+    return switch (path) {
+      '/home' => 'nav-home',
+      '/favorites' => 'nav-favorites',
+      _ when path.startsWith('/library/') =>
+        'media-${path.substring('/library/'.length)}',
+      '/category/total' => 'category-total',
+      '/category/tv' => 'category-tv',
+      '/category/movie' => 'category-movie',
+      '/category/live' => 'category-live',
+      '/category/video' => 'category-video',
+      _ => previous,
+    };
+  }
+
   @override
   ConsumerState<MainLayout> createState() => _MainLayoutState();
 }
@@ -489,42 +506,18 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
       ),
     ];
 
-    String? resolveSelectedKey(String path) {
-      if (path.startsWith('/movie/')) return null;
-      if (path == '/home') return 'nav-home';
-      if (path == '/favorites') return 'nav-favorites';
-      if (path == '/settings' || path.startsWith('/settings/')) {
-        return 'nav-settings';
-      }
-      if (path.startsWith('/library/')) {
-        return 'media-${path.substring('/library/'.length)}';
-      }
-      switch (path) {
-        case '/category/total':
-          return 'category-total';
-        case '/category/tv':
-          return 'category-tv';
-        case '/category/movie':
-          return 'category-movie';
-        case '/category/live':
-          return 'category-live';
-        case '/category/video':
-          return 'category-video';
-      }
-      return null;
-    }
-
-    final isMovieDetail = widget.state.uri.path.startsWith('/movie/');
     final lastSelectedKey = ref.watch(lastNavigationKeyProvider);
-    final selectedKey = resolveSelectedKey(widget.state.uri.path);
-    if (!isMovieDetail &&
-        selectedKey != null &&
-        selectedKey != lastSelectedKey) {
+    final effectiveSelectedKey = MainLayout.resolveMainNavigationKey(
+      widget.state.uri.path,
+      lastSelectedKey,
+    );
+    if (effectiveSelectedKey != lastSelectedKey) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(lastNavigationKeyProvider.notifier).state = selectedKey;
+        if (!mounted) return;
+        ref.read(lastNavigationKeyProvider.notifier).state =
+            effectiveSelectedKey;
       });
     }
-    final effectiveSelectedKey = selectedKey ?? lastSelectedKey;
     final theme = FluentTheme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final customToneDark = settings.appearanceMode.isDark(

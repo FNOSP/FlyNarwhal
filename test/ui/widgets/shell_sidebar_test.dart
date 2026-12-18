@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
+import 'package:fly_narwhal/ui/features/layout/main_layout.dart';
 import 'package:fly_narwhal/ui/features/layout/shell_sidebar.dart';
 import 'package:fly_narwhal/ui/settings/settings_page.dart';
 import 'package:fly_narwhal/ui/settings/settings_section.dart';
@@ -9,6 +10,34 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'returning from settings preserves the detail page sidebar selection',
+    () {
+      for (final (origin, expected) in [
+        ('/library/movies', 'media-movies'),
+        ('/favorites', 'nav-favorites'),
+        ('/home', 'nav-home'),
+        ('/category/tv', 'category-tv'),
+      ]) {
+        String? selected;
+        for (final path in [
+          origin,
+          '/movie/42',
+          '/settings',
+          '/settings/account',
+          '/movie/42',
+        ]) {
+          selected = MainLayout.resolveMainNavigationKey(path, selected);
+          expect(selected, expected, reason: '$origin: $path');
+        }
+        expect(
+          MainLayout.resolveMainNavigationKey('/library/other', selected),
+          'media-other',
+        );
+      }
+    },
+  );
+
   test('settings paths preserve legacy deep links and parent hierarchy', () {
     expect(
       SettingsSection.fromUri(Uri.parse('/settings?section=server')),
