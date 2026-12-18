@@ -132,7 +132,9 @@ void main() {
       expect(find.text('视频预览图生成'), findsOneWidget);
       expect(find.text('智能分析'), findsOneWidget);
       expect(find.text('弹幕'), findsOneWidget);
-      expect(find.text('预览图与解码'), findsOneWidget);
+      expect(find.text('预览图'), findsOneWidget);
+      expect(find.text('硬件加速'), findsOneWidget);
+      expect(find.text('GPU 硬件加速'), findsOneWidget);
     },
   );
 

@@ -1386,82 +1386,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                     ),
                                   ],
                                   if (settings.flyNarwhalServerEnabled &&
-                                      (supportsThumbnailScheduling ||
-                                          supportsGlobalGpuDecode))
+                                      supportsThumbnailScheduling)
                                     GroupedSettingsRows(
-                                      title: l10n.settingsGroupPreviewDecode,
+                                      title: l10n.settingsGroupPreview,
                                       children: [
-                                        if (supportsThumbnailScheduling)
-                                          CardExpanderItem(
-                                            key: const ValueKey(
-                                              'settings-fly-narwhal-thumbnail-scan',
-                                            ),
-                                            icon: Builder(
-                                              builder: (context) {
-                                                final iconColor = IconTheme.of(
-                                                  context,
-                                                ).color;
-                                                // Fluent SVG has more internal
-                                                // padding than the font glyphs
-                                                // used by sibling icons, so scale
-                                                // it up while keeping layout size.
-                                                return Transform.scale(
-                                                  scale: 1.25,
-                                                  child: SvgPicture.asset(
-                                                    'assets/icons/fluent/image_search.svg',
-                                                    width: 16,
-                                                    height: 16,
-                                                    colorFilter:
-                                                        iconColor == null
-                                                        ? null
-                                                        : ColorFilter.mode(
-                                                            iconColor,
-                                                            BlendMode.srcIn,
-                                                          ),
-                                                  ),
-                                                );
-                                              },
-                                            ),
-                                            heading: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Text(
-                                                  l10n.settingsThumbnailScanTitle,
-                                                ),
-                                                if (_thumbnailScanFailureCount() >
-                                                    0) ...[
-                                                  const SizedBox(width: 6),
-                                                  _thumbnailScanFailureBadge(
-                                                    l10n,
-                                                  ),
-                                                ],
-                                              ],
-                                            ),
-                                            caption: Text(
-                                              _thumbnailScanCaption(l10n),
-                                            ),
-                                            navigationKey: const ValueKey(
-                                              'settings-thumbnail-scan-open',
-                                            ),
-                                            showsChevron: true,
-                                            onPressed: () => context.go(
-                                              SettingsPage.thumbnailScan.path,
-                                            ),
+                                        CardExpanderItem(
+                                          key: const ValueKey(
+                                            'settings-fly-narwhal-thumbnail-scan',
                                           ),
-                                        // Global GPU decode: one switch for every
-                                        // server ffmpeg use (analysis + thumbnails).
-                                        if (supportsGlobalGpuDecode)
-                                          CardExpanderItem(
-                                            key: const ValueKey(
-                                              'settings-fly-narwhal-gpu-decode',
-                                            ),
-                                            icon: Builder(
-                                              builder: (context) {
-                                                final iconColor = IconTheme.of(
-                                                  context,
-                                                ).color;
-                                                return SvgPicture.asset(
-                                                  'assets/icons/fluent/gpu.svg',
+                                          icon: Builder(
+                                            builder: (context) {
+                                              final iconColor = IconTheme.of(
+                                                context,
+                                              ).color;
+                                              // Fluent SVG has more internal
+                                              // padding than the font glyphs
+                                              // used by sibling icons, so scale
+                                              // it up while keeping layout size.
+                                              return Transform.scale(
+                                                scale: 1.25,
+                                                child: SvgPicture.asset(
+                                                  'assets/icons/fluent/image_search.svg',
                                                   width: 16,
                                                   height: 16,
                                                   colorFilter: iconColor == null
@@ -1470,33 +1415,88 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                                           iconColor,
                                                           BlendMode.srcIn,
                                                         ),
-                                                );
-                                              },
-                                            ),
-                                            heading: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Text(
-                                                  l10n.settingsGpuDecodeTitle,
                                                 ),
+                                              );
+                                            },
+                                          ),
+                                          heading: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                l10n.settingsThumbnailScanTitle,
+                                              ),
+                                              if (_thumbnailScanFailureCount() >
+                                                  0) ...[
                                                 const SizedBox(width: 6),
-                                                HoverTip(
-                                                  tipText: l10n
-                                                      .settingsGpuDecodeHelp,
+                                                _thumbnailScanFailureBadge(
+                                                  l10n,
                                                 ),
                                               ],
-                                            ),
-                                            caption: Text(
-                                              _gpuDecodeCaption(l10n),
-                                            ),
-                                            navigationKey: const ValueKey(
-                                              'settings-gpu-decode-open',
-                                            ),
-                                            showsChevron: true,
-                                            onPressed: () => context.go(
-                                              SettingsPage.gpu.path,
-                                            ),
+                                            ],
                                           ),
+                                          caption: Text(
+                                            _thumbnailScanCaption(l10n),
+                                          ),
+                                          navigationKey: const ValueKey(
+                                            'settings-thumbnail-scan-open',
+                                          ),
+                                          showsChevron: true,
+                                          onPressed: () => context.go(
+                                            SettingsPage.thumbnailScan.path,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  // Global GPU decode: one switch for every
+                                  // server ffmpeg use (analysis + thumbnails).
+                                  if (settings.flyNarwhalServerEnabled &&
+                                      supportsGlobalGpuDecode)
+                                    GroupedSettingsRows(
+                                      title: l10n.settingsGroupDecode,
+                                      children: [
+                                        CardExpanderItem(
+                                          key: const ValueKey(
+                                            'settings-fly-narwhal-gpu-decode',
+                                          ),
+                                          icon: Builder(
+                                            builder: (context) {
+                                              final iconColor = IconTheme.of(
+                                                context,
+                                              ).color;
+                                              return SvgPicture.asset(
+                                                'assets/icons/fluent/gpu.svg',
+                                                width: 16,
+                                                height: 16,
+                                                colorFilter: iconColor == null
+                                                    ? null
+                                                    : ColorFilter.mode(
+                                                        iconColor,
+                                                        BlendMode.srcIn,
+                                                      ),
+                                              );
+                                            },
+                                          ),
+                                          heading: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(l10n.settingsGpuDecodeTitle),
+                                              const SizedBox(width: 6),
+                                              HoverTip(
+                                                tipText:
+                                                    l10n.settingsGpuDecodeHelp,
+                                              ),
+                                            ],
+                                          ),
+                                          caption: Text(
+                                            _gpuDecodeCaption(l10n),
+                                          ),
+                                          navigationKey: const ValueKey(
+                                            'settings-gpu-decode-open',
+                                          ),
+                                          showsChevron: true,
+                                          onPressed: () =>
+                                              context.go(SettingsPage.gpu.path),
+                                        ),
                                       ],
                                     ),
                                 ],

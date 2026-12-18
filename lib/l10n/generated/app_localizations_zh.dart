@@ -3740,7 +3740,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsGroupDanmaku => '弹幕';
 
   @override
-  String get settingsGroupPreviewDecode => '预览图与解码';
+  String get settingsGroupPreview => '预览图';
+
+  @override
+  String get settingsGroupDecode => '硬件加速';
 
   @override
   String get settingsGroupTheme => '主题';
@@ -7743,7 +7746,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsGroupDanmaku => '彈幕';
 
   @override
-  String get settingsGroupPreviewDecode => '預覽圖與解碼';
+  String get settingsGroupPreview => '預覽圖';
+
+  @override
+  String get settingsGroupDecode => '硬體加速';
 
   @override
   String get settingsGroupTheme => '主題';

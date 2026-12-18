@@ -6842,11 +6842,17 @@ abstract class AppLocalizations {
   /// **'弹幕'**
   String get settingsGroupDanmaku;
 
-  /// No description provided for @settingsGroupPreviewDecode.
+  /// No description provided for @settingsGroupPreview.
   ///
   /// In zh, this message translates to:
-  /// **'预览图与解码'**
-  String get settingsGroupPreviewDecode;
+  /// **'预览图'**
+  String get settingsGroupPreview;
+
+  /// No description provided for @settingsGroupDecode.
+  ///
+  /// In zh, this message translates to:
+  /// **'硬件加速'**
+  String get settingsGroupDecode;
 
   /// No description provided for @settingsGroupTheme.
   ///

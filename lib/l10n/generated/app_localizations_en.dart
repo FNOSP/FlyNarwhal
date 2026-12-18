@@ -3877,7 +3877,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGroupDanmaku => 'Danmaku';
 
   @override
-  String get settingsGroupPreviewDecode => 'Previews & Decoding';
+  String get settingsGroupPreview => 'Previews';
+
+  @override
+  String get settingsGroupDecode => 'Hardware Acceleration';
 
   @override
   String get settingsGroupTheme => 'Theme';
