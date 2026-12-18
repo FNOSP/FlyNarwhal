@@ -1,4 +1,6 @@
 import '../../shared/metadata_dialog.dart';
+import '../../shared/manage_versions_dialog.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -9,6 +11,7 @@ import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+
 import 'movie_detail_view_model.dart';
 import '../../../core/utils/log/app_talker.dart';
 import '../../../core/constants/app_constants.dart';
@@ -21,8 +24,10 @@ import '../../../data/models/cloud_storage_type.dart';
 import '../../../data/utils/fn_data_convertor.dart';
 import '../../../domain/entities/media_type.dart';
 import '../../../l10n/generated/app_localizations.dart';
+
 import 'package:flutter_cache_manager/flutter_cache_manager.dart'
     as cache_manager;
+
 import '../../../providers/global_refresh.dart';
 import '../../../providers/fly_narwhal_client_auth.dart';
 import '../../../providers/providers.dart';
@@ -41,6 +46,7 @@ import '../../shared/local_subtitle_upload.dart';
 import '../player/widgets/subtitle_search_dialog.dart';
 import '../../shared/cast_scroll_row.dart';
 import '../../shared/toast.dart';
+
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 
 String _buildImageUrl(String baseUrl, String path) {
@@ -63,8 +69,9 @@ String _buildImageUrl(String baseUrl, String path) {
     return '$normalizedBaseUrl/$trimmedPath';
   }
 
-  final normalizedPath =
-      trimmedPath.startsWith('/') ? trimmedPath : '/$trimmedPath';
+  final normalizedPath = trimmedPath.startsWith('/')
+      ? trimmedPath
+      : '/$trimmedPath';
   return '$normalizedBaseUrl/v/api/v1/sys/img$normalizedPath';
 }
 
@@ -83,20 +90,22 @@ class MovieDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // Consume each global refresh request once for the current detail page.
-    ref.listen<GlobalRefreshRequest?>(
-      currentGlobalRefreshRequestProvider,
-      (_, next) {
-        unawaited(
-          ref.read(globalRefreshManagerProvider).handleRefresh(
-                consumerId: 'movie-detail:$guid',
-                request: next,
-                onRefresh: () => ref
-                    .read(movieDetailNotifierProvider(guid).notifier)
-                    .refresh(),
-              ),
-        );
-      },
-    );
+    ref.listen<GlobalRefreshRequest?>(currentGlobalRefreshRequestProvider, (
+      _,
+      next,
+    ) {
+      unawaited(
+        ref
+            .read(globalRefreshManagerProvider)
+            .handleRefresh(
+              consumerId: 'movie-detail:$guid',
+              request: next,
+              onRefresh: () => ref
+                  .read(movieDetailNotifierProvider(guid).notifier)
+                  .refresh(),
+            ),
+      );
+    });
     final detailState = ref.watch(movieDetailNotifierProvider(guid));
     final prefsManager = ref.watch(preferencesManagerProvider);
     final baseUrl = prefsManager.getBaseUrl() ?? '';
@@ -116,26 +125,26 @@ class MovieDetailScreen extends ConsumerWidget {
         : theme.scaffoldBackgroundColor;
 
     return FluentTheme(
-        data: theme.copyWith(scaffoldBackgroundColor: scaffoldBackgroundColor),
-        child: ScaffoldPage(
-          padding: EdgeInsets.zero,
-          content: detailState.when(
-            data: (state) => _MovieDetailContent(
-              state: state,
-              baseUrl: baseUrl,
-              guid: guid,
-              httpHeaders: httpHeaders,
-              cacheManager: cacheManager,
-            ),
-            loading: () => const Center(child: AppLoadingProgressRing()),
-            error: (error, stack) => AppLoadErrorView(
-              error: error,
-              onRetry: () => ref
-                  .read(movieDetailNotifierProvider(guid).notifier)
-                  .refresh(),
-            ),
+      data: theme.copyWith(scaffoldBackgroundColor: scaffoldBackgroundColor),
+      child: ScaffoldPage(
+        padding: EdgeInsets.zero,
+        content: detailState.when(
+          data: (state) => _MovieDetailContent(
+            state: state,
+            baseUrl: baseUrl,
+            guid: guid,
+            httpHeaders: httpHeaders,
+            cacheManager: cacheManager,
           ),
-        ));
+          loading: () => const Center(child: AppLoadingProgressRing()),
+          error: (error, stack) => AppLoadErrorView(
+            error: error,
+            onRetry: () =>
+                ref.read(movieDetailNotifierProvider(guid).notifier).refresh(),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -193,8 +202,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
   /// paths and callbacks; the result outlives the element.
   ThumbnailMenuController _thumbnailNotifierFor(String guid) {
     if (_thumbnailMenuNotifierGuid != guid || _thumbnailMenuNotifier == null) {
-      _thumbnailMenuNotifier =
-          ref.read(thumbnailMenuControllerProvider(guid).notifier);
+      _thumbnailMenuNotifier = ref.read(
+        thumbnailMenuControllerProvider(guid).notifier,
+      );
       _thumbnailMenuNotifierGuid = guid;
     }
     return _thumbnailMenuNotifier!;
@@ -278,8 +288,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
       _currentMediaGuid = streamList.videoStreams[0].mediaGuid;
     }
 
-    final index = streamList.videoStreams
-        .indexWhere((s) => s.mediaGuid == _currentMediaGuid);
+    final index = streamList.videoStreams.indexWhere(
+      (s) => s.mediaGuid == _currentMediaGuid,
+    );
     if (index != -1) {
       _selectedVideoStreamIndex = index;
     } else if (streamList.videoStreams.isNotEmpty) {
@@ -312,7 +323,8 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     _selectedSubtitleGuid = _mediaGuidSubtitleGuidMap[_currentMediaGuid];
 
     if (_selectedAudioGuid == null) {
-      final audios = widget.state.streamList?.audioStreams
+      final audios =
+          widget.state.streamList?.audioStreams
               .where((s) => s.mediaGuid == _currentMediaGuid)
               .toList() ??
           [];
@@ -325,13 +337,16 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     }
 
     if (_selectedSubtitleGuid == null) {
-      final subtitles = widget.state.streamList?.subtitleStreams
+      final subtitles =
+          widget.state.streamList?.subtitleStreams
               .where((s) => s.mediaGuid == _currentMediaGuid)
               .toList() ??
           [];
       if (subtitles.isNotEmpty) {
-        final defaultSub = subtitles.firstWhere((s) => s.isDefault == 1,
-            orElse: () => subtitles.first);
+        final defaultSub = subtitles.firstWhere(
+          (s) => s.isDefault == 1,
+          orElse: () => subtitles.first,
+        );
         _selectedSubtitleGuid = defaultSub.guid;
         _mediaGuidSubtitleGuidMap[_currentMediaGuid] = _selectedSubtitleGuid!;
       } else {
@@ -367,7 +382,8 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
         ? ref.read(thumbnailMenuControllerProvider(guid))
         : const ThumbnailMenuState();
 
-    final running = thumbState.status == ThumbnailTaskStatus.pending ||
+    final running =
+        thumbState.status == ThumbnailTaskStatus.pending ||
         thumbState.status == ThumbnailTaskStatus.inProgress;
     final generated = thumbState.status == ThumbnailTaskStatus.completed;
 
@@ -382,7 +398,8 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
       label = l10n.movieDetailGenerateThumbnails;
     }
 
-    final enabled = !running &&
+    final enabled =
+        !running &&
         !_thumbnailActionLoading &&
         guid.isNotEmpty &&
         _resolveCurrentFilePath().isNotEmpty &&
@@ -394,7 +411,31 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
       placementMode: FlyoutPlacementMode.bottomRight,
       builder: (flyoutContext) => MenuFlyout(
         items: [
-          ...metadataActions(context, flyoutContext, widget.guid, widget.state.item?.type),
+          if ((widget.state.item?.type == 'Movie' ||
+                  widget.state.item?.type == 'Episode') &&
+              widget.state.item?.trimId?.isNotEmpty == true &&
+              ref.read(userInfoProvider).valueOrNull?.isAdmin == 1)
+            MenuFlyoutItem(
+              key: ValueKey('manage-versions-${widget.guid}'),
+              leading: SemiIcons.manageVersions(
+                color: FluentTheme.of(context).typography.body?.color,
+              ),
+              text: Text(l10n.manageVersionsTitle),
+              onPressed: () {
+                Flyout.of(flyoutContext).close();
+                openManageVersions(
+                  context,
+                  widget.guid,
+                  widget.state.item?.title ?? '',
+                );
+              },
+            ),
+          ...metadataActions(
+            context,
+            flyoutContext,
+            widget.guid,
+            widget.state.item?.type,
+          ),
           MenuFlyoutItem(
             key: ValueKey('movie-detail-thumbnails-$guid'),
             leading: SemiIcons.thumbnails(
@@ -428,7 +469,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     final l10n = AppLocalizations.of(context);
     final settings = ref.read(settingsProvider);
     if (!settings.isFlyNarwhalServerAvailable) {
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             buildFlyNarwhalConfigWarning(
               l10n,
               missingUrl: settings.flyNarwhalServerBaseUrl.isEmpty,
@@ -442,15 +485,16 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     final guid = _currentMediaGuid;
     final filePath = _resolveCurrentFilePath();
     if (guid.isEmpty || filePath.isEmpty) {
-      ref.read(toastManagerProvider.notifier).showToast(
-            l10n.movieDetailThumbnailNoFile,
-            type: ToastType.failed,
-          );
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(l10n.movieDetailThumbnailNoFile, type: ToastType.failed);
       return;
     }
     // Optimistic feedback the moment the user clicks (same as smart analysis);
     // the status listener coalesces the real "queued" toast into this one.
-    ref.read(toastManagerProvider.notifier).showToast(
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
           l10n.movieDetailThumbnailQueuedToast,
           type: ToastType.success,
           category: 'movie-thumbnails:$guid:queued',
@@ -459,7 +503,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     setState(() => _thumbnailActionLoading = true);
     try {
       if (await _isCloudOrStrmMedia(guid)) {
-        ref.read(toastManagerProvider.notifier).showToast(
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
               l10n.smartAnalysisCloudOrStrmRejected,
               type: ToastType.warning,
             );
@@ -488,7 +534,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     // A trigger that fails before reaching the queue (server unreachable,
     // bad signature, …): surface the transport error once per new failure.
     if (next.actionError != null && next.actionError != previous?.actionError) {
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             next.actionError!,
             type: ToastType.failed,
             category: '$category:action',
@@ -504,7 +552,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
         if (previous == null ||
             previous.status == ThumbnailTaskStatus.none ||
             previous.status.isTerminal) {
-          ref.read(toastManagerProvider.notifier).showToast(
+          ref
+              .read(toastManagerProvider.notifier)
+              .showToast(
                 l10n.movieDetailThumbnailQueuedToast,
                 type: ToastType.success,
                 category: '$category:queued',
@@ -520,15 +570,24 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
           break;
         }
         _thumbnailTriggeredHere = false;
-        ref.read(toastManagerProvider.notifier).showToast(
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
               l10n.movieDetailThumbnailCompletedToast,
               type: ToastType.success,
               category: '$category:done',
             );
       case ThumbnailTaskStatus.failed:
-        ref.read(toastManagerProvider.notifier).showToast(
-              l10n.movieDetailThumbnailFailed(humanizeThumbnailError(
-                  next.serverErrorCode, next.serverError, l10n)),
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
+              l10n.movieDetailThumbnailFailed(
+                humanizeThumbnailError(
+                  next.serverErrorCode,
+                  next.serverError,
+                  l10n,
+                ),
+              ),
               type: ToastType.failed,
               category: '$category:failed',
             );
@@ -539,7 +598,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
   }
 
   String _thumbnailStatusText(
-      AppLocalizations l10n, ThumbnailMenuState thumbState) {
+    AppLocalizations l10n,
+    ThumbnailMenuState thumbState,
+  ) {
     switch (thumbState.status) {
       case ThumbnailTaskStatus.pending:
         return l10n.movieDetailThumbnailQueued;
@@ -560,7 +621,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
   /// is selectable so it can be copied into a bug report. Same shape as the
   /// scan-run failure popup in settings.
   Future<void> _showThumbnailFailureDetail(
-      AppLocalizations l10n, ThumbnailMenuState thumbState) async {
+    AppLocalizations l10n,
+    ThumbnailMenuState thumbState,
+  ) async {
     final theme = FluentTheme.of(context);
     final raw = thumbState.serverError?.trim() ?? '';
     await showAppDialog<void>(
@@ -577,15 +640,19 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
           children: [
             Text(
               humanizeThumbnailError(
-                  thumbState.serverErrorCode, thumbState.serverError, l10n),
+                thumbState.serverErrorCode,
+                thumbState.serverError,
+                l10n,
+              ),
               style: theme.typography.body,
             ),
             if (raw.isNotEmpty) ...[
               const SizedBox(height: 8),
               SelectableText(
                 l10n.thumbnailScanFailuresRawErrorLabel(raw),
-                style: theme.typography.caption
-                    ?.copyWith(color: theme.inactiveColor),
+                style: theme.typography.caption?.copyWith(
+                  color: theme.inactiveColor,
+                ),
               ),
             ],
           ],
@@ -597,14 +664,17 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
   Future<bool> _isCloudOrStrmMedia(String mediaGuid) async {
     try {
       final token = ref.read(preferencesManagerProvider).getToken() ?? '';
-      final streamInfo = (await ref
-              .read(mediaRemoteDataSourceProvider)
-              .getStreamInfo(StreamRequest(
-                mediaGuid: mediaGuid,
-                ip: md5.convert(utf8.encode(token)).toString(),
-                header: Header(userAgent: [AppConstants.userAgent]),
-              )))
-          .getOrThrow();
+      final streamInfo =
+          (await ref
+                  .read(mediaRemoteDataSourceProvider)
+                  .getStreamInfo(
+                    StreamRequest(
+                      mediaGuid: mediaGuid,
+                      ip: md5.convert(utf8.encode(token)).toString(),
+                      header: Header(userAgent: [AppConstants.userAgent]),
+                    ),
+                  ))
+              .getOrThrow();
       return CloudStorageType.fromValue(
         streamInfo.cloudStorageInfo?.cloudStorageType,
       ).isKnown;
@@ -648,7 +718,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
             if (!mounted) return;
             if (error is FailureInfo &&
                 error.code == ResponseCodes.subtitleAlreadyMarked) {
-              ref.read(toastManagerProvider.notifier).showToast(
+              ref
+                  .read(toastManagerProvider.notifier)
+                  .showToast(
                     AppLocalizations.of(context)
                         .movieDetailSubtitleAlreadyAdded,
                     type: ToastType.info,
@@ -700,9 +772,11 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     final files = widget.state.streamList?.files ?? [];
     final currentFile =
         files.where((f) => f.guid == _currentMediaGuid).firstOrNull ??
-            files.firstOrNull;
+        files.firstOrNull;
     if (currentFile == null || currentFile.guid.isEmpty) {
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             AppLocalizations.of(context).movieDetailSubtitleSearchMissingFile,
             type: ToastType.info,
             category: 'subtitle-search:${widget.guid}',
@@ -724,40 +798,40 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
           mediaFileName: currentFile.fileName,
           canDownloadForOtherEpisodes: isPlayingEpisode,
           initialSubtitleGuidByTrimId: {
-            for (final subtitle in widget.state.streamList?.subtitleStreams ??
-                const <SubtitleStream>[])
+            for (final subtitle
+                in widget.state.streamList?.subtitleStreams ??
+                    const <SubtitleStream>[])
               if (subtitle.mediaGuid == mediaGuid &&
                   subtitle.trimId.isNotEmpty &&
                   subtitle.guid.isNotEmpty)
                 subtitle.trimId: subtitle.guid,
           },
           onSearch: (language) {
-            return ref.read(fileRepositoryProvider).searchSubtitles(
-                  mediaGuid: mediaGuid,
-                  language: language,
-                );
+            return ref
+                .read(fileRepositoryProvider)
+                .searchSubtitles(mediaGuid: mediaGuid, language: language);
           },
           onDownload: (item) async {
             try {
-              final subtitleStream =
-                  await ref.read(fileRepositoryProvider).downloadSubtitle(
-                        mediaGuid: mediaGuid,
-                        trimId: item.trimId,
-                      );
+              final subtitleStream = await ref
+                  .read(fileRepositoryProvider)
+                  .downloadSubtitle(mediaGuid: mediaGuid, trimId: item.trimId);
               if (!mounted) return subtitleStream.guid;
-              ref.read(toastManagerProvider.notifier).showToast(
+              ref
+                  .read(toastManagerProvider.notifier)
+                  .showToast(
                     AppLocalizations.of(context)
                         .movieDetailSubtitleDownloadSuccess,
                     type: ToastType.success,
                     category: 'subtitle-download:${item.trimId}',
                   );
-              unawaited(
-                _refreshDetailAndSelectSubtitle(subtitleStream.guid),
-              );
+              unawaited(_refreshDetailAndSelectSubtitle(subtitleStream.guid));
               return subtitleStream.guid;
             } catch (error) {
               if (mounted) {
-                ref.read(toastManagerProvider.notifier).showToast(
+                ref
+                    .read(toastManagerProvider.notifier)
+                    .showToast(
                       AppLocalizations.of(context)
                           .movieDetailSubtitleDownloadFailed('$error'),
                       type: ToastType.failed,
@@ -769,20 +843,25 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
           },
           onDownloadSimilar: (item, subtitleGuid) async {
             try {
-              await ref.read(fileRepositoryProvider).predownloadSimilarSubtitle(
+              await ref
+                  .read(fileRepositoryProvider)
+                  .predownloadSimilarSubtitle(
                     mediaGuid: mediaGuid,
                     subtitleGuid: subtitleGuid,
                   );
               if (!mounted) return;
-              ref.read(toastManagerProvider.notifier).showToast(
-                    AppLocalizations.of(context)
-                        .movieDetailSubtitleTaskCreated,
+              ref
+                  .read(toastManagerProvider.notifier)
+                  .showToast(
+                    AppLocalizations.of(context).movieDetailSubtitleTaskCreated,
                     type: ToastType.success,
                     category: 'subtitle-predownload:${item.trimId}',
                   );
             } catch (error) {
               if (mounted) {
-                ref.read(toastManagerProvider.notifier).showToast(
+                ref
+                    .read(toastManagerProvider.notifier)
+                    .showToast(
                       AppLocalizations.of(context)
                           .movieDetailSubtitleTaskFailed,
                       type: ToastType.failed,
@@ -803,7 +882,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
   Future<void> _pickAndUploadLocalSubtitle() async {
     if (_isUploadingLocalSubtitle) return;
     if (_currentMediaGuid.isEmpty) {
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             AppLocalizations.of(context).movieDetailSubtitleUploadMissingFile,
             type: ToastType.info,
             category: 'local-subtitle:${widget.guid}',
@@ -855,7 +936,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     try {
       await ref.read(fileRepositoryProvider).deleteSubtitle(subtitle.guid);
       if (!mounted) return;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             l10n.movieDetailSubtitleDeleteSuccess,
             type: ToastType.success,
             category: 'subtitle-delete:${subtitle.guid}',
@@ -872,7 +955,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
       }
     } catch (error) {
       if (!mounted) return;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             l10n.movieDetailSubtitleDeleteFailed('$error'),
             type: ToastType.failed,
             category: 'subtitle-delete:${subtitle.guid}',
@@ -885,19 +970,25 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
   ) async {
     if (_currentMediaGuid.isEmpty) return;
     try {
-      await ref.read(fileRepositoryProvider).predownloadSimilarSubtitle(
+      await ref
+          .read(fileRepositoryProvider)
+          .predownloadSimilarSubtitle(
             mediaGuid: _currentMediaGuid,
             subtitleGuid: subtitle.guid,
           );
       if (!mounted) return;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             AppLocalizations.of(context).movieDetailSubtitleTaskCreated,
             type: ToastType.success,
             category: 'subtitle-predownload-flyout:${subtitle.guid}',
           );
     } catch (error) {
       if (!mounted) return;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             AppLocalizations.of(context).movieDetailSubtitleTaskFailed,
             type: ToastType.failed,
             category: 'subtitle-predownload-flyout:${subtitle.guid}',
@@ -931,11 +1022,13 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
         .read(movieDetailNotifierProvider(widget.guid).notifier)
         .toggleFavorite();
     if (!mounted) return;
-    ref.read(toastManagerProvider.notifier).showToast(
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
           result.success
               ? result.message
               : AppLocalizations.of(context)
-                  .toastOperationFailedReason(result.message),
+                    .toastOperationFailedReason(result.message),
           type: result.success ? ToastType.success : ToastType.failed,
           category: 'favorite:${widget.guid}',
         );
@@ -946,11 +1039,13 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
         .read(movieDetailNotifierProvider(widget.guid).notifier)
         .toggleWatched();
     if (!mounted) return;
-    ref.read(toastManagerProvider.notifier).showToast(
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
           result.success
               ? result.message
               : AppLocalizations.of(context)
-                  .toastOperationFailedReason(result.message),
+                    .toastOperationFailedReason(result.message),
           type: result.success ? ToastType.success : ToastType.failed,
           category: 'watched:${widget.guid}',
         );
@@ -965,8 +1060,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     final target = ref.read(castScrollReturnTargetProvider);
     if (target == null) return;
     if (Uri.parse(target.mediaPath).path != '/movie/${widget.guid}') return;
-    final index = widget.state.personList
-        .indexWhere((p) => p.personGuid == target.personGuid);
+    final index = widget.state.personList.indexWhere(
+      (p) => p.personGuid == target.personGuid,
+    );
     _castScrollRestoreDone = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -1005,13 +1101,15 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     // dimensions on both axes, preventing a 1px seam on the left/right edges.
     final backdropWidth =
         (MediaQuery.of(context).size.width * pixelRatio).roundToDouble() /
-            pixelRatio;
+        pixelRatio;
 
-    final backdropPath =
-        (item.backdrops?.isNotEmpty ?? false) ? item.backdrops! : item.posters;
+    final backdropPath = (item.backdrops?.isNotEmpty ?? false)
+        ? item.backdrops!
+        : item.posters;
     final backdropUrl = _buildImageUrl(widget.baseUrl, backdropPath);
-    final logoUrl =
-        item.logos != null ? _buildImageUrl(widget.baseUrl, item.logos!) : '';
+    final logoUrl = item.logos != null
+        ? _buildImageUrl(widget.baseUrl, item.logos!)
+        : '';
 
     final iso3166Map = widget.state.iso3166;
     final textColor = FluentTheme.of(context).typography.body?.color;
@@ -1026,8 +1124,10 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     // toasts on queue/completion/failure so a background generation never
     // runs silently. Movies only for now.
     if (!isEpisode && _currentMediaGuid.isNotEmpty) {
-      ref.listen(thumbnailMenuControllerProvider(_currentMediaGuid),
-          (previous, next) {
+      ref.listen(thumbnailMenuControllerProvider(_currentMediaGuid), (
+        previous,
+        next,
+      ) {
         _showThumbnailStatusToast(l10n, _currentMediaGuid, previous, next);
       });
     }
@@ -1040,8 +1140,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     if (!isEpisode &&
         _currentMediaGuid.isNotEmpty &&
         ref.watch(settingsProvider).isFlyNarwhalServerAvailable) {
-      final thumbState =
-          ref.watch(thumbnailMenuControllerProvider(_currentMediaGuid));
+      final thumbState = ref.watch(
+        thumbnailMenuControllerProvider(_currentMediaGuid),
+      );
       if (thumbState.status != ThumbnailTaskStatus.none) {
         thumbnailStatusText = _thumbnailStatusText(l10n, thumbState);
       }
@@ -1054,7 +1155,8 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     }
 
     // Calculate total duration for progress bar
-    final totalDuration = widget.state.streamList?.videoStreams
+    final totalDuration =
+        widget.state.streamList?.videoStreams
             .elementAtOrNull(_selectedVideoStreamIndex)
             ?.duration ??
         0;
@@ -1066,18 +1168,22 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     // —— 复刻 Web：STRM 等占位流（仅空流且 ext1 == -1）的可见性逻辑 ——
     // Web: isNotExist = videoStream.ext1 === -1
     final streamList = widget.state.streamList;
-    final currentVideoStream =
-        streamList?.videoStreams.elementAtOrNull(_selectedVideoStreamIndex);
+    final currentVideoStream = streamList?.videoStreams.elementAtOrNull(
+      _selectedVideoStreamIndex,
+    );
     final isStreamNotExist = currentVideoStream?.isNotExist ?? false;
     final hasAudioForCurrentMedia =
         streamList?.audioStreams.any((s) => s.mediaGuid == _currentMediaGuid) ??
-            false;
-    final hasSubtitleForCurrentMedia = streamList?.subtitleStreams
-            .any((s) => s.mediaGuid == _currentMediaGuid) ??
+        false;
+    final hasSubtitleForCurrentMedia =
+        streamList?.subtitleStreams.any(
+          (s) => s.mediaGuid == _currentMediaGuid,
+        ) ??
         false;
     // Web: audioVisible = isNotExist ? false : hasAudio
-    final audioSelectorVisible =
-        isStreamNotExist ? false : hasAudioForCurrentMedia;
+    final audioSelectorVisible = isStreamNotExist
+        ? false
+        : hasAudioForCurrentMedia;
     // Web: streamVisible = isNotExist ? (hasSubtitle || audioVisible) : true
     final streamSelectorVisible = isStreamNotExist
         ? (hasSubtitleForCurrentMedia || audioSelectorVisible)
@@ -1095,51 +1201,63 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
             .firstOrNull;
         final subtitleLabel = _selectedSubtitleGuid == '_no_display_'
             ? l10n.movieDetailSubtitleNone
-            : l10n.movieDetailSubtitleLanguageLabel(FnDataConvertor.getLanguageName(
-                currentSubtitle?.language ?? '',
-                widget.state.iso6391,
-                widget.state.iso6392,
-              ));
-        rowChildren.add(SubtitleStreamSelector(
-          selectedLabel: subtitleLabel,
-          subtitles: subtitleStreams,
-          selectedSubtitleGuid: _selectedSubtitleGuid == '_no_display_'
-              ? null
-              : _selectedSubtitleGuid,
-          iso6391Map: widget.state.iso6391,
-          iso6392Map: widget.state.iso6392,
-          onChanged: (guid) {
-            final value = guid ?? '_no_display_';
-            setState(() {
-              _selectedSubtitleGuid = value;
-              _mediaGuidSubtitleGuidMap[_currentMediaGuid] = value;
-            });
-          },
-          onAddNasSubtitle: () => _showAddNasSubtitleDialog(_currentMediaGuid),
-          onSearchSubtitle: _openSubtitleSearchDialog,
-          onAddLocalSubtitle: _pickAndUploadLocalSubtitle,
-          onRequestDelete: _handleDeleteSubtitle,
-          onPredownloadSimilar: _handlePredownloadSimilarSubtitle,
-          isEpisode:
-              MediaType.tryParse(widget.state.item?.type) == MediaType.episode,
-        ));
+            : l10n.movieDetailSubtitleLanguageLabel(
+                FnDataConvertor.getLanguageName(
+                  currentSubtitle?.language ?? '',
+                  widget.state.iso6391,
+                  widget.state.iso6392,
+                ),
+              );
+        rowChildren.add(
+          SubtitleStreamSelector(
+            selectedLabel: subtitleLabel,
+            subtitles: subtitleStreams,
+            selectedSubtitleGuid: _selectedSubtitleGuid == '_no_display_'
+                ? null
+                : _selectedSubtitleGuid,
+            iso6391Map: widget.state.iso6391,
+            iso6392Map: widget.state.iso6392,
+            onChanged: (guid) {
+              final value = guid ?? '_no_display_';
+              setState(() {
+                _selectedSubtitleGuid = value;
+                _mediaGuidSubtitleGuidMap[_currentMediaGuid] = value;
+              });
+            },
+            onAddNasSubtitle: () =>
+                _showAddNasSubtitleDialog(_currentMediaGuid),
+            onSearchSubtitle: _openSubtitleSearchDialog,
+            onAddLocalSubtitle: _pickAndUploadLocalSubtitle,
+            onRequestDelete: _handleDeleteSubtitle,
+            onPredownloadSimilar: _handlePredownloadSimilarSubtitle,
+            isEpisode:
+                MediaType.tryParse(widget.state.item?.type) ==
+                MediaType.episode,
+          ),
+        );
       }
       if (audioSelectorVisible) {
         final audioStreams = streamList.audioStreams
             .where((s) => s.mediaGuid == _currentMediaGuid)
             .toList();
-        final currentAudio =
-            audioStreams.where((s) => s.guid == _selectedAudioGuid).firstOrNull;
+        final currentAudio = audioStreams
+            .where((s) => s.guid == _selectedAudioGuid)
+            .firstOrNull;
         final audioLabel = currentAudio == null
             ? l10n.movieDetailAudioLabel
-            : l10n.movieDetailAudioLanguageLabel(FnDataConvertor.getLanguageName(
-                currentAudio.language,
-                widget.state.iso6391,
-                widget.state.iso6392,
-              ));
+            : l10n.movieDetailAudioLanguageLabel(
+                FnDataConvertor.getLanguageName(
+                  currentAudio.language,
+                  widget.state.iso6391,
+                  widget.state.iso6392,
+                ),
+              );
         final audioItems = audioStreams.map((s) {
           final lang = FnDataConvertor.getLanguageName(
-              s.language, widget.state.iso6391, widget.state.iso6392);
+            s.language,
+            widget.state.iso6391,
+            widget.state.iso6392,
+          );
           return StreamOptionItem<String>(
             title: lang,
             value: s.guid,
@@ -1150,25 +1268,30 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
           );
         }).toList();
         if (rowChildren.isNotEmpty) rowChildren.add(const SizedBox(width: 12));
-        rowChildren.add(StreamSelector<String>(
-          placeholder: l10n.movieDetailAudioLabel,
-          selectedLabel: audioLabel,
-          selectedValue: _selectedAudioGuid,
-          items: audioItems,
-          onChanged: (val) {
-            setState(() {
-              _selectedAudioGuid = val;
-              _mediaGuidAudioGuidMap[_currentMediaGuid] = val;
-            });
-          },
-        ));
+        rowChildren.add(
+          StreamSelector<String>(
+            placeholder: l10n.movieDetailAudioLabel,
+            selectedLabel: audioLabel,
+            selectedValue: _selectedAudioGuid,
+            items: audioItems,
+            onChanged: (val) {
+              setState(() {
+                _selectedAudioGuid = val;
+                _mediaGuidAudioGuidMap[_currentMediaGuid] = val;
+              });
+            },
+          ),
+        );
       }
       // 质量标签：仅在有值时显示（与 Web 一致；STRM 占位流三者均为空）。
-      final audioTypeLabel = _formatAudioTypeLabel(context, streamList.audioStreams
-              .where((s) => s.guid == _selectedAudioGuid)
-              .firstOrNull
-              ?.audioType ??
-          '');
+      final audioTypeLabel = _formatAudioTypeLabel(
+        context,
+        streamList.audioStreams
+                .where((s) => s.guid == _selectedAudioGuid)
+                .firstOrNull
+                ?.audioType ??
+            '',
+      );
       final qualityTags = <String>[
         if ((currentVideoStream?.resolutionType ?? '').isNotEmpty)
           currentVideoStream!.resolutionType.toUpperCase(),
@@ -1213,26 +1336,26 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
                         child: isEpisode
                             ? _EpisodeTitleBlock(item: item)
                             : logoUrl.isNotEmpty
-                                ? _LogoTitle(
-                                    url: logoUrl,
-                                    title: item.title,
-                                    httpHeaders: widget.httpHeaders,
-                                    cacheManager: widget.cacheManager,
-                                  )
-                                : Text(
-                                    item.title,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: FluentTheme.of(context)
-                                        .typography
-                                        .titleLarge
-                                        ?.copyWith(
-                                          fontSize: 60,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.white,
-                                          height: 1.1,
-                                        ),
-                                  ),
+                            ? _LogoTitle(
+                                url: logoUrl,
+                                title: item.title,
+                                httpHeaders: widget.httpHeaders,
+                                cacheManager: widget.cacheManager,
+                              )
+                            : Text(
+                                item.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: FluentTheme.of(context)
+                                    .typography
+                                    .titleLarge
+                                    ?.copyWith(
+                                      fontSize: 60,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                      height: 1.1,
+                                    ),
+                              ),
                       ),
                     ),
                   ],
@@ -1241,8 +1364,10 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 48, vertical: 24),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 48,
+                  vertical: 24,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1336,11 +1461,13 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
                                 genresMap: widget.state.genres,
                                 isEpisode: isEpisode,
                                 thumbnailStatusText: thumbnailStatusText,
-                                onThumbnailStatusTap: thumbnailFailureState ==
-                                        null
+                                onThumbnailStatusTap:
+                                    thumbnailFailureState == null
                                     ? null
                                     : () => _showThumbnailFailureDetail(
-                                        l10n, thumbnailFailureState!),
+                                        l10n,
+                                        thumbnailFailureState!,
+                                      ),
                               ),
                               if (qualityAndSelectorRow != null) ...[
                                 const SizedBox(height: 8),
@@ -1371,10 +1498,11 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
                         onMore: () => showDialog(
                           context: context,
                           builder: (_) => MediaDescriptionDialog(
-                              title: isEpisode
-                                  ? l10n.movieDetailEpisodeDescriptionTitle
-                                  : l10n.movieDetailDescriptionTitle,
-                              content: item.overview!),
+                            title: isEpisode
+                                ? l10n.movieDetailEpisodeDescriptionTitle
+                                : l10n.movieDetailDescriptionTitle,
+                            content: item.overview!,
+                          ),
                         ),
                       ),
                     ],
@@ -1422,8 +1550,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
   Future<void> _playMedia() async {
     final isEpisode = widget.state.item?.type == 'Episode';
     // Navigate to player screen
-    ref.read(navigationStackProvider.notifier).playerSourcePath =
-        isEpisode ? '/tv/episode/${widget.guid}' : '/movie/${widget.guid}';
+    ref.read(navigationStackProvider.notifier).playerSourcePath = isEpisode
+        ? '/tv/episode/${widget.guid}'
+        : '/movie/${widget.guid}';
     context.push(
       '/player/${widget.guid}'
       '?media_guid=$_currentMediaGuid'
@@ -1541,8 +1670,9 @@ class _LogoTitleState extends State<_LogoTitle> {
       final imgHeight = info.image.height.toDouble();
       // Determine height based on aspect ratio
       final aspectRatio = imgHeight > 0 ? imgWidth / imgHeight : 1.0;
-      final nextHeight =
-          aspectRatio > 0 && aspectRatio < 280.0 / 90.0 ? 150.0 : 90.0;
+      final nextHeight = aspectRatio > 0 && aspectRatio < 280.0 / 90.0
+          ? 150.0
+          : 90.0;
       // Calculate width based on aspect ratio and height
       final nextWidth = aspectRatio * nextHeight;
       if (mounted) {
@@ -1573,11 +1703,11 @@ class _LogoTitleState extends State<_LogoTitle> {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: FluentTheme.of(context).typography.titleLarge?.copyWith(
-                fontSize: 60,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-                height: 1.1,
-              ),
+            fontSize: 60,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+            height: 1.1,
+          ),
         ),
       ),
     );
@@ -1660,14 +1790,12 @@ class _ProgressBar extends StatelessWidget {
         const SizedBox(width: 12),
         Text(
           AppLocalizations.of(context).movieDetailRemaining(
-              FnDataConvertor.formatSecondsToCNDateTime(remaining)),
+            FnDataConvertor.formatSecondsToCNDateTime(remaining),
+          ),
           style: FluentTheme.of(context).typography.caption?.copyWith(
-                color: FluentTheme.of(context)
-                    .typography
-                    .caption
-                    ?.color
-                    ?.withValues(alpha: 0.6),
-              ),
+            color: FluentTheme.of(context).typography.caption?.color
+                ?.withValues(alpha: 0.6),
+          ),
         ),
       ],
     );
@@ -1729,7 +1857,8 @@ class _MediaInfoSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final videoStreams = state.streamList?.videoStreams ?? [];
 
-    final videoStream = videoStreams.isNotEmpty &&
+    final videoStream =
+        videoStreams.isNotEmpty &&
             selectedVideoStreamIndex < videoStreams.length
         ? videoStreams[selectedVideoStreamIndex]
         : null;
@@ -1825,9 +1954,7 @@ class _MediaInfoSection extends StatelessWidget {
       children: [
         Text(
           l10n.mediaInfoTitle,
-          style: FluentTheme.of(context)
-              .typography
-              .subtitle
+          style: FluentTheme.of(context).typography.subtitle
               ?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 24),
@@ -1839,23 +1966,30 @@ class _MediaInfoSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _InfoRow(
-                  label: l10n.mediaInfoFileLocation,
-                  value: mediaDetails.fileInfo.location),
+                label: l10n.mediaInfoFileLocation,
+                value: mediaDetails.fileInfo.location,
+              ),
               const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
-                      child: _InfoRow(
-                          label: l10n.mediaInfoFileSize,
-                          value: mediaDetails.fileInfo.size)),
+                    child: _InfoRow(
+                      label: l10n.mediaInfoFileSize,
+                      value: mediaDetails.fileInfo.size,
+                    ),
+                  ),
                   Expanded(
-                      child: _InfoRow(
-                          label: l10n.mediaInfoCreatedDate,
-                          value: mediaDetails.fileInfo.createdDate)),
+                    child: _InfoRow(
+                      label: l10n.mediaInfoCreatedDate,
+                      value: mediaDetails.fileInfo.createdDate,
+                    ),
+                  ),
                   Expanded(
-                      child: _InfoRow(
-                          label: l10n.mediaInfoAddedDate,
-                          value: mediaDetails.fileInfo.addedDate)),
+                    child: _InfoRow(
+                      label: l10n.mediaInfoAddedDate,
+                      value: mediaDetails.fileInfo.addedDate,
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -1922,8 +2056,9 @@ class _MediaInfoSection extends StatelessWidget {
     if (!currentVideoStream.isNotExist) return false;
     final mediaGuid = currentVideoStream.mediaGuid;
     final hasSubtitle =
-        (state.streamList?.subtitleStreams ?? const <SubtitleStream>[])
-            .any((s) => s.mediaGuid == mediaGuid);
+        (state.streamList?.subtitleStreams ?? const <SubtitleStream>[]).any(
+          (s) => s.mediaGuid == mediaGuid,
+        );
     final hasAudio = (state.streamList?.audioStreams ?? const <AudioStream>[])
         .any((s) => s.mediaGuid == mediaGuid);
     return !hasSubtitle && !hasAudio;
@@ -1971,9 +2106,7 @@ class _InfoSection extends StatelessWidget {
             Expanded(
               child: Text(
                 title,
-                style: FluentTheme.of(context)
-                    .typography
-                    .bodyStrong
+                style: FluentTheme.of(context).typography.bodyStrong
                     ?.copyWith(fontSize: 14),
               ),
             ),
@@ -2010,12 +2143,9 @@ class _InfoRow extends StatelessWidget {
         Text(
           label,
           style: FluentTheme.of(context).typography.caption?.copyWith(
-                color: FluentTheme.of(context)
-                    .typography
-                    .caption
-                    ?.color
-                    ?.withValues(alpha: 0.5),
-              ),
+            color: FluentTheme.of(context).typography.caption?.color
+                ?.withValues(alpha: 0.5),
+          ),
         ),
         const SizedBox(height: 4),
         Text(value, style: FluentTheme.of(context).typography.body),
@@ -2036,7 +2166,7 @@ class _TrackItem extends StatelessWidget {
     final primaryColor = theme.typography.body?.color ?? Colors.white;
     final secondaryColor =
         theme.typography.caption?.color?.withValues(alpha: 0.8) ??
-            primaryColor.withValues(alpha: 0.8);
+        primaryColor.withValues(alpha: 0.8);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2111,11 +2241,7 @@ class _ViewAllMediaInfoButtonState extends State<_ViewAllMediaInfoButton> {
                 style: TextStyle(color: color, fontSize: 12),
               ),
               const SizedBox(width: 8),
-              Icon(
-                FluentIcons.chevron_right,
-                size: 10,
-                color: color,
-              ),
+              Icon(FluentIcons.chevron_right, size: 10, color: color),
             ],
           ),
         ),

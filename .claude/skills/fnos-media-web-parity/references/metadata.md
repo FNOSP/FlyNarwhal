@@ -98,5 +98,7 @@ flutter test --no-pub test/ui/shared/metadata*test.dart test/ui/features/home/me
 | 保存成功后列表或其他入口可能继续显示旧版本 | 版本成员关系发生变化，但详情缓存和列表刷新是独立环节；弹窗被提前关闭也可能遗漏刷新 | 按受影响 GUID 失效缓存并传播刷新；提交期间保护关闭路径，分别验证当前页自动回显、其他入口及新鲜服务端回读 |
 | 长路径或多版本使弹窗内容溢出 | 文件列表和嵌套弹窗未限制高度或滚动范围 | 使用可滚动、受约束的内容区，验证小窗口、长路径和多行版本，按钮保持可见可操作 |
 | 两个禁用按钮看似都不可点，却无法证明视觉一致 | 启用状态测试与实际渲染颜色是不同断言 | 同时覆盖 enabled、前景色、背景色、点击行为和主题变化；在真实桌面与网页对应状态比较 |
+| 海报已有管理版本，电影详情页却缺入口 | 只检查列表海报的更多菜单，遗漏详情页独立菜单 | 逐入口检查网页并核对管理员、条目类型和 `trim_id` 条件；详情页复用同一个管理版本弹窗及刷新链 |
+| 菜单图标语义接近但轮廓与网页不同 | 用 Fluent 图标替代网页实际 SVG | 从真实网页菜单提取 SVG，复用 Semi 资源和主题颜色；逐项对照尺寸、颜色与形状，也检查同一菜单在其他入口的复用情况 |
 
 相关回归入口包括 `test/ui/shared/app_content_dialog_test.dart`、`test/ui/shared/manage_versions_dialog_test.dart`、`test/ui/manage_versions_match_dialog_test.dart` 和 `test/data/datasources/remote/media_item_file_test.dart`。这些测试不能替代真实服务器写入、回读和持久化验证。

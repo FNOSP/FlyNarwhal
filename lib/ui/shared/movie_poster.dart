@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../navigation/poster_transition.dart';
 import 'metadata_dialog.dart';
 import 'manage_versions_dialog.dart';
+import 'semi_icons.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/media_type.dart';
 import '../../providers/providers.dart';
@@ -42,8 +43,10 @@ class MoviePoster extends ConsumerStatefulWidget {
   final VoidCallback? onFavoriteTap;
   final VoidCallback? onWatchedTap;
   final VoidCallback? onMoreTap;
+
   /// Additional per-item menu actions, anchored to this poster.
   final MenuFlyoutItem Function(BuildContext)? extraAction;
+
   /// 「更多」按钮的 flyout 锚点。调用方若用 FlyoutController 弹菜单，必须把该
   /// controller 传进来，否则 showFlyout 的 isAttached 断言会失败；每张海报须各
   /// 自持有一个 controller（flyout 一次只能 attach 一个 target）。
@@ -54,11 +57,17 @@ class MoviePoster extends ConsumerStatefulWidget {
   final String? mediaTitle;
   final int? seasonNumber;
   final Function(
-          String guid, bool currentState, Function(bool success) callback)?
-      onFavoriteToggle;
+    String guid,
+    bool currentState,
+    Function(bool success) callback,
+  )?
+  onFavoriteToggle;
   final Function(
-          String guid, bool currentState, Function(bool success) callback)?
-      onWatchedToggle;
+    String guid,
+    bool currentState,
+    Function(bool success) callback,
+  )?
+  onWatchedToggle;
 
   const MoviePoster({
     super.key,
@@ -122,7 +131,8 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
     final prefs = ref.watch(preferencesManagerProvider);
     final baseUrl = prefs.getBaseUrl();
     final resolvedPosterPath = widget.posterPath?.trim();
-    final hasValidPath = resolvedPosterPath != null &&
+    final hasValidPath =
+        resolvedPosterPath != null &&
         resolvedPosterPath.isNotEmpty &&
         baseUrl != null;
     final theme = FluentTheme.of(context);
@@ -139,7 +149,8 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
     final mediaType = MediaType.tryParse(widget.type);
     final showFavoriteButton = mediaType != MediaType.season;
     // 目录不可播放：无论调用方是否误传 onPlayTap，均不渲染播放按钮。
-    final showPlayButton = mediaType != MediaType.directory &&
+    final showPlayButton =
+        mediaType != MediaType.directory &&
         (mediaType == MediaType.movie ||
             mediaType == MediaType.video ||
             widget.onPlayTap != null);
@@ -151,8 +162,9 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
     // Play button sizes (matching Kotlin implementation)
     final normalPlayButtonSize = 48.0 * scaleFactor;
     final hoveredPlayButtonSize = 56.0 * scaleFactor;
-    final playButtonSize =
-        _isPlayButtonHovered ? hoveredPlayButtonSize : normalPlayButtonSize;
+    final playButtonSize = _isPlayButtonHovered
+        ? hoveredPlayButtonSize
+        : normalPlayButtonSize;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -205,8 +217,9 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                                 height: 28 * scaleFactor,
                                 decoration: BoxDecoration(
                                   color: Colors.black.withValues(alpha: 0.55),
-                                  borderRadius:
-                                      BorderRadius.circular(6 * scaleFactor),
+                                  borderRadius: BorderRadius.circular(
+                                    6 * scaleFactor,
+                                  ),
                                 ),
                                 child: Icon(
                                   FluentIcons.folder_open,
@@ -221,7 +234,9 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                               left: 4,
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 4, vertical: 2),
+                                  horizontal: 4,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.black.withValues(alpha: 0.5),
                                   borderRadius: BorderRadius.circular(4),
@@ -295,11 +310,15 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                                   child: MouseRegion(
                                     cursor: SystemMouseCursors.click,
                                     onEnter: (_) => setState(
-                                        () => _isPlayButtonHovered = true),
+                                      () => _isPlayButtonHovered = true,
+                                    ),
                                     onExit: (_) => setState(
-                                        () => _isPlayButtonHovered = false),
+                                      () => _isPlayButtonHovered = false,
+                                    ),
                                     child: GestureDetector(
-                                      key: ValueKey('poster-play-${widget.guid}'),
+                                      key: ValueKey(
+                                        'poster-play-${widget.guid}',
+                                      ),
                                       onTap: () {
                                         final origin = PosterOrigin.capture(
                                           _coverKey,
@@ -315,8 +334,9 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                                         }
                                       },
                                       child: AnimatedContainer(
-                                        duration:
-                                            const Duration(milliseconds: 200),
+                                        duration: const Duration(
+                                          milliseconds: 200,
+                                        ),
                                         width: playButtonSize,
                                         height: playButtonSize,
                                         child: SvgPicture.asset(
@@ -416,8 +436,9 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                       style: theme.typography.caption?.copyWith(
                         fontWeight: FontWeight.normal,
                         fontSize: 11 * scaleFactor,
-                        color: theme.typography.caption?.color
-                            ?.withValues(alpha: 0.7),
+                        color: theme.typography.caption?.color?.withValues(
+                          alpha: 0.7,
+                        ),
                       ),
                     ),
                   ),
@@ -442,9 +463,9 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
     }
 
     // 预取详情数据到缓存，使进入详情页时近乎秒开。
-    unawaited(ref
-        .read(mediaRemoteDataSourceProvider)
-        .prefetchItemDetail(widget.guid!));
+    unawaited(
+      ref.read(mediaRemoteDataSourceProvider).prefetchItemDetail(widget.guid!),
+    );
 
     final mediaType = MediaType.tryParse(widget.type);
     // Push (instead of go) so the source page stays mounted underneath the
@@ -463,8 +484,10 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
         context.push('/tv/season/${widget.guid}');
         break;
       case MediaType.liveChannel:
-        ref.read(navigationStackProvider.notifier).playerSourcePath =
-            GoRouterState.of(context).uri.toString();
+        ref
+            .read(navigationStackProvider.notifier)
+            .playerSourcePath = GoRouterState.of(context).uri
+            .toString();
         // Push (instead of go) so the source page stays mounted under the
         // fullscreen player and keeps its scroll position on return.
         context.push('/live/${widget.guid}');
@@ -487,42 +510,31 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
           ref.read(navigationStackProvider).lastOrNull ?? '/home';
       // Push (instead of go) so the source page stays mounted under the
       // fullscreen player and keeps its scroll position on return.
-      context.push(
-        '/player/${widget.guid}',
-        extra: origin,
-      );
+      context.push('/player/${widget.guid}', extra: origin);
     }
   }
 
   void _handleFavoriteToggle() {
     if (widget.guid == null) return;
-    widget.onFavoriteToggle?.call(
-      widget.guid!,
-      _isFavorite,
-      (success) {
-        if (success) {
-          setState(() {
-            _isFavorite = !_isFavorite;
-          });
-        }
-      },
-    );
+    widget.onFavoriteToggle?.call(widget.guid!, _isFavorite, (success) {
+      if (success) {
+        setState(() {
+          _isFavorite = !_isFavorite;
+        });
+      }
+    });
     widget.onFavoriteTap?.call();
   }
 
   void _handleWatchedToggle() {
     if (widget.guid == null) return;
-    widget.onWatchedToggle?.call(
-      widget.guid!,
-      _isWatched,
-      (success) {
-        if (success) {
-          setState(() {
-            _isWatched = !_isWatched;
-          });
-        }
-      },
-    );
+    widget.onWatchedToggle?.call(widget.guid!, _isWatched, (success) {
+      if (success) {
+        setState(() {
+          _isWatched = !_isWatched;
+        });
+      }
+    });
     widget.onWatchedTap?.call();
   }
 }
@@ -547,15 +559,22 @@ class BannerPoster extends StatefulWidget {
   final VoidCallback? onTap;
   final ValueChanged<PosterOrigin?>? onPlayTap;
   final VoidCallback? onMoreTap;
+
   /// Additional per-item menu actions, anchored to this poster.
   final MenuFlyoutItem Function(BuildContext)? extraAction;
   final Function(
-          String guid, bool currentState, Function(bool success) callback)?
-      onFavoriteToggle;
+    String guid,
+    bool currentState,
+    Function(bool success) callback,
+  )?
+  onFavoriteToggle;
   // 直播台没有“已观看”概念，直播库不传 → 不渲染已观看按钮。
   final Function(
-          String guid, bool currentState, Function(bool success) callback)?
-      onWatchedToggle;
+    String guid,
+    bool currentState,
+    Function(bool success) callback,
+  )?
+  onWatchedToggle;
 
   const BannerPoster({
     super.key,
@@ -633,13 +652,17 @@ class _BannerPosterState extends State<BannerPoster> {
     final showScore = formattedScore != '0.0';
     final showFavoriteButton = mediaType != MediaType.season;
     final showWatchedButton = widget.onWatchedToggle != null;
-    final showMoreButton = widget.onMoreTap != null || widget.extraAction != null || (mediaType != MediaType.liveChannel && widget.guid != null);
+    final showMoreButton =
+        widget.onMoreTap != null ||
+        widget.extraAction != null ||
+        (mediaType != MediaType.liveChannel && widget.guid != null);
     final actionInset = 8.0 * scaleFactor;
     // Web's banner card lifts the play button 12px above the card's vertical
     // center (play-mask__btn--with-offset), clearing the icon row below it.
     final playButtonOffset = -12.0 * scaleFactor;
-    final playButtonSize =
-        _isPlayButtonHovered ? 56.0 * scaleFactor : 48.0 * scaleFactor;
+    final playButtonSize = _isPlayButtonHovered
+        ? 56.0 * scaleFactor
+        : 48.0 * scaleFactor;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -666,21 +689,25 @@ class _BannerPosterState extends State<BannerPoster> {
                     color: theme.resources.controlStrokeColorSecondary,
                     child: hasPoster
                         ? (widget.contentPadding > 0
-                            ? Padding(
-                                padding: EdgeInsets.all(widget.contentPadding),
-                                child: FnCachedImage(
+                              ? Padding(
+                                  padding: EdgeInsets.all(
+                                    widget.contentPadding,
+                                  ),
+                                  child: FnCachedImage(
+                                    posterPath: widget.posterPath!,
+                                    fit: BoxFit.contain,
+                                    errorWidget: MediaPosterPlaceholder(
+                                      type: mediaType,
+                                    ),
+                                  ),
+                                )
+                              : FnCachedImage(
                                   posterPath: widget.posterPath!,
                                   fit: BoxFit.contain,
-                                  errorWidget:
-                                      MediaPosterPlaceholder(type: mediaType),
-                                ),
-                              )
-                            : FnCachedImage(
-                                posterPath: widget.posterPath!,
-                                fit: BoxFit.contain,
-                                errorWidget:
-                                    MediaPosterPlaceholder(type: mediaType),
-                              ))
+                                  errorWidget: MediaPosterPlaceholder(
+                                    type: mediaType,
+                                  ),
+                                ))
                         : Center(
                             child: MediaPosterPlaceholder(type: mediaType),
                           ),
@@ -736,11 +763,13 @@ class _BannerPosterState extends State<BannerPoster> {
                                 setState(() => _isPlayButtonHovered = false),
                             child: GestureDetector(
                               key: ValueKey('poster-play-${widget.guid}'),
-                              onTap: () => widget.onPlayTap?.call(PosterOrigin.capture(
-                                _coverKey,
-                                widget.posterPath,
-                                7 * scaleFactor,
-                              )),
+                              onTap: () => widget.onPlayTap?.call(
+                                PosterOrigin.capture(
+                                  _coverKey,
+                                  widget.posterPath,
+                                  7 * scaleFactor,
+                                ),
+                              ),
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
                                 width: playButtonSize,
@@ -982,7 +1011,9 @@ class _PosterMenuState extends ConsumerState<_PosterMenu> {
                 ref.read(userInfoProvider).valueOrNull?.isAdmin == 1)
               MenuFlyoutItem(
                 key: ValueKey('manage-versions-$guid'),
-                leading: const Icon(FluentIcons.fabric_folder, size: 16),
+                leading: SemiIcons.manageVersions(
+                  color: FluentTheme.of(context).typography.body?.color,
+                ),
                 text: Text(AppLocalizations.of(context).manageVersionsTitle),
                 onPressed: () {
                   Flyout.of(menu).close();

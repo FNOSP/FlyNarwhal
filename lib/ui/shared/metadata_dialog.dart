@@ -14,6 +14,7 @@ import 'dialogs/app_dialog.dart';
 import 'metadata_credits.dart';
 import 'metadata_icon.dart';
 import 'metadata_images.dart';
+import 'semi_icons.dart';
 import 'toast.dart';
 
 /// Builds item actions using the page context, not the transient flyout route.
@@ -39,7 +40,13 @@ List<MenuFlyoutItem> metadataActions(
     for (final edit in [false, true])
       MenuFlyoutItem(
         key: ValueKey('metadata-${edit ? 'edit' : 'refresh'}-$guid'),
-        leading: Icon(edit ? FluentIcons.edit : FluentIcons.refresh, size: 16),
+        leading: edit
+            ? SemiIcons.editMetadata(
+                color: FluentTheme.of(page).typography.body?.color,
+              )
+            : SemiIcons.refreshMetadata(
+                color: FluentTheme.of(page).typography.body?.color,
+              ),
         text: Text(edit ? strings.metadataEdit : strings.folderRefreshMetadata),
         onPressed: () {
           Flyout.of(menu).close();
