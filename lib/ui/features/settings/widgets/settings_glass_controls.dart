@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -74,6 +76,205 @@ class SettingsRestoreSection extends StatelessWidget {
   );
 }
 
+// A 37 × 24 resting thumb moves between two 2 px insets.
+const _switchWidth = 52.0;
+const _travel = _switchWidth - 37 - 4;
+
+/// Mirrors the 52 × 28 switch's optical footprint without entering its gesture arena.
+class _RefractingTrack extends StatefulWidget {
+  const _RefractingTrack({required this.value, required this.child});
+
+  final bool value;
+  final Widget child;
+
+  @override
+  State<_RefractingTrack> createState() => _RefractingTrackState();
+}
+
+class _RefractingTrackState extends State<_RefractingTrack>
+    with TickerProviderStateMixin {
+  late final _position = AnimationController(
+    vsync: this,
+    value: widget.value ? 1 : 0,
+  );
+  late final _lift = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 150),
+  );
+  int? _pointer;
+  double _drag = 0;
+
+  @override
+  void didUpdateWidget(_RefractingTrack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value && _pointer == null) _settle();
+  }
+
+  void _settle() {
+    _position.animateTo(
+      widget.value ? 1 : 0,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _release(PointerEvent event) {
+    if (_pointer != event.pointer) return;
+    _pointer = null;
+    _lift.reverse();
+    _settle();
+  }
+
+  @override
+  void dispose() {
+    _position.dispose();
+    _lift.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final primary = theme.resources.textFillColorPrimary;
+    final inverse = theme.resources.textFillColorInverse;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Listener(
+      onPointerDown: (event) {
+        if (_pointer != null || event.buttons != 1) return;
+        _pointer = event.pointer;
+        _position.stop();
+        _drag = _position.value * _travel;
+        _lift.forward();
+      },
+      onPointerMove: (event) {
+        if (_pointer != event.pointer) return;
+        _drag += event.localDelta.dx * (rtl ? -1 : 1);
+        _position.value = (_drag / _travel).clamp(0.0, 1.0);
+      },
+      onPointerUp: _release,
+      onPointerCancel: _release,
+      child: CustomPaint(
+        painter: _TrackPainter(
+          _position,
+          _lift,
+          rtl,
+          theme.accentColor,
+          primary.withValues(alpha: dark ? 0.28 : 0.22),
+          highlight: dark ? primary : inverse,
+          shade: dark ? inverse : primary,
+        ),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _TrackPainter extends CustomPainter {
+  _TrackPainter(
+    this.position,
+    this.lift,
+    this.rtl,
+    this.active,
+    this.inactive, {
+    required this.highlight,
+    required this.shade,
+  }) : super(repaint: Listenable.merge([position, lift]));
+
+  final Animation<double> position;
+  final Animation<double> lift;
+  final bool rtl;
+  final Color active;
+  final Color inactive;
+  final Color highlight;
+  final Color shade;
+
+  static final _track = RRect.fromLTRBR(
+    -26,
+    -14,
+    26,
+    14,
+    const Radius.circular(14),
+  );
+  static final _outline = () {
+    final contour = (Path()..addRRect(_track)).computeMetrics().first;
+    return List.generate(
+      120,
+      (i) => contour.getTangentForOffset(contour.length * i / 120)!.position,
+    );
+  }();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = position.value;
+    final paint = Paint()..color = Color.lerp(inactive, active, t)!;
+    final center = size.center(Offset.zero);
+    if (lift.value == 0) {
+      canvas.drawRRect(_track.shift(center), paint);
+      return;
+    }
+    final strength = Curves.easeOut.transform(lift.value);
+    final x = ((rtl ? 1 - t : t) - 0.5) * _travel;
+    final radius = 12 + 7.15 * strength;
+    final halfSpine = 6.5 + 3.35 * strength;
+    // Bend the track along the capsule normal, peaking just inside the rim.
+    final path = Path();
+    for (final point in _outline) {
+      final dx = point.dx - x;
+      final normal = Offset(dx - dx.clamp(-halfSpine, halfSpine), point.dy);
+      final distance = normal.distance;
+      final depth = ((radius - distance) / 10).clamp(0.0, 1.0);
+      final bend = strength * depth * (1 - depth) / distance;
+      final warped =
+          center + point + Offset(normal.dx * 14, normal.dy * 8) * bend;
+      if (point == _outline.first) {
+        path.moveTo(warped.dx, warped.dy);
+      } else {
+        path.lineTo(warped.dx, warped.dy);
+      }
+    }
+    path.close();
+    canvas.drawPath(path, paint);
+
+    // A narrow caustic follows the curved end of the lens, not the track bounds.
+    final lens = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: center + Offset(x, 0),
+        width: 2 * (halfSpine + radius),
+        height: 2 * radius,
+      ),
+      Radius.circular(radius),
+    );
+    canvas.save();
+    canvas.clipPath(path);
+    canvas.drawDRRect(
+      lens.deflate(1),
+      lens.deflate(5),
+      Paint()
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2)
+        ..color = shade.withValues(alpha: 0.19 * strength),
+    );
+    canvas.drawDRRect(
+      lens.deflate(4),
+      lens.deflate(5.5),
+      Paint()
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.8)
+        ..color = highlight.withValues(alpha: 0.22 * strength),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_TrackPainter oldDelegate) =>
+      oldDelegate.highlight != highlight ||
+      oldDelegate.shade != shade ||
+      oldDelegate.active != active ||
+      oldDelegate.inactive != inactive ||
+      oldDelegate.rtl != rtl ||
+      oldDelegate.position != position ||
+      oldDelegate.lift != lift;
+}
+
 /// A glass switch that can retain the settings row's visible status label.
 class SettingsGlassSwitch extends StatelessWidget {
   /// Creates a controlled switch. A null [onChanged] disables it.
@@ -100,16 +301,33 @@ class SettingsGlassSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = FluentTheme.of(context);
-    final toggle = GlassSwitch(
+    // The switch forces zero blur, disabling background capture on Skia.
+    final paintTrack =
+        !ui.ImageFilter.isShaderFilterSupported && onChanged != null;
+    final control = GlassSwitch(
       value: value,
       onChanged: onChanged,
-      activeColor: theme.accentColor,
+      activeColor: paintTrack ? Colors.transparent : theme.accentColor,
+      inactiveColor: paintTrack ? Colors.transparent : null,
       semanticLabel: semanticLabel,
       useOwnLayer: true,
       quality: GlassQuality.premium,
+      settings: LiquidGlassSettings.ios26Indicator.copyWith(
+        refractiveIndex: 1.45,
+        lightIntensity: 1.65,
+        lightAngle: -0.7854,
+        fresnelStrength: 0.85,
+        ambientRim: 0.13,
+        rimShade: 0.75,
+        rimShadeEnds: 0.5,
+        rimLight: 1.0,
+      ),
       enableHaptics: false,
-      width: 52,
+      width: _switchWidth,
     );
+    final toggle = paintTrack
+        ? _RefractingTrack(value: value, child: control)
+        : control;
     final label = content;
     return SettingsGlassTheme(
       child: label == null

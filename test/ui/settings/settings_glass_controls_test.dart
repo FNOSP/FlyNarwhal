@@ -39,6 +39,35 @@ void main() {
     },
   );
 
+  testWidgets('glass switch lifts, drags and releases without resizing', (
+    tester,
+  ) async {
+    final changes = <bool>[];
+    await tester.pumpWidget(
+      FluentApp(
+        theme: FluentThemeData(brightness: Brightness.dark),
+        home: Center(
+          child: SettingsGlassSwitch(value: false, onChanged: changes.add),
+        ),
+      ),
+    );
+    final toggle = find.byType(GlassSwitch);
+    final bounds = tester.getRect(toggle);
+    final gesture = await tester.startGesture(bounds.center);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 240));
+    expect(tester.getRect(toggle), bounds);
+    expect(changes, isEmpty);
+    await gesture.moveBy(const Offset(6, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(14, 0));
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(changes, [true]);
+    expect(tester.getRect(toggle), bounds);
+  });
+
   testWidgets(
     'glass switch supports keyboard, label clicks and disabled state',
     (tester) async {
