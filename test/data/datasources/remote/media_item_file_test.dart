@@ -129,4 +129,58 @@ void main() {
       expect(file.mediaStream!.colorRangeType, ['HDR', 'SDR']);
     },
   );
+  test(
+    'library language preserves null and rejects business failures',
+    () async {
+      final dio = Dio(BaseOptions(baseUrl: 'https://example.com'));
+      var code = 0;
+      String? language = 'ja';
+      String? path;
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            path = options.path;
+            handler.resolve(
+              Response<dynamic>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'code': code,
+                  'msg': 'denied',
+                  'data': {'lan': language},
+                },
+              ),
+            );
+          },
+        ),
+      );
+      final source = MediaRemoteDataSource(
+        DioClient.withCallbacks(
+          getToken: () => '',
+          getCookie: () => '',
+          getBaseUrl: () => 'https://example.com',
+          config: const DioClientConfig(
+            enableLogging: false,
+            enableRetry: false,
+          ),
+          dio: dio,
+        ),
+      );
+      expect(
+        (await source.getLibraryMetadataLanguage('library')).dataOrNull,
+        'ja',
+      );
+      expect(path, '/v/api/v1/mdb/library');
+      language = null;
+      expect(
+        (await source.getLibraryMetadataLanguage('library')).dataOrNull,
+        isNull,
+      );
+      code = 123;
+      expect(
+        (await source.getLibraryMetadataLanguage('library')).isFailure,
+        isTrue,
+      );
+    },
+  );
 }

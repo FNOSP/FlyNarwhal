@@ -609,6 +609,20 @@ class MediaRemoteDataSource {
         },
       );
 
+  /// Reads the library's configured metadata language without persisting it.
+  Future<ApiResult<String?>> getLibraryMetadataLanguage(String guid) =>
+      _dioClient.get<String?>(
+        ApiEndpoints.mediaDbDetails(guid),
+        converter: (data) {
+          final response = FnBaseResponse<String?>.fromJson(
+            data,
+            (json) => (json as Map)['lan'] as String?,
+          );
+          _checkResponse(response);
+          return response.data;
+        },
+      );
+
   Future<ApiResult<List<Map<String, dynamic>>>> searchScrap(
     Map<String, dynamic> fields,
   ) => _dioClient.post<List<Map<String, dynamic>>>(

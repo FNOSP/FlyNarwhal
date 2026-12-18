@@ -10,6 +10,27 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get manualMatchMovie => 'Match movie manually';
+
+  @override
+  String get manualMatchSearchHint => 'Enter a movie title';
+
+  @override
+  String get manualMatchCollapse => 'Collapse';
+
+  @override
+  String get manualMatchSearchTitle => 'Search for a match';
+
+  @override
+  String get manualMatchFailed => 'Matching failed. Try again.';
+
+  @override
+  String get manualMatchOptional => 'Optional';
+
+  @override
+  String get manualMatchSpecials => '(Use 0 for specials)';
+
+  @override
   String get manageVersionsTitle => 'Manage versions';
 
   @override

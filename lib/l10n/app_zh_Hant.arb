@@ -1,5 +1,12 @@
 {
   "@@locale": "zh_Hant",
+  "manualMatchMovie": "手動匹配影片",
+  "manualMatchSearchHint": "請輸入影片名稱",
+  "manualMatchCollapse": "收起",
+  "manualMatchSearchTitle": "搜尋要匹配的影片",
+  "manualMatchFailed": "匹配失敗，請重試",
+  "manualMatchOptional": "選填",
+  "manualMatchSpecials": "（特別篇請填入「0」）",
   "manageVersionsTitle": "管理版本",
   "manageVersionsCount": "共 {count} 個版本",
   "manageVersionsLoading": "正在載入版本",

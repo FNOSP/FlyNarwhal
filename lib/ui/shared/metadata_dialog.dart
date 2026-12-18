@@ -11,11 +11,25 @@ import '../../providers/metadata.dart';
 import '../../providers/providers.dart';
 import 'app_button.dart';
 import 'dialogs/app_dialog.dart';
+import 'manage_versions_dialog.dart';
 import 'metadata_credits.dart';
 import 'metadata_icon.dart';
 import 'metadata_images.dart';
 import 'semi_icons.dart';
 import 'toast.dart';
+
+class _MetadataMenuItem extends MenuFlyoutItem {
+  _MetadataMenuItem({
+    required super.key,
+    required super.leading,
+    required super.text,
+    required super.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) =>
+      Clickable(enabled: onPressed != null, child: super.build(context));
+}
 
 /// Builds item actions using the page context, not the transient flyout route.
 List<MenuFlyoutItem> metadataActions(
@@ -37,8 +51,20 @@ List<MenuFlyoutItem> metadataActions(
   }
   final strings = AppLocalizations.of(page);
   return [
+    if (kind == MediaType.movie || kind == MediaType.video)
+      _MetadataMenuItem(
+        key: ValueKey('manual-match-$guid'),
+        leading: SemiIcons.manualMatch(
+          color: FluentTheme.of(page).typography.body?.color,
+        ),
+        text: Text(strings.manualMatchMovie),
+        onPressed: () {
+          Flyout.of(menu).close();
+          openManualMatch(page, guid);
+        },
+      ),
     for (final edit in [false, true])
-      MenuFlyoutItem(
+      _MetadataMenuItem(
         key: ValueKey('metadata-${edit ? 'edit' : 'refresh'}-$guid'),
         leading: edit
             ? SemiIcons.editMetadata(

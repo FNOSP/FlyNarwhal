@@ -1,5 +1,12 @@
 {
   "@@locale": "en",
+  "manualMatchMovie": "Match movie manually",
+  "manualMatchSearchHint": "Enter a movie title",
+  "manualMatchCollapse": "Collapse",
+  "manualMatchSearchTitle": "Search for a match",
+  "manualMatchFailed": "Matching failed. Try again.",
+  "manualMatchOptional": "Optional",
+  "manualMatchSpecials": "(Use 0 for specials)",
   "manageVersionsTitle": "Manage versions",
   "manageVersionsCount": "{count} versions",
   "manageVersionsLoading": "Loading versions",

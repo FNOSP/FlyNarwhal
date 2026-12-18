@@ -1,5 +1,12 @@
 {
   "@@locale": "zh",
+  "manualMatchMovie": "手动匹配影片",
+  "manualMatchSearchHint": "请输入影片名称",
+  "manualMatchCollapse": "收起",
+  "manualMatchSearchTitle": "搜索要匹配的影片",
+  "manualMatchFailed": "匹配失败，请重试",
+  "manualMatchOptional": "选填",
+  "manualMatchSpecials": "（特别篇请填入“0”）",
   "manageVersionsTitle": "管理版本",
   "manageVersionsCount": "共 {count} 个版本",
   "@manageVersionsCount": { "placeholders": { "count": { "type": "int" } } },

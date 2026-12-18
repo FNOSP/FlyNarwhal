@@ -55,6 +55,15 @@ class ApiEndpoints {
 
   // Media
   static const String mediaDbList = '/v/api/v1/mediadb/list';
+  /// Library metadata configuration, including the scraper language.
+  static String mediaDbDetails(String guid) => '$apiBase/mdb/$guid';
+
+  /// Remote artwork served by the media server.
+  static const scrapPosterPrefix = '$apiBase/sys/rimg/';
+
+  /// Proxied metadata-search poster, using the opaque path from the response.
+  static String scrapPoster(String path) =>
+      '$scrapPosterPrefix${path.startsWith('/') ? path.substring(1) : path}?w=200';
   static const String mediaDbGetPoster = '$apiBase/mdb/getPoster';
   static const String mediaDbSetPoster = '$apiBase/mdb/setPoster';
   static const String metadataImageSearch = '$apiBase/image/temp/getFromCloud';

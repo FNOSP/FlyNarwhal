@@ -96,6 +96,48 @@ abstract class AppLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
   ];
 
+  /// No description provided for @manualMatchMovie.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动匹配影片'**
+  String get manualMatchMovie;
+
+  /// No description provided for @manualMatchSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入影片名称'**
+  String get manualMatchSearchHint;
+
+  /// No description provided for @manualMatchCollapse.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起'**
+  String get manualMatchCollapse;
+
+  /// No description provided for @manualMatchSearchTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索要匹配的影片'**
+  String get manualMatchSearchTitle;
+
+  /// No description provided for @manualMatchFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配失败，请重试'**
+  String get manualMatchFailed;
+
+  /// No description provided for @manualMatchOptional.
+  ///
+  /// In zh, this message translates to:
+  /// **'选填'**
+  String get manualMatchOptional;
+
+  /// No description provided for @manualMatchSpecials.
+  ///
+  /// In zh, this message translates to:
+  /// **'（特别篇请填入“0”）'**
+  String get manualMatchSpecials;
+
   /// No description provided for @manageVersionsTitle.
   ///
   /// In zh, this message translates to:

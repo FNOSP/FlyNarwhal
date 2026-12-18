@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/constants/app_constants.dart';
 import '../../../providers/providers.dart';
 import 'img_loading_progress_ring.dart';
 
@@ -63,10 +65,7 @@ class FnCachedImage extends ConsumerWidget {
       errorWidget: (context, url, error) =>
           errorWidget ?? const Center(child: Icon(FluentIcons.error)),
       placeholder: (context, url) =>
-          placeholder ??
-          ImgLoadingProgressRing(
-            size: placeholderSize ?? 32.0,
-          ),
+          placeholder ?? ImgLoadingProgressRing(size: placeholderSize ?? 32.0),
     );
   }
 
@@ -78,9 +77,11 @@ class FnCachedImage extends ConsumerWidget {
     if (lowerPath.startsWith('http://') || lowerPath.startsWith('https://')) {
       return path;
     }
-    final suffix =
-        path.contains('?') ? '' : (width != null ? '?w=${width!.round()}' : '');
-    if (path.startsWith('/v/api/v1/sys/img')) {
+    final suffix = path.contains('?')
+        ? ''
+        : (width != null ? '?w=${width!.round()}' : '');
+    if (path.startsWith('/v/api/v1/sys/img') ||
+        path.startsWith(ApiEndpoints.scrapPosterPrefix)) {
       return '$normalizedBaseUrl$path$suffix';
     }
     if (path.startsWith('v/api/v1/sys/img')) {
@@ -120,8 +121,9 @@ CachedNetworkImageProvider fnCachedImageProvider(
     } else if (resolvedPath.startsWith('v/api/v1/sys/img')) {
       imageUrl = '$normalizedBaseUrl/$resolvedPath$suffix';
     } else {
-      final normalizedPath =
-          resolvedPath.startsWith('/') ? resolvedPath : '/$resolvedPath';
+      final normalizedPath = resolvedPath.startsWith('/')
+          ? resolvedPath
+          : '/$resolvedPath';
       imageUrl = '$normalizedBaseUrl/v/api/v1/sys/img$normalizedPath$suffix';
     }
   } else {

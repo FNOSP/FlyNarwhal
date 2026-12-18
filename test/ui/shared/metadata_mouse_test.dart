@@ -4,9 +4,85 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/rendering.dart' show RendererBinding;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fly_narwhal/data/models/user_info.dart';
+import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
+import 'package:fly_narwhal/providers/providers.dart';
+import 'package:fly_narwhal/ui/shared/metadata_dialog.dart';
+
 import 'metadata_dialog_test.dart' as fixtures;
 
+class _Admin extends UserInfoNotifier {
+  _Admin(Ref ref)
+    : super(
+        ref.read(preferencesManagerProvider),
+        ref.read(userRemoteDataSourceProvider),
+        () async {},
+      ) {
+    state = AsyncValue.data(
+      UserInfo(guid: 'admin', username: 'admin', isAdmin: 1),
+    );
+  }
+}
+
 void main() {
+  testWidgets('more menu shows a hand across every metadata action', (
+    tester,
+  ) async {
+    final controller = FlyoutController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          preferencesManagerProvider.overrideWithValue(
+            fixtures.FakePreferences(),
+          ),
+          userInfoProvider.overrideWith(_Admin.new),
+        ],
+        child: FluentApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Center(
+            child: Builder(
+              builder: (page) => FlyoutTarget(
+                controller: controller,
+                child: Button(
+                  onPressed: () => controller.showFlyout<void>(
+                    builder: (menu) => MenuFlyout(
+                      items: metadataActions(page, menu, 'fixture', 'Movie'),
+                    ),
+                  ),
+                  child: const Text('More'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(
+      kind: PointerDeviceKind.mouse,
+      pointer: 1,
+    );
+    await mouse.addPointer();
+    for (final key in ['manual-match', 'metadata-refresh', 'metadata-edit']) {
+      final rect = tester.getRect(find.byKey(ValueKey('$key-fixture')));
+      for (final x in [rect.left + 16, rect.center.dx, rect.right - 8]) {
+        await mouse.moveTo(Offset(x, rect.center.dy));
+        await tester.pumpAndSettle();
+        expect(
+          tester.binding.mouseTracker.debugDeviceActiveCursor(1),
+          SystemMouseCursors.click,
+          reason: '$key at $x',
+        );
+      }
+    }
+    await mouse.removePointer();
+    controller.close();
+    await tester.pumpAndSettle();
+  });
   testWidgets('metadata mouse cursors and hover visibility', (tester) async {
     tester.view.physicalSize = const Size(1200, 1000);
     tester.view.devicePixelRatio = 1;

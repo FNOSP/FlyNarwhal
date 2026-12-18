@@ -2,12 +2,14 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../core/network/api_result.dart';
 import '../../data/models/media_item_file_models.dart';
 import '../../data/models/home_models.dart';
 import '../../data/utils/fn_data_convertor.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../providers/global_refresh.dart';
+import '../../providers/metadata.dart';
 import '../../providers/file_providers.dart';
 import '../../providers/providers.dart';
 import 'manage_versions_match_dialog.dart';
@@ -26,10 +28,31 @@ Future<void> openManageVersions(
   builder: (_) => _ManageVersionsLoader(guid: guid, title: title),
 );
 
+/// Opens manual matching for every file belonging to an item.
+Future<void> openManualMatch(BuildContext context, String guid) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final refresh = container.read(globalRefreshManagerProvider);
+  final changed = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    dismissWithEsc: false,
+    builder: (_) =>
+        _ManageVersionsLoader(guid: guid, title: '', manualMatch: true),
+  );
+  if (changed == true) {
+    await refresh.requestRefresh(metadata: ItemMetadataUpdate(guid, null));
+  }
+}
+
 class _ManageVersionsLoader extends ConsumerStatefulWidget {
-  const _ManageVersionsLoader({required this.guid, required this.title});
+  const _ManageVersionsLoader({
+    required this.guid,
+    required this.title,
+    this.manualMatch = false,
+  });
   final String guid;
   final String title;
+  final bool manualMatch;
 
   @override
   ConsumerState<_ManageVersionsLoader> createState() =>
@@ -40,6 +63,9 @@ class _ManageVersionsLoaderState extends ConsumerState<_ManageVersionsLoader> {
   List<MediaItemFile> files = [];
   bool loading = true;
   String? error;
+  String matchingTitle = '';
+  String? matchingLanguage;
+  bool searchInitially = false;
 
   @override
   void initState() {
@@ -57,6 +83,34 @@ class _ManageVersionsLoaderState extends ConsumerState<_ManageVersionsLoader> {
           .read(mediaRemoteDataSourceProvider)
           .getItemFiles(widget.guid);
       final fresh = result.getOrThrow();
+      if (!mounted) return;
+      if (widget.manualMatch) {
+        final item =
+            (await ref
+                    .read(mediaRemoteDataSourceProvider)
+                    .getItemDetail(widget.guid))
+                .getOrThrow();
+        matchingTitle = item.title;
+        searchInitially =
+            item.type == 'Video' ||
+            item.type == 'Directory' ||
+            item.trimId == null ||
+            item.trimId!.isEmpty;
+        final libraries =
+            (await ref.read(mediaRemoteDataSourceProvider).getMediaDbList())
+                .getOrThrow();
+        final library = libraries
+            .where((entry) => entry.title == item.ancestorName)
+            .firstOrNull;
+        if (library != null) {
+          final result = await ref
+              .read(mediaRemoteDataSourceProvider)
+              .getLibraryMetadataLanguage(library.guid);
+          matchingLanguage = result.dataOrNull;
+        }
+      } else {
+        matchingTitle = widget.title;
+      }
       if (mounted) {
         setState(() {
           files = fresh;
@@ -105,6 +159,138 @@ class _ManageVersionsLoaderState extends ConsumerState<_ManageVersionsLoader> {
           .requestRefresh(metadata: ItemMetadataUpdate(widget.guid, null));
     }
 
+    ManageVersionsMatchDialog buildMatch(List<MediaItemFile> selected) {
+      final locale = Localizations.localeOf(context);
+      return ManageVersionsMatchDialog(
+        itemGuid: widget.guid,
+        originalTitle: matchingTitle,
+        language: matchingLanguage?.isNotEmpty == true
+            ? matchingLanguage!
+            : locale.languageCode == 'zh' && locale.scriptCode != 'Hant'
+            ? 'zh-CN'
+            : 'en',
+        searchInitially: widget.manualMatch && searchInitially,
+        allFiles: widget.manualMatch,
+        files: [
+          for (final file in selected)
+            ManageVersionsMatchFile(
+              guid: file.mediaGuid,
+              location: FnDataConvertor.formatFileLocation(
+                file.filePath,
+                authDirs: authDirs,
+              ),
+            ),
+        ],
+        strings: ManageVersionsMatchStrings(
+          title: l.manageVersionsManualMatch,
+          location: l.manageVersionsLocation,
+          fileCount: l.manageVersionsFileCount,
+          viewAll: l.manageVersionsViewAll,
+          matchInfo: l.manageVersionsMatchInfo,
+          type: l.manageVersionsType,
+          movie: l.manageVersionsMovie,
+          tv: l.manageVersionsTv,
+          name: l.manageVersionsName,
+          search: l.shortcutsSearch,
+          all: l.filterOptionAll,
+          cancel: l.commonCancel,
+          confirm: l.commonConfirm,
+          empty: l.manageVersionsNoResults,
+          error: l.manualMatchFailed,
+          loading: l.manageVersionsLoading,
+          season: l.manageVersionsSeason,
+          episode: l.manageVersionsEpisode,
+          seasonHint: l.manualMatchOptional,
+          episodeHint: l.manualMatchOptional,
+          invalidEpisode: l.manageVersionsInvalidEpisode,
+          searchHint: l.manualMatchSearchHint,
+          collapse: l.manualMatchCollapse,
+          searchTitle: l.manualMatchSearchTitle,
+          seasonCount: (count) => l.mediaSeasonCount(count.toString()),
+        ),
+        onSearch: (body) async {
+          final genresFuture = ref.read(metadataTagsProvider('genres').future);
+          final countriesFuture = ref.read(
+            metadataTagsProvider('production_countries').future,
+          );
+          final results = (await source.searchScrap(body)).getOrThrow();
+          final genreLabels = await genresFuture;
+          final countries = await countriesFuture;
+          return [
+            for (final item in results)
+              ManageVersionsMatchCandidate(
+                source: item['source']?.toString() ?? '',
+                sourceId: item['source_id']?.toString() ?? '',
+                title: item['title']?.toString() ?? '',
+                type: item['type']?.toString() ?? 'Movie',
+                posterLink: switch (item['poster_link']) {
+                  final String path
+                      when path.startsWith('https://') ||
+                          path.startsWith('http://') =>
+                    path,
+                  final String path when path.isNotEmpty =>
+                    ApiEndpoints.scrapPoster(path),
+                  _ => null,
+                },
+                firstAirDate: item['first_air_date']?.toString(),
+                lastAirDate: item['last_air_date']?.toString(),
+                numberOfSeasons: (item['number_of_seasons'] as num?)?.toInt(),
+                genres:
+                    (item['genres'] as List?)
+                        ?.map(
+                          (e) =>
+                              genreLabels[e] ??
+                              genreLabels[int.tryParse('$e')] ??
+                              '$e',
+                        )
+                        .toList() ??
+                    [],
+                productionCountries:
+                    (item['production_countries'] as List?)
+                        ?.map((e) => countries[e] ?? '$e')
+                        .toList() ??
+                    [],
+              ),
+          ];
+        },
+        onSubmit: (body) async {
+          (await source.matchVersions({
+            ...body,
+            if (widget.manualMatch) 'media_guids': <String>[],
+          })).getOrThrow();
+        },
+      );
+    }
+
+    Future<bool> match(List<String> ids) async {
+      final selected = files
+          .where((file) => ids.contains(file.mediaGuid))
+          .toList();
+      if (selected.isEmpty) return false;
+      return await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            dismissWithEsc: false,
+            builder: (_) => buildMatch(selected),
+          ) ==
+          true;
+    }
+
+    if (widget.manualMatch) {
+      if (!loading && error == null && files.isNotEmpty) {
+        return buildMatch(files);
+      }
+      return AppDialog<void>(
+        title: l.manageVersionsManualMatch,
+        onClose: () => Navigator.of(context).pop(),
+        content: error != null
+            ? Text(error!)
+            : loading
+            ? const Center(child: ProgressRing())
+            : Text(l.manageVersionsEmpty),
+      );
+    }
+
     return ManageVersionsDialog(
       movieName: widget.title,
       strings: strings,
@@ -145,78 +331,7 @@ class _ManageVersionsLoaderState extends ConsumerState<_ManageVersionsLoader> {
       onUnmatch: (ids) async {
         (await source.unmatchVersions(widget.guid, ids)).getOrThrow();
       },
-      onMatch: (ids) async {
-        final selected = files
-            .where((file) => ids.contains(file.mediaGuid))
-            .toList();
-        final locale = Localizations.localeOf(context);
-        final result = await showManageVersionsMatchDialog(
-          context: context,
-          itemGuid: widget.guid,
-          originalTitle: widget.title,
-          language: locale.languageCode == 'zh' ? 'zh-CN' : 'en',
-          files: [
-            for (final file in selected)
-              ManageVersionsMatchFile(
-                guid: file.mediaGuid,
-                location: FnDataConvertor.formatFileLocation(
-                  file.filePath,
-                  authDirs: authDirs,
-                ),
-              ),
-          ],
-          strings: ManageVersionsMatchStrings(
-            title: l.manageVersionsManualMatch,
-            location: l.manageVersionsLocation,
-            fileCount: l.manageVersionsFileCount,
-            viewAll: l.manageVersionsViewAll,
-            matchInfo: l.manageVersionsMatchInfo,
-            type: l.manageVersionsType,
-            movie: l.manageVersionsMovie,
-            tv: l.manageVersionsTv,
-            name: l.manageVersionsName,
-            search: l.shortcutsSearch,
-            all: l.filterOptionAll,
-            cancel: l.commonCancel,
-            confirm: l.commonConfirm,
-            empty: l.manageVersionsNoResults,
-            error: l.manageVersionsFailed,
-            loading: l.manageVersionsLoading,
-            season: l.manageVersionsSeason,
-            episode: l.manageVersionsEpisode,
-            seasonHint: l.manageVersionsSeasonHint,
-            episodeHint: l.manageVersionsEpisodeHint,
-            invalidEpisode: l.manageVersionsInvalidEpisode,
-          ),
-          onSearch: (body) async => [
-            for (final item in (await source.searchScrap(body)).getOrThrow())
-              ManageVersionsMatchCandidate(
-                source: item['source']?.toString() ?? '',
-                sourceId: item['source_id']?.toString() ?? '',
-                title: item['title']?.toString() ?? '',
-                type: item['type']?.toString() ?? 'Movie',
-                posterLink: item['poster_link']?.toString(),
-                firstAirDate: item['first_air_date']?.toString(),
-                lastAirDate: item['last_air_date']?.toString(),
-                numberOfSeasons: (item['number_of_seasons'] as num?)?.toInt(),
-                genres:
-                    (item['genres'] as List?)
-                        ?.map((e) => e.toString())
-                        .toList() ??
-                    [],
-                productionCountries:
-                    (item['production_countries'] as List?)
-                        ?.map((e) => e.toString())
-                        .toList() ??
-                    [],
-              ),
-          ],
-          onSubmit: (body) async {
-            (await source.matchVersions(body)).getOrThrow();
-          },
-        );
-        return result == true;
-      },
+      onMatch: match,
       onRefresh: refreshAffected,
       onError: (e, _) => ref
           .read(toastManagerProvider.notifier)

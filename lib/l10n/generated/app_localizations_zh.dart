@@ -10,6 +10,27 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get manualMatchMovie => '手动匹配影片';
+
+  @override
+  String get manualMatchSearchHint => '请输入影片名称';
+
+  @override
+  String get manualMatchCollapse => '收起';
+
+  @override
+  String get manualMatchSearchTitle => '搜索要匹配的影片';
+
+  @override
+  String get manualMatchFailed => '匹配失败，请重试';
+
+  @override
+  String get manualMatchOptional => '选填';
+
+  @override
+  String get manualMatchSpecials => '（特别篇请填入“0”）';
+
+  @override
   String get manageVersionsTitle => '管理版本';
 
   @override
@@ -3991,6 +4012,27 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, using the Han script (`zh_Hant`).
 class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
+
+  @override
+  String get manualMatchMovie => '手動匹配影片';
+
+  @override
+  String get manualMatchSearchHint => '請輸入影片名稱';
+
+  @override
+  String get manualMatchCollapse => '收起';
+
+  @override
+  String get manualMatchSearchTitle => '搜尋要匹配的影片';
+
+  @override
+  String get manualMatchFailed => '匹配失敗，請重試';
+
+  @override
+  String get manualMatchOptional => '選填';
+
+  @override
+  String get manualMatchSpecials => '（特別篇請填入「0」）';
 
   @override
   String get manageVersionsTitle => '管理版本';
