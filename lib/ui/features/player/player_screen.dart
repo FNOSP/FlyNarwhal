@@ -438,13 +438,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _sessionCoordinator.forceH264 = _isForceH264;
     _sessionCoordinator.forceSdrColor = _isForceSdrColor;
     unawaited(_ensureSubtitleLanguageMapsLoaded());
-    unawaited(_initializePlayerSession());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_initializePlayerSession());
+    });
     // Pre-load and pre-compile the liquid glass the “播放详细信息” panel
     // renders, so the first expand does not pay the shader cold start (program
     // load + GPU pipeline + backdrop surface). Deferred to after the first
     // frame so it never competes with the player's own startup work.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || !useBlendedPlaybackDetailsGlass) return;
       unawaited(PlaybackDetailsGlassWarmUp.warmUp());
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -6242,7 +6244,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               color: Colors.black,
               child: _isInitialized && _videoController != null
                   ? _buildVideoView()
-                  : const Center(child: AppLoadingProgressRing()),
+                  : const SizedBox.expand(),
             ),
           ),
           Positioned.fill(
@@ -6288,7 +6290,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           // Keep subtitle switches visually lightweight and avoid blocking the
           // video.
           if (_isLoading && !_isSubtitleSwitching)
-            const Center(child: AppLoadingProgressRing())
+            const Center(
+              child: RepaintBoundary(child: AppLoadingProgressRing()),
+            )
           else if (_isStrmDirect &&
               _isInitialized &&
               (_isPlaying || _suspendPlaybackTransitionFeedback) &&

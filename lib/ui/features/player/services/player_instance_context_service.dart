@@ -14,7 +14,7 @@ typedef ProcessRunner = Future<ProcessResult> Function(
   List<String> arguments,
 );
 
-typedef FileExists = bool Function(String path);
+typedef FileExists = FutureOr<bool> Function(String path);
 
 class PlayerInstanceContext {
   final String instanceId;
@@ -123,7 +123,7 @@ class PlayerInstanceContextService {
     this._random,
     FileExists? fileExists,
   })  : _processRunner = processRunner ?? Process.run,
-        _fileExists = fileExists ?? ((path) => File(path).existsSync());
+        _fileExists = fileExists ?? ((path) => File(path).exists());
 
   final PreferencesManager _preferencesManager;
   final ProcessRunner _processRunner;
@@ -260,10 +260,10 @@ class PlayerInstanceContextService {
   // only shows Windows hwdec APIs that the current machine can actually use.
   Future<List<String>> _loadWindowsSupportedHwdecApis() async {
     final adapters = await _queryWindowsVideoAdapters();
-    final hasD3d11Runtime = _hasWindowsRuntimeFile('d3d11.dll');
-    final hasCudaRuntime = _hasWindowsRuntimeFile('nvcuda.dll');
+    final hasD3d11Runtime = await _hasWindowsRuntimeFile('d3d11.dll');
+    final hasCudaRuntime = await _hasWindowsRuntimeFile('nvcuda.dll');
     final hasNvdecRuntime =
-        hasCudaRuntime && _hasWindowsRuntimeFile('nvcuvid.dll');
+        hasCudaRuntime && await _hasWindowsRuntimeFile('nvcuvid.dll');
 
     return resolveSupportedWindowsHwdecApis(
       adapters: adapters,
@@ -310,7 +310,7 @@ class PlayerInstanceContextService {
     );
   }
 
-  bool _hasWindowsRuntimeFile(String fileName) {
+  Future<bool> _hasWindowsRuntimeFile(String fileName) async {
     final candidatePaths = <String>{
       ..._windowsSystemDirectories()
           .map((directory) => '$directory\\$fileName'),
@@ -318,7 +318,7 @@ class PlayerInstanceContextService {
     };
 
     for (final path in candidatePaths) {
-      if (_fileExists(path)) {
+      if (await _fileExists(path)) {
         return true;
       }
     }

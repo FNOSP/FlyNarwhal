@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -30,6 +31,38 @@ Finder _panelBodyFinder(double minWidth) {
 }
 
 void main() {
+  testWidgets('Windows keeps one fixed-size liquid glass surface during expansion',
+      (tester) async {
+    final controller = PlaybackDetailsMorphController();
+    var settled = 0;
+    await tester.pumpWidget(_wrap(PlaybackDetailsMorph(
+      controller: controller,
+      maxSize: const Size(560, 530),
+      anchor: const Offset(780, 56),
+      spawnRect: const Rect.fromLTWH(746, 22, 34, 34),
+      onSettled: () => settled++,
+      header: const Text('Close'),
+      child: const SizedBox(width: 300, height: 700),
+    )));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final glass = find.byType(GlassContainer);
+    expect(glass, findsOneWidget);
+    final surface = tester.widget<GlassContainer>(glass);
+    expect(surface.quality, GlassQuality.standard);
+    expect(surface.settings, isNotNull);
+    final size = tester.getSize(glass);
+    final openingCorner = tester.getTopLeft(glass);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(glass), size);
+    expect(tester.getTopLeft(glass).dx, lessThan(openingCorner.dx));
+    expect(find.text('Close').hitTestable(), findsOneWidget);
+    expect(settled, 1);
+    controller.close();
+    await tester.pumpAndSettle();
+    expect(settled, 2);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('keeps the pre-measure frame offstage', (
     WidgetTester tester,
   ) async {

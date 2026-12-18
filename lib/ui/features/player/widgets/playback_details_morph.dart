@@ -1,8 +1,14 @@
 import 'dart:ui' show lerpDouble;
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+
+// Windows uses one standard glass shader; only the blended multi-layer path
+// needs the premium shader warm-up.
+bool get useBlendedPlaybackDetailsGlass =>
+    kIsWeb || defaultTargetPlatform != TargetPlatform.windows;
 
 /// A top-right anchored liquid glass panel that morphs open and closed the
 /// same way `GlassMenu` morphs from its trigger button.
@@ -206,6 +212,47 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
     final bodyLeft = widget.anchor.dx - currentWidth;
     final bodyTop = widget.anchor.dy;
 
+    if (!useBlendedPlaybackDetailsGlass) {
+      final target = _targetSize;
+      final progress = _morph.value.clamp(0.0, 1.05);
+      // Scale a fixed-size surface around the trigger. Changing the glass
+      // bounds every tick would also relayout the scrollable text.
+      return Stack(
+        children: [
+          Positioned(
+            left: widget.anchor.dx - target.width,
+            top: bodyTop,
+            width: target.width,
+            height: target.height,
+            child: IgnorePointer(
+              ignoring: clampedValue < 0.8,
+              child: Transform.scale(
+                alignment: Alignment.topRight,
+                scale: progress,
+                child: ClipRect(
+                  child: GlassContainer(
+                    width: target.width,
+                    height: target.height,
+                    quality: GlassQuality.standard,
+                    settings: _glassSettings,
+                    useOwnLayer: true,
+                    allowElevation: false,
+                    clipBehavior: Clip.antiAlias,
+                    shape: LiquidRoundedRectangle(
+                      borderRadius: _panelRadius,
+                    ),
+                    child: RepaintBoundary(
+                      child: _panelContents(target.width, target.height),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     return AdaptiveLiquidGlassLayer(
       settings: _glassSettings,
       clipBehavior: Clip.none,
@@ -311,31 +358,33 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
           //
           // The header is layered above the scroll view via a Stack so it
           // stays fixed while the body scrolls.
-          child: Stack(
-            children: [
-              Align(
-                alignment: Alignment.topRight,
-                child: SizedBox(
-                  width: boxWidth,
-                  height: boxHeight,
-                  child: _buildMeasurementHost(
-                    boxWidth: boxWidth,
-                    boxHeight: boxHeight,
-                  ),
-                ),
-              ),
-              if (widget.header != null)
-                Positioned(
-                  top: _contentPadding,
-                  right: _contentPadding,
-                  child: widget.header!,
-                ),
-            ],
-          ),
+          child: _panelContents(boxWidth, boxHeight),
         ),
       ),
     );
   }
+
+  Widget _panelContents(double boxWidth, double boxHeight) => Stack(
+      children: [
+        Align(
+          alignment: Alignment.topRight,
+          child: SizedBox(
+            width: boxWidth,
+            height: boxHeight,
+            child: _buildMeasurementHost(
+              boxWidth: boxWidth,
+              boxHeight: boxHeight,
+            ),
+          ),
+        ),
+        if (widget.header != null)
+          Positioned(
+            top: _contentPadding,
+            right: _contentPadding,
+            child: widget.header!,
+          ),
+      ],
+    );
 }
 
 /// Lays its child out at its intrinsic (natural) size and reports it via

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -194,16 +195,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Player route - outside ShellRoute for fullscreen
       GoRoute(
         path: '/player/:guid',
-        builder: (context, state) => PlayerScreen(
-          guid: state.pathParameters['guid'] ?? '',
-          mediaGuid: state.uri.queryParameters['media_guid'],
-          audioGuid: state.uri.queryParameters['audio_guid'],
-          subtitleGuid: state.uri.queryParameters['subtitle_guid'],
-          // `from_beginning=1` skips the server-side resume point and starts at
-          // zero, mirroring the web "从头开始播放" menu action.
-          initialPositionMs:
-              state.uri.queryParameters['from_beginning'] == '1' ? 0 : null,
-        ),
+        pageBuilder: !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
+            ? (context, state) => NoTransitionPage<void>(
+                  key: state.pageKey,
+                  name: state.name ?? state.path,
+                  child: _playerScreen(state),
+                )
+            : null,
+        builder: (context, state) => _playerScreen(state),
       ),
       // IPTV live-channel player route.
       GoRoute(
@@ -281,3 +280,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
+
+PlayerScreen _playerScreen(GoRouterState state) => PlayerScreen(
+      guid: state.pathParameters['guid'] ?? '',
+      mediaGuid: state.uri.queryParameters['media_guid'],
+      audioGuid: state.uri.queryParameters['audio_guid'],
+      subtitleGuid: state.uri.queryParameters['subtitle_guid'],
+      // `from_beginning=1` skips the server-side resume point and starts at
+      // zero, mirroring the web "从头开始播放" menu action.
+      initialPositionMs:
+          state.uri.queryParameters['from_beginning'] == '1' ? 0 : null,
+    );

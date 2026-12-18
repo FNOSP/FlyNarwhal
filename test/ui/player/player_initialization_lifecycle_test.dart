@@ -39,6 +39,15 @@ void main() {
           )));
       await tester.pump();
       expect(device.calls, 1);
+      final ring = find.byType(ProgressRing);
+      expect(ring, findsOneWidget);
+      final center = tester.getCenter(ring);
+      final paint = find.descendant(of: ring, matching: find.byType(CustomPaint));
+      final initial = tester.widget<CustomPaint>(paint).painter!;
+      await tester.pump(const Duration(milliseconds: 9500));
+      expect(ring, findsOneWidget);
+      expect(tester.getCenter(ring), center);
+      expect(tester.widget<CustomPaint>(paint).painter!.shouldRepaint(initial), isTrue);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       if (fails) {
