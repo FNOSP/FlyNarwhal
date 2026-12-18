@@ -732,35 +732,88 @@ class _MyAppState extends ConsumerState<MyApp> {
           ),
         );
         if (kIsWeb || !Platform.isMacOS) return content;
-        return ListenableBuilder(
-          listenable: router.routerDelegate,
+        return MacosTopEdgeAppearance(
+          router: router,
+          isDark: isDark,
+          applyShade: (shade) => _windowChannel.invokeMethod<void>(
+            'setTopEdgeDimColor',
+            {'a': 128, 'r': shade, 'g': shade, 'b': shade},
+          ),
           child: content,
-          builder: (context, child) {
-            final routes = router.routerDelegate.currentConfiguration;
-            final path = routes.isEmpty ? '' : routes.last.matchedLocation;
-            // Both players draw a dark caption even in the light app theme.
-            final darkCaption =
-                isDark ||
-                path.startsWith('/player/') ||
-                path.startsWith('/live/');
-            final shade = darkCaption ? 0x20 : 0xF3;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!context.mounted) return;
-              unawaited(
-                _windowChannel.invokeMethod('setTopEdgeDimColor', {
-                  'a': 128,
-                  'r': shade,
-                  'g': shade,
-                  'b': shade,
-                }),
-              );
-            });
-            return child!;
-          },
         );
       },
     );
   }
+}
+
+/// Synchronizes the native top edge without rebuilding the Router subtree.
+class MacosTopEdgeAppearance extends StatefulWidget {
+  const MacosTopEdgeAppearance({
+    super.key,
+    required this.router,
+    required this.isDark,
+    required this.applyShade,
+    required this.child,
+  });
+
+  final GoRouter router;
+  final bool isDark;
+  final Future<void> Function(int shade) applyShade;
+  final Widget child;
+
+  @override
+  State<MacosTopEdgeAppearance> createState() => _MacosTopEdgeAppearanceState();
+}
+
+class _MacosTopEdgeAppearanceState extends State<MacosTopEdgeAppearance> {
+  bool _pending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.router.routerDelegate.addListener(_scheduleSync);
+    _scheduleSync();
+  }
+
+  @override
+  void didUpdateWidget(MacosTopEdgeAppearance oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.router != widget.router) {
+      oldWidget.router.routerDelegate.removeListener(_scheduleSync);
+      widget.router.routerDelegate.addListener(_scheduleSync);
+    }
+    if (oldWidget.router != widget.router ||
+        oldWidget.isDark != widget.isDark) {
+      _scheduleSync();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.router.routerDelegate.removeListener(_scheduleSync);
+    super.dispose();
+  }
+
+  void _scheduleSync() {
+    // GoRouter can notify synchronously while its Router is mounting.
+    if (_pending) return;
+    _pending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pending = false;
+      if (!mounted) return;
+      final routes = widget.router.routerDelegate.currentConfiguration;
+      final path = routes.isEmpty ? '' : routes.last.matchedLocation;
+      final darkCaption =
+          widget.isDark ||
+          path.startsWith('/player/') ||
+          path.startsWith('/live/');
+      unawaited(widget.applyShade(darkCaption ? 0x20 : 0xF3));
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// GTK's frameless window (TitleBarStyle.hidden) has square corners on Linux;
