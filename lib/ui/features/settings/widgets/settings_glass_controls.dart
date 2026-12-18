@@ -106,7 +106,7 @@ class SettingsGlassSwitch extends StatelessWidget {
       activeColor: theme.accentColor,
       semanticLabel: semanticLabel,
       useOwnLayer: true,
-      quality: GlassQuality.standard,
+      quality: GlassQuality.premium,
       enableHaptics: false,
       width: 52,
     );
