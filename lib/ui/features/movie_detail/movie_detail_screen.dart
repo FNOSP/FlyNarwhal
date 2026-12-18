@@ -438,9 +438,13 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
           ),
           MenuFlyoutItem(
             key: ValueKey('movie-detail-thumbnails-$guid'),
-            leading: SemiIcons.thumbnails(
-              size: 16,
-              color: FluentTheme.of(context).typography.body?.color,
+            leading: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: SemiIcons.thumbnails(
+                size: 14,
+                color: FluentTheme.of(context).typography.body?.color,
+              ),
             ),
             text: Text(label),
             onPressed: enabled
