@@ -74,6 +74,8 @@ MediaStream? parseMediaStream(dynamic value) {
 @JsonSerializable()
 class MediaItem {
   final String guid;
+  @JsonKey(name: 'trim_id')
+  final String? trimId;
   final String? lan;
   @JsonKey(name: 'douban_id')
   final int? doubanId;
@@ -132,6 +134,7 @@ class MediaItem {
 
   MediaItem({
     required this.guid,
+    this.trimId,
     this.lan,
     this.doubanId,
     this.imdbId,

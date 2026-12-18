@@ -47,6 +47,7 @@ Map<String, dynamic> _$MediaStreamToJson(MediaStream instance) =>
 
 MediaItem _$MediaItemFromJson(Map<String, dynamic> json) => MediaItem(
       guid: json['guid'] as String,
+      trimId: json['trim_id'] as String?,
       lan: json['lan'] as String?,
       doubanId: (json['douban_id'] as num?)?.toInt(),
       imdbId: json['imdb_id'] as String?,
@@ -85,6 +86,7 @@ MediaItem _$MediaItemFromJson(Map<String, dynamic> json) => MediaItem(
 
 Map<String, dynamic> _$MediaItemToJson(MediaItem instance) => <String, dynamic>{
       'guid': instance.guid,
+      'trim_id': instance.trimId,
       'lan': instance.lan,
       'douban_id': instance.doubanId,
       'imdb_id': instance.imdbId,

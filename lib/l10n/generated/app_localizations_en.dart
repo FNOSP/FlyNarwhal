@@ -10,6 +10,106 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get manageVersionsTitle => 'Manage versions';
+
+  @override
+  String manageVersionsCount(int count) {
+    return '$count versions';
+  }
+
+  @override
+  String get manageVersionsLoading => 'Loading versions';
+
+  @override
+  String get manageVersionsEmpty => 'No versions';
+
+  @override
+  String get manageVersionsFailed => 'Could not load versions';
+
+  @override
+  String get manageVersionsUnmatch => 'Unmatch from current movie';
+
+  @override
+  String get manageVersionsMatch => 'Match to another movie';
+
+  @override
+  String manageVersionsDeleteTitle(String title, int count) {
+    return 'Delete $count versions of $title';
+  }
+
+  @override
+  String get manageVersionsDeleteDescription =>
+      'After removal, the selected videos will no longer be scanned into this library. Choose whether to delete the associated video files as well.';
+
+  @override
+  String get manageVersionsRemoveAndDelete => 'Remove and delete files';
+
+  @override
+  String get manageVersionsRemoveOnly => 'Remove only';
+
+  @override
+  String get manageVersionsUnmatchTitle => 'Unmatch movie';
+
+  @override
+  String get manageVersionsUnmatchDescription =>
+      'The videos will appear as files in Other. They will no longer be matched automatically, but can be matched manually.';
+
+  @override
+  String get manageVersionsConfirmUnmatch => 'Unmatch';
+
+  @override
+  String get manageVersionsManualMatch => 'Manual match';
+
+  @override
+  String get manageVersionsLocation => 'File location';
+
+  @override
+  String manageVersionsFileCount(int count) {
+    return '$count files';
+  }
+
+  @override
+  String get manageVersionsViewAll => 'View all';
+
+  @override
+  String get manageVersionsMatchInfo => 'Matching information';
+
+  @override
+  String get manageVersionsType => 'Type';
+
+  @override
+  String get manageVersionsMovie => 'Movie';
+
+  @override
+  String get manageVersionsTv => 'TV show';
+
+  @override
+  String get manageVersionsName => 'Movie title';
+
+  @override
+  String get manageVersionsNoResults => 'No results';
+
+  @override
+  String get manageVersionsSeason => 'Season';
+
+  @override
+  String get manageVersionsEpisode => 'Episode';
+
+  @override
+  String get manageVersionsSeasonHint => 'Enter season number';
+
+  @override
+  String get manageVersionsEpisodeHint => 'Enter episode number';
+
+  @override
+  String get manageVersionsInvalidEpisode => 'Episode number cannot be 0';
+
+  @override
+  String manageVersionsAddedAt(String date) {
+    return 'Added $date';
+  }
+
+  @override
   String get appTitle => 'FlyNarwhal';
 
   @override

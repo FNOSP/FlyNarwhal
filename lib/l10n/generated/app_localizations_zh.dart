@@ -10,6 +10,106 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get manageVersionsTitle => '管理版本';
+
+  @override
+  String manageVersionsCount(int count) {
+    return '共 $count 个版本';
+  }
+
+  @override
+  String get manageVersionsLoading => '正在加载版本';
+
+  @override
+  String get manageVersionsEmpty => '暂无版本';
+
+  @override
+  String get manageVersionsFailed => '加载版本失败';
+
+  @override
+  String get manageVersionsUnmatch => '解除与当前影片的匹配';
+
+  @override
+  String get manageVersionsMatch => '匹配为其他影片';
+
+  @override
+  String manageVersionsDeleteTitle(String title, int count) {
+    return '删除 《$title》 的 $count 个版本';
+  }
+
+  @override
+  String get manageVersionsDeleteDescription =>
+      '从媒体库移除后，所选视频文件将不再被扫描添加到当前媒体库中。请确认是否同时删除关联的视频文件。';
+
+  @override
+  String get manageVersionsRemoveAndDelete => '移除并删除文件';
+
+  @override
+  String get manageVersionsRemoveOnly => '仅移除';
+
+  @override
+  String get manageVersionsUnmatchTitle => '解除影片匹配';
+
+  @override
+  String get manageVersionsUnmatchDescription =>
+      '解除后视频将以文件形式展示，并出现在“其他”分类中。该视频将不再自动匹配影片，可手动重新匹配。';
+
+  @override
+  String get manageVersionsConfirmUnmatch => '确认解除';
+
+  @override
+  String get manageVersionsManualMatch => '手动匹配';
+
+  @override
+  String get manageVersionsLocation => '文件位置';
+
+  @override
+  String manageVersionsFileCount(int count) {
+    return '共 $count 个';
+  }
+
+  @override
+  String get manageVersionsViewAll => '查看全部';
+
+  @override
+  String get manageVersionsMatchInfo => '匹配影片信息';
+
+  @override
+  String get manageVersionsType => '类型';
+
+  @override
+  String get manageVersionsMovie => '电影';
+
+  @override
+  String get manageVersionsTv => '电视节目';
+
+  @override
+  String get manageVersionsName => '影片名称';
+
+  @override
+  String get manageVersionsNoResults => '暂无搜索结果';
+
+  @override
+  String get manageVersionsSeason => '季';
+
+  @override
+  String get manageVersionsEpisode => '集';
+
+  @override
+  String get manageVersionsSeasonHint => '请输入季数';
+
+  @override
+  String get manageVersionsEpisodeHint => '请输入集数';
+
+  @override
+  String get manageVersionsInvalidEpisode => '集数不能为 0';
+
+  @override
+  String manageVersionsAddedAt(String date) {
+    return '添加于 $date';
+  }
+
+  @override
   String get appTitle => '飞鲸影视';
 
   @override
@@ -3891,6 +3991,106 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, using the Han script (`zh_Hant`).
 class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
+
+  @override
+  String get manageVersionsTitle => '管理版本';
+
+  @override
+  String manageVersionsCount(int count) {
+    return '共 $count 個版本';
+  }
+
+  @override
+  String get manageVersionsLoading => '正在載入版本';
+
+  @override
+  String get manageVersionsEmpty => '暫無版本';
+
+  @override
+  String get manageVersionsFailed => '載入版本失敗';
+
+  @override
+  String get manageVersionsUnmatch => '解除與目前影片的匹配';
+
+  @override
+  String get manageVersionsMatch => '匹配為其他影片';
+
+  @override
+  String manageVersionsDeleteTitle(String title, int count) {
+    return '刪除 《$title》 的 $count 個版本';
+  }
+
+  @override
+  String get manageVersionsDeleteDescription =>
+      '從媒體庫移除後，所選影片檔案將不再被掃描加入目前媒體庫。請確認是否同時刪除關聯的影片檔案。';
+
+  @override
+  String get manageVersionsRemoveAndDelete => '移除並刪除檔案';
+
+  @override
+  String get manageVersionsRemoveOnly => '僅移除';
+
+  @override
+  String get manageVersionsUnmatchTitle => '解除影片匹配';
+
+  @override
+  String get manageVersionsUnmatchDescription =>
+      '解除後影片將以檔案形式展示，並出現在「其他」分類中。該影片將不再自動匹配，可手動重新匹配。';
+
+  @override
+  String get manageVersionsConfirmUnmatch => '確認解除';
+
+  @override
+  String get manageVersionsManualMatch => '手動匹配';
+
+  @override
+  String get manageVersionsLocation => '檔案位置';
+
+  @override
+  String manageVersionsFileCount(int count) {
+    return '共 $count 個';
+  }
+
+  @override
+  String get manageVersionsViewAll => '查看全部';
+
+  @override
+  String get manageVersionsMatchInfo => '匹配影片資訊';
+
+  @override
+  String get manageVersionsType => '類型';
+
+  @override
+  String get manageVersionsMovie => '電影';
+
+  @override
+  String get manageVersionsTv => '電視節目';
+
+  @override
+  String get manageVersionsName => '影片名稱';
+
+  @override
+  String get manageVersionsNoResults => '暫無搜尋結果';
+
+  @override
+  String get manageVersionsSeason => '季';
+
+  @override
+  String get manageVersionsEpisode => '集';
+
+  @override
+  String get manageVersionsSeasonHint => '請輸入季數';
+
+  @override
+  String get manageVersionsEpisodeHint => '請輸入集數';
+
+  @override
+  String get manageVersionsInvalidEpisode => '集數不能為 0';
+
+  @override
+  String manageVersionsAddedAt(String date) {
+    return '新增於 $date';
+  }
 
   @override
   String get appTitle => '飛鯨影視';

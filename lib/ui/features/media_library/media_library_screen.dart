@@ -543,6 +543,8 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                 posterPath: item.effectivePoster,
                 type: item.type,
                 guid: item.guid,
+                trimId: item.trimId,
+                title: item.title,
                 isFavorite: item.isFavorite == 1,
                 scaleFactor: scaleFactor,
                 contentPadding: 12 * scaleFactor,
@@ -612,6 +614,8 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                 score: item.voteAverage,
                 type: item.type,
                 guid: item.guid,
+                trimId: item.trimId,
+                title: item.title,
                 isFavorite: item.isFavorite == 1,
                 isWatched: (item.watched ?? 0) == 1,
                 scaleFactor: scaleFactor,
@@ -1197,6 +1201,7 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                                           scaleFactor: scaleFactor,
                                           type: item.type,
                                           guid: item.guid,
+                                          trimId: item.trimId,
                                           onTap: () {
                                             // Push (instead of go) so the
                                             // library page keeps its scroll

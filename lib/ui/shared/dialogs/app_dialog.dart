@@ -126,6 +126,12 @@ class AppDialog<T> extends StatelessWidget {
     this.tertiaryButtonType,
     this.primaryEnabled = true,
     this.secondaryEnabled = true,
+    this.tertiaryEnabled = true,
+    this.closeEnabled = true,
+    this.primaryKey,
+    this.secondaryKey,
+    this.tertiaryKey,
+    this.closeKey,
     this.onPrimaryPressed,
     this.onSecondaryPressed,
     this.onTertiaryPressed,
@@ -138,6 +144,7 @@ class AppDialog<T> extends StatelessWidget {
     this.autoDismiss = false,
     this.tertiaryKeepsOpen = false,
     this.actionLeading,
+    this.responsiveActions = false,
   });
 
   final String title;
@@ -162,6 +169,15 @@ class AppDialog<T> extends StatelessWidget {
   /// Whether the secondary action accepts input.
   final bool secondaryEnabled;
 
+  /// Whether the tertiary action and close control accept input.
+  final bool tertiaryEnabled;
+  final bool closeEnabled;
+
+  final Key? primaryKey;
+  final Key? secondaryKey;
+  final Key? tertiaryKey;
+  final Key? closeKey;
+
   final FutureOr<void> Function()? onPrimaryPressed;
   final FutureOr<void> Function()? onSecondaryPressed;
   final FutureOr<void> Function()? onTertiaryPressed;
@@ -173,6 +189,9 @@ class AppDialog<T> extends StatelessWidget {
 
   /// Optional control pinned to the leading side of the action row.
   final Widget? actionLeading;
+
+  /// Wraps the three actions on narrow windows.
+  final bool responsiveActions;
 
   /// When non-null, renders a close button on the title's trailing edge.
   final FutureOr<void> Function()? onClose;
@@ -302,13 +321,15 @@ class AppDialog<T> extends StatelessWidget {
           Expanded(child: Text(title)),
           if (onClose != null)
             AppIconButton(
-              key: const ValueKey('app-dialog-close'),
+              key: closeKey ?? const ValueKey('app-dialog-close'),
               icon: Icon(
                 FluentIcons.chrome_close,
                 size: 16,
                 color: palette.text,
               ),
-              onPressed: () => _invoke(context, onClose, null),
+              onPressed: closeEnabled
+                  ? () => _invoke(context, onClose, null)
+                  : null,
             ),
         ],
       ),
@@ -327,16 +348,32 @@ class AppDialog<T> extends StatelessWidget {
                   children: [secondary, primary],
                 )
               else
-                Row(
-                  children: [
-                    ?actionLeading,
-                    ?tertiary,
-                    const Spacer(),
-                    ?secondary,
-                    if (secondary != null && primary != null)
-                      const SizedBox(width: 12),
-                    ?primary,
-                  ],
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (responsiveActions &&
+                        constraints.maxWidth < 520 &&
+                        tertiary != null &&
+                        secondary != null &&
+                        primary != null) {
+                      return Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.end,
+                        children: [tertiary, secondary, primary],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        ?actionLeading,
+                        ?tertiary,
+                        const Spacer(),
+                        ?secondary,
+                        if (secondary != null && primary != null)
+                          const SizedBox(width: 12),
+                        ?primary,
+                      ],
+                    );
+                  },
                 ),
             ]
           : null,
@@ -371,19 +408,30 @@ class AppDialog<T> extends StatelessWidget {
         : appDialogPrimaryPressedColor;
 
     return AppFilledButton(
-      key: const ValueKey('app-dialog-primary'),
+      key: primaryKey ?? const ValueKey('app-dialog-primary'),
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
-          if (glass && states.contains(WidgetState.disabled)) {
-            return base.withValues(alpha: .38);
+          if (states.contains(WidgetState.disabled)) {
+            return glass
+                ? base.withValues(alpha: .38)
+                : (FluentTheme.of(context).brightness == Brightness.dark
+                      ? const Color(0xFF39393A)
+                      : const Color(0xFFE5E5E5));
           }
           if (states.contains(WidgetState.pressed)) return pressed;
           if (states.contains(WidgetState.hovered)) return hover;
           return base;
         }),
-        foregroundColor: WidgetStatePropertyAll(
-          accent ? _AppDialogPalette.light.text : appDialogOnAccentTextColor,
-        ),
+        foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return FluentTheme.of(context).brightness == Brightness.dark
+                ? const Color(0x66FFFFFF)
+                : const Color(0x66000000);
+          }
+          return accent
+              ? _AppDialogPalette.light.text
+              : appDialogOnAccentTextColor;
+        }),
         textStyle: const WidgetStatePropertyAll(
           TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
@@ -421,7 +469,9 @@ class AppDialog<T> extends StatelessWidget {
     final border = isDanger ? appDialogDangerColor : palette.secondaryBorder;
 
     return AppButton(
-      key: ValueKey('app-dialog-$name'),
+      key:
+          (name == 'tertiary' ? tertiaryKey : secondaryKey) ??
+          ValueKey('app-dialog-$name'),
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
           if (isDanger) {
@@ -451,7 +501,11 @@ class AppDialog<T> extends StatelessWidget {
           }
           return Colors.transparent;
         }),
-        foregroundColor: WidgetStatePropertyAll(foreground),
+        foregroundColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.disabled)
+              ? foreground.withValues(alpha: .4)
+              : foreground,
+        ),
         textStyle: const WidgetStatePropertyAll(
           TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
@@ -467,7 +521,7 @@ class AppDialog<T> extends StatelessWidget {
           EdgeInsets.symmetric(horizontal: 16),
         ),
       ),
-      onPressed: name != 'secondary' || secondaryEnabled
+      onPressed: (name == 'tertiary' ? tertiaryEnabled : secondaryEnabled)
           ? () => _invoke(context, callback, result, keepsOpen)
           : null,
       child: _label(text),
@@ -506,6 +560,136 @@ class AppDialog<T> extends StatelessWidget {
 
   bool _visible(String? text) => text != null && text.trim().isNotEmpty;
 }
+
+/// A shared dialog button for custom layouts, using the same theme as [AppDialog].
+class AppDialogActionButton extends StatelessWidget {
+  const AppDialogActionButton({
+    super.key,
+    required this.text,
+    required this.onPressed,
+    this.filled = false,
+    this.type = AppDialogButtonType.neutral,
+  });
+
+  final String text;
+  final FutureOr<void> Function()? onPressed;
+  final bool filled;
+  final AppDialogButtonType type;
+
+  @override
+  Widget build(BuildContext context) {
+    final dialog = AppDialog<void>(
+      title: '',
+      content: const SizedBox.shrink(),
+      primaryEnabled: onPressed != null,
+      secondaryEnabled: onPressed != null,
+    );
+    if (filled) return dialog._primary(context, text, onPressed, null, type);
+    final palette = FluentTheme.of(context).brightness == Brightness.dark
+        ? _AppDialogPalette.dark
+        : _AppDialogPalette.light;
+    return dialog._secondary(
+      context,
+      palette,
+      text,
+      onPressed,
+      null,
+      'secondary',
+      colorType: type,
+    );
+  }
+}
+
+/// A dialog with arbitrary content and the standard three action slots.
+///
+/// Example: `AppContentDialog(title: 'Files', content: fileList, primaryButtonText: 'Save', onPrimaryPressed: save)`.
+/// Set [autoDismiss] only when callbacks should close the route after completion.
+class AppContentDialog<T> extends AppDialog<T> {
+  const AppContentDialog({
+    super.key,
+    required super.title,
+    required super.content,
+    super.constraints,
+    super.type,
+    super.titleIcon,
+    super.onClose,
+    super.closeEnabled,
+    super.closeKey,
+    super.primaryButtonText,
+    super.secondaryButtonText,
+    super.tertiaryButtonText,
+    super.primaryButtonType,
+    super.secondaryButtonType,
+    super.tertiaryButtonType,
+    super.primaryEnabled,
+    super.secondaryEnabled,
+    super.tertiaryEnabled,
+    super.primaryKey,
+    super.secondaryKey,
+    super.tertiaryKey,
+    super.onPrimaryPressed,
+    super.onSecondaryPressed,
+    super.onTertiaryPressed,
+    super.primaryResult,
+    super.secondaryResult,
+    super.tertiaryResult,
+    super.autoDismiss,
+    super.tertiaryKeepsOpen,
+    super.actionLeading,
+    super.responsiveActions = true,
+  });
+}
+
+/// Opens [AppContentDialog] with arbitrary content and standard action slots.
+Future<T?> showAppContentDialog<T>({
+  required BuildContext context,
+  required String title,
+  required Widget content,
+  BoxConstraints constraints = _defaultDialogConstraints,
+  String? primaryButtonText,
+  String? secondaryButtonText,
+  String? tertiaryButtonText,
+  AppDialogButtonType? primaryButtonType,
+  AppDialogButtonType? secondaryButtonType,
+  AppDialogButtonType? tertiaryButtonType,
+  bool primaryEnabled = true,
+  bool secondaryEnabled = true,
+  bool tertiaryEnabled = true,
+  FutureOr<void> Function()? onPrimaryPressed,
+  FutureOr<void> Function()? onSecondaryPressed,
+  FutureOr<void> Function()? onTertiaryPressed,
+  FutureOr<void> Function()? onClose,
+  T? primaryResult,
+  T? secondaryResult,
+  T? tertiaryResult,
+  bool barrierDismissible = true,
+  bool autoDismiss = false,
+}) => showDialog<T>(
+  context: context,
+  barrierDismissible: barrierDismissible,
+  builder: (_) => AppContentDialog<T>(
+    title: title,
+    content: content,
+    constraints: constraints,
+    primaryButtonText: primaryButtonText,
+    secondaryButtonText: secondaryButtonText,
+    tertiaryButtonText: tertiaryButtonText,
+    primaryButtonType: primaryButtonType,
+    secondaryButtonType: secondaryButtonType,
+    tertiaryButtonType: tertiaryButtonType,
+    primaryEnabled: primaryEnabled,
+    secondaryEnabled: secondaryEnabled,
+    tertiaryEnabled: tertiaryEnabled,
+    onPrimaryPressed: onPrimaryPressed,
+    onSecondaryPressed: onSecondaryPressed,
+    onTertiaryPressed: onTertiaryPressed,
+    onClose: onClose,
+    primaryResult: primaryResult,
+    secondaryResult: secondaryResult,
+    tertiaryResult: tertiaryResult,
+    autoDismiss: autoDismiss,
+  ),
+);
 
 Future<T?> showAppDialog<T>({
   required BuildContext context,

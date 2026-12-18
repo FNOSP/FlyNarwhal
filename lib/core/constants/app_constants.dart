@@ -81,6 +81,9 @@ class ApiEndpoints {
   static const itemSaveDetail = '$itemPrefix/saveEditDetail';
   static const String itemRefresh = '/v/api/v1/item/refresh';
   static const String scrapRescrap = '/v/api/v1/scrap/rescrap';
+  static const String scrapSearch = '$apiBase/scrap/search';
+  static String scrapByGuid(String guid) => '$apiBase/scrap/$guid';
+  static String mediaItemFileByGuid(String guid) => '$apiBase/media/itemfile/$guid';
   static const String stream = '/v/api/v1/stream';
   static const String streamListPrefix = '/v/api/v1/stream/list';
   static const String personListPrefix = '/v/api/v1/person/list';

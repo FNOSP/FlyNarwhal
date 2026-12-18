@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 
 import '../navigation/poster_transition.dart';
 import 'metadata_dialog.dart';
+import 'manage_versions_dialog.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/media_type.dart';
 import '../../providers/providers.dart';
 import '../shared/common/fn_cached_image.dart';
@@ -48,6 +50,7 @@ class MoviePoster extends ConsumerStatefulWidget {
   final FlyoutController? moreFlyoutController;
   final String? type;
   final String? guid;
+  final String? trimId;
   final String? mediaTitle;
   final int? seasonNumber;
   final Function(
@@ -78,6 +81,7 @@ class MoviePoster extends ConsumerStatefulWidget {
     this.moreFlyoutController,
     this.type,
     this.guid,
+    this.trimId,
     this.mediaTitle,
     this.seasonNumber,
     this.onFavoriteToggle,
@@ -366,6 +370,8 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                                   SizedBox(width: 12 * scaleFactor),
                                   _PosterMenu(
                                     posterGuid: widget.guid,
+                                    trimId: widget.trimId,
+                                    title: widget.title,
                                     type: widget.type,
                                     scale: scaleFactor,
                                     controller: widget.moreFlyoutController,
@@ -531,6 +537,8 @@ class BannerPoster extends StatefulWidget {
   final String? score;
   final String? type;
   final String? guid;
+  final String? trimId;
+  final String? title;
   final bool isFavorite;
   final bool isWatched;
   final double scaleFactor;
@@ -555,6 +563,8 @@ class BannerPoster extends StatefulWidget {
     this.score,
     this.type,
     this.guid,
+    this.trimId,
+    this.title,
     this.isFavorite = false,
     this.isWatched = false,
     this.scaleFactor = 1,
@@ -788,6 +798,8 @@ class _BannerPosterState extends State<BannerPoster> {
                             SizedBox(width: 12 * scaleFactor),
                             _PosterMenu(
                               posterGuid: widget.guid,
+                              trimId: widget.trimId,
+                              title: widget.title,
                               type: widget.type,
                               scale: scaleFactor,
                               onTap: widget.onMoreTap,
@@ -917,6 +929,8 @@ double resolveWindowScaleFactor(BuildContext context) {
 class _PosterMenu extends ConsumerStatefulWidget {
   const _PosterMenu({
     required this.posterGuid,
+    required this.trimId,
+    required this.title,
     required this.type,
     required this.scale,
     this.controller,
@@ -924,6 +938,8 @@ class _PosterMenu extends ConsumerStatefulWidget {
     this.extra,
   });
   final String? posterGuid;
+  final String? trimId;
+  final String? title;
   final String? type;
   final double scale;
   final FlyoutController? controller;
@@ -961,6 +977,18 @@ class _PosterMenuState extends ConsumerState<_PosterMenu> {
         placementMode: FlyoutPlacementMode.bottomRight,
         builder: (menu) => MenuFlyout(
           items: [
+            if ((widget.type == 'Movie' || widget.type == 'Episode') &&
+                widget.trimId?.isNotEmpty == true &&
+                ref.read(userInfoProvider).valueOrNull?.isAdmin == 1)
+              MenuFlyoutItem(
+                key: ValueKey('manage-versions-$guid'),
+                leading: const Icon(FluentIcons.fabric_folder, size: 16),
+                text: Text(AppLocalizations.of(context).manageVersionsTitle),
+                onPressed: () {
+                  Flyout.of(menu).close();
+                  openManageVersions(context, guid, widget.title ?? '');
+                },
+              ),
             ...metadataActions(context, menu, guid, widget.type),
             if (widget.extra case final extra?) extra(menu),
           ],

@@ -96,6 +96,186 @@ abstract class AppLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
   ];
 
+  /// No description provided for @manageVersionsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理版本'**
+  String get manageVersionsTitle;
+
+  /// No description provided for @manageVersionsCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 个版本'**
+  String manageVersionsCount(int count);
+
+  /// No description provided for @manageVersionsLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在加载版本'**
+  String get manageVersionsLoading;
+
+  /// No description provided for @manageVersionsEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无版本'**
+  String get manageVersionsEmpty;
+
+  /// No description provided for @manageVersionsFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载版本失败'**
+  String get manageVersionsFailed;
+
+  /// No description provided for @manageVersionsUnmatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'解除与当前影片的匹配'**
+  String get manageVersionsUnmatch;
+
+  /// No description provided for @manageVersionsMatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配为其他影片'**
+  String get manageVersionsMatch;
+
+  /// No description provided for @manageVersionsDeleteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除 《{title}》 的 {count} 个版本'**
+  String manageVersionsDeleteTitle(String title, int count);
+
+  /// No description provided for @manageVersionsDeleteDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'从媒体库移除后，所选视频文件将不再被扫描添加到当前媒体库中。请确认是否同时删除关联的视频文件。'**
+  String get manageVersionsDeleteDescription;
+
+  /// No description provided for @manageVersionsRemoveAndDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除并删除文件'**
+  String get manageVersionsRemoveAndDelete;
+
+  /// No description provided for @manageVersionsRemoveOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅移除'**
+  String get manageVersionsRemoveOnly;
+
+  /// No description provided for @manageVersionsUnmatchTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'解除影片匹配'**
+  String get manageVersionsUnmatchTitle;
+
+  /// No description provided for @manageVersionsUnmatchDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'解除后视频将以文件形式展示，并出现在“其他”分类中。该视频将不再自动匹配影片，可手动重新匹配。'**
+  String get manageVersionsUnmatchDescription;
+
+  /// No description provided for @manageVersionsConfirmUnmatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认解除'**
+  String get manageVersionsConfirmUnmatch;
+
+  /// No description provided for @manageVersionsManualMatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动匹配'**
+  String get manageVersionsManualMatch;
+
+  /// No description provided for @manageVersionsLocation.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件位置'**
+  String get manageVersionsLocation;
+
+  /// No description provided for @manageVersionsFileCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 个'**
+  String manageVersionsFileCount(int count);
+
+  /// No description provided for @manageVersionsViewAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看全部'**
+  String get manageVersionsViewAll;
+
+  /// No description provided for @manageVersionsMatchInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配影片信息'**
+  String get manageVersionsMatchInfo;
+
+  /// No description provided for @manageVersionsType.
+  ///
+  /// In zh, this message translates to:
+  /// **'类型'**
+  String get manageVersionsType;
+
+  /// No description provided for @manageVersionsMovie.
+  ///
+  /// In zh, this message translates to:
+  /// **'电影'**
+  String get manageVersionsMovie;
+
+  /// No description provided for @manageVersionsTv.
+  ///
+  /// In zh, this message translates to:
+  /// **'电视节目'**
+  String get manageVersionsTv;
+
+  /// No description provided for @manageVersionsName.
+  ///
+  /// In zh, this message translates to:
+  /// **'影片名称'**
+  String get manageVersionsName;
+
+  /// No description provided for @manageVersionsNoResults.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无搜索结果'**
+  String get manageVersionsNoResults;
+
+  /// No description provided for @manageVersionsSeason.
+  ///
+  /// In zh, this message translates to:
+  /// **'季'**
+  String get manageVersionsSeason;
+
+  /// No description provided for @manageVersionsEpisode.
+  ///
+  /// In zh, this message translates to:
+  /// **'集'**
+  String get manageVersionsEpisode;
+
+  /// No description provided for @manageVersionsSeasonHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入季数'**
+  String get manageVersionsSeasonHint;
+
+  /// No description provided for @manageVersionsEpisodeHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入集数'**
+  String get manageVersionsEpisodeHint;
+
+  /// No description provided for @manageVersionsInvalidEpisode.
+  ///
+  /// In zh, this message translates to:
+  /// **'集数不能为 0'**
+  String get manageVersionsInvalidEpisode;
+
+  /// No description provided for @manageVersionsAddedAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加于 {date}'**
+  String manageVersionsAddedAt(String date);
+
   /// Application name shown in the window title and about pages.
   ///
   /// In zh, this message translates to:

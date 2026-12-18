@@ -92,6 +92,7 @@ class MediaLibGallery extends ConsumerWidget {
                   scaleFactor: scaleFactor,
                   type: item.type,
                   guid: item.guid,
+                  trimId: item.trimId,
                   onTap: () {
                     // Push (instead of go) so the home page stays mounted
                     // underneath and keeps its scroll position on return.

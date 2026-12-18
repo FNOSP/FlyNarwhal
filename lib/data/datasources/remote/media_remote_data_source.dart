@@ -8,6 +8,7 @@ import '../../models/base_response.dart';
 import '../../models/episode_list_response.dart';
 import '../../models/home_models.dart';
 import '../../models/media_library_cover.dart';
+import '../../models/media_item_file_models.dart';
 import '../../models/media_request_models.dart';
 import '../../models/movie_detail_models.dart';
 import '../../models/person_models.dart';
@@ -589,6 +590,65 @@ class MediaRemoteDataSource {
     return result;
   }
 
+  Future<ApiResult<List<MediaItemFile>>> getItemFiles(String guid) =>
+      _dioClient.get<List<MediaItemFile>>(
+        ApiEndpoints.mediaItemFileByGuid(guid),
+        converter: (data) {
+          final response = FnBaseResponse<List<MediaItemFile>>.fromJson(
+            data,
+            (json) => (json as List)
+                .map(
+                  (e) => MediaItemFile.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList(),
+          );
+          _checkResponse(response);
+          return response.data ?? [];
+        },
+      );
+
+  Future<ApiResult<List<Map<String, dynamic>>>> searchScrap(
+    Map<String, dynamic> fields,
+  ) => _dioClient.post<List<Map<String, dynamic>>>(
+    ApiEndpoints.scrapSearch,
+    data: fields,
+    converter: (data) {
+      final response = FnBaseResponse<List<Map<String, dynamic>>>.fromJson(
+        data,
+        (json) => (json as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList(),
+      );
+      _checkResponse(response);
+      return response.data ?? [];
+    },
+  );
+
+  Future<ApiResult<bool>> matchVersions(Map<String, dynamic> fields) async {
+    final result = await _dioClient.post<bool>(
+      ApiEndpoints.scrapRescrap,
+      data: fields,
+      converter: _parseVersionActionResponse,
+    );
+    if (result.isSuccess) _cache.invalidate(fields['item_guid'] as String);
+    return result;
+  }
+
+  Future<ApiResult<bool>> unmatchVersions(
+    String guid,
+    List<String> mediaGuids,
+  ) async {
+    final result = await _dioClient.delete<bool>(
+      ApiEndpoints.scrapByGuid(guid),
+      data: {'media_guids': mediaGuids},
+      converter: _parseVersionActionResponse,
+    );
+    if (result.isSuccess) _cache.invalidate(guid);
+    return result;
+  }
+
   /// 重新识别条目（对齐 Web `POST /scrap/rescrap`）。[type] 为条目类型，
   /// 目录传 'Directory'。
   Future<ApiResult<bool>> rescrapItem(String itemGuid, String type) async {
@@ -609,14 +669,26 @@ class MediaRemoteDataSource {
   Future<ApiResult<bool>> deleteItem(
     String guid, {
     required bool deleteFile,
+    List<String>? mediaGuids,
   }) async {
     final result = await _dioClient.delete<bool>(
       ApiEndpoints.itemByGuid(guid),
-      data: <String, dynamic>{'delete_file': deleteFile ? 1 : 0},
-      converter: (data) => _parseSuccessResponse(data),
+      data: <String, dynamic>{
+        'delete_file': deleteFile ? 1 : 0,
+        'media_guids': ?mediaGuids,
+      },
+      converter: mediaGuids == null
+          ? _parseSuccessResponse
+          : _parseVersionActionResponse,
     );
     if (result.isSuccess) _cache.invalidate(guid);
     return result;
+  }
+
+  bool _parseVersionActionResponse(dynamic data) {
+    final response = FnBaseResponse<Object?>.fromJson(data, (json) => json);
+    _checkResponse(response);
+    return true;
   }
 
   // Private parsing methods

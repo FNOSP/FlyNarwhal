@@ -618,6 +618,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                                     scaleFactor: scaleFactor,
                                     type: item.type,
                                     guid: item.guid,
+                                    trimId: item.trimId,
                                     onTap: () {
                                       // Push (instead of go) so the favorites
                                       // page keeps its scroll position on
