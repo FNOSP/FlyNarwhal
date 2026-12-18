@@ -1,7 +1,11 @@
 import 'dart:ui' as ui;
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+
+import '../../../shared/painting_glass.dart';
+import 'card_expander_item.dart';
 
 /// Keeps Liquid Glass controls in sync with the app's Fluent appearance.
 class SettingsGlassTheme extends StatelessWidget {
@@ -353,6 +357,194 @@ class SettingsGlassSwitch extends StatelessWidget {
                 ],
               ),
             ),
+    );
+  }
+}
+
+/// Single-line settings editor with a theme-aware Liquid Glass surface.
+///
+/// ```dart
+/// SettingsGlassTextBox(inputKey: const ValueKey('search'), onChanged: search)
+/// ```
+class SettingsGlassTextBox extends StatelessWidget {
+  /// Keeps [inputKey] on the editor for desktop automation.
+  const SettingsGlassTextBox({
+    super.key,
+    required this.inputKey,
+    this.controller,
+    this.focusNode,
+    this.onTapOutside,
+    this.onChanged,
+    this.onSubmitted,
+    this.placeholder,
+    this.prefix,
+    this.suffix,
+    this.obscureText = false,
+    this.enabled = true,
+    this.padding = kTextBoxPadding,
+    this.inputFormatters,
+  });
+
+  /// Stable identity of the underlying Fluent editor.
+  final Key inputKey;
+
+  /// Editing value and selection.
+  final TextEditingController? controller;
+
+  /// Optional externally managed focus.
+  final FocusNode? focusNode;
+
+  /// Handles pointer presses outside the editor.
+  final void Function(PointerDownEvent)? onTapOutside;
+
+  /// Receives user edits after formatting.
+  final ValueChanged<String>? onChanged;
+
+  /// Receives the submitted value.
+  final ValueChanged<String>? onSubmitted;
+
+  /// Hint shown while empty.
+  final String? placeholder;
+
+  /// Leading accessory.
+  final Widget? prefix;
+
+  /// Trailing accessory, such as a visibility toggle.
+  final Widget? suffix;
+
+  /// Masks sensitive text.
+  final bool obscureText;
+
+  /// Whether editing is available.
+  final bool enabled;
+
+  /// Insets around the editable text.
+  final EdgeInsetsGeometry padding;
+
+  /// Restrictions applied to user edits.
+  final List<TextInputFormatter>? inputFormatters;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final resources = theme.resources;
+    final accent = theme.accentColor.defaultBrushFor(theme.brightness);
+    final dark = theme.brightness == Brightness.dark;
+    final appearance = context
+        .dependOnInheritedWidgetOfExactType<SettingsCardTheme>()
+        ?.appearance;
+    final painted =
+        appearance != null && PaintingGlass.forTheme(appearance) != null;
+    final shade = dark
+        ? resources.textFillColorInverse
+        : resources.textFillColorPrimary;
+    final light = dark
+        ? resources.textFillColorPrimary
+        : resources.textFillColorInverse;
+    final depth = painted
+        ? .12
+        : dark
+        ? .18
+        : .045;
+    const radius = BorderRadius.all(Radius.circular(10));
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: SettingsGlassTheme(
+              child: GlassContainer(
+                shape: const LiquidRoundedSuperellipse(borderRadius: 10),
+                settings: const LiquidGlassSettings(
+                  glassColor: Colors.transparent,
+                  blur: 3,
+                  refractiveIndex: 1.08,
+                  lightIntensity: .22,
+                  ambientRim: .015,
+                  fresnelStrength: .08,
+                ),
+                useOwnLayer: true,
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+        TextBox(
+          key: inputKey,
+          controller: controller,
+          focusNode: focusNode,
+          onTapOutside: onTapOutside,
+          onChanged: onChanged,
+          onSubmitted: onSubmitted,
+          prefix: prefix,
+          suffix: suffix,
+          obscureText: obscureText,
+          enabled: enabled,
+          padding: padding,
+          inputFormatters: inputFormatters,
+          placeholder: placeholder,
+          placeholderStyle: TextStyle(color: resources.textFillColorTertiary),
+          decoration: WidgetStateProperty.resolveWith((states) {
+            final active =
+                enabled &&
+                (states.contains(WidgetState.hovered) ||
+                    states.contains(WidgetState.focused));
+            return BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(color: Colors.transparent),
+              color: shade.withValues(
+                alpha:
+                    depth *
+                    (!enabled
+                        ? .45
+                        : active
+                        ? .65
+                        : 1),
+              ),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0, .14, .91, 1],
+                colors: [
+                  shade.withValues(
+                    alpha: !enabled
+                        ? .03
+                        : dark
+                        ? .16
+                        : .075,
+                  ),
+                  shade.withValues(alpha: 0),
+                  light.withValues(alpha: 0),
+                  light.withValues(
+                    alpha: !enabled
+                        ? .025
+                        : dark
+                        ? .07
+                        : .24,
+                  ),
+                ],
+              ),
+            );
+          }),
+          foregroundDecoration: WidgetStateProperty.resolveWith((states) {
+            final focused = enabled && states.contains(WidgetState.focused);
+            return BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(
+                color: focused
+                    ? accent
+                    : resources.textFillColorPrimary.withValues(
+                        alpha: !enabled
+                            ? .05
+                            : states.contains(WidgetState.hovered)
+                            ? .18
+                            : .105,
+                      ),
+                width: focused ? 2 : 1,
+              ),
+            );
+          }),
+        ),
+      ],
     );
   }
 }

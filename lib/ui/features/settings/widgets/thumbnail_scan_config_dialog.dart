@@ -615,18 +615,13 @@ class _ThumbnailScanConfigDialogState
             constraints: BoxConstraints(
               maxWidth: widget.inline ? 280 : double.infinity,
             ),
-            child: TextBox(
-              key: const ValueKey('thumbnail-scan-cron-input'),
+            child: SettingsGlassTextBox(
+              inputKey: const ValueKey('thumbnail-scan-cron-input'),
               controller: _cronController,
               focusNode: _cronFocus,
               onTapOutside: (_) => _cronFocus.unfocus(),
               onChanged: _onCronTextChanged,
               placeholder: '0 0 3 * * ?',
-              placeholderStyle: TextStyle(
-                color: theme.resources.textFillColorTertiary.withValues(
-                  alpha: 0.15,
-                ),
-              ),
               enabled: true,
             ),
           ),

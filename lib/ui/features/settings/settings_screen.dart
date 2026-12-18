@@ -405,8 +405,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           children: [
             Text(l10n.settingsServerAuthCodeLabel),
             const SizedBox(height: 12),
-            TextBox(
-              key: const ValueKey('settings-fly-narwhal-auth-code-input'),
+            SettingsGlassTextBox(
+              inputKey: const ValueKey('settings-fly-narwhal-auth-code-input'),
               controller: _flyNarwhalAuthCodeController,
               obscureText: !_isFlyNarwhalAuthCodeVisible,
               suffix: AppIconButton(
@@ -1164,8 +1164,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                             child: Row(
                                               children: [
                                                 Expanded(
-                                                  child: TextBox(
-                                                    key: const ValueKey(
+                                                  child: SettingsGlassTextBox(
+                                                    inputKey: const ValueKey(
                                                       'settings-fly-narwhal-url-input',
                                                     ),
                                                     controller:
@@ -1173,9 +1173,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                                     focusNode:
                                                         _flyNarwhalServerUrlFocusNode,
                                                     placeholder: 'http://192.168.1.1:5365',
-                                                    placeholderStyle: TextStyle(
-                                                      color: Colors.grey[130],
-                                                    ),
                                                     onTapOutside: (_) =>
                                                         _flyNarwhalServerUrlFocusNode
                                                             .unfocus(),
@@ -1987,8 +1984,8 @@ class SettingsUpdateControls extends StatelessWidget {
                         caption: Text(l10n.settingsServerAddressHttpsRequired),
                         trailing: SizedBox(
                           width: 360,
-                          child: TextBox(
-                            key: const ValueKey(
+                          child: SettingsGlassTextBox(
+                            inputKey: const ValueKey(
                               'settings-update-proxy-url-input',
                             ),
                             controller: proxyUrlController,

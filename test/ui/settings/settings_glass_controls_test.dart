@@ -1,10 +1,100 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fly_narwhal/core/config/appearance_theme.dart';
+import 'package:fly_narwhal/ui/features/settings/widgets/card_expander_item.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/settings_glass_controls.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 void main() {
+  testWidgets('painting cards use a lighter inset than plain dark cards', (
+    tester,
+  ) async {
+    const editor = SettingsGlassTextBox(inputKey: ValueKey('editor'));
+    await tester.pumpWidget(
+      FluentApp(
+        theme: FluentThemeData(brightness: Brightness.dark),
+        home: const Column(
+          children: [
+            editor,
+            SettingsCardTheme(
+              appearance: AppearanceTheme.starryNight,
+              child: editor,
+            ),
+          ],
+        ),
+      ),
+    );
+    final fields = tester.widgetList<TextBox>(find.byType(TextBox));
+    final plain = fields.first.decoration!.resolve({}).color!;
+    final painting = fields.last.decoration!.resolve({}).color!;
+    expect(painting.a, lessThan(plain.a));
+    expect(painting.computeLuminance(), lessThan(.1));
+  });
+
+  testWidgets('glass editor retains masked input and focus across themes', (
+    tester,
+  ) async {
+    const key = ValueKey('masked-input');
+    final field = find.byKey(key);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    addTearDown(mouse.removePointer);
+    for (final brightness in Brightness.values) {
+      await tester.pumpWidget(
+        FluentApp(
+          theme: FluentThemeData(
+            brightness: brightness,
+            accentColor: Colors.purple,
+          ),
+          home: const Center(
+            child: SettingsGlassTextBox(inputKey: key, obscureText: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await mouse.moveTo(tester.getCenter(field));
+      await tester.pump();
+      final box = tester.widget<TextBox>(field);
+      final theme = FluentTheme.of(tester.element(field));
+      expect(theme.brightness, brightness);
+      expect(
+        box.placeholderStyle?.color,
+        theme.resources.textFillColorTertiary,
+      );
+      final idle = box.decoration!.resolve({});
+      final hovered = box.decoration!.resolve({WidgetState.hovered});
+      expect(idle.color!.computeLuminance(), lessThan(.1));
+      expect(idle.color!.a, lessThan(.2));
+      expect(hovered.color!.a, lessThan(idle.color!.a));
+      final inset = idle.gradient! as LinearGradient;
+      expect(
+        inset.colors.first.computeLuminance(),
+        lessThan(inset.colors.last.computeLuminance()),
+      );
+      expect(find.byType(GlassContainer), findsOneWidget);
+      if (brightness == Brightness.values.first) {
+        await tester.tap(field);
+        await tester.pump();
+        await tester.enterText(field, 'sample');
+        await tester.pump();
+      }
+      final editor = tester.widget<EditableText>(find.byType(EditableText));
+      expect(editor.focusNode.hasFocus, isTrue, reason: brightness.name);
+      expect(editor.obscureText, isTrue);
+      expect(editor.controller.text, 'sample');
+      expect(
+        (box.foregroundDecoration!.resolve({WidgetState.focused}).border
+                as Border)
+            .top
+            .color,
+        theme.accentColor.defaultBrushFor(brightness),
+      );
+    }
+  });
+
   testWidgets(
     'restore action stays beside its heading and respects disabled state',
     (tester) async {

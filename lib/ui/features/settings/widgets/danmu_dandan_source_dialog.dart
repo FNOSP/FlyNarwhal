@@ -272,24 +272,22 @@ class _DanmuDandanSourceDialogState
       fields: [
         _sourceField(
           l10n.danmuDandanOfficialAppIdHint,
-          TextBox(
-            key: const ValueKey('settings-danmu-official-appid'),
+          SettingsGlassTextBox(
+            inputKey: const ValueKey('settings-danmu-official-appid'),
             controller: _appIdController,
             focusNode: _appIdFocus,
             onTapOutside: (_) => _appIdFocus.unfocus(),
             placeholder: l10n.danmuDandanOfficialAppIdHint,
-            placeholderStyle: TextStyle(color: Colors.grey[130]),
           ),
         ),
         _sourceField(
           l10n.danmuDandanOfficialAppSecretHint,
-          TextBox(
-            key: const ValueKey('settings-danmu-official-secret'),
+          SettingsGlassTextBox(
+            inputKey: const ValueKey('settings-danmu-official-secret'),
             controller: _appSecretController,
             focusNode: _appSecretFocus,
             onTapOutside: (_) => _appSecretFocus.unfocus(),
             placeholder: l10n.danmuDandanOfficialAppSecretHint,
-            placeholderStyle: TextStyle(color: Colors.grey[130]),
             obscureText: !_secretVisible,
             suffix: AppIconButton(
               icon: Icon(_secretVisible ? FluentIcons.hide3 : FluentIcons.view),
@@ -329,13 +327,12 @@ class _DanmuDandanSourceDialogState
       fields: [
         _sourceField(
           'URL',
-          TextBox(
-            key: const ValueKey('settings-danmu-relay-url'),
+          SettingsGlassTextBox(
+            inputKey: const ValueKey('settings-danmu-relay-url'),
             controller: _relayUrlController,
             focusNode: _relayUrlFocus,
             onTapOutside: (_) => _relayUrlFocus.unfocus(),
             placeholder: l10n.danmuDandanRelayUrlHint,
-            placeholderStyle: TextStyle(color: Colors.grey[130]),
           ),
         ),
       ],

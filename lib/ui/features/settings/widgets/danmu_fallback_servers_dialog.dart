@@ -462,20 +462,17 @@ class _FallbackServerFormState extends ConsumerState<_FallbackServerForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.inline) Text(l10n.danmuSourceFallbackNameHint),
-          TextBox(
-            key: const ValueKey('settings-danmu-fallback-name-input'),
+          SettingsGlassTextBox(
+            inputKey: const ValueKey('settings-danmu-fallback-name-input'),
             controller: nameController,
             focusNode: _nameFocus,
             onTapOutside: (_) => _nameFocus.unfocus(),
             placeholder: l10n.danmuSourceFallbackNameHint,
-            // Faded placeholder (matches the settings page's other fields)
-            // so an untouched field doesn't read as already filled.
-            placeholderStyle: TextStyle(color: Colors.grey[130]),
           ),
           const SizedBox(height: 12),
           if (widget.inline) const Text('URL'),
-          TextBox(
-            key: const ValueKey('settings-danmu-fallback-url-input'),
+          SettingsGlassTextBox(
+            inputKey: const ValueKey('settings-danmu-fallback-url-input'),
             controller: urlController,
             focusNode: _urlFocus,
             onTapOutside: (_) => _urlFocus.unfocus(),

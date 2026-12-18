@@ -1,5 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
 
+import 'settings_glass_controls.dart';
+
 import 'card_expander_item.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -97,8 +99,8 @@ class _ScanDirectoriesPageState extends ConsumerState<ScanDirectoriesPage> {
       children: [
         LayoutBuilder(
           builder: (context, constraints) {
-            final search = TextBox(
-              key: const ValueKey('scan-directories-search'),
+            final search = SettingsGlassTextBox(
+              inputKey: const ValueKey('scan-directories-search'),
               prefix: const Padding(
                 padding: EdgeInsetsDirectional.only(start: 10),
                 child: Icon(FluentIcons.search, size: 14),

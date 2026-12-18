@@ -3,7 +3,10 @@ import 'dart:async';
 import '../settings_form_section.dart';
 
 import 'package:fluent_ui/fluent_ui.dart';
+
+import '../settings_glass_controls.dart';
 import '../card_expander_item.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -438,8 +441,8 @@ class _NumberBoxState extends State<_NumberBox> {
     return SizedBox(
       width: widget.width,
       height: 28,
-      child: TextBox(
-        key: ValueKey('cron-num-${widget.keyId}'),
+      child: SettingsGlassTextBox(
+        inputKey: ValueKey('cron-num-${widget.keyId}'),
         controller: _controller,
         focusNode: _focusNode,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
