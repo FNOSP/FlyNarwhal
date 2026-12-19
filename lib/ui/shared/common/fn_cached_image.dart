@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +9,7 @@ import '../../../providers/providers.dart';
 import 'img_loading_progress_ring.dart';
 
 /// 统一网络图片组件——所有页面通过此组件加载远程图片，共享同一个缓存管理器。
-class FnCachedImage extends ConsumerWidget {
+class FnCachedImage extends ConsumerStatefulWidget {
   final String posterPath;
   final BoxFit fit;
   final double? placeholderSize;
@@ -28,14 +30,58 @@ class FnCachedImage extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FnCachedImage> createState() => _FnCachedImageState();
+}
+
+class _FnCachedImageState extends ConsumerState<FnCachedImage> {
+  Timer? _retryTimer;
+  int _attempt = 0;
+  static const _retryDelays = [
+    Duration(milliseconds: 500),
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+  ];
+
+  @override
+  void didUpdateWidget(covariant FnCachedImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.posterPath != widget.posterPath) {
+      _retryTimer?.cancel();
+      _retryTimer = null;
+      _attempt = 0;
+    }
+  }
+
+  void _retryGeneratedPoster() {
+    if (!widget.posterPath.contains('/poster-') ||
+        _attempt >= _retryDelays.length ||
+        _retryTimer != null) {
+      return;
+    }
+    // The unmatch response can precede generation of the new video's still.
+    // Retry only generated stills; a failed request must not require a page refresh.
+    _retryTimer = Timer(_retryDelays[_attempt], () {
+      _retryTimer = null;
+      if (mounted) setState(() => _attempt++);
+    });
+  }
+
+  @override
+  void dispose() {
+    _retryTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final prefs = ref.watch(preferencesManagerProvider);
     final baseUrl = prefs.getBaseUrl();
     final token = prefs.getToken();
     final cookie = prefs.getCookie();
     final cacheManager = ref.watch(imageCacheManagerProvider);
 
-    final resolvedPath = posterPath.trim();
+    final resolvedPath = widget.posterPath.trim();
     final imageUrl = baseUrl != null && resolvedPath.isNotEmpty
         ? _buildUrl(baseUrl, resolvedPath)
         : null;
@@ -48,24 +94,29 @@ class FnCachedImage extends ConsumerWidget {
         : null;
 
     if (imageUrl == null) {
-      return errorWidget ?? const Center(child: Icon(FluentIcons.file_image));
+      return widget.errorWidget ??
+          const Center(child: Icon(FluentIcons.file_image));
     }
 
     return CachedNetworkImage(
-      imageUrl: imageUrl,
+      imageUrl: generatedPosterRetryUrl(imageUrl, _attempt),
       // Some origins ignore the requested pixel width or supply a signed URL.
-      memCacheWidth: switch (width) {
+      memCacheWidth: switch (widget.width) {
         final pixels? when pixels.isFinite && pixels >= 1 => pixels.round(),
         _ => null,
       },
       httpHeaders: httpHeaders,
       cacheManager: cacheManager,
-      fit: fit,
-      fadeOutDuration: fadeOutDuration,
-      errorWidget: (context, url, error) =>
-          errorWidget ?? const Center(child: Icon(FluentIcons.error)),
+      fit: widget.fit,
+      fadeOutDuration: widget.fadeOutDuration,
+      errorWidget: (context, url, error) {
+        _retryGeneratedPoster();
+        return widget.errorWidget ??
+            const Center(child: Icon(FluentIcons.error));
+      },
       placeholder: (context, url) =>
-          placeholder ?? ImgLoadingProgressRing(size: placeholderSize ?? 32.0),
+          widget.placeholder ??
+          ImgLoadingProgressRing(size: widget.placeholderSize ?? 32.0),
     );
   }
 
@@ -79,7 +130,7 @@ class FnCachedImage extends ConsumerWidget {
     }
     final suffix = path.contains('?')
         ? ''
-        : (width != null ? '?w=${width!.round()}' : '');
+        : (widget.width != null ? '?w=${widget.width!.round()}' : '');
     if (path.startsWith('/v/api/v1/sys/img') ||
         path.startsWith(ApiEndpoints.scrapPosterPrefix)) {
       return '$normalizedBaseUrl$path$suffix';
@@ -142,4 +193,16 @@ CachedNetworkImageProvider fnCachedImageProvider(
     headers: httpHeaders,
     cacheManager: cacheManager,
   );
+}
+
+/// Gives a newly generated still a fresh cache key after a transient failure.
+/// Existing queries (including requested pixel width) remain unchanged.
+String generatedPosterRetryUrl(String url, int attempt) {
+  if (attempt == 0) return url;
+  final uri = Uri.parse(url);
+  return uri
+      .replace(
+        queryParameters: {...uri.queryParameters, 'poster_retry': '$attempt'},
+      )
+      .toString();
 }
