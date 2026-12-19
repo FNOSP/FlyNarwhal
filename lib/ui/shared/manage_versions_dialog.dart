@@ -29,7 +29,11 @@ Future<void> openManageVersions(
 );
 
 /// Opens manual matching for every file belonging to an item.
-Future<void> openManualMatch(BuildContext context, String guid) async {
+Future<void> openManualMatch(
+  BuildContext context,
+  String guid, {
+  VoidCallback? onMatched,
+}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final refresh = container.read(globalRefreshManagerProvider);
   final changed = await showDialog<bool>(
@@ -39,7 +43,9 @@ Future<void> openManualMatch(BuildContext context, String guid) async {
     builder: (_) =>
         _ManageVersionsLoader(guid: guid, title: '', manualMatch: true),
   );
-  if (changed == true) {
+  if (changed == true && onMatched != null) {
+    onMatched();
+  } else if (changed == true) {
     await refresh.requestRefresh(metadata: ItemMetadataUpdate(guid, null));
   }
 }

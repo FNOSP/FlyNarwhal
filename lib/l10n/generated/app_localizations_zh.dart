@@ -10,6 +10,12 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get posterRematched => '已重新匹配';
+
+  @override
+  String get posterRefreshToView => '请刷新后再查看';
+
+  @override
   String get manualMatchMovie => '手动匹配影片';
 
   @override
@@ -4015,6 +4021,12 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, using the Han script (`zh_Hant`).
 class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
+
+  @override
+  String get posterRematched => '已重新匹配';
+
+  @override
+  String get posterRefreshToView => '請重新整理後再查看';
 
   @override
   String get manualMatchMovie => '手動匹配影片';

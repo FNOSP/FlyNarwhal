@@ -96,6 +96,18 @@ abstract class AppLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
   ];
 
+  /// No description provided for @posterRematched.
+  ///
+  /// In zh, this message translates to:
+  /// **'已重新匹配'**
+  String get posterRematched;
+
+  /// No description provided for @posterRefreshToView.
+  ///
+  /// In zh, this message translates to:
+  /// **'请刷新后再查看'**
+  String get posterRefreshToView;
+
   /// No description provided for @manualMatchMovie.
   ///
   /// In zh, this message translates to:

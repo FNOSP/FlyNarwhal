@@ -1,5 +1,7 @@
 {
   "@@locale": "zh_Hant",
+  "posterRematched": "已重新匹配",
+  "posterRefreshToView": "請重新整理後再查看",
   "manualMatchMovie": "手動匹配影片",
   "manualMatchSearchHint": "請輸入影片名稱",
   "manualMatchCollapse": "收起",

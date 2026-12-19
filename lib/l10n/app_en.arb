@@ -1,5 +1,7 @@
 {
   "@@locale": "en",
+  "posterRematched": "Matched again",
+  "posterRefreshToView": "Refresh to view",
   "manualMatchMovie": "Match movie manually",
   "manualMatchSearchHint": "Enter a movie title",
   "manualMatchCollapse": "Collapse",

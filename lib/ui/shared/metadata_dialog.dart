@@ -36,8 +36,9 @@ List<MenuFlyoutItem> metadataActions(
   BuildContext page,
   BuildContext menu,
   String guid,
-  String? type,
-) {
+  String? type, {
+  VoidCallback? onMatched,
+}) {
   final kind = MediaType.tryParse(type);
   if (guid.isEmpty ||
       kind == null ||
@@ -60,7 +61,7 @@ List<MenuFlyoutItem> metadataActions(
         text: Text(strings.manualMatchMovie),
         onPressed: () {
           Flyout.of(menu).close();
-          openManualMatch(page, guid);
+          openManualMatch(page, guid, onMatched: onMatched);
         },
       ),
     for (final edit in [false, true])

@@ -10,6 +10,12 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get posterRematched => 'Matched again';
+
+  @override
+  String get posterRefreshToView => 'Refresh to view';
+
+  @override
   String get manualMatchMovie => 'Match movie manually';
 
   @override
