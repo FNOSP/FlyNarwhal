@@ -14,6 +14,9 @@ class FnCachedImage extends ConsumerStatefulWidget {
   final BoxFit fit;
   final double? placeholderSize;
   final double? width;
+
+  /// Server-side resize hint, independent of the legacy memory decode width.
+  final int? requestWidth;
   final Widget? errorWidget;
   final Widget? placeholder;
   final Duration fadeOutDuration;
@@ -24,6 +27,7 @@ class FnCachedImage extends ConsumerStatefulWidget {
     this.fit = BoxFit.cover,
     this.placeholderSize,
     this.width,
+    this.requestWidth,
     this.errorWidget,
     this.placeholder,
     this.fadeOutDuration = const Duration(milliseconds: 120),
@@ -130,7 +134,11 @@ class _FnCachedImageState extends ConsumerState<FnCachedImage> {
     }
     final suffix = path.contains('?')
         ? ''
-        : (widget.width != null ? '?w=${widget.width!.round()}' : '');
+        : (widget.requestWidth != null
+              ? '?w=${widget.requestWidth}'
+              : widget.width != null
+              ? '?w=${widget.width!.round()}'
+              : '');
     if (path.startsWith('/v/api/v1/sys/img') ||
         path.startsWith(ApiEndpoints.scrapPosterPrefix)) {
       return '$normalizedBaseUrl$path$suffix';

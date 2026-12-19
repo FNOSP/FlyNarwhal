@@ -478,14 +478,23 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final path in posterList.whereType<String>().take(3))
-            Expanded(child: FnCachedImage(posterPath: path)),
+            Expanded(
+              child: FnCachedImage(
+                posterPath: path,
+                requestWidth: metadataPreviewRequestWidth(path),
+              ),
+            ),
         ],
       );
     }
     if (value.isEmpty) {
       return const Center(child: Icon(FluentIcons.file_image, size: 32));
     }
-    return FnCachedImage(posterPath: value, fit: BoxFit.contain);
+    return FnCachedImage(
+      posterPath: value,
+      fit: BoxFit.contain,
+      requestWidth: metadataPreviewRequestWidth(value),
+    );
   }
 }
 
@@ -757,4 +766,20 @@ class _ImageSearchDialogState extends ConsumerState<_ImageSearchDialog> {
       onSecondaryPressed: () => Navigator.pop(context),
     );
   }
+}
+
+/// Only raw persistent metadata paths use the web preview's 400px variant.
+/// Fully resolved, temporary and query-bearing addresses retain their contract.
+int? metadataPreviewRequestWidth(String path) {
+  final uri = Uri.tryParse(path.trim());
+  if (uri == null ||
+      path.trim().isEmpty ||
+      uri.hasScheme ||
+      uri.hasAuthority ||
+      uri.hasQuery ||
+      uri.path.startsWith('/v/') ||
+      uri.path.startsWith('v/')) {
+    return null;
+  }
+  return 400;
 }

@@ -44,6 +44,59 @@ const items = [
 ];
 
 void main() {
+  testWidgets('version unmatch refresh waits three seconds', (tester) async {
+    var refreshed = false;
+    final pending = refreshAfterVersionUnmatch(() async {
+      refreshed = true;
+    });
+    await tester.pump(const Duration(milliseconds: 2999));
+    expect(refreshed, isFalse);
+    await tester.pump(const Duration(milliseconds: 1));
+    await pending;
+    expect(refreshed, isTrue);
+  });
+
+  testWidgets('unmatch succeeds before closing and refreshing the page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final events = <String>[];
+    await tester.pumpWidget(
+      FluentApp(
+        home: ManageVersionsDialog(
+          movieName: 'Movie',
+          items: items,
+          strings: strings,
+          onDelete: (_, _) async {},
+          onMatch: (_) async => false,
+          onUnmatch: (ids) async {
+            expect(ids, ['a']);
+            events.add('unmatch');
+          },
+          onUnmatched: () async {
+            events.add('close-and-refresh');
+          },
+          onRefresh: () async {
+            events.add('reload-dialog');
+          },
+          onError: (_, _) => fail('unexpected failure'),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('manage-version-row-a')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('manage-versions-unmatch')).first,
+    );
+    await tester.pumpAndSettle();
+    expect(events, isEmpty);
+    await tester.tap(find.text('确认解除'));
+    await tester.pumpAndSettle();
+    expect(events, ['unmatch', 'close-and-refresh']);
+  });
+
   testWidgets('selection, confirmation, refresh and action failure', (
     tester,
   ) async {
@@ -89,7 +142,9 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('manage-version-row-a')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('manage-versions-unmatch')).first);
+    await tester.tap(
+      find.byKey(const ValueKey('manage-versions-unmatch')).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('确认解除'));
     await tester.pumpAndSettle();
@@ -102,7 +157,9 @@ void main() {
           .checked,
       isTrue,
     );
-    await tester.tap(find.byKey(const ValueKey('manage-versions-delete')).first);
+    await tester.tap(
+      find.byKey(const ValueKey('manage-versions-delete')).first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('删除 《影片》 的 1 个版本'), findsOneWidget);
     await tester.tap(find.text('移除并删除文件'));

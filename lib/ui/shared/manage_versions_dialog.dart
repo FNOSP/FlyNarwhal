@@ -333,6 +333,13 @@ class _ManageVersionsLoaderState extends ConsumerState<_ManageVersionsLoader> {
       },
       onMatch: match,
       onRefresh: refreshAffected,
+      onUnmatched: () async {
+        final refresh = ref.read(globalRefreshManagerProvider);
+        Navigator.of(context).pop();
+        await refreshAfterVersionUnmatch(() async {
+          await refresh.requestRefresh();
+        });
+      },
       onError: (e, _) => ref
           .read(toastManagerProvider.notifier)
           .showToast(
@@ -431,6 +438,7 @@ class ManageVersionsDialog extends StatefulWidget {
     required this.onMatch,
     required this.onRefresh,
     required this.onError,
+    this.onUnmatched,
     this.loading = false,
     this.error,
   });
@@ -442,6 +450,9 @@ class ManageVersionsDialog extends StatefulWidget {
   final ManageVersionsAction onUnmatch;
   final Future<bool> Function(List<String> ids) onMatch;
   final Future<void> Function() onRefresh;
+
+  /// Closes the version flow and refreshes the page after successful unmatching.
+  final Future<void> Function()? onUnmatched;
   final void Function(Object error, StackTrace stackTrace) onError;
   final bool loading;
 
@@ -465,7 +476,10 @@ class _ManageVersionsDialogState extends State<ManageVersionsDialog> {
     }
   }
 
-  Future<void> _run(Future<bool> Function(List<String>) action) async {
+  Future<void> _run(
+    Future<bool> Function(List<String>) action, {
+    Future<void> Function()? afterSuccess,
+  }) async {
     if (_busy || widget.loading || widget.error != null || _selected.isEmpty) {
       return;
     }
@@ -478,7 +492,7 @@ class _ManageVersionsDialogState extends State<ManageVersionsDialog> {
       final changed = await action(ids);
       if (!mounted || !changed) return;
       setState(_selected.clear);
-      await widget.onRefresh();
+      await (afterSuccess ?? widget.onRefresh)();
     } catch (error, stackTrace) {
       if (mounted) widget.onError(error, stackTrace);
     } finally {
@@ -529,7 +543,7 @@ class _ManageVersionsDialogState extends State<ManageVersionsDialog> {
     await _run((ids) async {
       await widget.onUnmatch(ids);
       return true;
-    });
+    }, afterSuccess: widget.onUnmatched);
   }
 
   @override
@@ -768,4 +782,10 @@ class _ManageVersionsDialogState extends State<ManageVersionsDialog> {
       },
     );
   }
+}
+
+/// Matches the version-unmatch success feedback window, not other actions.
+Future<void> refreshAfterVersionUnmatch(Future<void> Function() refresh) async {
+  await Future<void>.delayed(const Duration(seconds: 3));
+  await refresh();
 }

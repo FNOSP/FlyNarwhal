@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fly_narwhal/data/storage/preferences_manager.dart';
 import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fly_narwhal/ui/shared/common/fn_cached_image.dart';
+import 'package:fly_narwhal/ui/shared/metadata_images.dart';
 
 class _Preferences implements PreferencesManager {
   @override
@@ -18,6 +19,56 @@ class _Preferences implements PreferencesManager {
 }
 
 void main() {
+  test('metadata preview width only applies to raw persistent paths', () {
+    expect(metadataPreviewRequestWidth('/ab/12/image.webp'), 400);
+    for (final path in [
+      'https://example.test/image.webp',
+      '/v/api/v1/image/temp/a.webp',
+      '/v/api/v1/sys/img/a.webp?w=200',
+      '/ab/image.webp?w=100',
+      'blob:local',
+      '',
+    ]) {
+      expect(metadataPreviewRequestWidth(path), isNull, reason: path);
+    }
+  });
+
+  testWidgets('request width is independent of memory decoding', (
+    tester,
+  ) async {
+    Future<void> show(String path, {int? requestWidth, double? width}) =>
+        tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              preferencesManagerProvider.overrideWithValue(_Preferences()),
+            ],
+            child: FluentApp(
+              home: FnCachedImage(
+                posterPath: path,
+                requestWidth: requestWidth,
+                width: width,
+              ),
+            ),
+          ),
+        );
+    CachedNetworkImage image() =>
+        tester.widget(find.byType(CachedNetworkImage));
+    await show('/ab/image.webp', requestWidth: 400);
+    expect(image().imageUrl, endsWith('?w=400'));
+    expect(image().memCacheWidth, isNull);
+    await show('/ab/image.webp?w=200', requestWidth: 400);
+    expect(image().imageUrl, endsWith('?w=200'));
+    await show('https://example.test/image.webp', requestWidth: 400);
+    expect(image().imageUrl, 'https://example.test/image.webp');
+    await show('/ab/image.webp');
+    expect(Uri.parse(image().imageUrl).hasQuery, isFalse);
+    await show('/ab/image.webp', width: 400);
+    expect(image().memCacheWidth, 400);
+    expect(image().imageUrl, endsWith('?w=400'));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
   testWidgets('generated still retries are bounded and preserve width', (
     tester,
   ) async {
