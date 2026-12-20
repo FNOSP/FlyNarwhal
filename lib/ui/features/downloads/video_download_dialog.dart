@@ -279,7 +279,7 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                       )
                     else
                       SizedBox(
-                        width: 128,
+                        width: 148,
                         child: _ResolutionSelector(
                           labels: {
                             for (final quality in options)
