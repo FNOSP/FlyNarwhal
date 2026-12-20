@@ -7496,6 +7496,36 @@ abstract class AppLocalizations {
   /// **'调整覆盖在图片上的主题色强度。'**
   String get settingsCustomOpacityCaption;
 
+  /// No description provided for @settingsAppearanceLiquidGlass.
+  ///
+  /// In zh, this message translates to:
+  /// **'液态玻璃'**
+  String get settingsAppearanceLiquidGlass;
+
+  /// No description provided for @settingsAppearanceLiquidGlassTint.
+  ///
+  /// In zh, this message translates to:
+  /// **'色调'**
+  String get settingsAppearanceLiquidGlassTint;
+
+  /// No description provided for @settingsAppearanceLiquidGlassTintCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'统一调节四个绘画主题的液态玻璃着色程度。'**
+  String get settingsAppearanceLiquidGlassTintCaption;
+
+  /// No description provided for @settingsAppearanceLiquidGlassClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清澈'**
+  String get settingsAppearanceLiquidGlassClear;
+
+  /// No description provided for @settingsAppearanceLiquidGlassTinted.
+  ///
+  /// In zh, this message translates to:
+  /// **'浓郁'**
+  String get settingsAppearanceLiquidGlassTinted;
+
   /// No description provided for @libraryCoverEdit.
   ///
   /// In zh, this message translates to:

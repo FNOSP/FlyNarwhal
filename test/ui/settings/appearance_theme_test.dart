@@ -9,6 +9,7 @@ import 'package:fly_narwhal/ui/features/settings/appearance_theme_picker.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/card_expander_item.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/changelog_dialog.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/settings_form_section.dart';
+import 'package:fly_narwhal/ui/features/settings/widgets/settings_glass_controls.dart';
 import 'package:fly_narwhal/ui/shared/tip_box.dart';
 import 'package:fly_narwhal/ui/shared/painting_glass.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
@@ -598,6 +599,7 @@ void main() {
               onDeleteImage: settings.deleteCustomTheme,
               onBlurChanged: (_) {},
               onOpacityChanged: (_) {},
+              onLiquidGlassTintChanged: (_) {},
             ),
           ),
         ),
@@ -680,6 +682,7 @@ void main() {
                   onDeleteImage: (_) {},
                   onBlurChanged: (_) {},
                   onOpacityChanged: (_) {},
+                  onLiquidGlassTintChanged: (_) {},
                 ),
               ),
             ),
@@ -799,6 +802,145 @@ void main() {
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
+    },
+  );
+
+  test('liquid glass tint is scoped per account and clamped', () async {
+    SharedPreferences.setMockInitialValues({
+      'alice::liquid_glass_tint': 'not-a-number',
+    });
+    final store = await SharedPreferences.getInstance();
+    final prefs = PreferencesManager(store, languageFallback: () => 'en');
+    SettingsNotifier open(String id) {
+      final notifier = SettingsNotifier(
+        prefs,
+        FlyNarwhalSettings(store),
+        userGuid: id,
+      );
+      addTearDown(notifier.dispose);
+      return notifier;
+    }
+
+    final alice = open('alice');
+    expect(alice.state.liquidGlassTint, LiquidGlassTint.standard);
+    await alice.setLiquidGlassTint(.82);
+    expect(alice.state.liquidGlassTint, closeTo(.82, 1e-9));
+    expect(open('alice').state.liquidGlassTint, closeTo(.82, 1e-9));
+    expect(open('bob').state.liquidGlassTint, LiquidGlassTint.standard);
+    await alice.setLiquidGlassTint(4);
+    expect(alice.state.liquidGlassTint, LiquidGlassTint.tinted);
+    await alice.setLiquidGlassTint(-2);
+    expect(alice.state.liquidGlassTint, LiquidGlassTint.clear);
+  });
+
+  testWidgets(
+    'liquid glass tint slider appears only for the four painting themes',
+    (tester) async {
+      const settings = SettingsState(
+        followSystemTheme: true,
+        darkMode: true,
+        navigationDisplayMode: 'LeftCompact',
+        uiFontScale: 'default',
+        language: 'en',
+        flyNarwhalServerEnabled: false,
+        flyNarwhalServerBaseUrl: '',
+        hasFlyNarwhalAuthCode: false,
+        appearanceTheme: AppearanceTheme.rhone,
+      );
+      var current = settings;
+      var enabled = true;
+      final updates = <double>[];
+      await tester.pumpWidget(
+        FluentApp(
+          theme: FluentThemeData(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: StatefulBuilder(
+            builder: (context, setState) => SingleChildScrollView(
+              child: AppearanceThemePicker(
+                settings: current,
+                enabled: enabled,
+                onThemeChanged: (theme) => setState(
+                  () => current = current.copyWith(appearanceTheme: theme),
+                ),
+                onModeChanged: (mode) => setState(
+                  () => current = current.copyWith(carbonMode: mode),
+                ),
+                onAddImages: (_) async {},
+                onSelectImage: (_) {},
+                onDeleteImage: (_) {},
+                onBlurChanged: (_) {},
+                onOpacityChanged: (_) {},
+                onLiquidGlassTintChanged: (value) {
+                  updates.add(value);
+                  setState(
+                    () => current = current.copyWith(liquidGlassTint: value),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      const row = ValueKey('settings-liquid-glass-tint-row');
+      const slider = ValueKey('settings-liquid-glass-tint');
+      expect(find.byKey(row), findsOneWidget);
+      expect(find.text('Liquid Glass'), findsOneWidget);
+      tester.widget<SettingsGlassSlider>(find.byKey(slider)).onChanged!(.85);
+      await tester.pump();
+      expect(updates, [.85]);
+      expect(current.liquidGlassTint, .85);
+
+      for (final theme in [
+        AppearanceTheme.veryPeri,
+        AppearanceTheme.waterLilies,
+        AppearanceTheme.starryNight,
+      ]) {
+        await tester.tap(
+          find.byKey(ValueKey('settings-appearance-theme-${theme.name}')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(row), findsOneWidget, reason: theme.name);
+      }
+      await tester.tap(
+        find.byKey(const ValueKey('settings-appearance-theme-almondBlossom')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(row), findsNothing);
+      await tester.tap(
+        find.byKey(const ValueKey('settings-appearance-theme-rhone')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(row), findsOneWidget);
+      enabled = false;
+      await tester.pumpWidget(
+        FluentApp(
+          key: UniqueKey(),
+          theme: FluentThemeData(brightness: Brightness.dark),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SingleChildScrollView(
+            child: AppearanceThemePicker(
+              settings: current,
+              enabled: false,
+              onThemeChanged: (_) {},
+              onModeChanged: (_) {},
+              onAddImages: (_) async {},
+              onSelectImage: (_) {},
+              onDeleteImage: (_) {},
+              onBlurChanged: (_) {},
+              onOpacityChanged: (_) {},
+              onLiquidGlassTintChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SettingsGlassSlider>(find.byKey(slider)).onChanged,
+        isNull,
+      );
     },
   );
 }

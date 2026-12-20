@@ -129,6 +129,31 @@ void main() {
     },
   );
 
+  testWidgets('sliders restore refraction inside painting glass cards', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const FluentApp(
+        home: SettingsCardTheme(
+          appearance: AppearanceTheme.rhone,
+          child: SettingsCard(
+            child: SettingsGlassSlider(value: 50, onChanged: _noop),
+          ),
+        ),
+      ),
+    );
+    final ancestors = tester
+        .widgetList<InheritedLiquidGlass>(
+          find.ancestor(
+            of: find.byType(GlassSlider),
+            matching: find.byType(InheritedLiquidGlass),
+          ),
+        )
+        .toList();
+    expect(ancestors.first.avoidsRefraction, isFalse);
+    expect(ancestors.any((widget) => widget.avoidsRefraction), isTrue);
+  });
+
   testWidgets('glass switch lifts, drags and releases without resizing', (
     tester,
   ) async {
@@ -192,3 +217,5 @@ void main() {
     },
   );
 }
+
+void _noop(double _) {}

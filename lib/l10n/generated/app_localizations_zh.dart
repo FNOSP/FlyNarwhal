@@ -4069,6 +4069,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsCustomOpacityCaption => '调整覆盖在图片上的主题色强度。';
 
   @override
+  String get settingsAppearanceLiquidGlass => '液态玻璃';
+
+  @override
+  String get settingsAppearanceLiquidGlassTint => '色调';
+
+  @override
+  String get settingsAppearanceLiquidGlassTintCaption => '统一调节四个绘画主题的液态玻璃着色程度。';
+
+  @override
+  String get settingsAppearanceLiquidGlassClear => '清澈';
+
+  @override
+  String get settingsAppearanceLiquidGlassTinted => '浓郁';
+
+  @override
   String get libraryCoverEdit => '编辑封面';
 
   @override
@@ -8170,6 +8185,21 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsCustomOpacityCaption => '調整覆蓋在圖片上的主題色強度。';
+
+  @override
+  String get settingsAppearanceLiquidGlass => '液態玻璃';
+
+  @override
+  String get settingsAppearanceLiquidGlassTint => '色調';
+
+  @override
+  String get settingsAppearanceLiquidGlassTintCaption => '統一調節四個繪畫主題的液態玻璃著色程度。';
+
+  @override
+  String get settingsAppearanceLiquidGlassClear => '清澈';
+
+  @override
+  String get settingsAppearanceLiquidGlassTinted => '濃郁';
 
   @override
   String get libraryCoverEdit => '編輯封面';

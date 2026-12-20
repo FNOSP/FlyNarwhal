@@ -4214,6 +4214,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Adjust the strength of the color over the image.';
 
   @override
+  String get settingsAppearanceLiquidGlass => 'Liquid Glass';
+
+  @override
+  String get settingsAppearanceLiquidGlassTint => 'Tint';
+
+  @override
+  String get settingsAppearanceLiquidGlassTintCaption =>
+      'Adjusts how strongly liquid glass is tinted across the four painting themes.';
+
+  @override
+  String get settingsAppearanceLiquidGlassClear => 'Clear';
+
+  @override
+  String get settingsAppearanceLiquidGlassTinted => 'Tinted';
+
+  @override
   String get libraryCoverEdit => 'Edit cover';
 
   @override

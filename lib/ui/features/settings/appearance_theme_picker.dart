@@ -2,27 +2,19 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../core/config/appearance_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/providers.dart';
 import '../../shared/app_button.dart';
+import '../../shared/painting_glass.dart';
 import '../layout/appearance_background.dart';
 import '../layout/animated_painting.dart';
 import 'widgets/card_expander_item.dart';
 import 'widgets/segmented_slider.dart';
 import 'widgets/settings_glass_controls.dart';
-
-// Keep the track visible through the pressed thumb, with a clear lens and
-// directional rim lighting rather than a frosted or uniformly tinted fill.
-final _pressedSliderGlass = LiquidGlassSettings.ios26Indicator.copyWith(
-  refractiveIndex: 1.24,
-  lightIntensity: 0.42,
-  rimLight: 1.0,
-  rimShade: 0.28,
-  rimShadeEnds: 0.45,
-);
 
 class AppearanceThemePicker extends StatefulWidget {
   const AppearanceThemePicker({
@@ -36,6 +28,7 @@ class AppearanceThemePicker extends StatefulWidget {
     required this.onDeleteImage,
     required this.onBlurChanged,
     required this.onOpacityChanged,
+    required this.onLiquidGlassTintChanged,
   });
 
   final SettingsState settings;
@@ -49,6 +42,7 @@ class AppearanceThemePicker extends StatefulWidget {
   final ValueChanged<String> onDeleteImage;
   final ValueChanged<double> onBlurChanged;
   final ValueChanged<double> onOpacityChanged;
+  final ValueChanged<double> onLiquidGlassTintChanged;
 
   @override
   State<AppearanceThemePicker> createState() => _AppearanceThemePickerState();
@@ -390,6 +384,24 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
             ],
           ),
         ],
+        if (PaintingGlass.forTheme(chosen) != null) ...[
+          const SizedBox(height: 12),
+          GroupedSettingsRows(
+            title: l10n.settingsAppearanceLiquidGlass,
+            children: [
+              CardExpanderItem(
+                key: const ValueKey('settings-liquid-glass-tint-row'),
+                icon: const Icon(FluentIcons.drop),
+                heading: Text(l10n.settingsAppearanceLiquidGlassTint),
+                caption: Text(l10n.settingsAppearanceLiquidGlassTintCaption),
+                trailing: _LiquidGlassTintSlider(
+                  value: settings.liquidGlassTint,
+                  onChanged: enabled ? widget.onLiquidGlassTintChanged : null,
+                ),
+              ),
+            ],
+          ),
+        ],
         if (chosen == AppearanceTheme.custom &&
             settings.selectedCustom != null) ...[
           const SizedBox(height: 12),
@@ -405,23 +417,13 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: SettingsGlassTheme(
-                          child: Semantics(
-                            label: l10n.settingsCustomBlur,
-                            child: GlassSlider(
-                              key: const ValueKey('settings-custom-blur'),
-                              useOwnLayer: true,
-                              quality: GlassQuality.premium,
-                              settings: _pressedSliderGlass,
-                              activeColor: FluentTheme.of(context).accentColor,
-                              semanticFormatterCallback: (value) =>
-                                  '${value.round()}%',
-                              min: 0,
-                              max: 100,
-                              value: settings.selectedCustom!.blur,
-                              onChanged: enabled ? widget.onBlurChanged : null,
-                            ),
-                          ),
+                        child: SettingsGlassSlider(
+                          key: const ValueKey('settings-custom-blur'),
+                          semanticLabel: l10n.settingsCustomBlur,
+                          semanticFormatterCallback: (value) =>
+                              '${value.round()}%',
+                          value: settings.selectedCustom!.blur,
+                          onChanged: enabled ? widget.onBlurChanged : null,
                         ),
                       ),
                       Text('${settings.selectedCustom!.blur.round()}%'),
@@ -439,25 +441,13 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: SettingsGlassTheme(
-                          child: Semantics(
-                            label: l10n.settingsCustomOpacity,
-                            child: GlassSlider(
-                              key: const ValueKey('settings-custom-opacity'),
-                              useOwnLayer: true,
-                              quality: GlassQuality.premium,
-                              settings: _pressedSliderGlass,
-                              activeColor: FluentTheme.of(context).accentColor,
-                              semanticFormatterCallback: (value) =>
-                                  '${value.round()}%',
-                              min: 0,
-                              max: 100,
-                              value: settings.selectedCustom!.opacity,
-                              onChanged: enabled
-                                  ? widget.onOpacityChanged
-                                  : null,
-                            ),
-                          ),
+                        child: SettingsGlassSlider(
+                          key: const ValueKey('settings-custom-opacity'),
+                          semanticLabel: l10n.settingsCustomOpacity,
+                          semanticFormatterCallback: (value) =>
+                              '${value.round()}%',
+                          value: settings.selectedCustom!.opacity,
+                          onChanged: enabled ? widget.onOpacityChanged : null,
                         ),
                       ),
                       Text('${settings.selectedCustom!.opacity.round()}%'),
@@ -469,6 +459,57 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Slider flanked by clear and tinted glass glyphs, mirroring macOS.
+class _LiquidGlassTintSlider extends StatelessWidget {
+  const _LiquidGlassTintSlider({required this.value, required this.onChanged});
+
+  final double value;
+  final ValueChanged<double>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = FluentTheme.of(context);
+    final tint = LiquidGlassTint.clamp(value);
+    final muted = theme.resources.textFillColorSecondary;
+    Widget glyph(String asset) => SvgPicture.asset(
+      asset,
+      width: 16,
+      height: 13,
+      excludeFromSemantics: true,
+      colorFilter: ColorFilter.mode(muted, BlendMode.srcIn),
+    );
+    return SizedBox(
+      width: 260,
+      child: Row(
+        children: [
+          Tooltip(
+            message: l10n.settingsAppearanceLiquidGlassClear,
+            child: glyph('assets/images/liquid_glass_clear.svg'),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: SettingsGlassSlider(
+              key: const ValueKey('settings-liquid-glass-tint'),
+              semanticLabel: l10n.settingsAppearanceLiquidGlassTint,
+              semanticFormatterCallback: (value) => '${(value * 100).round()}%',
+              min: LiquidGlassTint.clear,
+              max: LiquidGlassTint.tinted,
+              value: tint,
+              onChanged: onChanged,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: l10n.settingsAppearanceLiquidGlassTinted,
+            child: glyph('assets/images/liquid_glass_tinted.svg'),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1,26 +1,40 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../../core/config/appearance_theme.dart';
 import 'painting_glass.dart';
 
 /// Shares the active painting's surface treatment across navigator overlays.
 class OverlayGlass extends InheritedWidget {
   /// Keeps the scope mounted when the appearance changes.
-  const OverlayGlass({super.key, required this.palette, required super.child});
+  const OverlayGlass({
+    super.key,
+    required this.palette,
+    this.tint = LiquidGlassTint.standard,
+    required super.child,
+  });
 
   /// Null keeps the original Fluent surfaces.
   final PaintingGlass? palette;
 
+  /// Global tint strength shared by the painting themes' liquid glass.
+  final double tint;
+
   /// Resolves the active painting without subscribing to unrelated settings.
   static PaintingGlass? paletteOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<OverlayGlass>()?.palette;
+
+  /// Resolves the global glass tint without subscribing to the palette.
+  static double tintOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<OverlayGlass>()?.tint ??
+      LiquidGlassTint.standard;
 
   /// Whether dialogs and notifications use liquid glass.
   static bool of(BuildContext context) => paletteOf(context) != null;
 
   @override
   bool updateShouldNotify(OverlayGlass oldWidget) =>
-      palette != oldWidget.palette;
+      palette != oldWidget.palette || tint != oldWidget.tint;
 }
 
 /// Resolves the accent colour used by action controls: the active painting's
@@ -128,6 +142,8 @@ class CircleGlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = OverlayGlass.paletteOf(context) ?? PaintingGlass.rhone;
+    final tint = OverlayGlass.tintOf(context);
+    final reflection = LiquidGlassTint.reflectionScale(tint);
     final isDark = FluentTheme.of(context).brightness == Brightness.dark;
     return SizedBox.square(
       dimension: diameter,
@@ -137,9 +153,10 @@ class CircleGlassSurface extends StatelessWidget {
         shape: const LiquidOval(),
         padding: EdgeInsets.zero,
         settings: LiquidGlassSettings(
-          glassColor: isDark
-              ? palette.dialogTint
-              : Colors.white.withValues(alpha: .42),
+          glassColor: LiquidGlassTint.apply(
+            isDark ? palette.dialogTint : Colors.white.withValues(alpha: .42),
+            tint: tint,
+          ),
           thickness: 18,
           blur: palette.blur,
           refractiveIndex: 1.35,
@@ -155,9 +172,11 @@ class CircleGlassSurface extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                palette.highlight.withValues(alpha: hovered ? .2 : .12),
+                palette.highlight.withValues(
+                  alpha: (hovered ? .2 : .12) * reflection,
+                ),
                 Colors.white.withValues(alpha: .025),
-                palette.accent.withValues(alpha: .065),
+                palette.accent.withValues(alpha: .065 * reflection),
               ],
             ),
             border: Border.all(
@@ -216,9 +235,11 @@ class _OverlaySurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette =
         this.palette ?? OverlayGlass.paletteOf(context) ?? PaintingGlass.rhone;
+    final glassTint = OverlayGlass.tintOf(context);
+    final reflectionStrength = LiquidGlassTint.reflectionScale(glassTint);
     final isDark =
         dark || FluentTheme.of(context).brightness == Brightness.dark;
-    final tint = this.tint ?? (dialog ? palette.dialogTint : palette.tint);
+    final backing = tint ?? (dialog ? palette.dialogTint : palette.tint);
     final highlight = dialog ? palette.highlight : Colors.white;
     final reflection = dialog || palette == PaintingGlass.rhone
         ? palette.accent
@@ -229,7 +250,10 @@ class _OverlaySurface extends StatelessWidget {
       shape: LiquidRoundedSuperellipse(borderRadius: radius),
       padding: EdgeInsets.zero,
       settings: LiquidGlassSettings(
-        glassColor: isDark ? tint : Colors.white.withValues(alpha: .42),
+        glassColor: LiquidGlassTint.apply(
+          isDark ? backing : Colors.white.withValues(alpha: .42),
+          tint: glassTint,
+        ),
         thickness: 18,
         blur: blur ?? palette.blur,
         refractiveIndex: 1.35,
@@ -245,9 +269,9 @@ class _OverlaySurface extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              highlight.withValues(alpha: .12),
+              highlight.withValues(alpha: .12 * reflectionStrength),
               Colors.white.withValues(alpha: .025),
-              reflection.withValues(alpha: .065),
+              reflection.withValues(alpha: .065 * reflectionStrength),
             ],
           ),
         ),

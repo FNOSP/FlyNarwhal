@@ -4,6 +4,8 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../../../../core/config/appearance_theme.dart';
+import '../../../shared/overlay_glass.dart';
 import '../../../shared/painting_glass.dart';
 import 'card_expander_item.dart';
 
@@ -15,11 +17,126 @@ class SettingsGlassTheme extends StatelessWidget {
   /// The glass control to theme.
   final Widget child;
 
+  /// Derives the glass body colour of [variant] for the active painting while
+  /// preserving the calibrated iOS 26 material settings.
+  static GlassThemeVariant _tintVariant(
+    GlassThemeVariant variant,
+    bool dark,
+    double tint,
+  ) {
+    final calibrated =
+        variant.settings ??
+        (dark ? GlassThemeSettings.ios26Dark : GlassThemeSettings.ios26Light);
+    final base = calibrated.glassColor;
+    if (base == null) return variant;
+    return variant.copyWith(
+      settings: calibrated.copyWith(
+        glassColor: LiquidGlassTint.apply(base, tint: tint),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => GlassTheme(
-    data: GlassThemeData.ios26(brightness: FluentTheme.of(context).brightness),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final brightness = FluentTheme.of(context).brightness;
+    var data = GlassThemeData.ios26(brightness: brightness);
+    final palette = OverlayGlass.paletteOf(context);
+    if (palette != null) {
+      final tint = OverlayGlass.tintOf(context);
+      data = data.copyWith(
+        light: _tintVariant(data.light, false, tint),
+        dark: _tintVariant(data.dark, true, tint),
+      );
+    }
+    return GlassTheme(data: data, child: child);
+  }
+}
+
+/// The settings Liquid Glass slider shared by blur, opacity and glass tint.
+///
+/// Keeps the track visible through the pressed thumb, with a clear lens and
+/// directional rim lighting rather than a frosted or uniformly tinted fill.
+class SettingsGlassSlider extends StatelessWidget {
+  /// Creates a themed slider bound to [value].
+  const SettingsGlassSlider({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.min = 0,
+    this.max = 100,
+    this.semanticLabel,
+    this.semanticFormatterCallback,
+  });
+
+  /// Resting thumb radius; dragging scales the same base thumb up 1.55×.
+  static const double thumbRadius = 11;
+
+  /// Height of the active and inactive track.
+  static const double trackHeight = 5;
+
+  /// Glass optics for the lifted thumb while it is being dragged.
+  static final LiquidGlassSettings pressedSettings = LiquidGlassSettings
+      .ios26Indicator
+      .copyWith(
+        refractiveIndex: 1.24,
+        lightIntensity: 0.42,
+        rimLight: 1.0,
+        rimShade: 0.28,
+        rimShadeEnds: 0.45,
+      );
+
+  /// Current value within [min]..[max].
+  final double value;
+
+  /// Receives the next value, or null to disable the slider.
+  final ValueChanged<double>? onChanged;
+
+  /// Lower bound of the range.
+  final double min;
+
+  /// Upper bound of the range.
+  final double max;
+
+  /// Accessibility name for the setting controlled by the slider.
+  final String? semanticLabel;
+
+  /// Formats the announced value, such as a percentage.
+  final String Function(double value)? semanticFormatterCallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final inherited = context
+        .dependOnInheritedWidgetOfExactType<InheritedLiquidGlass>();
+    return SettingsGlassTheme(
+      // Painting cards are GlassContainers, which suppress refraction for
+      // nested glass. Restore it for the lifted thumb so the slider keeps the
+      // same optical style as on a plain card.
+      child: InheritedLiquidGlass(
+        settings: inherited?.settings ?? pressedSettings,
+        quality: inherited?.quality ?? GlassQuality.premium,
+        avoidsRefraction: false,
+        hasExplicitSettings: inherited?.hasExplicitSettings ?? true,
+        hasExplicitQuality: inherited?.hasExplicitQuality ?? true,
+        isBlurProvidedByAncestor: inherited?.isBlurProvidedByAncestor ?? false,
+        child: Semantics(
+          label: semanticLabel,
+          child: GlassSlider(
+            useOwnLayer: true,
+            quality: GlassQuality.premium,
+            settings: pressedSettings,
+            activeColor: FluentTheme.of(context).accentColor,
+            semanticFormatterCallback: semanticFormatterCallback,
+            thumbRadius: thumbRadius,
+            trackHeight: trackHeight,
+            min: min,
+            max: max,
+            value: value,
+            onChanged: onChanged,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Places a glass reset action beside the first section's heading.

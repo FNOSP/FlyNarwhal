@@ -976,6 +976,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                         settingsNotifier.setCustomOpacity,
                                     onBlurChanged:
                                         settingsNotifier.setCustomBlur,
+                                    onLiquidGlassTintChanged:
+                                        settingsNotifier.setLiquidGlassTint,
                                     onThemeChanged:
                                         settingsNotifier.setAppearanceTheme,
                                     onModeChanged:

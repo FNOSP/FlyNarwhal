@@ -706,6 +706,7 @@ class _MyAppState extends ConsumerState<MyApp> {
         // dialog and the self-drawn window caption.
         final content = OverlayGlass(
           palette: glass,
+          tint: settings.liquidGlassTint,
           child: MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(

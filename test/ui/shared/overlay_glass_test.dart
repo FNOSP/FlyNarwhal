@@ -1,6 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fly_narwhal/core/config/appearance_theme.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/ui/shared/dialogs/app_dialog.dart';
 import 'package:fly_narwhal/ui/shared/glass_dropdown_button.dart';
@@ -156,6 +157,64 @@ void main() {
       ),
     );
     expect(hovered.settings!.lightIntensity, greaterThan(.28));
+  });
+
+  testWidgets('global tint adjusts painting glass colour and reflections', (
+    tester,
+  ) async {
+    Future<(Color, LinearGradient)> surface(double tint) async {
+      await tester.pumpWidget(
+        FluentApp(
+          theme: FluentThemeData(brightness: Brightness.dark),
+          home: OverlayGlass(
+            palette: PaintingGlass.starryNight,
+            tint: tint,
+            child: const PopoverGlass(child: SizedBox(width: 120, height: 60)),
+          ),
+        ),
+      );
+      final container = tester.widget<GlassContainer>(
+        find.descendant(
+          of: find.byType(PopoverGlass),
+          matching: find.byType(GlassContainer),
+        ),
+      );
+      final decoration =
+          (container.child as DecoratedBox).decoration as BoxDecoration;
+      return (
+        container.settings!.glassColor,
+        decoration.gradient as LinearGradient,
+      );
+    }
+
+    final (standardColor, standardGradient) = await surface(
+      LiquidGlassTint.standard,
+    );
+    expect(standardColor, PaintingGlass.starryNight.dialogTint);
+    expect(
+      standardGradient.colors.last,
+      PaintingGlass.starryNight.accent.withValues(alpha: .065),
+    );
+
+    final (clearColor, clearGradient) = await surface(LiquidGlassTint.clear);
+    expect(clearColor, isNot(standardColor));
+    expect(clearColor.a, lessThan(standardColor.a));
+    expect(
+      clearGradient.colors.last.a,
+      lessThan(standardGradient.colors.last.a),
+    );
+
+    final (tintedColor, tintedGradient) = await surface(LiquidGlassTint.tinted);
+    expect(tintedColor, isNot(standardColor));
+    expect(tintedColor.a, greaterThan(standardColor.a));
+    // Tinted glass deepens toward neutral dark gray, not the painting accent.
+    expect((tintedColor.r - tintedColor.g).abs(), lessThan(.03));
+    expect((tintedColor.g - tintedColor.b).abs(), lessThan(.03));
+    expect(tintedColor.computeLuminance(), lessThan(.1));
+    expect(
+      tintedGradient.colors.last.a,
+      closeTo(standardGradient.colors.last.a, 1e-9),
+    );
   });
 
   testWidgets('GlassMenuFlyout uses painting glass and falls back to Fluent', (

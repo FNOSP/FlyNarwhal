@@ -3,6 +3,7 @@ import 'dart:ui' show Locale, PlatformDispatcher;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/config/appearance_theme.dart';
 import '../../ui/settings/app_language.dart';
 import '../models/login_history.dart';
 
@@ -205,6 +206,21 @@ class PreferencesManager {
 
   Future<void> saveAppearanceMode(String theme, String value, String guid) =>
       _writeStringScoped('appearance_mode_$theme', guid, value);
+
+  /// Global tint strength for the painting themes' liquid glass.
+  double getLiquidGlassTint(String? guid) {
+    final stored = double.tryParse(
+      _readAppearanceValue('liquid_glass_tint', guid) ?? '',
+    );
+    return LiquidGlassTint.clamp(stored ?? LiquidGlassTint.standard);
+  }
+
+  Future<void> saveLiquidGlassTint(double value, String guid) =>
+      _writeStringScoped(
+        'liquid_glass_tint',
+        guid,
+        LiquidGlassTint.clamp(value).toString(),
+      );
 
   String getUiFontScale({String? userGuid}) {
     return _readStringScoped(_keyUiFontScale, userGuid, defaultValue: 'medium');

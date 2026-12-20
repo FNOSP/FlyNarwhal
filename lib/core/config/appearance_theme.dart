@@ -1,7 +1,66 @@
+import 'dart:ui' show Color;
+
 import 'package:flutter/foundation.dart';
 
 bool get supportsFrostedGlass =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+
+/// Tint strength shared by the four painting themes' liquid glass.
+///
+/// The palettes in `PaintingGlass` are calibrated for [standard]; lower
+/// values drain color and opacity toward clear glass while higher values
+/// deepen the glass body toward the dark gray of macOS tinted liquid glass.
+abstract final class LiquidGlassTint {
+  /// Nearly colourless, airy glass.
+  static const double clear = 0;
+
+  /// The palettes' original calibrated glass.
+  static const double standard = .5;
+
+  /// Glass body deepened toward dark gray.
+  static const double tinted = 1;
+
+  /// Neutral dark gray blended into the glass above [standard].
+  static const Color _tintedGray = Color(0xff3a3a3c);
+
+  /// Sanitises stored and user-provided values.
+  static double clamp(double value) =>
+      value.isFinite ? value.clamp(clear, tinted) : standard;
+
+  /// Resolves a glass body colour [base] calibrated for [standard] at [tint].
+  static Color apply(Color base, {required double tint}) {
+    final strength = clamp(tint);
+    if (strength == standard) return base;
+    if (strength < standard) {
+      final neutral =
+          (base.computeLuminance() > .5
+                  ? const Color(0xffffffff)
+                  : const Color(0xff000000))
+              .withValues(alpha: base.a * .5);
+      return Color.lerp(neutral, base, strength / standard)!;
+    }
+    final progress = (strength - standard) / (tinted - standard);
+    final blended = Color.alphaBlend(
+      _tintedGray.withValues(alpha: .55 * progress),
+      base,
+    );
+    // Neutralise the palette's remaining hue so tinted glass stays deep gray.
+    final gray = blended.r * .299 + blended.g * .587 + blended.b * .114;
+    return Color.lerp(
+      blended,
+      blended.withValues(red: gray, green: gray, blue: gray),
+      progress,
+    )!;
+  }
+
+  /// Attenuates gradient reflections for clear glass; tinted glass keeps the
+  /// calibrated reflections instead of amplifying the painting accent.
+  static double reflectionScale(double tint) {
+    final strength = clamp(tint);
+    if (strength <= standard) return .45 + .55 * strength / standard;
+    return 1;
+  }
+}
 
 enum AppearanceTheme {
   custom,

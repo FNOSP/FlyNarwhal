@@ -713,6 +713,7 @@ class SettingsState {
   final AppearanceMode? carbonMode;
   final AppearanceMode? frostedMode;
   final Map<AppearanceTheme, AppearanceMode> themeModes;
+  final double liquidGlassTint;
 
   AppearanceMode modeFor(AppearanceTheme theme) {
     if (theme == AppearanceTheme.custom) {
@@ -752,6 +753,7 @@ class SettingsState {
     this.carbonMode,
     this.frostedMode,
     this.themeModes = const {},
+    this.liquidGlassTint = LiquidGlassTint.standard,
     this.sslWhitelist = const <SslTrustEntry>[],
   });
 
@@ -780,6 +782,7 @@ class SettingsState {
     AppearanceMode? carbonMode,
     AppearanceMode? frostedMode,
     Map<AppearanceTheme, AppearanceMode>? themeModes,
+    double? liquidGlassTint,
     List<SslTrustEntry>? sslWhitelist,
   }) {
     return SettingsState(
@@ -806,6 +809,7 @@ class SettingsState {
       carbonMode: carbonMode ?? this.carbonMode,
       frostedMode: frostedMode ?? this.frostedMode,
       themeModes: themeModes ?? this.themeModes,
+      liquidGlassTint: liquidGlassTint ?? this.liquidGlassTint,
       sslWhitelist: sslWhitelist ?? this.sslWhitelist,
     );
   }
@@ -852,6 +856,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
             ))
               theme: ?_loadAppearanceMode(_prefs, theme, userGuid),
           },
+          liquidGlassTint: _prefs.getLiquidGlassTint(userGuid),
           sslWhitelist: SslTrustManager.instance.persistedEntries.toList(),
         ),
       ) {
@@ -937,6 +942,14 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         ? state.copyWith(frostedMode: mode)
         : state.copyWith(carbonMode: mode);
     await _prefs.saveAppearanceMode(theme.name, mode.name, guid);
+  }
+
+  Future<void> setLiquidGlassTint(double value) async {
+    final userGuid = _userGuid;
+    if (userGuid == null) return;
+    final tint = LiquidGlassTint.clamp(value);
+    state = state.copyWith(liquidGlassTint: tint);
+    await _prefs.saveLiquidGlassTint(tint, userGuid);
   }
 
   Future<void> _updateCustom(CustomAppearance value) async {
