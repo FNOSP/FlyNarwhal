@@ -13,6 +13,57 @@ import 'package:fly_narwhal/ui/shared/media_category_icon.dart';
 
 const kAccentColor = Color(0xFF2173DF);
 
+/// A detail-page backdrop that fades into the shell background near the
+/// bottom edge instead of ending in a hard band.
+///
+/// The [child] — typically the backdrop image plus any contrast layers — is
+/// masked out toward the bottom, while a theme-aware scrim over the lower half
+/// keeps overlaid titles legible.
+class FadingBackdrop extends StatelessWidget {
+  const FadingBackdrop({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final scrim = theme.resources.smokeFillColorDefault;
+    // The shell may paint moving artwork rather than a solid scaffold color.
+    // Fade the image and its contrast layer together, but not the title.
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          scrim.withAlpha(255),
+          scrim.withAlpha(242),
+          scrim.withAlpha(204),
+          scrim.withAlpha(153),
+          scrim.withAlpha(96),
+          scrim.withAlpha(36),
+          Colors.transparent,
+        ],
+        stops: theme.brightness == Brightness.light
+            ? const [0.45, 0.64, 0.76, 0.84, 0.90, 0.96, 1.0]
+            : const [0.45, 0.58, 0.69, 0.78, 0.86, 0.94, 1.0],
+      ).createShader,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.transparent, scrim, scrim.withValues(alpha: 0.65)],
+            stops: const [0.45, 0.82, 1.0],
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
 class DetailPlayButton extends StatelessWidget {
   final String text;
   final VoidCallback onPressed;

@@ -389,9 +389,6 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
     final backdropWidth =
         (MediaQuery.of(context).size.width * pixelRatio).roundToDouble() /
             pixelRatio;
-    // Cover the final physical pixels at the moving sliver boundary where
-    // fractional scroll offsets can expose the backdrop below the gradient.
-    final backdropSeamCoverHeight = 2 / pixelRatio;
     final backdropPath =
         (item.backdrops?.isNotEmpty ?? false) ? item.backdrops! : item.posters;
     final backdropUrl = _buildImageUrl(widget.baseUrl, backdropPath);
@@ -411,41 +408,19 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
                   children: [
                     if (backdropUrl.isNotEmpty)
                       Positioned.fill(
-                        child: Image(
-                          image: CachedNetworkImageProvider(
-                            backdropUrl,
-                            headers: widget.httpHeaders,
-                            cacheManager: widget.cacheManager,
-                          ),
-                          fit: BoxFit.cover,
-                          alignment: Alignment.topCenter,
-                          filterQuality: FilterQuality.high,
-                        ),
-                      ),
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.transparent,
-                              FluentTheme.of(context).scaffoldBackgroundColor,
-                            ],
-                            stops: const [0.45, 1.0],
+                        child: FadingBackdrop(
+                          child: Image(
+                            image: CachedNetworkImageProvider(
+                              backdropUrl,
+                              headers: widget.httpHeaders,
+                              cacheManager: widget.cacheManager,
+                            ),
+                            fit: BoxFit.cover,
+                            alignment: Alignment.topCenter,
+                            filterQuality: FilterQuality.high,
                           ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: backdropSeamCoverHeight,
-                      child: ColoredBox(
-                        color: FluentTheme.of(context).scaffoldBackgroundColor,
-                      ),
-                    ),
                     Align(
                       alignment: Alignment.bottomLeft,
                       child: Padding(
