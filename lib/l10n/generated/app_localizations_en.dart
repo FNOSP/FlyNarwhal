@@ -45,7 +45,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoDownloadAgree => 'Agree and continue';
 
   @override
-  String get videoDownloadQuality => 'Download quality';
+  String get videoDownloadTitle => 'Download video';
+
+  @override
+  String get videoDownloadQuality => 'Download resolution';
+
+  @override
+  String get videoDownloadDirectory => 'Save to';
+
+  @override
+  String get videoDownloadInvalidDirectory =>
+      'Choose an existing folder or enter its full path.';
+
+  @override
+  String get videoDownloadPickerFailed =>
+      'Could not open the folder picker. Enter the path manually.';
 
   @override
   String get videoDownloadChooseFolder => 'Choose folder';

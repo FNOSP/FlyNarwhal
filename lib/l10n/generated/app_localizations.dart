@@ -162,11 +162,35 @@ abstract class AppLocalizations {
   /// **'同意并继续'**
   String get videoDownloadAgree;
 
+  /// No description provided for @videoDownloadTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载视频'**
+  String get videoDownloadTitle;
+
   /// No description provided for @videoDownloadQuality.
   ///
   /// In zh, this message translates to:
-  /// **'选择下载画质'**
+  /// **'下载分辨率'**
   String get videoDownloadQuality;
+
+  /// No description provided for @videoDownloadDirectory.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存位置'**
+  String get videoDownloadDirectory;
+
+  /// No description provided for @videoDownloadInvalidDirectory.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择或输入有效的绝对目录路径。'**
+  String get videoDownloadInvalidDirectory;
+
+  /// No description provided for @videoDownloadPickerFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法打开目录选择器，请手动输入路径。'**
+  String get videoDownloadPickerFailed;
 
   /// No description provided for @videoDownloadChooseFolder.
   ///

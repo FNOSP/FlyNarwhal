@@ -1440,6 +1440,9 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
                                   itemGuid: widget.guid,
                                   mediaGuid: downloadFile.guid,
                                   title: item.title,
+                                  poster: backdropUrl.isEmpty
+                                      ? null
+                                      : fnCachedImageProvider(ref, backdropUrl),
                                   fileName: downloadFile.fileName,
                                 ),
                               ),

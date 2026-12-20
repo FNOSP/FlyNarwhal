@@ -44,7 +44,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoDownloadAgree => '同意并继续';
 
   @override
-  String get videoDownloadQuality => '选择下载画质';
+  String get videoDownloadTitle => '下载视频';
+
+  @override
+  String get videoDownloadQuality => '下载分辨率';
+
+  @override
+  String get videoDownloadDirectory => '保存位置';
+
+  @override
+  String get videoDownloadInvalidDirectory => '请选择或输入有效的绝对目录路径。';
+
+  @override
+  String get videoDownloadPickerFailed => '无法打开目录选择器，请手动输入路径。';
 
   @override
   String get videoDownloadChooseFolder => '选择保存位置';
@@ -4136,7 +4148,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get videoDownloadAgree => '同意並繼續';
 
   @override
-  String get videoDownloadQuality => '選擇下載畫質';
+  String get videoDownloadTitle => '下載影片';
+
+  @override
+  String get videoDownloadQuality => '下載解析度';
+
+  @override
+  String get videoDownloadDirectory => '儲存位置';
+
+  @override
+  String get videoDownloadInvalidDirectory => '請選擇或輸入有效的絕對目錄路徑。';
+
+  @override
+  String get videoDownloadPickerFailed => '無法開啟目錄選擇器，請手動輸入路徑。';
 
   @override
   String get videoDownloadChooseFolder => '選擇儲存位置';

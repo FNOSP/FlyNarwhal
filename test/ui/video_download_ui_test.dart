@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
+import 'package:fly_narwhal/ui/features/settings/widgets/settings_glass_controls.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fly_narwhal/providers/video_downloads.dart';
@@ -83,14 +87,20 @@ class _Manager extends ChangeNotifier implements VideoDownloads {
 }
 
 void main() {
-  Future<_Manager> pump(WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({});
+  Future<_Manager> pump(WidgetTester tester, {bool agreed = false}) async {
+    SharedPreferences.setMockInitialValues({
+      if (agreed) 'video_download_disclaimer_accepted_v1': true,
+      if (!agreed)
+        'account.test-user.videoDownload.directory': Directory.systemTemp.path,
+      'account.another-user.videoDownload.directory': 'other',
+    });
     final prefs = await SharedPreferences.getInstance();
     final manager = _Manager();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          currentUserGuidProvider.overrideWithValue('test-user'),
           videoDownloadsProvider.overrideWith((_) => manager),
         ],
         child: FluentApp(
@@ -170,6 +180,73 @@ void main() {
   }
 
   testWidgets(
+    'directory picker fills the glass editor, cancel keeps its value and accounts stay isolated',
+    (tester) async {
+      final parent = Directory.systemTemp.absolute.path;
+      final picked = Directory.current.absolute.path;
+      await pump(tester, agreed: true);
+      final prefs = await SharedPreferences.getInstance();
+      final field = find.byKey(const ValueKey('video-download-path'));
+      String value() => tester.widget<TextBox>(field).controller!.text;
+      const channel = MethodChannel('plugins.flutter.io/file_selector');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final initialPaths = <String?>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'getDirectoryPath');
+        initialPaths.add(call.arguments['initialDirectory'] as String?);
+        return initialPaths.length == 1 ? picked : null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      Future<void> tap(Finder finder) async {
+        await tester.runAsync(() async {
+          await tester.tap(finder);
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('Open'));
+      expect(find.byType(SettingsGlassTextBox), findsOneWidget);
+      expect(value(), isNot('other'));
+      await tester.enterText(field, parent);
+      expect(value(), parent);
+      final browse = find.byKey(const ValueKey('video-download-browse'));
+      await tap(browse);
+      expect(value(), picked);
+      await tap(browse);
+      expect(value(), picked);
+      expect(initialPaths, [parent, picked]);
+      await tap(find.text('取消'));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      });
+      await tester.pumpAndSettle();
+      expect(
+        prefs.getString('account.test-user.videoDownload.directory'),
+        picked,
+      );
+      expect(
+        prefs.getString('account.another-user.videoDownload.directory'),
+        'other',
+      );
+      await tap(find.text('Open'));
+      expect(value(), picked);
+      await tester.enterText(field, 'relative/path');
+      await tap(find.text('下载'));
+      expect(find.textContaining('绝对目录'), findsOneWidget);
+      await tap(find.text('取消'));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+      });
+      await tester.pumpAndSettle();
+      expect(
+        prefs.getString('account.test-user.videoDownload.directory'),
+        picked,
+      );
+    },
+  );
+
+  testWidgets(
     'consent precedes quality fetch and persists only after accepting',
     (tester) async {
       final manager = await pump(tester);
@@ -185,11 +262,17 @@ void main() {
       await tap('Open');
       await tap('同意并继续');
       expect(manager.calls, 1);
-      await tap('720p');
+      final poster = tester.getSize(
+        find.byKey(const ValueKey('video-download-poster')),
+      );
+      expect(poster.aspectRatio, closeTo(16 / 9, .001));
+      expect(find.text('Title'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('video-download-resolution')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('720p').last);
+      await tester.pumpAndSettle();
       expect(
-        tester
-            .widget<RadioGroup<String>>(find.byType(RadioGroup<String>))
-            .groupValue,
+        tester.widget<ComboBox<String>>(find.byType(ComboBox<String>)).value,
         '720p',
       );
       await tap('取消');
