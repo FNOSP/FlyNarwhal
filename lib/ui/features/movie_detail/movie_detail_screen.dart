@@ -10,6 +10,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:fly_narwhal/ui/shared/glass_menu_flyout.dart';
 import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -48,6 +49,9 @@ import '../downloads/video_download_dialog.dart';
 import '../player/widgets/subtitle_search_dialog.dart';
 import '../../shared/cast_scroll_row.dart';
 import '../../shared/toast.dart';
+import '../../shared/painting_glass.dart';
+import '../settings/widgets/settings_glass_controls.dart';
+import '../../../core/config/appearance_theme.dart';
 
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 
@@ -372,6 +376,106 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
   }
 
   // ── 「更多」菜单:生成缩略图 ─────────────────────────────────────
+
+  /// Liquid glass variant of the "more" menu: the trigger button morphs into
+  /// the menu panel through the package's two-blob liquid morph.
+  Widget _buildGlassMoreMenu(AppLocalizations l10n) {
+    final palette = OverlayGlass.paletteOf(context) ?? PaintingGlass.rhone;
+    final tint = OverlayGlass.tintOf(context);
+    final isDark = FluentTheme.of(context).brightness == Brightness.dark;
+    final iconColor = FluentTheme.of(context).typography.body?.color;
+    return SettingsGlassTheme(
+      child: Consumer(
+        builder: (_, ref, _) {
+          final guid = _currentMediaGuid;
+          final item = widget.state.item;
+          final thumbState = guid.isNotEmpty
+              ? ref.watch(thumbnailMenuControllerProvider(guid))
+              : const ThumbnailMenuState();
+          final isAdmin =
+              ref.watch(userInfoProvider).valueOrNull?.isAdmin == 1;
+          final legacyRestricted = ref.watch(legacyAuthRestrictedProvider);
+          final running =
+              thumbState.status == ThumbnailTaskStatus.pending ||
+              thumbState.status == ThumbnailTaskStatus.inProgress;
+          final generated = thumbState.status == ThumbnailTaskStatus.completed;
+          final label = running
+              ? (thumbState.status == ThumbnailTaskStatus.pending
+                    ? l10n.movieDetailThumbnailQueued
+                    : l10n.movieDetailThumbnailGenerating)
+              : (generated
+                    ? l10n.movieDetailThumbnailRegenerate
+                    : l10n.movieDetailGenerateThumbnails);
+          final enabled =
+              !running &&
+              !_thumbnailActionLoading &&
+              guid.isNotEmpty &&
+              _resolveCurrentFilePath().isNotEmpty &&
+              !legacyRestricted;
+          final trimId = item?.trimId;
+          return GlassMenu(
+            triggerBuilder: (_, toggle) => CircleIconButton(
+              icon: FluentIcons.more,
+              tooltip: l10n.actionMore,
+              onPressed: toggle,
+            ),
+            menuAlignment: GlassMenuAlignment.topLeft,
+            menuWidth: 220,
+            quality: GlassQuality.premium,
+            settings: LiquidGlassSettings(
+              glassColor: LiquidGlassTint.apply(
+                isDark
+                    ? palette.dialogTint
+                    : Colors.white.withValues(alpha: .42),
+                tint: tint,
+              ),
+              thickness: 28,
+              blur: palette.blur,
+              refractiveIndex: 1.24,
+              lensModel: GlassLensModel.paraxial,
+              saturation: 1.15,
+              chromaticAberration: .015,
+              lightIntensity: .42,
+              ambientStrength: .1,
+              fresnelStrength: .55,
+              rimLight: 1.0,
+              rimShade: .28,
+              rimShadeEnds: .45,
+              whitenStrength: .05,
+            ),
+            items: [
+              if ((item?.type == 'Movie' || item?.type == 'Episode') &&
+                  trimId != null &&
+                  trimId.isNotEmpty &&
+                  isAdmin)
+                GlassMenuItem(
+                  key: ValueKey('manage-versions-${widget.guid}'),
+                  icon: SemiIcons.manageVersions(color: iconColor),
+                  title: l10n.manageVersionsTitle,
+                  onTap: () => openManageVersions(
+                    context,
+                    widget.guid,
+                    item?.title ?? '',
+                  ),
+                ),
+              ...metadataGlassActions(context, widget.guid, item?.type),
+              GlassMenuItem(
+                key: ValueKey('movie-detail-thumbnails-$guid'),
+                icon: Center(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: SemiIcons.thumbnails(size: 14, color: iconColor),
+                ),
+                title: label,
+                enabled: enabled,
+                onTap: _generateThumbnails,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 
   void _showMoreMenu() {
     final l10n = AppLocalizations.of(context);
@@ -1475,14 +1579,17 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
                               onPressed: _handleToggleWatched,
                             ),
                             const SizedBox(width: 16),
-                            FlyoutTarget(
-                              controller: _moreFlyoutController,
-                              child: CircleIconButton(
-                                icon: FluentIcons.more,
-                                tooltip: l10n.actionMore,
-                                onPressed: _showMoreMenu,
+                            if (OverlayGlass.of(context))
+                              _buildGlassMoreMenu(l10n)
+                            else
+                              FlyoutTarget(
+                                controller: _moreFlyoutController,
+                                child: CircleIconButton(
+                                  icon: FluentIcons.more,
+                                  tooltip: l10n.actionMore,
+                                  onPressed: _showMoreMenu,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                         SizedBox(width: downloadFile == null ? 96 : 24),

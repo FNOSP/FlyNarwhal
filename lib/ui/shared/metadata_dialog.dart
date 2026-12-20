@@ -2,6 +2,7 @@ import 'package:fly_narwhal/data/models/home_models.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../core/network/api_result.dart';
 import '../../domain/entities/media_type.dart';
@@ -39,6 +40,62 @@ List<MenuFlyoutItem> metadataActions(
   String? type, {
   VoidCallback? onMatched,
 }) {
+  return [
+    for (final entry in _metadataActionEntries(
+      page,
+      guid,
+      type,
+      onMatched: onMatched,
+    ))
+      _MetadataMenuItem(
+        key: entry.key,
+        leading: entry.leading,
+        text: Text(entry.label),
+        onPressed: () {
+          Flyout.of(menu).close();
+          entry.onPressed();
+        },
+      ),
+  ];
+}
+
+/// Builds the same admin metadata actions as [metadataActions] for a
+/// liquid glass [GlassMenu], which closes itself after a tap.
+List<GlassMenuItem> metadataGlassActions(
+  BuildContext page,
+  String guid,
+  String? type, {
+  VoidCallback? onMatched,
+}) {
+  return [
+    for (final entry in _metadataActionEntries(
+      page,
+      guid,
+      type,
+      onMatched: onMatched,
+    ))
+      GlassMenuItem(
+        key: entry.key,
+        icon: entry.leading,
+        title: entry.label,
+        onTap: entry.onPressed,
+      ),
+  ];
+}
+
+typedef _MetadataActionEntry = ({
+  Key key,
+  Widget leading,
+  String label,
+  VoidCallback onPressed,
+});
+
+List<_MetadataActionEntry> _metadataActionEntries(
+  BuildContext page,
+  String guid,
+  String? type, {
+  VoidCallback? onMatched,
+}) {
   final kind = MediaType.tryParse(type);
   if (guid.isEmpty ||
       kind == null ||
@@ -48,41 +105,30 @@ List<MenuFlyoutItem> metadataActions(
             listen: false,
           ).read(userInfoProvider).valueOrNull?.isAdmin !=
           1) {
-    return [];
+    return const [];
   }
   final strings = AppLocalizations.of(page);
+  final iconColor = FluentTheme.of(page).typography.body?.color;
   return [
     if (kind == MediaType.movie || kind == MediaType.video)
-      _MetadataMenuItem(
+      (
         key: ValueKey('manual-match-$guid'),
-        leading: SemiIcons.manualMatch(
-          color: FluentTheme.of(page).typography.body?.color,
-        ),
-        text: Text(strings.manualMatchMovie),
-        onPressed: () {
-          Flyout.of(menu).close();
-          openManualMatch(page, guid, onMatched: onMatched);
-        },
+        leading: SemiIcons.manualMatch(color: iconColor),
+        label: strings.manualMatchMovie,
+        onPressed: () => openManualMatch(page, guid, onMatched: onMatched),
       ),
     for (final edit in [false, true])
-      _MetadataMenuItem(
+      (
         key: ValueKey('metadata-${edit ? 'edit' : 'refresh'}-$guid'),
         leading: edit
-            ? SemiIcons.editMetadata(
-                color: FluentTheme.of(page).typography.body?.color,
-              )
-            : SemiIcons.refreshMetadata(
-                color: FluentTheme.of(page).typography.body?.color,
-              ),
-        text: Text(edit ? strings.metadataEdit : strings.folderRefreshMetadata),
-        onPressed: () {
-          Flyout.of(menu).close();
-          showDialog<void>(
-            context: page,
-            barrierDismissible: false,
-            builder: (_) => MetadataDialog(guid, kind, edit),
-          );
-        },
+            ? SemiIcons.editMetadata(color: iconColor)
+            : SemiIcons.refreshMetadata(color: iconColor),
+        label: edit ? strings.metadataEdit : strings.folderRefreshMetadata,
+        onPressed: () => showDialog<void>(
+          context: page,
+          barrierDismissible: false,
+          builder: (_) => MetadataDialog(guid, kind, edit),
+        ),
       ),
   ];
 }
