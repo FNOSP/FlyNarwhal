@@ -15,6 +15,7 @@ import 'package:window_manager/window_manager.dart'
     hide DragToMoveArea, WindowCaption;
 
 import '../../../l10n/generated/app_localizations.dart';
+import '../downloads/downloads_button.dart';
 import '../home/home_view_model.dart';
 import '../../../providers/providers.dart';
 import '../../../providers/fly_narwhal_client_auth.dart';
@@ -639,6 +640,14 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                         brightness: isDark ? Brightness.dark : Brightness.light,
                       ),
                     ),
+                    const Padding(
+                      padding: EdgeInsets.only(
+                        top: kRefreshButtonTopPadding,
+                        left: kCaptionButtonSpacing,
+                        right: kCaptionButtonSpacing,
+                      ),
+                      child: DownloadsButton(compact: true),
+                    ),
                     if (titleBarRefreshVisibility.shouldShowRefreshAction)
                       Padding(
                         padding: const EdgeInsets.only(
@@ -686,6 +695,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
               key: ValueKey('titlebar-update-badge'),
             ),
             center: titleBarSearch,
+            downloadAction: const DownloadsButton(),
             brightness: isDark ? Brightness.dark : Brightness.light,
             backgroundColor: Colors.transparent,
             showRefreshAction:

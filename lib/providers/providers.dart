@@ -27,6 +27,7 @@ import '../core/utils/log/app_talker.dart';
 import '../core/utils/log/error_log_exporter.dart';
 import '../data/datasources/remote/fly_narwhal_remote_data_source.dart';
 import '../data/datasources/remote/media_remote_data_source.dart';
+import '../data/datasources/remote/video_download_remote_data_source.dart';
 import '../data/datasources/remote/file_remote_data_source.dart';
 import '../data/datasources/remote/subtitle_remote_data_source.dart';
 import '../data/datasources/remote/tag_remote_data_source.dart';
@@ -245,6 +246,12 @@ final iTagRepositoryProvider = Provider<ITagRepository>((ref) {
   );
   return TagRepositoryImpl(remoteDataSource, language: language);
 });
+
+/// Download tasks share the authenticated media client.
+final videoDownloadRemoteDataSourceProvider =
+    Provider<VideoDownloadRemoteDataSource>((ref) {
+      return VideoDownloadRemoteDataSource(ref.watch(dioClientProvider));
+    });
 
 final mediaRemoteDataSourceProvider = Provider<MediaRemoteDataSource>((ref) {
   final dioClient = ref.watch(dioClientProvider);

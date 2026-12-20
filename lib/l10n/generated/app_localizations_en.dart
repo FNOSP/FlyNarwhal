@@ -10,6 +10,87 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get videoDownloadPaused => 'Paused';
+
+  @override
+  String get videoDownloadResume => 'Resume';
+
+  @override
+  String get videoDownloadSelect => 'Select';
+
+  @override
+  String get videoDownloadSelectAll => 'Select all';
+
+  @override
+  String get videoDownloadUnselect => 'Deselect all';
+
+  @override
+  String get videoDownloadConfirm => 'Confirm';
+
+  @override
+  String get videoDownloadRemoveHint =>
+      'Unfinished transfers will stop. Saved files will be kept.';
+
+  @override
+  String get videoDownloadAction => 'Download';
+
+  @override
+  String get videoDownloadDisclaimer => 'Disclaimer';
+
+  @override
+  String get videoDownloadTerms =>
+      'You are solely responsible for any copyright violations arising from downloading, sharing or distributing content. Feiniu is not liable for any consequences of using this application or the downloaded content.\nPlease read and accept this disclaimer before continuing.';
+
+  @override
+  String get videoDownloadAgree => 'Agree and continue';
+
+  @override
+  String get videoDownloadQuality => 'Download quality';
+
+  @override
+  String get videoDownloadChooseFolder => 'Choose folder';
+
+  @override
+  String get videoDownloadLoadFailed => 'Could not load download options';
+
+  @override
+  String get videoDownloadError => 'Could not start the download. Try again.';
+
+  @override
+  String get videoDownloadAdded =>
+      'Download added. Check progress in the title bar.';
+
+  @override
+  String get videoDownloadDuplicate => 'This quality is already downloading.';
+
+  @override
+  String get videoDownloadTasks => 'Downloads';
+
+  @override
+  String get videoDownloadActive => 'Downloading';
+
+  @override
+  String get videoDownloadCompleted => 'Downloaded';
+
+  @override
+  String get videoDownloadEmpty => 'No downloads in progress';
+
+  @override
+  String get videoDownloadEmptyCompleted => 'No completed downloads';
+
+  @override
+  String get videoDownloadPreparing => 'Preparing';
+
+  @override
+  String get videoDownloadFailed => 'Download failed';
+
+  @override
+  String get videoDownloadCancelled => 'Cancelled';
+
+  @override
+  String get videoDownloadRemove => 'Remove from list (keep file)';
+
+  @override
   String get posterRematched => 'Matched again';
 
   @override

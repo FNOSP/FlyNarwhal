@@ -96,6 +96,162 @@ abstract class AppLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
   ];
 
+  /// No description provided for @videoDownloadPaused.
+  ///
+  /// In zh, this message translates to:
+  /// **'已暂停'**
+  String get videoDownloadPaused;
+
+  /// No description provided for @videoDownloadResume.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续下载'**
+  String get videoDownloadResume;
+
+  /// No description provided for @videoDownloadSelect.
+  ///
+  /// In zh, this message translates to:
+  /// **'多选'**
+  String get videoDownloadSelect;
+
+  /// No description provided for @videoDownloadSelectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get videoDownloadSelectAll;
+
+  /// No description provided for @videoDownloadUnselect.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消全选'**
+  String get videoDownloadUnselect;
+
+  /// No description provided for @videoDownloadConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认删除'**
+  String get videoDownloadConfirm;
+
+  /// No description provided for @videoDownloadRemoveHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'未完成的下载将停止，已保存的文件会保留。'**
+  String get videoDownloadRemoveHint;
+
+  /// No description provided for @videoDownloadAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载'**
+  String get videoDownloadAction;
+
+  /// No description provided for @videoDownloadDisclaimer.
+  ///
+  /// In zh, this message translates to:
+  /// **'免责声明'**
+  String get videoDownloadDisclaimer;
+
+  /// No description provided for @videoDownloadTerms.
+  ///
+  /// In zh, this message translates to:
+  /// **'请注意，如果由于下载、分享或传播内容违反相关的版权法律和规定，您需自行承担全部责任。飞牛不对因使用本应用程序或下载的内容所引发的任何后果承担责任。\n请理解并同意此声明后，再继续下载内容。'**
+  String get videoDownloadTerms;
+
+  /// No description provided for @videoDownloadAgree.
+  ///
+  /// In zh, this message translates to:
+  /// **'同意并继续'**
+  String get videoDownloadAgree;
+
+  /// No description provided for @videoDownloadQuality.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择下载画质'**
+  String get videoDownloadQuality;
+
+  /// No description provided for @videoDownloadChooseFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择保存位置'**
+  String get videoDownloadChooseFolder;
+
+  /// No description provided for @videoDownloadLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法获取下载画质'**
+  String get videoDownloadLoadFailed;
+
+  /// No description provided for @videoDownloadError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法创建下载任务，请重试'**
+  String get videoDownloadError;
+
+  /// No description provided for @videoDownloadAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加下载，可在标题栏查看进度'**
+  String get videoDownloadAdded;
+
+  /// No description provided for @videoDownloadDuplicate.
+  ///
+  /// In zh, this message translates to:
+  /// **'该画质已在下载中'**
+  String get videoDownloadDuplicate;
+
+  /// No description provided for @videoDownloadTasks.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载任务'**
+  String get videoDownloadTasks;
+
+  /// No description provided for @videoDownloadActive.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载中'**
+  String get videoDownloadActive;
+
+  /// No description provided for @videoDownloadCompleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已下载'**
+  String get videoDownloadCompleted;
+
+  /// No description provided for @videoDownloadEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无下载任务'**
+  String get videoDownloadEmpty;
+
+  /// No description provided for @videoDownloadEmptyCompleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无已下载的视频'**
+  String get videoDownloadEmptyCompleted;
+
+  /// No description provided for @videoDownloadPreparing.
+  ///
+  /// In zh, this message translates to:
+  /// **'准备中'**
+  String get videoDownloadPreparing;
+
+  /// No description provided for @videoDownloadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载失败'**
+  String get videoDownloadFailed;
+
+  /// No description provided for @videoDownloadCancelled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已取消'**
+  String get videoDownloadCancelled;
+
+  /// No description provided for @videoDownloadRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除记录（保留文件）'**
+  String get videoDownloadRemove;
+
   /// No description provided for @posterRematched.
   ///
   /// In zh, this message translates to:

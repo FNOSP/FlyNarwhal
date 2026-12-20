@@ -48,6 +48,9 @@ class WindowCaption extends StatefulWidget {
   final bool? navExpanded;
   final Widget? trailingAction;
 
+  /// Optional action between the pin and refresh buttons.
+  final Widget? downloadAction;
+
   const WindowCaption({
     super.key,
     this.title,
@@ -64,6 +67,7 @@ class WindowCaption extends StatefulWidget {
     this.showNavToggle = false,
     this.navExpanded,
     this.trailingAction,
+    this.downloadAction,
     this.textScaleFactor = 1.0,
   });
 
@@ -152,6 +156,7 @@ class _WindowCaptionState extends State<WindowCaption> with WindowListener {
                   key: const ValueKey('window-caption-pin-button'),
                   brightness: widget.brightness,
                 ),
+              ?widget.downloadAction,
               if (widget.showRefreshAction)
                 WindowCaptionRefreshButton(
                   key: const ValueKey('window-caption-refresh-button'),

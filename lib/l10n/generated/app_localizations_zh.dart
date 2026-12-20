@@ -10,6 +10,85 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get videoDownloadPaused => '已暂停';
+
+  @override
+  String get videoDownloadResume => '继续下载';
+
+  @override
+  String get videoDownloadSelect => '多选';
+
+  @override
+  String get videoDownloadSelectAll => '全选';
+
+  @override
+  String get videoDownloadUnselect => '取消全选';
+
+  @override
+  String get videoDownloadConfirm => '确认删除';
+
+  @override
+  String get videoDownloadRemoveHint => '未完成的下载将停止，已保存的文件会保留。';
+
+  @override
+  String get videoDownloadAction => '下载';
+
+  @override
+  String get videoDownloadDisclaimer => '免责声明';
+
+  @override
+  String get videoDownloadTerms =>
+      '请注意，如果由于下载、分享或传播内容违反相关的版权法律和规定，您需自行承担全部责任。飞牛不对因使用本应用程序或下载的内容所引发的任何后果承担责任。\n请理解并同意此声明后，再继续下载内容。';
+
+  @override
+  String get videoDownloadAgree => '同意并继续';
+
+  @override
+  String get videoDownloadQuality => '选择下载画质';
+
+  @override
+  String get videoDownloadChooseFolder => '选择保存位置';
+
+  @override
+  String get videoDownloadLoadFailed => '无法获取下载画质';
+
+  @override
+  String get videoDownloadError => '无法创建下载任务，请重试';
+
+  @override
+  String get videoDownloadAdded => '已添加下载，可在标题栏查看进度';
+
+  @override
+  String get videoDownloadDuplicate => '该画质已在下载中';
+
+  @override
+  String get videoDownloadTasks => '下载任务';
+
+  @override
+  String get videoDownloadActive => '下载中';
+
+  @override
+  String get videoDownloadCompleted => '已下载';
+
+  @override
+  String get videoDownloadEmpty => '暂无下载任务';
+
+  @override
+  String get videoDownloadEmptyCompleted => '暂无已下载的视频';
+
+  @override
+  String get videoDownloadPreparing => '准备中';
+
+  @override
+  String get videoDownloadFailed => '下载失败';
+
+  @override
+  String get videoDownloadCancelled => '已取消';
+
+  @override
+  String get videoDownloadRemove => '移除记录（保留文件）';
+
+  @override
   String get posterRematched => '已重新匹配';
 
   @override
@@ -4021,6 +4100,85 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, using the Han script (`zh_Hant`).
 class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
+
+  @override
+  String get videoDownloadPaused => '已暫停';
+
+  @override
+  String get videoDownloadResume => '繼續下載';
+
+  @override
+  String get videoDownloadSelect => '多選';
+
+  @override
+  String get videoDownloadSelectAll => '全選';
+
+  @override
+  String get videoDownloadUnselect => '取消全選';
+
+  @override
+  String get videoDownloadConfirm => '確認刪除';
+
+  @override
+  String get videoDownloadRemoveHint => '未完成的下載將停止，已儲存的檔案會保留。';
+
+  @override
+  String get videoDownloadAction => '下載';
+
+  @override
+  String get videoDownloadDisclaimer => '免責聲明';
+
+  @override
+  String get videoDownloadTerms =>
+      '請注意，如果由於下載、分享或傳播內容違反相關的版權法律和規定，您需自行承擔全部責任。飛牛不對因使用本應用程式或下載的內容所引發的任何後果承擔責任。\n請理解並同意此聲明後，再繼續下載內容。';
+
+  @override
+  String get videoDownloadAgree => '同意並繼續';
+
+  @override
+  String get videoDownloadQuality => '選擇下載畫質';
+
+  @override
+  String get videoDownloadChooseFolder => '選擇儲存位置';
+
+  @override
+  String get videoDownloadLoadFailed => '無法取得下載畫質';
+
+  @override
+  String get videoDownloadError => '無法建立下載任務，請重試';
+
+  @override
+  String get videoDownloadAdded => '已新增下載，可在標題列查看進度';
+
+  @override
+  String get videoDownloadDuplicate => '此畫質已在下載中';
+
+  @override
+  String get videoDownloadTasks => '下載任務';
+
+  @override
+  String get videoDownloadActive => '下載中';
+
+  @override
+  String get videoDownloadCompleted => '已下載';
+
+  @override
+  String get videoDownloadEmpty => '暫無下載任務';
+
+  @override
+  String get videoDownloadEmptyCompleted => '暫無已下載的影片';
+
+  @override
+  String get videoDownloadPreparing => '準備中';
+
+  @override
+  String get videoDownloadFailed => '下載失敗';
+
+  @override
+  String get videoDownloadCancelled => '已取消';
+
+  @override
+  String get videoDownloadRemove => '移除記錄（保留檔案）';
 
   @override
   String get posterRematched => '已重新匹配';

@@ -94,6 +94,18 @@ class ApiEndpoints {
   static String scrapByGuid(String guid) => '$apiBase/scrap/$guid';
   static String mediaItemFileByGuid(String guid) => '$apiBase/media/itemfile/$guid';
   static const String stream = '/v/api/v1/stream';
+  /// Quality choices for the selected video.
+  static String downloadResolutions(String guid) => '/v/api/v1/download/resolution/$guid';
+
+  /// Creates a server-side download task.
+  static const downloadTask = '/v/api/v1/download/task';
+
+  /// Polls preparation of a download.
+  static const downloadProgress = '/v/api/v1/download/taskProgress';
+
+  /// Streams a prepared download.
+  static String downloadFile(String id) => '$downloadTask/$id';
+
   static const String streamListPrefix = '/v/api/v1/stream/list';
   static const String personListPrefix = '/v/api/v1/person/list';
   static const String personPrefix = '/v/api/v1/person';

@@ -43,6 +43,7 @@ import '../../shared/nas/add_nas_subtitle_dialog.dart';
 import '../../shared/dialogs/app_dialog.dart';
 import '../../shared/dialogs/file_media_info_dialog.dart';
 import '../../shared/local_subtitle_upload.dart';
+import '../downloads/video_download_dialog.dart';
 import '../player/widgets/subtitle_search_dialog.dart';
 import '../../shared/cast_scroll_row.dart';
 import '../../shared/toast.dart';
@@ -1176,6 +1177,11 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
       _selectedVideoStreamIndex,
     );
     final isStreamNotExist = currentVideoStream?.isNotExist ?? false;
+    final downloadFile = streamList?.files
+        ?.where(
+          (file) => file.guid.isNotEmpty && file.guid == _currentMediaGuid,
+        )
+        .firstOrNull;
     final hasAudioForCurrentMedia =
         streamList?.audioStreams.any((s) => s.mediaGuid == _currentMediaGuid) ??
         false;
@@ -1422,6 +1428,23 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
                               onPressed: _handleToggleFavorite,
                             ),
                             const SizedBox(width: 16),
+                            if (downloadFile != null && !isStreamNotExist) ...[
+                              CircleIconButton(
+                                key: const ValueKey('movie-detail-download'),
+                                icon: FluentIcons.download,
+                                iconColor: textColor,
+                                tooltip: l10n.videoDownloadAction,
+                                onPressed: () => showVideoDownloadDialog(
+                                  context,
+                                  ref,
+                                  itemGuid: widget.guid,
+                                  mediaGuid: downloadFile.guid,
+                                  title: item.title,
+                                  fileName: downloadFile.fileName,
+                                ),
+                              ),
+                              const SizedBox(width: 16),
+                            ],
                             CircleIconButton(
                               icon: FluentIcons.check_mark,
                               iconColor: isWatched ? kAccentColor : textColor,
@@ -1452,7 +1475,7 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
                             ),
                           ],
                         ),
-                        const SizedBox(width: 96),
+                        SizedBox(width: downloadFile == null ? 96 : 24),
                         Expanded(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
