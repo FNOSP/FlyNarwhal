@@ -225,10 +225,13 @@ class _PersonHeader extends StatelessWidget {
                     width: 180,
                     placeholderSize: 28,
                   )
-                : Icon(
-                    FluentIcons.contact,
-                    size: 64,
-                    color: theme.resources.textFillColorTertiary,
+                : Center(
+                    child: Image.asset(
+                      'assets/images/person_placeholder.png',
+                      width: 96,
+                      height: 96,
+                      fit: BoxFit.contain,
+                    ),
                   ),
           ),
         ),
