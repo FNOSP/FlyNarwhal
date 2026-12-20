@@ -134,23 +134,19 @@ class _DownloadCount extends ConsumerWidget {
       ),
     );
     if (count == 0) return const SizedBox.shrink();
+    final accentColor = FluentTheme.of(context).accentColor;
     return Container(
       key: const ValueKey('downloads-badge'),
       width: 16,
       height: 16,
-      padding: const EdgeInsets.all(2),
-      decoration: const BoxDecoration(
-        color: Color(0xFFE81123),
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: accentColor, shape: BoxShape.circle),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
           '$count',
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 11,
-            height: 1,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
         ),
