@@ -25,17 +25,21 @@ class DetailPlayButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = overlayAccentColor(context, fallback: kAccentColor);
+    final foreground = foregroundOnAccent(accent);
     return SizedBox(
       height: 56,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 160),
         child: AppFilledButton(
           onPressed: onPressed,
-          style: const ButtonStyle(
-            backgroundColor: WidgetStatePropertyAll(kAccentColor),
-            shape: WidgetStatePropertyAll(StadiumBorder()),
+          style: ButtonStyle(
+            backgroundColor: WidgetStatePropertyAll(accent),
+            shape: const WidgetStatePropertyAll(StadiumBorder()),
             padding:
-                WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 24)),
+                const WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(horizontal: 24),
+                ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -46,20 +50,17 @@ class DetailPlayButton extends StatelessWidget {
                 'assets/images/btn_play.svg',
                 width: 28,
                 height: 28,
-                colorFilter: const ColorFilter.mode(
-                  Colors.white,
-                  BlendMode.srcIn,
-                ),
+                colorFilter: ColorFilter.mode(foreground, BlendMode.srcIn),
               ),
               const SizedBox(width: 8),
               Transform.translate(
                 offset: const Offset(0, 2),
                 child: Text(
                   text,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white,
+                    color: foreground,
                     height: 1.0,
                   ),
                 ),
@@ -455,7 +456,11 @@ class _MediaDescriptionState extends State<MediaDescription> {
             height: 1.5,
           ),
         );
-    const moreStyle = TextStyle(color: kAccentColor, fontSize: 15, height: 1.5);
+    final moreStyle = TextStyle(
+      color: overlayAccentColor(context, fallback: kAccentColor),
+      fontSize: 15,
+      height: 1.5,
+    );
     final measuredMoreStyle =
         DefaultTextStyle.of(context).style.merge(moreStyle);
 
@@ -626,9 +631,16 @@ class _CircleIconButtonState extends State<CircleIconButton> {
 
   @override
   Widget build(BuildContext context) {
+    final glass = OverlayGlass.of(context);
     final borderColor = Colors.white.withValues(alpha: _hovered ? 0.3 : 0.1);
     final backgroundColor =
         _hovered ? Colors.white.withValues(alpha: 0.02) : Colors.transparent;
+    final icon = widget.iconWidget ??
+        Icon(
+          widget.icon,
+          color: widget.iconColor,
+          size: widget.iconSize,
+        );
     return Tooltip(
       message: widget.tooltip,
       child: MouseRegion(
@@ -637,24 +649,19 @@ class _CircleIconButtonState extends State<CircleIconButton> {
         onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
           onTap: widget.onPressed,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: backgroundColor,
-              shape: BoxShape.circle,
-              border: Border.all(color: borderColor),
-            ),
-            child: Center(
-              child: widget.iconWidget ??
-                  Icon(
-                    widget.icon,
-                    color: widget.iconColor,
-                    size: widget.iconSize,
+          child: glass
+              ? CircleGlassSurface(hovered: _hovered, child: icon)
+              : AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: backgroundColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: borderColor),
                   ),
-            ),
-          ),
+                  child: Center(child: icon),
+                ),
         ),
       ),
     );
@@ -750,11 +757,12 @@ class _VideoSelectionBoxState extends State<VideoSelectionBox> {
   @override
   Widget build(BuildContext context) {
     final theme = FluentTheme.of(context);
+    final accent = overlayAccentColor(context, fallback: kAccentColor);
     final textColor = widget.isSelected
-        ? kAccentColor
+        ? accent
         : theme.typography.body?.color ?? Colors.white;
     final borderColor = widget.isSelected
-        ? kAccentColor
+        ? accent
         : _isHovered
             ? Colors.white.withValues(alpha: 0.3)
             : Colors.white.withValues(alpha: 0.1);
@@ -962,43 +970,47 @@ class _StreamSelectorState<T> extends State<StreamSelector<T>> {
       item.subtitle3,
     ].where((s) => s.isNotEmpty).join('  ');
 
-    return FlyoutListTile(
-      onPressed: () {
-        widget.onChanged(item.value);
-        Flyout.of(context).close();
-      },
-      text: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            titleText,
-            style: TextStyle(
-              fontSize: 15,
-              color:
-                  isSelected ? theme.accentColor : theme.typography.body?.color,
-            ),
-          ),
-          if (!item.isNoDisplay)
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: FlyoutListTile(
+        onPressed: () {
+          widget.onChanged(item.value);
+          Flyout.of(context).close();
+        },
+        text: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Text(
-              subtitleText,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              titleText,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 15,
                 color: isSelected
                     ? theme.accentColor
-                    : theme.typography.body?.color?.withValues(alpha: 0.7),
+                    : theme.typography.body?.color,
               ),
             ),
-        ],
-      ),
-      trailing: isSelected
-          ? Icon(
-              FluentIcons.check_mark,
-              size: 14,
-              color: theme.accentColor,
-            )
-          : null,
+            if (!item.isNoDisplay)
+              Text(
+                subtitleText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: isSelected
+                      ? theme.accentColor
+                      : theme.typography.body?.color?.withValues(alpha: 0.7),
+                ),
+              ),
+          ],
+        ),
+            trailing: isSelected
+                ? Icon(
+                    FluentIcons.check_mark,
+                    size: 14,
+                    color: theme.accentColor,
+                  )
+                : null,
+          ),
     );
   }
 

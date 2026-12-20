@@ -57,9 +57,12 @@ class SslWhitelistDialog extends ConsumerWidget {
           if (entries.isNotEmpty)
             Align(
               alignment: AlignmentDirectional.centerEnd,
-              child: Button(
-                onPressed: () => _confirmClear(context, ref),
-                child: Text(l10n.sslTrustedRemoveAll),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: Button(
+                  onPressed: () => _confirmClear(context, ref),
+                  child: Text(l10n.sslTrustedRemoveAll),
+                ),
               ),
             ),
         ],

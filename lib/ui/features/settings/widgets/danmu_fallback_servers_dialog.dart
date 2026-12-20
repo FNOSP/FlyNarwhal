@@ -209,17 +209,29 @@ class _DanmuFallbackServersDialogState
             ),
           ),
           const SizedBox(width: 4),
-          IconButton(
-            key: ValueKey('settings-danmu-fallback-edit-${id ?? server.url}'),
-            icon: const Icon(FluentIcons.edit, size: 15),
-            onPressed: isSaving ? null : () => _openEditor(server),
+          MouseRegion(
+            cursor: isSaving
+                ? MouseCursor.defer
+                : SystemMouseCursors.click,
+            child: IconButton(
+              key: ValueKey('settings-danmu-fallback-edit-${id ?? server.url}'),
+              icon: const Icon(FluentIcons.edit, size: 15),
+              onPressed: isSaving ? null : () => _openEditor(server),
+            ),
           ),
-          IconButton(
-            key: ValueKey('settings-danmu-fallback-delete-${id ?? server.url}'),
-            icon: const Icon(FluentIcons.delete, size: 15),
-            onPressed: isSaving || id == null
-                ? null
-                : () => _confirmDelete(server, id),
+          MouseRegion(
+            cursor: isSaving || id == null
+                ? MouseCursor.defer
+                : SystemMouseCursors.click,
+            child: IconButton(
+              key: ValueKey(
+                'settings-danmu-fallback-delete-${id ?? server.url}',
+              ),
+              icon: const Icon(FluentIcons.delete, size: 15),
+              onPressed: isSaving || id == null
+                  ? null
+                  : () => _confirmDelete(server, id),
+            ),
           ),
         ],
       ),

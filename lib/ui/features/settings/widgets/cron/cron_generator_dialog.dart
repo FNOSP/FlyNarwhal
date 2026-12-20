@@ -189,11 +189,14 @@ class _CronGeneratorDialogState extends ConsumerState<CronGeneratorDialog> {
     return Row(
       children: [
         for (final kind in _tabs) ...[
-          ToggleButton(
-            key: ValueKey('cron-tab-${kind.name}'),
-            checked: _tab == kind,
-            onChanged: (_) => setState(() => _tab = kind),
-            child: Text(label(kind)),
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: ToggleButton(
+              key: ValueKey('cron-tab-${kind.name}'),
+              checked: _tab == kind,
+              onChanged: (_) => setState(() => _tab = kind),
+              child: Text(label(kind)),
+            ),
           ),
           const SizedBox(width: 6),
         ],
@@ -485,13 +488,16 @@ class _SpecificGrid extends StatelessWidget {
         for (final value in values)
           SizedBox(
             width: itemWidth,
-            child: Checkbox(
-              key: ValueKey('cron-spec-${values.first}-$value'),
-              checked: selected.contains(value),
-              onChanged: (_) => onToggle(value),
-              content: Text(
-                labels?.call(value) ?? '$value',
-                style: const TextStyle(fontSize: 12),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: Checkbox(
+                key: ValueKey('cron-spec-${values.first}-$value'),
+                checked: selected.contains(value),
+                onChanged: (_) => onToggle(value),
+                content: Text(
+                  labels?.call(value) ?? '$value',
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
             ),
           ),

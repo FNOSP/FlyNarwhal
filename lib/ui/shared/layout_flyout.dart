@@ -2,6 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../domain/entities/live_library_settings.dart';
 import '../../l10n/generated/app_localizations.dart';
+import 'glass_menu_flyout.dart';
 import 'semi_icons.dart';
 
 /// 布局菜单形态：
@@ -145,7 +146,7 @@ class _LayoutFlyoutState extends State<LayoutFlyout> {
           final theme = FluentTheme.of(context);
           final l10n = AppLocalizations.of(context);
           final checkColor = theme.typography.body?.color ?? Colors.white;
-          return MenuFlyout(
+          return GlassMenuFlyout(
             items: widget.variant == LayoutMenuVariant.compact
                 ? _buildCompactItems(context, checkColor, l10n)
                 : _buildLiveItems(context, checkColor, l10n),

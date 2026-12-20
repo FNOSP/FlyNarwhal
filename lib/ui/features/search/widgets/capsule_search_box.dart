@@ -12,6 +12,7 @@ import '../../../../data/models/home_models.dart';
 import '../../../../data/storage/shortcut_settings_store.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../providers/providers.dart';
+import '../../../shared/overlay_glass.dart';
 import '../search_view_model.dart';
 import 'search_result_dropdown.dart';
 
@@ -208,7 +209,10 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
   }
 
   void _showDropdownIfNeeded() {
-    if (_isFocused && _controller.text.trim().isNotEmpty) {
+    final hasQuery = _controller.text.trim().isNotEmpty;
+    final hasResults =
+        widget.localDestinations == null || _localResults().isNotEmpty;
+    if (_isFocused && hasQuery && hasResults) {
       if (!_overlayController.isShowing) {
         _overlayController.show();
       }
@@ -387,47 +391,51 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
     return KeyEventResult.ignored;
   }
 
-  Widget _buildLocalDropdown(AppLocalizations l10n) {
+  Widget _buildLocalDropdown() {
     final results = _localResults();
+    if (results.isEmpty) return const SizedBox.shrink();
+    final list = ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 280),
+      child: ListView(
+        padding: EdgeInsets.zero,
+        shrinkWrap: true,
+        primary: false,
+        children: [
+          for (final (index, result) in results.indexed)
+            ListTile(
+              cursor: SystemMouseCursors.click,
+              tileColor:
+                  index == _selectedIndex.clamp(0, results.length - 1)
+                  ? WidgetStateColor.resolveWith(
+                      (_) =>
+                          FluentTheme.of(context).resources
+                              .subtleFillColorSecondary,
+                    )
+                  : null,
+              title: Text(result.value, textAlign: TextAlign.start),
+              onPressed: () => _openLocalDestination(result.key),
+            ),
+        ],
+      ),
+    );
     return TapRegion(
       groupId: EditableText,
       child: Listener(
         onPointerDown: (_) => _beginDropdownPointerInteraction(),
         onPointerUp: (_) => _endDropdownPointerInteraction(),
         onPointerCancel: (_) => _endDropdownPointerInteraction(),
-        child: FlyoutContent(
-          padding: const EdgeInsets.all(8),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 280),
-            child: results.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(l10n.searchNoResults),
-                  )
-                : ListView(
-                    padding: EdgeInsets.zero,
-                    shrinkWrap: true,
-                    primary: false,
-                    children: [
-                      for (final (index, result) in results.indexed)
-                        ListTile(
-                          tileColor:
-                              index ==
-                                  _selectedIndex.clamp(0, results.length - 1)
-                              ? WidgetStateColor.resolveWith(
-                                  (_) =>
-                                      FluentTheme.of(context)
-                                          .resources
-                                          .subtleFillColorSecondary,
-                                )
-                              : null,
-                          title: Text(result.value, textAlign: TextAlign.start),
-                          onPressed: () => _openLocalDestination(result.key),
-                        ),
-                    ],
+        child: OverlayGlass.of(context)
+            ? PopoverGlass(
+                radius: 8,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: DefaultTextStyle.merge(
+                    style: FluentTheme.of(context).typography.body,
+                    child: list,
                   ),
-          ),
-        ),
+                ),
+              )
+            : FlyoutContent(padding: const EdgeInsets.all(8), child: list),
       ),
     );
   }
@@ -476,7 +484,7 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
             child: Align(
               alignment: Alignment.topCenter,
               child: searchState == null
-                  ? _buildLocalDropdown(l10n)
+                  ? _buildLocalDropdown()
                   : SearchResultDropdown(
                       width: widget.expandedWidth * textScale,
                       isLoading: searchState.isLoading,
@@ -585,8 +593,10 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
                                         theme.resources.textFillColorPrimary,
                                     backgroundCursorColor:
                                         theme.resources.textFillColorTertiary,
-                                    selectionColor: const Color(0xFF2173DF)
-                                        .withValues(alpha: 0.25),
+                                    selectionColor: overlayAccentColor(
+                                      context,
+                                      fallback: const Color(0xFF2173DF),
+                                    ).withValues(alpha: 0.25),
                                   ),
                                 ),
                           ],

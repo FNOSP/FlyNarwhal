@@ -14,6 +14,7 @@ import '../../../providers/providers.dart';
 import '../../../providers/smart_analysis_controller.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
 import '../../shared/filter_box.dart';
+import '../../shared/glass_menu_flyout.dart';
 import '../../shared/movie_poster.dart';
 import '../../shared/responsive_poster_grid_delegate.dart';
 import '../../shared/sort_flyout.dart';
@@ -220,7 +221,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
         );
     controller.showFlyout<void>(
       placementMode: FlyoutPlacementMode.bottomCenter,
-      builder: (context) => MenuFlyout(
+      builder: (context) => GlassMenuFlyout(
         items: [
           ...metadataActions(this.context, context, item.guid, item.type),
           MenuFlyoutItem(

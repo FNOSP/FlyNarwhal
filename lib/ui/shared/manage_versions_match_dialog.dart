@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'app_button.dart';
 import 'dialogs/app_dialog.dart';
+import 'glass_menu_flyout.dart';
 import 'semi_icons.dart';
 import 'common/media_poster_placeholder.dart';
 import 'common/fn_cached_image.dart';
@@ -920,7 +921,7 @@ class _MatchSourceMenuState extends State<_MatchSourceMenu> {
                 flyout.showFlyout<void>(
                   placementMode: FlyoutPlacementMode.bottomLeft,
                   builder: (menu) => Clickable(
-                    child: MenuFlyout(
+                    child: GlassMenuFlyout(
                       items: [
                         for (final option in options.entries)
                           MenuFlyoutItem(

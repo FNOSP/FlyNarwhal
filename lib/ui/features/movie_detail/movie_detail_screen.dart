@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:crypto/crypto.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/ui/shared/glass_menu_flyout.dart';
 import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -410,7 +411,7 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
 
     _moreFlyoutController.showFlyout<void>(
       placementMode: FlyoutPlacementMode.bottomRight,
-      builder: (flyoutContext) => MenuFlyout(
+      builder: (flyoutContext) => GlassMenuFlyout(
         items: [
           if ((widget.state.item?.type == 'Movie' ||
                   widget.state.item?.type == 'Episode') &&
@@ -1119,6 +1120,7 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     final iso3166Map = widget.state.iso3166;
     final textColor = FluentTheme.of(context).typography.body?.color;
     final resolvedTextColor = textColor ?? Colors.white;
+    final accentColor = overlayAccentColor(context, fallback: kAccentColor);
     final isFavorite = item.isFavorite == 1;
     final isWatched = item.isWatched == 1;
     // 剧集详情页（Web /v/tv/episode/:guid）复用本页面：识别 Episode 类型，
@@ -1450,7 +1452,7 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
                             ],
                             CircleIconButton(
                               icon: FluentIcons.check_mark,
-                              iconColor: isWatched ? kAccentColor : textColor,
+                              iconColor: isWatched ? accentColor : textColor,
                               iconWidget: SvgPicture.asset(
                                 item.isWatched == 1
                                     ? 'assets/images/watched_fill.svg'
@@ -1458,7 +1460,7 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
                                 width: 22,
                                 height: 22,
                                 colorFilter: ColorFilter.mode(
-                                  isWatched ? kAccentColor : resolvedTextColor,
+                                  isWatched ? accentColor : resolvedTextColor,
                                   BlendMode.srcIn,
                                 ),
                               ),
@@ -1816,7 +1818,7 @@ class _ProgressBar extends StatelessWidget {
           child: ProgressBar(
             value: progress * 100,
             backgroundColor: Colors.white.withValues(alpha: 0.1),
-            activeColor: kAccentColor,
+            activeColor: overlayAccentColor(context, fallback: kAccentColor),
           ),
         ),
         const SizedBox(width: 12),

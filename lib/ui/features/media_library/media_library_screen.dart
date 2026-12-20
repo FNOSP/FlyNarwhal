@@ -485,30 +485,33 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  HoverButton(
-                    onPressed: () => _handleFavoriteToggle(
-                      item.guid,
-                      item.isFavorite == 1,
-                      (_) {},
-                    ),
-                    builder: (context, states) {
-                      final favorite = item.isFavorite == 1;
-                      return SvgPicture.asset(
-                        favorite
-                            ? 'assets/images/favorite_fill.svg'
-                            : 'assets/images/favorite.svg',
-                        width: 18 * scaleFactor,
-                        height: 18 * scaleFactor,
-                        colorFilter: ColorFilter.mode(
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: HoverButton(
+                      onPressed: () => _handleFavoriteToggle(
+                        item.guid,
+                        item.isFavorite == 1,
+                        (_) {},
+                      ),
+                      builder: (context, states) {
+                        final favorite = item.isFavorite == 1;
+                        return SvgPicture.asset(
                           favorite
-                              ? kDangerDefaultColor
-                              : (theme.typography.caption?.color ??
-                                      Colors.white)
-                                  .withValues(alpha: 0.8),
-                          BlendMode.srcIn,
-                        ),
-                      );
-                    },
+                              ? 'assets/images/favorite_fill.svg'
+                              : 'assets/images/favorite.svg',
+                          width: 18 * scaleFactor,
+                          height: 18 * scaleFactor,
+                          colorFilter: ColorFilter.mode(
+                            favorite
+                                ? kDangerDefaultColor
+                                : (theme.typography.caption?.color ??
+                                        Colors.white)
+                                    .withValues(alpha: 0.8),
+                            BlendMode.srcIn,
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),

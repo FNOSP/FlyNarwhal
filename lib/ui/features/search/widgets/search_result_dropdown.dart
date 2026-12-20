@@ -8,6 +8,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../shared/common/fn_cached_image.dart';
 import '../../../shared/common/app_loading_progress_ring.dart';
 import '../../../shared/movie_poster.dart' show formatVoteAverage;
+import '../../../shared/overlay_glass.dart';
 import '../search_view_model.dart';
 
 /// Fixed height of each result row; the scroll-follow math in
@@ -99,25 +100,32 @@ class _SearchResultDropdownState extends ConsumerState<SearchResultDropdown> {
     final genresAsync = ref.watch(searchGenresProvider);
     final genresMap = genresAsync.valueOrNull ?? const <String, String>{};
 
+    final glass = OverlayGlass.of(context);
+    Widget surface(Widget child) => glass
+        ? PopoverGlass(radius: 8, child: child)
+        : Acrylic(
+            tint: theme.resources.solidBackgroundFillColorBase,
+            tintAlpha: 0.8,
+            blurAmount: 30,
+            elevation: 8,
+            shadowColor: Colors.black,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(
+                color: theme.resources.surfaceStrokeColorDefault,
+                width: 1,
+              ),
+            ),
+            child: child,
+          );
+
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => widget.onPointerInteractionStart(),
       onPointerCancel: (_) => widget.onPointerInteractionEnd(),
       onPointerUp: (_) => widget.onPointerInteractionEnd(),
-      child: Acrylic(
-        tint: theme.resources.solidBackgroundFillColorBase,
-        tintAlpha: 0.8,
-        blurAmount: 30,
-        elevation: 8,
-        shadowColor: Colors.black,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(
-            color: theme.resources.surfaceStrokeColorDefault,
-            width: 1,
-          ),
-        ),
-        child: SizedBox(
+      child: surface(
+        SizedBox(
           width: widget.width,
           height: 500,
           child: ClipRRect(
@@ -150,7 +158,7 @@ class _SearchResultDropdownState extends ConsumerState<SearchResultDropdown> {
                 Container(
                   height: 1,
                   color: theme.resources.surfaceStrokeColorDefault
-                      .withValues(alpha: 0.1),
+                      .withValues(alpha: glass ? 0.18 : 0.1),
                 ),
                 Expanded(
                   child: _buildContent(context, theme, genresMap),
@@ -226,7 +234,8 @@ class _TabLabel extends StatelessWidget {
           style: theme.typography.body?.copyWith(
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
             color: isSelected
-                ? const Color(0xFF2173DF)
+                ? OverlayGlass.paletteOf(context)?.accent ??
+                      const Color(0xFF2173DF)
                 : theme.resources.textFillColorSecondary,
           ),
         ),

@@ -143,14 +143,19 @@ class _ScanDirectoriesPageState extends ConsumerState<ScanDirectoriesPage> {
                 Expanded(child: Text(displayPath(path))),
                 Tooltip(
                   message: l10n.commonDelete,
-                  child: IconButton(
-                    key: ValueKey('scan-directory-remove-$path'),
-                    icon: const Icon(FluentIcons.delete),
-                    onPressed: editable
-                        ? () => _save(
-                            selected.where((item) => item != path).toList(),
-                          )
-                        : null,
+                  child: MouseRegion(
+                    cursor: editable
+                        ? SystemMouseCursors.click
+                        : MouseCursor.defer,
+                    child: IconButton(
+                      key: ValueKey('scan-directory-remove-$path'),
+                      icon: const Icon(FluentIcons.delete),
+                      onPressed: editable
+                          ? () => _save(
+                              selected.where((item) => item != path).toList(),
+                            )
+                          : null,
+                    ),
                   ),
                 ),
               ],

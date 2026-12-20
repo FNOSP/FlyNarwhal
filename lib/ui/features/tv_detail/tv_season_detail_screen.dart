@@ -28,6 +28,7 @@ import '../../../providers/smart_analysis_controller.dart';
 import '../../shared/common/fn_cached_image.dart';
 import '../../shared/common/media_poster_placeholder.dart';
 import '../../shared/cast_scroll_row.dart';
+import '../../shared/glass_menu_flyout.dart';
 import '../../shared/common/poster_resolution_tags.dart';
 import '../../shared/common/scroll_row.dart';
 import '../../shared/toast.dart';
@@ -231,7 +232,7 @@ class _TvSeasonDetailContentState
     }
     _moreController.showFlyout<void>(
       placementMode: FlyoutPlacementMode.bottomCenter,
-      builder: (context) => MenuFlyout(
+      builder: (context) => GlassMenuFlyout(
         items: [
           MenuFlyoutItem(
             key: const ValueKey('season-detail-smart-analysis'),
@@ -715,6 +716,7 @@ class _TvSeasonDetailContentState
     Color resolvedTextColor,
   ) {
     final l10n = AppLocalizations.of(context);
+    final accent = overlayAccentColor(context, fallback: kAccentColor);
     final playInfo = widget.state.playInfo;
     final playButtonText = _buildPlayButtonText();
 
@@ -736,7 +738,7 @@ class _TvSeasonDetailContentState
         const SizedBox(width: 16),
         CircleIconButton(
           icon: FluentIcons.check_mark,
-          iconColor: isWatched ? kAccentColor : textColor,
+          iconColor: isWatched ? accent : textColor,
           iconWidget: SvgPicture.asset(
             item.isWatched == 1
                 ? 'assets/images/watched_fill.svg'
@@ -744,7 +746,7 @@ class _TvSeasonDetailContentState
             width: 22,
             height: 22,
             colorFilter: ColorFilter.mode(
-              isWatched ? kAccentColor : resolvedTextColor,
+              isWatched ? accent : resolvedTextColor,
               BlendMode.srcIn,
             ),
           ),
@@ -1051,7 +1053,7 @@ class _EpisodeCardState extends State<_EpisodeCard> {
     final l10n = AppLocalizations.of(context);
     _moreController.showFlyout<void>(
       placementMode: FlyoutPlacementMode.bottomCenter,
-      builder: (context) => MenuFlyout(
+      builder: (context) => GlassMenuFlyout(
         items: [
           MenuFlyoutItem(
             text: Text(l10n.tvDetailPlayEpisode),
@@ -1278,7 +1280,10 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                                     ? 'assets/images/watched_fill.svg'
                                     : 'assets/images/watched.svg',
                                 isActive: _isWatched,
-                                activeColor: const Color(0xFF2173DF),
+                                activeColor: overlayAccentColor(
+                                  context,
+                                  fallback: const Color(0xFF2173DF),
+                                ),
                                 onPressed: _handleWatchedToggle,
                               ),
                               const SizedBox(width: 12),
@@ -1510,14 +1515,18 @@ class _EpisodeNumberButtonState extends State<_EpisodeNumberButton> {
     final theme = FluentTheme.of(context);
     final textColor = theme.typography.body?.color ?? Colors.white;
     final hasNumber = widget.episode.episodeNumber > 0;
+    final accent = overlayAccentColor(
+      context,
+      fallback: const Color(0xFF2173DF),
+    );
 
     final Color background;
     final Color border;
     final Color labelColor;
     if (widget.isCurrent) {
-      background = const Color(0xFF2173DF);
-      border = const Color(0xFF2173DF);
-      labelColor = Colors.white;
+      background = accent;
+      border = accent;
+      labelColor = foregroundOnAccent(accent);
     } else if (_hovered) {
       background = textColor.withValues(alpha: 0.08);
       border = textColor.withValues(alpha: 0.3);

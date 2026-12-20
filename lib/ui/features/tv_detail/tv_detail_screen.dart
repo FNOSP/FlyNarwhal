@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart'
     as cache_manager;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +19,7 @@ import '../../../providers/global_refresh.dart';
 import '../../../providers/providers.dart';
 import '../../../providers/smart_analysis_controller.dart';
 import '../movie_detail/detail_components.dart';
+import '../../shared/glass_menu_flyout.dart';
 import '../../shared/movie_poster.dart';
 import '../../shared/toast.dart';
 import 'tv_detail_view_model.dart';
@@ -296,7 +298,7 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
 
     _moreController.showFlyout<void>(
       placementMode: FlyoutPlacementMode.bottomCenter,
-      builder: (context) => MenuFlyout(
+      builder: (context) => GlassMenuFlyout(
         items: [
           ...metadataActions(this.context, context, widget.guid, 'TV'),
           if (ref.read(settingsProvider).flyNarwhalServerEnabled)
@@ -546,6 +548,7 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
     final l10n = AppLocalizations.of(context);
     final textColor = FluentTheme.of(context).typography.body?.color;
     final resolvedTextColor = textColor ?? Colors.white;
+    final accentColor = overlayAccentColor(context, fallback: kAccentColor);
     final isFavorite = item.isFavorite == 1;
     final isWatched = item.isWatched == 1;
     final playButtonText = _buildPlayButtonText();
@@ -585,7 +588,7 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
             const SizedBox(width: 16),
             CircleIconButton(
               icon: FluentIcons.check_mark,
-              iconColor: isWatched ? kAccentColor : textColor,
+              iconColor: isWatched ? accentColor : textColor,
               iconWidget: SvgPicture.asset(
                 item.isWatched == 1
                     ? 'assets/images/watched_fill.svg'
@@ -593,7 +596,7 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
                 width: 22,
                 height: 22,
                 colorFilter: ColorFilter.mode(
-                  isWatched ? kAccentColor : resolvedTextColor,
+                  isWatched ? accentColor : resolvedTextColor,
                   BlendMode.srcIn,
                 ),
               ),
@@ -771,7 +774,7 @@ class _SeasonPosterCardState extends State<_SeasonPosterCard> {
     final season = widget.season;
     _moreController.showFlyout<void>(
       placementMode: FlyoutPlacementMode.bottomCenter,
-      builder: (context) => MenuFlyout(
+      builder: (context) => GlassMenuFlyout(
         items: [
           ...metadataActions(this.context, context, season.guid, season.type),
           MenuFlyoutItem(

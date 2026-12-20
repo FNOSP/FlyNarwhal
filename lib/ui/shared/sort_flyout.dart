@@ -1,6 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import 'glass_menu_flyout.dart';
 import 'semi_icons.dart';
 
 class SortItem {
@@ -90,7 +91,7 @@ class _SortFlyoutState extends State<SortFlyout> {
         placementMode: FlyoutPlacementMode.bottomLeft,
         builder: (context) {
           final l10n = AppLocalizations.of(context);
-          return MenuFlyout(
+          return GlassMenuFlyout(
             items: [
               ..._buildSortOptions(l10n).map(
                 (opt) => _menuItem(

@@ -65,7 +65,7 @@ class _LibraryCoverMenuState extends State<_LibraryCoverMenu> {
             ),
             onPressed: () => _controller.showFlyout<void>(
               placementMode: FlyoutPlacementMode.bottomRight,
-              builder: (flyoutContext) => MenuFlyout(
+              builder: (flyoutContext) => GlassMenuFlyout(
                 items: [
                   MenuFlyoutItemBuilder(
                     key: const ValueKey('library-cover-edit'),
@@ -319,18 +319,28 @@ class _LibraryCoverFormState extends State<_LibraryCoverForm> {
                           customPreview,
                         ),
                         const SizedBox(height: 12),
-                        RadioButton<bool>(
-                          key: const ValueKey('library-cover-custom'),
-                          value: true,
-                          enabled: !_busy,
-                          content: Text(l10n.libraryCoverCustom),
+                        MouseRegion(
+                          cursor: _busy
+                              ? MouseCursor.defer
+                              : SystemMouseCursors.click,
+                          child: RadioButton<bool>(
+                            key: const ValueKey('library-cover-custom'),
+                            value: true,
+                            enabled: !_busy,
+                            content: Text(l10n.libraryCoverCustom),
+                          ),
                         ),
                         if (_hasCustom) ...[
                           const SizedBox(height: 8),
-                          Button(
-                            key: const ValueKey('library-cover-upload'),
-                            onPressed: _busy ? null : _pick,
-                            child: Text(l10n.libraryCoverUpload),
+                          MouseRegion(
+                            cursor: _busy
+                                ? MouseCursor.defer
+                                : SystemMouseCursors.click,
+                            child: Button(
+                              key: const ValueKey('library-cover-upload'),
+                              onPressed: _busy ? null : _pick,
+                              child: Text(l10n.libraryCoverUpload),
+                            ),
                           ),
                         ],
                       ],
@@ -365,10 +375,14 @@ class _CoverUploadSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = FluentTheme.of(context);
-    return HoverButton(
-      key: const ValueKey('library-cover-upload'),
-      onPressed: onPressed,
-      builder: (context, states) {
+    return MouseRegion(
+      cursor: onPressed == null
+          ? MouseCursor.defer
+          : SystemMouseCursors.click,
+      child: HoverButton(
+        key: const ValueKey('library-cover-upload'),
+        onPressed: onPressed,
+        builder: (context, states) {
         final showHint = states.isHovered || states.isFocused;
         return Container(
           color: theme.resources.controlFillColorSecondary,
@@ -409,6 +423,7 @@ class _CoverUploadSurface extends StatelessWidget {
           ),
         );
       },
+      ),
     );
   }
 }

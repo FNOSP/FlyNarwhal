@@ -775,10 +775,17 @@ class _ManageVersionsDialogState extends State<ManageVersionsDialog> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Checkbox(
-                    key: ValueKey('manage-version-checkbox-${item.guid}'),
-                    checked: selected,
-                    onChanged: _busy ? null : (value) => toggle(value ?? false),
+                  MouseRegion(
+                    cursor: _busy
+                        ? MouseCursor.defer
+                        : SystemMouseCursors.click,
+                    child: Checkbox(
+                      key: ValueKey('manage-version-checkbox-${item.guid}'),
+                      checked: selected,
+                      onChanged: _busy
+                          ? null
+                          : (value) => toggle(value ?? false),
+                    ),
                   ),
                 ],
               ),

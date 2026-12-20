@@ -23,6 +23,15 @@ class OverlayGlass extends InheritedWidget {
       palette != oldWidget.palette;
 }
 
+/// Resolves the accent colour used by action controls: the active painting's
+/// accent when liquid glass is enabled, otherwise [fallback].
+Color overlayAccentColor(BuildContext context, {required Color fallback}) =>
+    OverlayGlass.paletteOf(context)?.accent ?? fallback;
+
+/// Black or white content colour with sufficient contrast on [background].
+Color foregroundOnAccent(Color background) =>
+    background.computeLuminance() > .5 ? Colors.black : Colors.white;
+
 /// A settings surface with the same reflections as the active painting overlays.
 class PaintingCardGlass extends StatelessWidget {
   /// Keeps the Fluent card's one-pixel stroke inset inside the glass.
@@ -71,6 +80,94 @@ class DialogGlass extends StatelessWidget {
       dialog: true,
       radius: 24,
       child: Listener(behavior: HitTestBehavior.opaque, child: child),
+    );
+  }
+}
+
+/// A floating glass panel for popovers, dropdowns and menus over the painting.
+///
+/// Falls back to the caller's Fluent surface when no painting theme is active.
+class PopoverGlass extends StatelessWidget {
+  /// Creates a glass panel using the active painting palette.
+  const PopoverGlass({super.key, this.radius = 12, required this.child});
+
+  /// Corner radius of the panel.
+  final double radius;
+
+  /// The panel content, clipped to the rounded corners.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => _OverlaySurface(
+    dialog: true,
+    dark: FluentTheme.of(context).brightness == Brightness.dark,
+    radius: radius,
+    child: ClipRRect(borderRadius: BorderRadius.circular(radius), child: child),
+  );
+}
+
+/// A circular glass action surface using the active painting's reflections.
+class CircleGlassSurface extends StatelessWidget {
+  /// Creates a circular glass surface.
+  const CircleGlassSurface({
+    super.key,
+    this.diameter = 56,
+    this.hovered = false,
+    required this.child,
+  });
+
+  /// Width and height of the circle.
+  final double diameter;
+
+  /// Brightens the reflections while the pointer is over the surface.
+  final bool hovered;
+
+  /// The centred icon.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OverlayGlass.paletteOf(context) ?? PaintingGlass.rhone;
+    final isDark = FluentTheme.of(context).brightness == Brightness.dark;
+    return SizedBox.square(
+      dimension: diameter,
+      child: GlassContainer(
+        useOwnLayer: true,
+        quality: GlassQuality.standard,
+        shape: const LiquidOval(),
+        padding: EdgeInsets.zero,
+        settings: LiquidGlassSettings(
+          glassColor: isDark
+              ? palette.dialogTint
+              : Colors.white.withValues(alpha: .42),
+          thickness: 18,
+          blur: palette.blur,
+          refractiveIndex: 1.35,
+          lightIntensity: hovered ? .42 : .28,
+          ambientRim: .08,
+          fresnelStrength: .32,
+          whitenStrength: .06,
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                palette.highlight.withValues(alpha: hovered ? .2 : .12),
+                Colors.white.withValues(alpha: .025),
+                palette.accent.withValues(alpha: .065),
+              ],
+            ),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: hovered ? .34 : .14),
+              width: 1,
+            ),
+          ),
+          child: Center(child: child),
+        ),
+      ),
     );
   }
 }

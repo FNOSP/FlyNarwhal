@@ -7,6 +7,7 @@ import '../../../core/utils/file_utils.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/video_downloads.dart';
 import '../../shared/app_button.dart';
+import '../../shared/overlay_glass.dart';
 
 /// Title-bar entry for this session's video downloads.
 class DownloadsButton extends StatefulWidget {
@@ -188,10 +189,21 @@ class _DownloadListState extends ConsumerState<_DownloadList> {
     final tasks = all
         .where((task) => (task.status == VideoStatus.completed) == _completed)
         .toList();
-    return FlyoutContent(
-      padding: const EdgeInsets.all(16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: SizedBox(
+    final glass = OverlayGlass.of(context);
+    Widget surface(Widget child) => glass
+        ? PopoverGlass(
+            radius: 12,
+            child: Padding(padding: const EdgeInsets.all(16), child: child),
+          )
+        : FlyoutContent(
+            padding: const EdgeInsets.all(16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: child,
+          );
+    return surface(
+      SizedBox(
         width: math.min(384, window.width * .8),
         height: math.min(410, window.height * .73),
         child: Column(
@@ -368,10 +380,13 @@ class _DownloadRow extends ConsumerWidget {
       child: Row(
         children: [
           if (selecting) ...[
-            Checkbox(
-              key: ValueKey('downloads-check-$index'),
-              checked: checked,
-              onChanged: (_) => onCheck(),
+            MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: Checkbox(
+                key: ValueKey('downloads-check-$index'),
+                checked: checked,
+                onChanged: (_) => onCheck(),
+              ),
             ),
             const SizedBox(width: 10),
           ],

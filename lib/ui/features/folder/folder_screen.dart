@@ -21,6 +21,7 @@ import '../../shared/common/app_loading_progress_ring.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../shared/app_button.dart';
 import '../../shared/filter_box.dart';
+import '../../shared/glass_menu_flyout.dart';
 import '../../shared/layout_flyout.dart';
 import '../../shared/movie_poster.dart';
 import '../../shared/responsive_poster_grid_delegate.dart';
@@ -432,7 +433,7 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
         2;
     _moreFlyoutController.showFlyout<void>(
       placementMode: FlyoutPlacementMode.bottomRight,
-      builder: (flyoutContext) => MenuFlyout(
+      builder: (flyoutContext) => GlassMenuFlyout(
         items: [
           MenuFlyoutItem(
             key: ValueKey('folder-rescrap-${widget.guid}'),

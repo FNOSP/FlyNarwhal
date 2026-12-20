@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/ui/shared/glass_dropdown_button.dart';
 import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -1021,7 +1022,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                         caption: Text(
                                           l10n.settingsLanguageCaption,
                                         ),
-                                        trailing: DropDownButton(
+                                        trailing: GlassDropDownButton(
                                           key: const ValueKey(
                                             'settings-language-dropdown',
                                           ),
@@ -1750,7 +1751,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                           trailing: Row(
                                             children: [
                                               Clickable(
-                                                child: DropDownButton(
+                                                child: GlassDropDownButton(
                                                   key: const ValueKey(
                                                     'settings-log-date-dropdown',
                                                   ),

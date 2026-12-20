@@ -12,6 +12,7 @@ import '../../../../providers/providers.dart';
 import '../../../shared/common/fn_cached_image.dart';
 import '../../../shared/common/media_poster_placeholder.dart';
 import '../../../shared/common/scroll_row.dart';
+import '../../../shared/overlay_glass.dart';
 import 'continue_watching_more_menu.dart';
 
 // Accent color for watched state
@@ -543,7 +544,10 @@ class _RecentlyWatchedItemState extends ConsumerState<RecentlyWatchedItem>
                                             ? 'assets/images/watched_fill.svg'
                                             : 'assets/images/watched.svg',
                                         isActive: _isWatched,
-                                        activeColor: kAccentColorDefault,
+                                        activeColor: overlayAccentColor(
+                                          context,
+                                          fallback: kAccentColorDefault,
+                                        ),
                                         scaleFactor: scaleFactor,
                                         onPressed: _handleWatchedToggle,
                                       ),

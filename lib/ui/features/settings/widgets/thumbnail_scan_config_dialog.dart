@@ -479,10 +479,13 @@ class _ThumbnailScanConfigDialogState
                     HoverTip(tipText: l10n.settingsScanPermissionRepairHint),
                   ],
                 ),
-                trailing: Button(
-                  key: const ValueKey('thumbnail-scan-export-repair-script'),
-                  onPressed: _saveAclFixScript,
-                  child: Text(l10n.settingsScanExportRepairScript),
+                trailing: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: Button(
+                    key: const ValueKey('thumbnail-scan-export-repair-script'),
+                    onPressed: _saveAclFixScript,
+                    child: Text(l10n.settingsScanExportRepairScript),
+                  ),
                 ),
               ),
             ],
@@ -496,12 +499,17 @@ class _ThumbnailScanConfigDialogState
                 caption: config == null
                     ? null
                     : _buildStatusCard(l10n, theme, config),
-                trailing: Button(
-                  key: const ValueKey('thumbnail-scan-now'),
-                  onPressed: controllerState.isSaving
-                      ? null
-                      : _triggerScanGuarded,
-                  child: Text(l10n.thumbnailScanDialogScanNow),
+                trailing: MouseRegion(
+                  cursor: controllerState.isSaving
+                      ? MouseCursor.defer
+                      : SystemMouseCursors.click,
+                  child: Button(
+                    key: const ValueKey('thumbnail-scan-now'),
+                    onPressed: controllerState.isSaving
+                        ? null
+                        : _triggerScanGuarded,
+                    child: Text(l10n.thumbnailScanDialogScanNow),
+                  ),
                 ),
               ),
             ],
@@ -852,10 +860,16 @@ class _ThumbnailScanConfigDialogState
                             },
                           ),
                         ),
-                        IconButton(
-                          key: ValueKey('thumbnail-scan-dir-remove-$index'),
-                          icon: const Icon(FluentIcons.chrome_close, size: 10),
-                          onPressed: () => _saveChange(removeDir: dir),
+                        MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: IconButton(
+                            key: ValueKey('thumbnail-scan-dir-remove-$index'),
+                            icon: const Icon(
+                              FluentIcons.chrome_close,
+                              size: 10,
+                            ),
+                            onPressed: () => _saveChange(removeDir: dir),
+                          ),
                         ),
                       ],
                     ),

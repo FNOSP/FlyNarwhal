@@ -6,7 +6,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../navigation/poster_transition.dart';
+import 'glass_menu_flyout.dart';
 import 'metadata_dialog.dart';
+import 'overlay_glass.dart';
 import 'manage_versions_dialog.dart';
 import 'semi_icons.dart';
 import 'rematched_poster.dart';
@@ -376,7 +378,10 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                                           ? 'assets/images/watched_fill.svg'
                                           : 'assets/images/watched.svg',
                                       isActive: _isWatched,
-                                      activeColor: kAccentColorDefault,
+                                      activeColor: overlayAccentColor(
+                                        context,
+                                        fallback: kAccentColorDefault,
+                                      ),
                                       scaleFactor: scaleFactor,
                                       onPressed: _handleWatchedToggle,
                                     ),
@@ -817,7 +822,10 @@ class _BannerPosterState extends State<BannerPoster> {
                                     ? 'assets/images/watched_fill.svg'
                                     : 'assets/images/watched.svg',
                                 isActive: _isWatched,
-                                activeColor: kAccentColorDefault,
+                                activeColor: overlayAccentColor(
+                                  context,
+                                  fallback: kAccentColorDefault,
+                                ),
                                 scaleFactor: scaleFactor,
                                 onPressed: _handleWatchedToggle,
                               ),
@@ -1015,7 +1023,7 @@ class _PosterMenuState extends ConsumerState<_PosterMenu> {
       }
       anchor.showFlyout<void>(
         placementMode: FlyoutPlacementMode.bottomRight,
-        builder: (menu) => MenuFlyout(
+        builder: (menu) => GlassMenuFlyout(
           items: [
             if ((widget.type == 'Movie' || widget.type == 'Episode') &&
                 widget.trimId?.isNotEmpty == true &&
