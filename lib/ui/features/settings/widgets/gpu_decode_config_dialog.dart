@@ -370,30 +370,26 @@ class _GpuSelectorState extends State<_GpuSelector> {
                 for (final entry in widget.labels.entries)
                   Semantics(
                     selected: entry.key == widget.selectedId,
-                    child: Button(
-                      key: ValueKey('settings-gpu-decode-option-${entry.key}'),
-                      autofocus: entry.key == widget.selectedId,
-                      style: _style,
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        if (mounted &&
-                            widget.labels.containsKey(entry.key) &&
-                            entry.key != widget.selectedId) {
-                          widget.onChanged?.call(entry.key);
-                        }
-                      },
-                      child: Row(
-                        children: [
-                          Expanded(child: Text(entry.value)),
-                          const SizedBox(width: 12),
-                          Icon(
-                            entry.key == widget.selectedId
-                                ? FluentIcons.check_mark
-                                : null,
-                            size: 12,
-                            color: palette.accent,
-                          ),
-                        ],
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: Button(
+                        key: ValueKey(
+                          'settings-gpu-decode-option-${entry.key}',
+                        ),
+                        style: _style,
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          if (mounted &&
+                              widget.labels.containsKey(entry.key) &&
+                              entry.key != widget.selectedId) {
+                            widget.onChanged?.call(entry.key);
+                          }
+                        },
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(entry.value)),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -439,28 +435,32 @@ class _GpuSelectorState extends State<_GpuSelector> {
               },
       );
     }
+    final enabled = widget.onChanged != null && widget.labels.isNotEmpty;
     return FlyoutTarget(
       controller: _flyout,
       child: PaintingCardGlass(
         palette: palette,
-        child: Button(
-          key: key,
-          style: _style,
-          onPressed: widget.onChanged == null || widget.labels.isEmpty
-              ? null
-              : () => _open(palette),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  widget.labels[widget.selectedId] ?? '',
-                  overflow: TextOverflow.ellipsis,
+        child: MouseRegion(
+          cursor: enabled
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.basic,
+          child: Button(
+            key: key,
+            style: _style,
+            onPressed: enabled ? () => _open(palette) : null,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    widget.labels[widget.selectedId] ?? '',
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              const Icon(FluentIcons.chevron_down, size: 12),
-            ],
+                const SizedBox(width: 12),
+                const Icon(FluentIcons.chevron_down, size: 12),
+              ],
+            ),
           ),
         ),
       ),
