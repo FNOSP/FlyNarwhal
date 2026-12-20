@@ -9,6 +9,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../../navigation/poster_transition.dart';
 import '../../shared/common/app_load_error_view.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
@@ -223,6 +224,35 @@ class _TvSeasonDetailContentState
     await ref
         .read(smartAnalysisControllerProvider.notifier)
         .analyzeSeason(widget.guid, item.tvTitle, item.seasonNumber);
+  }
+
+  /// Liquid glass variant of the "more" menu: the trigger button morphs into
+  /// the menu panel expanding down and to the right.
+  Widget _buildGlassMoreMenu(ItemResponse item, AppLocalizations l10n) {
+    return Consumer(
+      builder: (_, ref, _) {
+        final submitting = ref.watch(
+          smartAnalysisControllerProvider.select(
+            (s) => s.isSubmitting(SmartAnalysisTargetType.season, widget.guid),
+          ),
+        );
+        return PaintingGlassMenu(
+          triggerBuilder: (_, toggle) => CircleIconButton(
+            icon: FluentIcons.more,
+            tooltip: l10n.actionMore,
+            onPressed: toggle,
+          ),
+          items: [
+            GlassMenuItem(
+              key: const ValueKey('season-detail-smart-analysis'),
+              title: l10n.tvDetailSmartAnalysis,
+              enabled: !submitting,
+              onTap: () => _handleAnalyzeSeason(item),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   void _showMoreFlyout(ItemResponse item) {
@@ -757,14 +787,17 @@ class _TvSeasonDetailContentState
         ),
         if (ref.watch(settingsProvider).flyNarwhalServerEnabled) ...[
           const SizedBox(width: 16),
-          FlyoutTarget(
-            controller: _moreController,
-            child: CircleIconButton(
-              icon: FluentIcons.more,
-              tooltip: l10n.actionMore,
-              onPressed: () => _showMoreFlyout(item),
+          if (OverlayGlass.of(context))
+            _buildGlassMoreMenu(item, l10n)
+          else
+            FlyoutTarget(
+              controller: _moreController,
+              child: CircleIconButton(
+                icon: FluentIcons.more,
+                tooltip: l10n.actionMore,
+                onPressed: () => _showMoreFlyout(item),
+              ),
             ),
-          ),
         ],
       ],
     );

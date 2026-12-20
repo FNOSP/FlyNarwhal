@@ -220,6 +220,106 @@ class CircleGlassSurface extends StatelessWidget {
   }
 }
 
+/// A morphing liquid glass menu anchored at its trigger's top-left corner.
+///
+/// Tapping the trigger morphs the button shape into a dropdown panel that
+/// expands down and to the right, matching the active painting's glass.
+class PaintingGlassMenu extends StatelessWidget {
+  /// Creates a menu whose trigger is built by [triggerBuilder].
+  const PaintingGlassMenu({
+    super.key,
+    required this.triggerBuilder,
+    required this.items,
+    this.width = 220,
+  });
+
+  /// Builds the trigger button; [toggle] opens or closes the menu.
+  final Widget Function(BuildContext context, VoidCallback toggle)
+      triggerBuilder;
+
+  /// The menu entries, dividers and labels.
+  final List<Widget> items;
+
+  /// Width of the expanded menu panel.
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OverlayGlass.paletteOf(context) ?? PaintingGlass.rhone;
+    final tint = OverlayGlass.tintOf(context);
+    final isDark = FluentTheme.of(context).brightness == Brightness.dark;
+    return PaintingGlassTheme(
+      child: GlassMenu(
+        triggerBuilder: triggerBuilder,
+        menuAlignment: GlassMenuAlignment.topLeft,
+        menuWidth: width,
+        quality: GlassQuality.premium,
+        settings: LiquidGlassSettings(
+          glassColor: LiquidGlassTint.apply(
+            isDark ? palette.dialogTint : Colors.white.withValues(alpha: .42),
+            tint: tint,
+          ),
+          thickness: 28,
+          blur: palette.blur,
+          refractiveIndex: 1.24,
+          lensModel: GlassLensModel.paraxial,
+          saturation: 1.15,
+          chromaticAberration: .015,
+          lightIntensity: .42,
+          ambientStrength: .1,
+          fresnelStrength: .55,
+          rimLight: 1.0,
+          rimShade: .28,
+          rimShadeEnds: .45,
+          whitenStrength: .05,
+        ),
+        items: items,
+      ),
+    );
+  }
+}
+
+/// Keeps Liquid Glass controls and menus in sync with the app's Fluent theme.
+class PaintingGlassTheme extends StatelessWidget {
+  /// Applies the painting glass theme to [child].
+  const PaintingGlassTheme({super.key, required this.child});
+
+  /// The glass control or menu to theme.
+  final Widget child;
+
+  static GlassThemeVariant _tintVariant(
+    GlassThemeVariant variant,
+    bool dark,
+    double tint,
+  ) {
+    final calibrated =
+        variant.settings ??
+        (dark ? GlassThemeSettings.ios26Dark : GlassThemeSettings.ios26Light);
+    final base = calibrated.glassColor;
+    if (base == null) return variant;
+    return variant.copyWith(
+      settings: calibrated.copyWith(
+        glassColor: LiquidGlassTint.apply(base, tint: tint),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = FluentTheme.of(context).brightness;
+    var data = GlassThemeData.ios26(brightness: brightness);
+    final palette = OverlayGlass.paletteOf(context);
+    if (palette != null) {
+      final tint = OverlayGlass.tintOf(context);
+      data = data.copyWith(
+        light: _tintVariant(data.light, false, tint),
+        dark: _tintVariant(data.dark, true, tint),
+      );
+    }
+    return GlassTheme(data: data, child: child);
+  }
+}
+
 /// A compact notification using the active painting’s blur.
 class ToastGlass extends StatelessWidget {
   /// Wraps a notification icon and message.

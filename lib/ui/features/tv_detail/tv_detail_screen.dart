@@ -9,6 +9,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../../shared/common/app_load_error_view.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
 
@@ -286,6 +287,41 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
               type: ToastType.failed,
               category: '$baseCategory:result',
             );
+      },
+    );
+  }
+
+  /// Liquid glass variant of the "more" menu: the trigger button morphs into
+  /// the menu panel expanding down and to the right.
+  Widget _buildGlassMoreMenu(ItemResponse item, AppLocalizations l10n) {
+    final textColor = FluentTheme.of(context).typography.body?.color;
+    return Consumer(
+      builder: (_, ref, _) {
+        final submitting = ref.watch(
+          smartAnalysisControllerProvider.select(
+            (s) => s.isSubmitting(SmartAnalysisTargetType.tv, widget.guid),
+          ),
+        );
+        final serverEnabled =
+            ref.watch(settingsProvider).flyNarwhalServerEnabled;
+        return PaintingGlassMenu(
+          triggerBuilder: (_, toggle) => CircleIconButton(
+            icon: FluentIcons.more,
+            iconColor: textColor,
+            tooltip: l10n.actionMore,
+            onPressed: toggle,
+          ),
+          items: [
+            ...metadataGlassActions(context, widget.guid, 'TV'),
+            if (serverEnabled)
+              GlassMenuItem(
+                key: const ValueKey('tv-smart-analysis'),
+                title: l10n.tvDetailSmartAnalysis,
+                enabled: !submitting,
+                onTap: () => _handleAnalyzeTv(item),
+              ),
+          ],
+        );
       },
     );
   }
@@ -581,15 +617,18 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
               onPressed: _handleToggleWatched,
             ),
             const SizedBox(width: 16),
-            FlyoutTarget(
-              controller: _moreController,
-              child: CircleIconButton(
-                icon: FluentIcons.more,
-                iconColor: textColor,
-                tooltip: l10n.actionMore,
-                onPressed: () => _showMoreFlyout(item),
+            if (OverlayGlass.of(context))
+              _buildGlassMoreMenu(item, l10n)
+            else
+              FlyoutTarget(
+                controller: _moreController,
+                child: CircleIconButton(
+                  icon: FluentIcons.more,
+                  iconColor: textColor,
+                  tooltip: l10n.actionMore,
+                  onPressed: () => _showMoreFlyout(item),
+                ),
               ),
-            ),
           ],
         ),
         const SizedBox(width: 96),

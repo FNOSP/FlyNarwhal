@@ -4,7 +4,6 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
-import '../../../../core/config/appearance_theme.dart';
 import '../../../shared/overlay_glass.dart';
 import '../../../shared/painting_glass.dart';
 import 'card_expander_item.dart';
@@ -17,39 +16,8 @@ class SettingsGlassTheme extends StatelessWidget {
   /// The glass control to theme.
   final Widget child;
 
-  /// Derives the glass body colour of [variant] for the active painting while
-  /// preserving the calibrated iOS 26 material settings.
-  static GlassThemeVariant _tintVariant(
-    GlassThemeVariant variant,
-    bool dark,
-    double tint,
-  ) {
-    final calibrated =
-        variant.settings ??
-        (dark ? GlassThemeSettings.ios26Dark : GlassThemeSettings.ios26Light);
-    final base = calibrated.glassColor;
-    if (base == null) return variant;
-    return variant.copyWith(
-      settings: calibrated.copyWith(
-        glassColor: LiquidGlassTint.apply(base, tint: tint),
-      ),
-    );
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final brightness = FluentTheme.of(context).brightness;
-    var data = GlassThemeData.ios26(brightness: brightness);
-    final palette = OverlayGlass.paletteOf(context);
-    if (palette != null) {
-      final tint = OverlayGlass.tintOf(context);
-      data = data.copyWith(
-        light: _tintVariant(data.light, false, tint),
-        dark: _tintVariant(data.dark, true, tint),
-      );
-    }
-    return GlassTheme(data: data, child: child);
-  }
+  Widget build(BuildContext context) => PaintingGlassTheme(child: child);
 }
 
 /// The settings Liquid Glass slider shared by blur, opacity and glass tint.
