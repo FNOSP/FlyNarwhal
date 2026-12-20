@@ -632,7 +632,10 @@ class _CircleIconButtonState extends State<CircleIconButton> {
   @override
   Widget build(BuildContext context) {
     final glass = OverlayGlass.of(context);
-    final borderColor = Colors.white.withValues(alpha: _hovered ? 0.3 : 0.1);
+    final isDark = FluentTheme.of(context).brightness == Brightness.dark;
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: _hovered ? 0.3 : 0.1)
+        : Colors.black.withValues(alpha: _hovered ? 0.4 : 0.22);
     final backgroundColor =
         _hovered ? Colors.white.withValues(alpha: 0.02) : Colors.transparent;
     final icon = widget.iconWidget ??

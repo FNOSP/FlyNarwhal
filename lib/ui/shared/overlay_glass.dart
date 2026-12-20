@@ -161,7 +161,9 @@ class CircleGlassSurface extends StatelessWidget {
               ],
             ),
             border: Border.all(
-              color: Colors.white.withValues(alpha: hovered ? .34 : .14),
+              color: isDark
+                  ? Colors.white.withValues(alpha: hovered ? .34 : .14)
+                  : Colors.black.withValues(alpha: hovered ? .4 : .22),
               width: 1,
             ),
           ),
