@@ -679,6 +679,11 @@ class CircleIconButton extends StatefulWidget {
 
 class _CircleIconButtonState extends State<CircleIconButton> {
   bool _hovered = false;
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -701,21 +706,37 @@ class _CircleIconButtonState extends State<CircleIconButton> {
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.onPressed,
-          child: glass
-              ? CircleGlassSurface(hovered: _hovered, child: icon)
-              : AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: backgroundColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: borderColor),
+        child: Listener(
+          onPointerDown: (_) => _setPressed(true),
+          onPointerUp: (_) => _setPressed(false),
+          onPointerCancel: (_) => _setPressed(false),
+          child: GestureDetector(
+            onTap: widget.onPressed,
+            child: glass
+                ? AnimatedScale(
+                    scale: _pressed ? 1.12 : 1.0,
+                    duration: Duration(milliseconds: _pressed ? 110 : 280),
+                    curve: _pressed
+                        ? Curves.easeOutCubic
+                        : Curves.easeOutBack,
+                    child: CircleGlassSurface(
+                      hovered: _hovered,
+                      pressed: _pressed,
+                      child: icon,
+                    ),
+                  )
+                : AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      color: backgroundColor,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Center(child: icon),
                   ),
-                  child: Center(child: icon),
-                ),
+          ),
         ),
       ),
     );

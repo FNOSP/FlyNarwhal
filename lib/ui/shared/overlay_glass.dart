@@ -127,6 +127,7 @@ class CircleGlassSurface extends StatelessWidget {
     super.key,
     this.diameter = 56,
     this.hovered = false,
+    this.pressed = false,
     required this.child,
   });
 
@@ -135,6 +136,9 @@ class CircleGlassSurface extends StatelessWidget {
 
   /// Brightens the reflections while the pointer is over the surface.
   final bool hovered;
+
+  /// Intensifies the glass lighting while the button is held down.
+  final bool pressed;
 
   /// The centred icon.
   final Widget child;
@@ -147,46 +151,69 @@ class CircleGlassSurface extends StatelessWidget {
     final isDark = FluentTheme.of(context).brightness == Brightness.dark;
     return SizedBox.square(
       dimension: diameter,
-      child: GlassContainer(
-        useOwnLayer: true,
-        quality: GlassQuality.standard,
-        shape: const LiquidOval(),
-        padding: EdgeInsets.zero,
-        settings: LiquidGlassSettings(
-          glassColor: LiquidGlassTint.apply(
-            isDark ? palette.dialogTint : Colors.white.withValues(alpha: .42),
-            tint: tint,
-          ),
-          thickness: 18,
-          blur: palette.blur,
-          refractiveIndex: 1.35,
-          lightIntensity: hovered ? .42 : .28,
-          ambientRim: .08,
-          fresnelStrength: .32,
-          whitenStrength: .06,
-        ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                palette.highlight.withValues(
-                  alpha: (hovered ? .2 : .12) * reflection,
-                ),
-                Colors.white.withValues(alpha: .025),
-                palette.accent.withValues(alpha: .065 * reflection),
-              ],
+      child: GlassGlow(
+        clipper: ShapeBorderClipper(shape: const LiquidOval()),
+        glowColor: palette.highlight.withValues(alpha: .3),
+        glowRadius: 1.4,
+        glowBlurRadius: 16,
+        glowOnTapOnly: true,
+        child: GlassContainer(
+          useOwnLayer: true,
+          quality: GlassQuality.premium,
+          shape: const LiquidOval(),
+          padding: EdgeInsets.zero,
+          settings: LiquidGlassSettings(
+            glassColor: LiquidGlassTint.apply(
+              isDark
+                  ? palette.dialogTint.withValues(
+                      alpha: palette.dialogTint.a * (pressed ? .4 : .28),
+                    )
+                  : Colors.white.withValues(alpha: pressed ? .24 : .16),
+              tint: tint,
             ),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: hovered ? .34 : .14)
-                  : Colors.black.withValues(alpha: hovered ? .4 : .22),
-              width: 1,
-            ),
+            bodyMode: GlassBodyMode.clear,
+            // Mirrors the lifted slider thumb: a clear paraxial lens with a
+            // directional rim light and shade so the disc reads as a thick
+            // lens rather than a flat translucent fill.
+            thickness: 36,
+            blur: 1.2,
+            refractiveIndex: 1.32,
+            lensModel: GlassLensModel.paraxial,
+            saturation: 1.15,
+            chromaticAberration: .02,
+            lightIntensity: pressed ? .78 : (hovered ? .62 : .48),
+            ambientStrength: pressed ? .2 : .1,
+            fresnelStrength: pressed ? .85 : .68,
+            rimLight: 1.0,
+            rimShade: pressed ? .18 : (hovered ? .28 : .38),
+            rimShadeEnds: pressed ? .4 : .5,
+            whitenStrength: pressed ? .1 : .03,
           ),
-          child: Center(child: child),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  palette.highlight.withValues(
+                    alpha:
+                        (pressed
+                            ? .46
+                            : hovered
+                            ? .3
+                            : .2) *
+                        reflection,
+                  ),
+                  Colors.white.withValues(alpha: pressed ? .05 : .015),
+                  palette.accent.withValues(
+                    alpha: (pressed ? .1 : .05) * reflection,
+                  ),
+                ],
+              ),
+            ),
+            child: Center(child: child),
+          ),
         ),
       ),
     );
