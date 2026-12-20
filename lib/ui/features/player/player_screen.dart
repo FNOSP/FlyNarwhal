@@ -137,7 +137,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   static const Duration _directLinkEmbeddedAudioTracksTimeout =
       Duration(seconds: 3);
   static const String _defaultMpvSubtitleFontSize = '60';
-  static const String _defaultMpvSubtitlePosition = '100';
+  // Subtitles used to sit 22/720 of the screen height above the bottom edge
+  // (mpv's default converted-subtitle margin). Margins are now cleared so the
+  // position slider spans the full height, and this keeps the pre-adjustment
+  // default placement for tracks the slider does not drive.
+  static const double _defaultMpvSubtitleBottomFraction = 22 / 720;
+
+  /// The slider used to map 0.02 to `sub-pos` 98 (mpv's default 100 minus a
+  /// 2% line-position offset). Kept as the anchor for the default placement.
+  static const double _legacyDefaultVerticalPosition = 0.02;
+
+  /// Typical distance between a PGS/bitmap subtitle's bottom edge and the
+  /// bottom of the video frame. mpv only sees the bitmap's authored position,
+  /// so this anchors the bitmap slider mapping.
+  static const double _bitmapSubtitleAssumedBottomMargin = 12 / 100;
+
   static const String _defaultMpvCachePauseWait = '1.0';
   static const String _directLinkMpvCachePauseWait = '0.1';
   static const String _defaultMpvCachePause = 'yes';
@@ -589,10 +603,73 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _defaultMpvSubtitleFontSize,
     );
     if (!mounted || !identical(_player, player)) return;
+    // mpv anchors text subtitles above a bottom baseline: `sub-margin-y`
+    // (22/720 by default) for converted tracks and the ASS style's MarginV for
+    // ASS tracks, and `sub-pos` can only move them further up from there. That
+    // baseline kept the lowest slider value from reaching the screen bottom,
+    // so clear both before any subtitle loads.
+    await platform.setProperty('sub-margin-y', '0');
+    if (!mounted || !identical(_player, player)) return;
+    // `sub-ass-style-overrides` is not exposed as a runtime property by the
+    // bundled mpv 0.36; its older alias `sub-ass-force-style` is.
+    await platform.setProperty('sub-ass-force-style', 'MarginV=0');
+    if (!mounted || !identical(_player, player)) return;
     await platform.setProperty(
       'sub-pos',
-      _defaultMpvSubtitlePosition,
+      _mpvSubPosForVerticalPosition(
+        _defaultMpvSubtitleBottomFraction,
+        isBitmap: false,
+      ),
     );
+  }
+
+  /// Whether the active subtitle is a bitmap (image) track such as PGS/SUP.
+  bool get _isCurrentSubtitleBitmap {
+    final subtitle = _playingInfoCache?.currentSubtitleStream;
+    if (subtitle == null) return false;
+    if (subtitle.isBitmap == 1) return true;
+    final format = subtitle.format.toLowerCase();
+    if (format == 'sup' || format == 'pgs' || format == 'vobsub') {
+      return true;
+    }
+    final codec = subtitle.codecName.toLowerCase();
+    return codec.contains('pgs') ||
+        codec.contains('dvd_subtitle') ||
+        codec.contains('dvb_subtitle') ||
+        codec.contains('xsub');
+  }
+
+  /// Converts a [SubtitleSettings.verticalPosition] value (0 = screen bottom,
+  /// 1 = top) into mpv's integer `sub-pos` percentage. mpv 0.36 rejects
+  /// non-integer strings for this property.
+  ///
+  /// Text subtitles map linearly to 0..100 (top..bottom). Bitmap subtitles
+  /// only move up from their authored position with 0..100; values above 100
+  /// push them down until they touch the video's bottom edge. Their mapping
+  /// anchors on the authored bottom margin so 0 lands on the bottom edge and
+  /// the default position keeps the legacy `sub-pos` 98 placement.
+  static String _mpvSubPosForVerticalPosition(
+    double verticalPosition, {
+    required bool isBitmap,
+  }) {
+    final value = verticalPosition.clamp(0.0, 1.0).toDouble();
+    final double percent;
+    if (!isBitmap) {
+      percent = (1 - value) * 100;
+    } else {
+      const margin = _bitmapSubtitleAssumedBottomMargin;
+      const defaultPosition = SubtitleSettings.defaultVerticalPosition;
+      final defaultGap = margin + _legacyDefaultVerticalPosition;
+      final gap = value <= defaultPosition
+          ? defaultGap * value / defaultPosition
+          : defaultGap +
+              (1 - defaultGap) *
+                  (value - defaultPosition) /
+                  (1 - defaultPosition);
+      percent = 100 - 100 * (gap - margin);
+    }
+    final max = isBitmap ? 150 : 100;
+    return percent.round().clamp(0, max).toString();
   }
 
   /// Applies the user's decode mode to mpv via the [hwdec] property. mpv
@@ -3030,9 +3107,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       return;
     }
 
-    final subPos = ((1 - settings.verticalPosition.clamp(0.0, 1.0)) * 100)
-        .round()
-        .clamp(0, 100);
+    final subPos = _mpvSubPosForVerticalPosition(
+      settings.verticalPosition,
+      isBitmap: _isCurrentSubtitleBitmap,
+    );
     try {
       source?.ensureCurrent(isConsumerCurrent: () => mounted);
       await platform.setProperty(
@@ -3047,12 +3125,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         'sub-font',
         AppFonts.primaryFor(ref.read(settingsProvider).language),
       );
-      // Let sub-pos move ASS subtitles that rely on style margins. Has no
-      // effect on absolutely-positioned (\pos/\move) danmaku tracks.
+      // Let subtitles render into letterbox bars so the slider maps across the
+      // whole window height instead of only the video area.
       source?.ensureCurrent(isConsumerCurrent: () => mounted);
       await platform.setProperty('sub-ass-force-margins', 'yes');
       source?.ensureCurrent(isConsumerCurrent: () => mounted);
-      await platform.setProperty('sub-pos', subPos.toString());
+      await platform.setProperty('sub-pos', subPos);
       source?.ensureCurrent(isConsumerCurrent: () => mounted);
       await platform.setProperty('sub-visibility', 'yes');
     } catch (e) {

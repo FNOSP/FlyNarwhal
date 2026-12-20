@@ -103,7 +103,8 @@ Map<String, dynamic> _$QualityResponseToJson(QualityResponse instance) =>
 SubtitleSettings _$SubtitleSettingsFromJson(Map<String, dynamic> json) =>
     SubtitleSettings(
       offsetSeconds: (json['offsetSeconds'] as num?)?.toDouble() ?? 0,
-      verticalPosition: (json['verticalPosition'] as num?)?.toDouble() ?? 0.1,
+      verticalPosition: (json['verticalPosition'] as num?)?.toDouble() ??
+          SubtitleSettings.defaultVerticalPosition,
       fontScale: (json['fontScale'] as num?)?.toDouble() ?? 1.0,
       fontSize: (json['fontSize'] as num?)?.toDouble() ?? 24.0,
       fontColor: json['fontColor'] as String? ?? '#FFFFFF',

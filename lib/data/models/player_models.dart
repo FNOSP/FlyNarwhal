@@ -182,7 +182,21 @@ class QualityResponse {
 
 @JsonSerializable()
 class SubtitleSettings {
+  /// Bottom margin mpv applies by default to converted subtitles
+  /// (`sub-margin-y` = 22 at a 720-line reference height in mpv 0.36),
+  /// expressed as a fraction of the screen height.
+  static const double _legacyMpvMarginFraction = 22 / 720;
+
+  /// Default [verticalPosition]. It reproduces where subtitles used to be
+  /// rendered by default (mpv's legacy bottom margin plus the old 2% line
+  /// position offset) now that the position range starts at the screen bottom.
+  static const double defaultVerticalPosition =
+      1 - (1 - _legacyMpvMarginFraction) * (1 - 0.02);
+
   final double offsetSeconds;
+
+  /// Vertical placement of subtitles as a fraction of the screen height,
+  /// measured from the bottom edge: 0 is the screen bottom, 1 is the top.
   final double verticalPosition;
   final double fontScale;
   final double fontSize;
@@ -191,7 +205,7 @@ class SubtitleSettings {
 
   const SubtitleSettings({
     this.offsetSeconds = 0,
-    this.verticalPosition = 0.02,
+    this.verticalPosition = defaultVerticalPosition,
     this.fontScale = 1.0,
     this.fontSize = 40.0,
     this.fontColor = '#FFFFFF',
