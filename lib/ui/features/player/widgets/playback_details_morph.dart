@@ -66,9 +66,24 @@ class PlaybackDetailsMorph extends StatefulWidget {
 class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
     with TickerProviderStateMixin {
   late final GlassMorphController _morph;
+  late final AnimationController _windowsAnimation;
   bool _notifiedSettled = false;
   bool _hasOpened = false;
+  bool _windowsClosing = false;
   Size? _naturalSize;
+
+  // Mirrors the downloads popover transition: 300ms open, 160ms close.
+  static const Duration _windowsOpenDuration = Duration(milliseconds: 300);
+  static const Duration _windowsCloseDuration = Duration(milliseconds: 160);
+  static const Cubic _windowsScaleCurve = Cubic(.22, .85, .35, 1.22);
+  static final Tween<double> _windowsScaleTween = Tween<double>(
+    begin: .8,
+    end: 1,
+  );
+
+  // Freeze the last visible scale while closing, matching the downloads
+  // popover: the panel fades out at its settled scale instead of shrinking.
+  double _windowsLastScale = .8;
 
   // Matches the liquid glass toasts: no tint, no whitening veil and a low
   // blur, while a higher thickness plus refraction keeps the video backdrop
@@ -113,23 +128,63 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
     widget.controller._attach(this);
     _morph = GlassMorphController(vsync: this);
     _morph.addListener(_onMorphFrame);
+    _windowsAnimation = AnimationController(
+      vsync: this,
+      duration: _windowsOpenDuration,
+      reverseDuration: _windowsCloseDuration,
+    )
+      ..addListener(_onWindowsAnimationFrame)
+      ..addStatusListener(_onWindowsAnimationStatus);
   }
 
   @override
   void dispose() {
     widget.controller._detach(this);
+    _windowsAnimation.dispose();
     _morph.dispose();
     super.dispose();
   }
 
   void _open() {
     _notifiedSettled = false;
-    _morph.open();
+    if (useBlendedPlaybackDetailsGlass) {
+      _morph.open();
+      return;
+    }
+    _windowsClosing = false;
+    _windowsAnimation.forward(from: 0);
   }
 
   void _close() {
     _notifiedSettled = false;
-    _morph.close();
+    if (useBlendedPlaybackDetailsGlass) {
+      _morph.close();
+      return;
+    }
+    _windowsClosing = true;
+    _windowsAnimation.reverse();
+  }
+
+  void _onWindowsAnimationFrame() {
+    if (!mounted) return;
+    final status = _windowsAnimation.status;
+    if (status != AnimationStatus.reverse &&
+        status != AnimationStatus.dismissed) {
+      _windowsLastScale = _windowsScaleTween.transform(
+        _windowsScaleCurve.transform(_windowsAnimation.value),
+      );
+    }
+    setState(() {});
+  }
+
+  void _onWindowsAnimationStatus(AnimationStatus status) {
+    if (!mounted || _notifiedSettled) return;
+    final settled = status == AnimationStatus.completed ||
+        (status == AnimationStatus.dismissed && _windowsClosing);
+    if (settled) {
+      _notifiedSettled = true;
+      widget.onSettled();
+    }
   }
 
   void _onContentSizeMeasured(Size size) {
@@ -142,7 +197,7 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
     // starts only after the first measurement.
     if (!_hasOpened && firstMeasurement) {
       _hasOpened = true;
-      _morph.open();
+      _open();
     }
   }
 
@@ -276,14 +331,12 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
   Widget _windowsPanel(bool reduceMotion) {
     final size = _targetSize;
     if (size.isEmpty) return const SizedBox.shrink();
-    final t = reduceMotion ? (_morph.isClosing ? 0.0 : 1.0)
-        : _morph.value.clamp(0.0, 1.035);
-    if (t <= 0) return const SizedBox.shrink();
-    // The leading edge stretches first. Both axes settle at one without
-    // changing the layout constraints of the text or the backdrop.
-    final stretch = t * (1 - t);
-    final origin = widget.spawnRect.center - widget.anchor;
-    final radius = lerpDouble(42, 19, t)!;
+    final value = _windowsAnimation.value;
+    if (!reduceMotion && value <= 0) return const SizedBox.shrink();
+    if (reduceMotion && _windowsClosing) return const SizedBox.shrink();
+    final opacity = reduceMotion ? 1.0 : Curves.ease.transform(value);
+    final scale = reduceMotion ? 1.0 : _windowsLastScale;
+    const radius = 19.0;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -293,15 +346,16 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
           width: size.width,
           height: size.height,
           child: IgnorePointer(
-            ignoring: t < 0.8,
-            child: Transform.translate(
-              offset: origin * (1 - t),
+            ignoring: !reduceMotion && value < 0.8,
+            child: Opacity(
+              key: const ValueKey('playback-details-opacity'),
+              opacity: opacity,
               child: Transform.scale(
+                key: const ValueKey('playback-details-scale'),
                 alignment: Alignment.topRight,
-                scaleX: t + 0.38 * stretch,
-                scaleY: t - 0.24 * stretch,
+                scale: scale,
                 child: CustomPaint(
-                  foregroundPainter: _GlassRim(radius),
+                  foregroundPainter: const _GlassRim(radius),
                   child: GlassContainer(
                     width: size.width,
                     height: size.height,
@@ -311,13 +365,8 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
                     allowElevation: false,
                     clipBehavior: Clip.antiAlias,
                     shape: LiquidRoundedRectangle(borderRadius: radius),
-                    child: Opacity(
-                      opacity: Curves.easeOut.transform(
-                        ((t - 0.38) / 0.62).clamp(0.0, 1.0),
-                      ),
-                      child: RepaintBoundary(
-                        child: _panelContents(size.width, size.height),
-                      ),
+                    child: RepaintBoundary(
+                      child: _panelContents(size.width, size.height),
                     ),
                   ),
                 ),
