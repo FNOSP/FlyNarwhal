@@ -2,6 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../shared/common/fn_cached_image.dart';
+import '../shared/g2_corner.dart';
 
 /// Geometry of the specific cover that launched a player above the shell.
 class PosterOrigin {
@@ -101,7 +102,7 @@ Page<void> playerPage({
               // The native video surface must keep its full layout size throughout.
               Positioned.fromRect(
                 rect: rect,
-                child: ClipRRect(
+                child: G2ClipRRect(
                   borderRadius: BorderRadius.circular(origin._radius * (1 - t)),
                   child: FittedBox(
                     fit: BoxFit.cover,
@@ -115,7 +116,7 @@ Page<void> playerPage({
                   child: IgnorePointer(
                     child: Opacity(
                       opacity: opacity,
-                      child: ClipRRect(
+                      child: G2ClipRRect(
                         borderRadius: BorderRadius.circular(
                           origin._radius * (1 - t),
                         ),

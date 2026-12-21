@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../../../providers/thumbnail/player_thumbnail_controller.dart';
+import '../../../shared/g2_corner.dart';
 
 const playerThumbnailPreviewKey = ValueKey('player-thumbnail-preview');
 
@@ -22,14 +23,14 @@ class ThumbnailPreview extends StatelessWidget {
     return Container(
       width: kThumbnailPreviewWidth,
       height: height,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: Colors.black,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(
+        side: BorderSide(
           color: Colors.white.withValues(alpha: 0.25),
           width: 1,
         ),
-        boxShadow: [
+        shadows: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.5),
             blurRadius: 8,
@@ -37,7 +38,7 @@ class ThumbnailPreview extends StatelessWidget {
           ),
         ],
       ),
-      child: ClipRRect(
+      child: G2ClipRRect(
         borderRadius: BorderRadius.circular(5),
         child: CustomPaint(
           key: playerThumbnailPreviewKey,

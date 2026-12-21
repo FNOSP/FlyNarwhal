@@ -11,6 +11,9 @@ import '../../l10n/generated/app_localizations.dart';
 import 'package:window_manager/window_manager.dart'
     hide WindowCaption, DragToMoveArea;
 
+import 'g2_corner.dart';
+
+
 const double kWindowTitleBarHeight = 48.0;
 
 // Match Windows caption buttons while retaining other desktop hover styles.
@@ -314,7 +317,7 @@ class _WindowCaptionBackButtonState extends State<WindowCaptionBackButton> {
               width: buttonSize,
               height: widget.compact ? buttonSize : kWindowTitleBarHeight,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
+              decoration: g2Decoration(
                 color: backgroundColor,
                 borderRadius: borderRadius,
               ),
@@ -410,7 +413,7 @@ class _WindowCaptionNavToggleButtonState
               width: buttonSize,
               height: widget.compact ? buttonSize : kWindowTitleBarHeight,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
+              decoration: g2Decoration(
                 color: backgroundColor,
                 borderRadius: borderRadius,
               ),
@@ -540,7 +543,7 @@ class _WindowCaptionRefreshButtonState extends State<WindowCaptionRefreshButton>
               width: buttonSize,
               height: widget.compact ? buttonSize : kWindowTitleBarHeight,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
+              decoration: g2Decoration(
                 color: backgroundColor,
                 borderRadius: borderRadius,
               ),
@@ -669,7 +672,7 @@ class _WindowCaptionPinButtonState extends State<WindowCaptionPinButton>
               width: buttonSize,
               height: widget.compact ? buttonSize : kWindowTitleBarHeight,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
+              decoration: g2Decoration(
                 color: backgroundColor,
                 borderRadius: borderRadius,
               ),

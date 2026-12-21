@@ -4,6 +4,7 @@ import '../../l10n/generated/app_localizations.dart';
 import 'glass_menu_flyout.dart';
 import 'overlay_glass.dart';
 import 'semi_icons.dart';
+import 'g2_corner.dart';
 
 class SortItem {
   final String label;
@@ -234,11 +235,10 @@ class _SortFlyoutState extends State<SortFlyout> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           height: 36,
-          decoration: BoxDecoration(
-            color:
-                active ? textColor.withValues(alpha: 0.06) : Colors.transparent,
+          decoration: g2Decoration(
+            color: active ? textColor.withValues(alpha: 0.06) : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(
+            side: BorderSide(
               color: textColor.withValues(alpha: active ? 0.2 : 0.1),
             ),
           ),

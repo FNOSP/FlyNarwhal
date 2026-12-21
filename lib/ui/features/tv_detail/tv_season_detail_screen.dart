@@ -38,6 +38,7 @@ import '../movie_detail/detail_components.dart';
 import '../../shared/semi_icons.dart';
 import 'tv_season_detail_view_model.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
+import '../../shared/g2_corner.dart';
 
 String _buildImageUrl(String baseUrl, String path) {
   if (baseUrl.isEmpty || path.isEmpty) return '';
@@ -496,9 +497,9 @@ class _TvSeasonDetailContentState
                         children: [
                           if (posterUrl.isNotEmpty)
                             Container(
-                              decoration: BoxDecoration(
+                              decoration: g2Decoration(
                                 borderRadius: BorderRadius.circular(16),
-                                boxShadow: [
+                                shadows: [
                                   BoxShadow(
                                     color: Colors.black.withValues(alpha: 0.28),
                                     blurRadius: 24,
@@ -506,13 +507,13 @@ class _TvSeasonDetailContentState
                                   ),
                                 ],
                               ),
-                              child: ClipRRect(
+                              child: G2ClipRRect(
                                 borderRadius: BorderRadius.circular(16),
                                 child: Container(
                                   width: 180,
                                   height: 270,
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
+                                  decoration: g2Decoration(
+                                    side: BorderSide(
                                       color:
                                           Colors.white.withValues(alpha: 0.2),
                                     ),
@@ -1156,8 +1157,8 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                 duration: const Duration(milliseconds: 150),
                 height: _episodePosterHeight,
                 width: _episodePosterWidth,
-                decoration: BoxDecoration(
-                  border: Border.all(
+                decoration: g2Decoration(
+                  side: BorderSide(
                     color: borderColor,
                     width: 1,
                   ),
@@ -1166,7 +1167,7 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                 child: Stack(
                   children: [
                     Positioned.fill(
-                      child: ClipRRect(
+                      child: G2ClipRRect(
                         key: _coverKey,
                         borderRadius: BorderRadius.circular(7),
                         child: posterUrl.isNotEmpty
@@ -1228,9 +1229,8 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                         duration: const Duration(milliseconds: 200),
                         opacity: _hovered ? 1 : 0,
                         child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color:
-                                const Color(0xFF1C1C1C).withValues(alpha: 0.5),
+                          decoration: g2Decoration(
+                            color: const Color(0xFF1C1C1C).withValues(alpha: 0.5),
                             borderRadius: BorderRadius.circular(7),
                           ),
                         ),
@@ -1585,10 +1585,10 @@ class _EpisodeNumberButtonState extends State<_EpisodeNumberButton> {
           width: 52,
           height: 52,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: background,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: border),
+            side: BorderSide(color: border),
           ),
           child: Text(
             _label,
@@ -1641,10 +1641,10 @@ class _SeasonSelectorButtonState extends State<_SeasonSelectorButton> {
           duration: const Duration(milliseconds: 150),
           height: 40,
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: backgroundColor,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: borderColor),
+            side: BorderSide(color: borderColor),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1826,14 +1826,14 @@ class _SeasonSelectionItemState extends State<_SeasonSelectionItem> {
           duration: const Duration(milliseconds: 150),
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: backgroundColor,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ClipRRect(
+              G2ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: SizedBox(
                   width: 72,

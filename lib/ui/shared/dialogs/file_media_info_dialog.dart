@@ -8,6 +8,7 @@ import '../../../data/utils/fn_data_convertor.dart';
 import 'app_dialog.dart';
 
 import 'package:fly_narwhal/ui/shared/app_button.dart';
+import '../g2_corner.dart';
 
 /// Web 复刻：空状态占位图尺寸。
 const double _emptyStateImageSize = 100;
@@ -60,11 +61,11 @@ class FileMediaInfoDialog extends StatelessWidget {
     return ContentDialog(
       constraints: _dialogConstraints,
       style: ContentDialogThemeData(
-        decoration: BoxDecoration(
+        decoration: g2Decoration(
           color: appDialogDarkSurfaceColor,
-          border: Border.all(color: appDialogDarkSecondaryBorderColor),
+          side: BorderSide(color: appDialogDarkSecondaryBorderColor),
           borderRadius: BorderRadius.circular(24),
-          boxShadow: const [
+          shadows: const [
             BoxShadow(
               color: Color(0x66000000),
               blurRadius: 24,
@@ -208,7 +209,7 @@ class _EmptyCard extends StatelessWidget {
       width: double.infinity,
       height: 200,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: FileMediaInfoDialog._cardSurface,
         borderRadius: BorderRadius.circular(4),
       ),
@@ -249,7 +250,7 @@ class _TrackCard extends StatelessWidget {
       width: double.infinity,
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: FileMediaInfoDialog._cardSurface,
         borderRadius: BorderRadius.circular(4),
       ),

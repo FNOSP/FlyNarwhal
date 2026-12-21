@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../shared/dialogs/app_dialog.dart';
+import '../../../shared/g2_corner.dart';
 
 /// Opens the changelog dialog, rendering the bundled CHANGELOG.md content
 /// (preamble stripped) as scrollable markdown.
@@ -124,11 +125,11 @@ class _ChangelogMarkdownViewState extends State<_ChangelogMarkdownView> {
         backgroundColor: theme.resources.cardBackgroundFillColorSecondary,
       ),
       blockquote: bodyStyle,
-      blockquoteDecoration: BoxDecoration(
+      blockquoteDecoration: g2Decoration(
         color: quoteSurface,
         borderRadius: BorderRadius.circular(4),
       ),
-      codeblockDecoration: BoxDecoration(
+      codeblockDecoration: g2Decoration(
         color: quoteSurface,
         borderRadius: BorderRadius.circular(4),
       ),

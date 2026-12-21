@@ -30,6 +30,7 @@ import 'cron/cron_description.dart';
 import 'cron/cron_generator_dialog.dart';
 import 'scan_folder_icon.dart';
 import 'settings_glass_controls.dart';
+import '../../../shared/g2_corner.dart';
 
 /// Signals AppDialog that the primary action failed: its button handler lets
 /// the error through, which keeps the dialog open.
@@ -895,10 +896,10 @@ class _ThumbnailScanConfigDialogState
     if (widget.inline) return content;
     return Container(
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: const Color(0x0DFFFFFF),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0x1AFDFDFD)),
+        side: BorderSide(color: const Color(0x1AFDFDFD)),
       ),
       child: content,
     );

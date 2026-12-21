@@ -287,7 +287,7 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
               child: GlassContainer(
                 width: widget.spawnRect.width,
                 height: widget.spawnRect.height,
-                shape: LiquidRoundedRectangle(
+                shape: LiquidRoundedSuperellipse(
                   borderRadius: widget.spawnRect.shortestSide / 2.0,
                 ),
               ),
@@ -364,7 +364,7 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
                     useOwnLayer: true,
                     allowElevation: false,
                     clipBehavior: Clip.antiAlias,
-                    shape: LiquidRoundedRectangle(borderRadius: radius),
+                    shape: LiquidRoundedSuperellipse(borderRadius: radius),
                     child: RepaintBoundary(
                       child: _panelContents(size.width, size.height),
                     ),
@@ -446,7 +446,7 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
     return GlassContainer(
       width: width,
       height: height,
-      shape: LiquidRoundedRectangle(borderRadius: radius),
+      shape: LiquidRoundedSuperellipse(borderRadius: radius),
       clipBehavior: Clip.antiAlias,
       allowElevation: false,
       child: Transform.scale(
@@ -486,8 +486,11 @@ class _GlassRim extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, Radius.circular(radius)).deflate(0.45),
+    canvas.drawRSuperellipse(
+      RSuperellipse.fromRectAndRadius(
+        rect,
+        Radius.circular(radius),
+      ).deflate(0.45),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 0.9

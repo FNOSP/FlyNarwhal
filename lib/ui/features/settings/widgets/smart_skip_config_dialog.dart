@@ -9,6 +9,7 @@ import '../../../shared/hover_tip.dart';
 import '../../../shared/toast.dart';
 import 'settings_form_section.dart';
 import 'settings_glass_controls.dart';
+import '../../../shared/g2_corner.dart';
 
 /// Server-side smart skip analysis configuration dialog (per-user, stored on
 /// the fly-narwhal server). Opened from the 「服务器」 section of the settings
@@ -477,12 +478,12 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
           width: 28,
           height: 28,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: enabled
                 ? theme.resources.controlFillColorDefault
                 : theme.resources.controlFillColorDisabled,
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(
+            side: BorderSide(
               color: theme.resources.controlStrokeColorDefault,
             ),
           ),

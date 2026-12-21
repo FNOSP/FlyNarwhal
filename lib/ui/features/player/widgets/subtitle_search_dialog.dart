@@ -7,6 +7,7 @@ import '../../../../data/models/subtitle_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../shared/common/app_load_error_view.dart';
 import '../../../shared/common/app_loading_progress_ring.dart';
+import '../../../shared/g2_corner.dart';
 
 // Translucent card surface; the playing video stays faintly visible behind it.
 const Color _cardBackgroundColor = Color(0xB31C1C1C);
@@ -210,11 +211,11 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
       height: cardHeight,
       decoration: glass
           ? null
-          : BoxDecoration(
-              color: _cardBackgroundColor,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: _cardBorderColor),
-            ),
+          : g2Decoration(
+            color: _cardBackgroundColor,
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: _cardBorderColor),
+          ),
       padding: const EdgeInsets.fromLTRB(28, 22, 28, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -456,11 +457,10 @@ class _LanguageSwitchButtonState extends State<_LanguageSwitchButton> {
         onTap: widget.onPressed,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-          decoration: BoxDecoration(
-            color:
-                _isHovered ? _languageHoverBackgroundColor : Colors.transparent,
+          decoration: g2Decoration(
+            color: _isHovered ? _languageHoverBackgroundColor : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _pillBorderColor),
+            side: BorderSide(color: _pillBorderColor),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -494,10 +494,10 @@ class _LanguageMenu extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Container(
       width: 160,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: _cardBackgroundColor,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _cardBorderColor),
+        side: BorderSide(color: _cardBorderColor),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -544,7 +544,7 @@ class _LanguageMenuItemState extends State<_LanguageMenuItem> {
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: (_isHovered || widget.isSelected)
                 ? _languageHoverBackgroundColor
                 : Colors.transparent,
@@ -715,10 +715,10 @@ class _PillButtonState extends State<_PillButton> {
         onTap: widget.enabled ? widget.onPressed : null,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: highlighted ? _pillHoverBackgroundColor : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _pillBorderColor),
+            side: BorderSide(color: _pillBorderColor),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

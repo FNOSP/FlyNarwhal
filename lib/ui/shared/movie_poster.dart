@@ -18,6 +18,7 @@ import '../../providers/providers.dart';
 import '../shared/common/fn_cached_image.dart';
 import '../shared/common/media_poster_placeholder.dart';
 import '../shared/common/poster_resolution_tags.dart';
+import 'g2_corner.dart';
 
 // Accent color for watched state
 const Color kAccentColorDefault = Color(0xFF2173DF);
@@ -186,7 +187,7 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                   SizedBox(
                     height: scaledHeight,
                     width: scaledWidth,
-                    child: ClipRRect(
+                    child: G2ClipRRect(
                       key: _coverKey,
                       borderRadius: BorderRadius.circular(14 * scaleFactor),
                       clipBehavior: Clip.antiAlias,
@@ -222,7 +223,7 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                                 child: Container(
                                   width: 28 * scaleFactor,
                                   height: 28 * scaleFactor,
-                                  decoration: BoxDecoration(
+                                  decoration: g2Decoration(
                                     color: Colors.black.withValues(alpha: 0.55),
                                     borderRadius: BorderRadius.circular(
                                       6 * scaleFactor,
@@ -244,7 +245,7 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                                     horizontal: 4,
                                     vertical: 2,
                                   ),
-                                  decoration: BoxDecoration(
+                                  decoration: g2Decoration(
                                     color: Colors.black.withValues(alpha: 0.5),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
@@ -686,13 +687,13 @@ class _BannerPosterState extends State<BannerPoster> {
           builder: (context, states) {
             final isHovered = states.isHovered;
             return DecoratedBox(
-              decoration: BoxDecoration(
+              decoration: g2Decoration(
                 borderRadius: BorderRadius.circular(8 * scaleFactor),
-                border: Border.all(
+                side: BorderSide(
                   color: Colors.grey[160].withValues(alpha: 0.6),
                 ),
               ),
-              child: ClipRRect(
+              child: G2ClipRRect(
                 key: _coverKey,
                 borderRadius: BorderRadius.circular(7 * scaleFactor),
                 child: Stack(
@@ -736,7 +737,7 @@ class _BannerPosterState extends State<BannerPoster> {
                             horizontal: 5,
                             vertical: 2,
                           ),
-                          decoration: BoxDecoration(
+                          decoration: g2Decoration(
                             color: Colors.black.withValues(alpha: 0.55),
                             borderRadius: BorderRadius.circular(4),
                           ),

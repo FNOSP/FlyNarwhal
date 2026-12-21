@@ -12,6 +12,7 @@ import '../../../settings/shortcut_action_localization.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../providers/providers.dart';
 import '../../../shared/dialogs/app_dialog.dart';
+import '../../../shared/g2_corner.dart';
 
 class ShortcutSettingsDialog extends ConsumerStatefulWidget {
   const ShortcutSettingsDialog({super.key, this.inline = false});
@@ -232,10 +233,10 @@ class _ShortcutSettingsDialogState
                 height: 34,
                 alignment: Alignment.centerLeft,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
+                decoration: g2Decoration(
                   color: theme.resources.controlFillColorDefault,
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: borderColor, width: 1),
+                  side: BorderSide(color: borderColor, width: 1),
                 ),
                 child: Text(
                   text,

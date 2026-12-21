@@ -34,6 +34,7 @@ import '../../shared/common/content_area_clip.dart';
 import '../search/widgets/capsule_search_box.dart';
 import '../update/update_badge.dart';
 import 'shell_sidebar.dart';
+import '../../shared/g2_corner.dart';
 
 class MainLayout extends ConsumerStatefulWidget {
   final Widget child;
@@ -758,7 +759,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                         : null,
                   ),
                   Expanded(
-                    child: ClipRRect(
+                    child: G2ClipRRect(
                       borderRadius: const BorderRadius.only(
                         topLeft: kContentAreaTopLeftRadius,
                       ),

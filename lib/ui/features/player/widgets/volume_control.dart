@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'player_action_button.dart';
+import '../../../shared/g2_corner.dart';
 
 const Color _flyoutBackgroundColor = Color(0xCC000000);
 const Color _flyoutBorderColor = Color(0x80808080);
@@ -374,10 +375,10 @@ class _VolumeSliderFlyout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: _flyoutBackgroundColor,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _flyoutBorderColor),
+        side: BorderSide(color: _flyoutBorderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),

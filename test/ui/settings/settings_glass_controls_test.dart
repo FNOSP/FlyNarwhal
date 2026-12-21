@@ -8,6 +8,29 @@ import 'package:fly_narwhal/ui/features/settings/widgets/card_expander_item.dart
 import 'package:fly_narwhal/ui/features/settings/widgets/settings_glass_controls.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+List<ShapeDecoration> _g2Decorations(WidgetTester tester, Finder textBox) =>
+    tester
+        .widgetList<DecoratedBox>(
+          find.ancestor(
+            of: textBox,
+            matching: find.byType(DecoratedBox),
+          ),
+        )
+        .map((box) => box.decoration)
+        .whereType<ShapeDecoration>()
+        .where((decoration) => decoration.shape is RoundedSuperellipseBorder)
+        .toList();
+
+ShapeDecoration _baseDecoration(WidgetTester tester, Finder textBox) =>
+    _g2Decorations(tester, textBox).firstWhere(
+      (decoration) => decoration.color != null,
+    );
+
+ShapeDecoration _insetDecoration(WidgetTester tester, Finder textBox) =>
+    _g2Decorations(tester, textBox).firstWhere(
+      (decoration) => decoration.gradient != null,
+    );
+
 void main() {
   testWidgets('painting cards use a lighter inset than plain dark cards', (
     tester,
@@ -27,9 +50,9 @@ void main() {
         ),
       ),
     );
-    final fields = tester.widgetList<TextBox>(find.byType(TextBox));
-    final plain = fields.first.decoration!.resolve({}).color!;
-    final painting = fields.last.decoration!.resolve({}).color!;
+    final fields = find.byType(TextBox);
+    final plain = _baseDecoration(tester, fields.first).color!;
+    final painting = _baseDecoration(tester, fields.last).color!;
     expect(painting.a, lessThan(plain.a));
     expect(painting.computeLuminance(), lessThan(.1));
   });
@@ -55,7 +78,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await mouse.moveTo(tester.getCenter(field));
+      FocusManager.instance.primaryFocus?.unfocus();
+      await mouse.moveTo(const Offset(-10, -10));
       await tester.pump();
       final box = tester.widget<TextBox>(field);
       final theme = FluentTheme.of(tester.element(field));
@@ -64,33 +88,34 @@ void main() {
         box.placeholderStyle?.color,
         theme.resources.textFillColorTertiary,
       );
-      final idle = box.decoration!.resolve({});
-      final hovered = box.decoration!.resolve({WidgetState.hovered});
-      expect(idle.color!.computeLuminance(), lessThan(.1));
-      expect(idle.color!.a, lessThan(.2));
-      expect(hovered.color!.a, lessThan(idle.color!.a));
-      final inset = idle.gradient! as LinearGradient;
+      final idle = _baseDecoration(tester, field).color!;
+      final inset = _insetDecoration(tester, field).gradient! as LinearGradient;
+      expect(idle.computeLuminance(), lessThan(.1));
+      expect(idle.a, lessThan(.2));
       expect(
         inset.colors.first.computeLuminance(),
         lessThan(inset.colors.last.computeLuminance()),
       );
+      await mouse.moveTo(tester.getCenter(field));
+      await tester.pump();
+      final hovered = _baseDecoration(tester, field).color!;
+      expect(hovered.a, lessThan(idle.a));
       expect(find.byType(GlassContainer), findsOneWidget);
-      if (brightness == Brightness.values.first) {
-        await tester.tap(field);
-        await tester.pump();
-        await tester.enterText(field, 'sample');
-        await tester.pump();
-      }
+      await tester.tap(field);
+      await tester.pump();
+      await tester.enterText(field, 'sample');
+      await tester.pump();
       final editor = tester.widget<EditableText>(find.byType(EditableText));
       expect(editor.focusNode.hasFocus, isTrue, reason: brightness.name);
       expect(editor.obscureText, isTrue);
       expect(editor.controller.text, 'sample');
       expect(
-        (box.foregroundDecoration!.resolve({WidgetState.focused}).border
-                as Border)
-            .top
-            .color,
-        theme.accentColor.defaultBrushFor(brightness),
+        _insetDecoration(tester, field).shape,
+        isA<RoundedSuperellipseBorder>().having(
+          (shape) => shape.side.color,
+          'side color',
+          theme.accentColor.defaultBrushFor(brightness),
+        ),
       );
     }
   });

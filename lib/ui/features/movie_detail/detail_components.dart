@@ -10,6 +10,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../player/widgets/subtitle_selection_panel.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 import 'package:fly_narwhal/ui/shared/media_category_icon.dart';
+import '../../shared/g2_corner.dart';
 
 const kAccentColor = Color(0xFF2173DF);
 
@@ -811,7 +812,7 @@ class MediaQualityTag extends StatelessWidget {
     if (isResolution) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-        decoration: BoxDecoration(
+        decoration: g2Decoration(
           color: backgroundColor,
           borderRadius: BorderRadius.circular(4),
         ),
@@ -829,8 +830,8 @@ class MediaQualityTag extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        border: Border.all(color: borderColor, width: 1.0),
+      decoration: g2Decoration(
+        side: BorderSide(color: borderColor, width: 1.0),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
@@ -891,9 +892,9 @@ class _VideoSelectionBoxState extends State<VideoSelectionBox> {
           width: 128,
           height: 36,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: backgroundColor,
-            border: Border.all(
+            side: BorderSide(
               color: borderColor,
               width: widget.isSelected ? 2 : 1,
             ),

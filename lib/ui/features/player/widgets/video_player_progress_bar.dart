@@ -5,6 +5,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import '../../../../providers/thumbnail/player_thumbnail_controller.dart';
 import '../models/resolved_skip_segments.dart';
 import 'thumbnail_preview.dart';
+import '../../../shared/g2_corner.dart';
 
 const playerProgressBarKey = ValueKey('player-progress-bar');
 const playerProgressBarCanvasKey = ValueKey('player-progress-bar-canvas');
@@ -614,10 +615,10 @@ class _HoverTimestamp extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: Colors.black.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(4),
-        boxShadow: [
+        shadows: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.5),
             blurRadius: 2,

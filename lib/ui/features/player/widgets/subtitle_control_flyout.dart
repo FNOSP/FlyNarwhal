@@ -9,6 +9,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import 'subtitle_selection_panel.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 import 'package:fly_narwhal/tooling/driver_test_mode.dart';
+import '../../../shared/g2_corner.dart';
 
 const int _subtitleHideDelayMs = 200;
 const int subtitleFlyoutAnimationDurationMs = 200;
@@ -532,10 +533,10 @@ class _SubtitleAdjustmentPanel extends StatelessWidget {
     return Container(
       width: subtitleFlyoutWidth,
       height: subtitleFlyoutPanelHeight,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: subtitleFlyoutBackgroundColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: subtitleFlyoutBorderColor),
+        side: BorderSide(color: subtitleFlyoutBorderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),

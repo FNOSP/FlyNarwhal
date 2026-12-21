@@ -3,6 +3,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../core/config/appearance_theme.dart';
 import 'painting_glass.dart';
+import 'g2_corner.dart';
 
 /// Shares the active painting's surface treatment across navigator overlays.
 class OverlayGlass extends InheritedWidget {
@@ -116,7 +117,7 @@ class PopoverGlass extends StatelessWidget {
     dialog: true,
     dark: FluentTheme.of(context).brightness == Brightness.dark,
     radius: radius,
-    child: ClipRRect(borderRadius: BorderRadius.circular(radius), child: child),
+    child: G2ClipRRect(borderRadius: BorderRadius.circular(radius), child: child),
   );
 }
 
@@ -337,7 +338,7 @@ class _PaintingGlassCapsuleState extends State<PaintingGlassCapsule> {
               whitenStrength: _pressed ? .1 : .03,
             ),
             child: DecoratedBox(
-              decoration: BoxDecoration(
+              decoration: g2Decoration(
                 borderRadius: BorderRadius.circular(radius),
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
@@ -517,7 +518,7 @@ class _OverlaySurface extends StatelessWidget {
         whitenStrength: .06,
       ),
       child: DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: g2Decoration(
           borderRadius: BorderRadius.circular(radius),
           gradient: LinearGradient(
             begin: Alignment.topLeft,

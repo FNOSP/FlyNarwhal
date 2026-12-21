@@ -52,6 +52,7 @@ import '../../shared/cast_scroll_row.dart';
 import '../../shared/toast.dart';
 
 import 'package:fly_narwhal/ui/shared/app_button.dart';
+import '../../shared/g2_corner.dart';
 
 String _buildImageUrl(String baseUrl, String path) {
   final trimmedPath = path.trim();
@@ -2181,10 +2182,10 @@ class _InfoSection extends StatelessWidget {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: Colors.white.withValues(alpha: 0.05),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
           ),
           child: child,
         ),

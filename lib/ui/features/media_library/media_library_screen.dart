@@ -27,6 +27,7 @@ import '../../shared/sort_flyout.dart';
 import '../../shared/toast.dart';
 import '../home/home_view_model.dart';
 import 'media_library_view_model.dart';
+import '../../shared/g2_corner.dart';
 
 class MediaLibraryScreen extends ConsumerStatefulWidget {
   final String? id;
@@ -458,7 +459,7 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
               padding: EdgeInsets.symmetric(vertical: 8 * scaleFactor),
               child: Row(
                 children: [
-                  ClipRRect(
+                  G2ClipRRect(
                     borderRadius: BorderRadius.circular(6),
                     child: SizedBox(
                       width: 56 * scaleFactor,

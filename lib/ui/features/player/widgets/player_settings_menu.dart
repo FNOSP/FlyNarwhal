@@ -14,6 +14,7 @@ import '../../../shared/tip_box.dart';
 import '../models/resolved_skip_segments.dart';
 import 'player_action_button.dart';
 import 'player_settings_components.dart';
+import '../../../shared/g2_corner.dart';
 
 const Color _flyoutBackgroundColor = Color(0xCC000000);
 const Color _flyoutBorderColor = Color(0x80808080);
@@ -857,10 +858,10 @@ class _SettingsFlyoutContent extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: _settingsFlyoutWidth,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: _flyoutBackgroundColor,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _flyoutBorderColor),
+        side: BorderSide(color: _flyoutBorderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.only(left: 8, top: 16, bottom: 16, right: 8),
@@ -1219,7 +1220,7 @@ class _SettingsMenuItemState extends State<_SettingsMenuItem> {
         onTap: widget.onClick,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: _isHovered && enabled
                 ? _hoverBackgroundColor
                 : Colors.transparent,
@@ -1691,7 +1692,7 @@ class _AudioItemState extends State<_AudioItem> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
           margin: const EdgeInsets.only(bottom: 6),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: _isHovered || widget.isSelected
                 ? _hoverBackgroundColor
                 : Colors.transparent,
@@ -2087,7 +2088,7 @@ class _AspectRatioItemState extends State<_AspectRatioItem> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
           margin: const EdgeInsets.only(bottom: 4),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: _isHovered ? _hoverBackgroundColor : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
@@ -2274,8 +2275,8 @@ class _SkipConfigSettingsScreenState extends State<_SkipConfigSettingsScreen> {
                   height: 28,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    border: Border.all(
+                  decoration: g2Decoration(
+                    side: BorderSide(
                       color: manualEnabled
                           ? _skipInputBorderColor
                           : _skipInputBorderColor.withValues(alpha: 0.5),
@@ -2452,9 +2453,9 @@ class _SkipSlider extends StatelessWidget {
                 width: _skipTimeInputWidth,
                 height: _skipTimeInputHeight,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
+                decoration: g2Decoration(
                   color: _skipInputFillColor,
-                  border: Border.all(color: _skipInputBorderColor),
+                  side: BorderSide(color: _skipInputBorderColor),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -2544,7 +2545,7 @@ class _SetCurrentTimeButtonState extends State<_SetCurrentTimeButton> {
           height: 24,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: _hovered && enabled ? const Color(0x0AFFFFFF) : null,
             borderRadius: BorderRadius.circular(4),
           ),
@@ -2653,10 +2654,12 @@ class _SkipSliderPainter extends CustomPainter {
       size.width,
       trackHeight,
     );
-    final trackRRect =
-        RRect.fromRectAndRadius(trackRect, const Radius.circular(2));
+    final trackRRect = RSuperellipse.fromRectAndRadius(
+      trackRect,
+      const Radius.circular(2),
+    );
 
-    canvas.drawRRect(trackRRect, Paint()..color = _skipTrackColor);
+    canvas.drawRSuperellipse(trackRRect, Paint()..color = _skipTrackColor);
 
     // Active portion, clipped to the rounded track. Mirrored for the ending
     // slider: the bar runs from the thumb boundary to the right edge.
@@ -2667,7 +2670,7 @@ class _SkipSliderPainter extends CustomPainter {
         : Rect.fromLTRB(0, trackRect.top, activeBoundary, trackRect.bottom);
     canvas
       ..save()
-      ..clipRRect(trackRRect)
+      ..clipRSuperellipse(trackRRect)
       ..drawRect(activeRect, Paint()..color = _skipActiveColor)
       ..restore();
 

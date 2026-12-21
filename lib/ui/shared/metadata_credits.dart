@@ -16,6 +16,7 @@ import 'metadata_icon.dart';
 import 'person_placeholder.dart';
 import 'app_button.dart';
 import 'dialogs/app_dialog.dart';
+import 'g2_corner.dart';
 
 /// Editable cast and crew entries. Changes are drafts; the owner saves them.
 /// Local avatar bytes are returned in `_pendingAvatar` and must be uploaded by
@@ -323,7 +324,7 @@ class _MetadataCreditsState extends State<MetadataCredits> {
                                     ? MouseCursor.defer
                                     : SystemMouseCursors.move,
                                 builder: (context, states) => Container(
-                                  decoration: BoxDecoration(
+                                  decoration: g2Decoration(
                                     borderRadius: BorderRadius.circular(6),
                                     color: states.isHovered
                                         ? FluentTheme.of(context)
@@ -410,7 +411,7 @@ class _CreditCard extends StatelessWidget {
     return Container(
       height: 68,
       padding: const EdgeInsets.only(right: 8),
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: FluentTheme.of(context).resources.subtleFillColorSecondary,
         borderRadius: BorderRadius.circular(12),
       ),
@@ -506,14 +507,14 @@ class _Avatar extends StatelessWidget {
     final path = '${item['profile_path'] ?? ''}'.trim();
     final theme = FluentTheme.of(context);
     final fallback = Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: theme.resources.controlStrokeColorDefault),
+      decoration: g2Decoration(
+        side: BorderSide(color: theme.resources.controlStrokeColorDefault),
         borderRadius: BorderRadius.circular(6),
       ),
       clipBehavior: Clip.antiAlias,
       child: PersonPlaceholder(iconSize: size * .625),
     );
-    return ClipRRect(
+    return G2ClipRRect(
       borderRadius: BorderRadius.circular(6),
       child: Container(
         width: size,

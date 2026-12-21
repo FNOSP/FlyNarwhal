@@ -77,7 +77,7 @@ void main() {
       final clip = find
           .ancestor(
             of: find.byKey(const ValueKey('video')),
-            matching: find.byType(ClipRRect),
+            matching: find.byType(ClipRSuperellipse),
           )
           .first;
       expect(tester.getRect(clip).center.dx, closeTo(launchX, 1));
@@ -151,7 +151,7 @@ void main() {
       final clip = find
           .ancestor(
             of: find.byKey(const ValueKey('video')),
-            matching: find.byType(ClipRRect),
+            matching: find.byType(ClipRSuperellipse),
           )
           .first;
       expect(tester.getRect(clip), tester.getRect(find.byKey(cover)));

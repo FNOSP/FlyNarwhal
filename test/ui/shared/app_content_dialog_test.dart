@@ -320,7 +320,7 @@ void main() {
         brightness: brightness,
       );
       final dialog = tester.widget<ContentDialog>(find.byType(ContentDialog));
-      final decoration = dialog.style!.decoration as BoxDecoration;
+      final decoration = dialog.style!.decoration as ShapeDecoration;
       expect(
         decoration.color,
         brightness == Brightness.dark

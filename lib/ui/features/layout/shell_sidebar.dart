@@ -7,6 +7,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/gestures.dart';
 
 import '../../shared/app_button.dart';
+import '../../shared/g2_corner.dart';
 
 class ShellGlass extends StatelessWidget {
   const ShellGlass({
@@ -152,9 +153,9 @@ class _ShellSidebarState extends State<ShellSidebar>
         );
       },
       child: DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: g2Decoration(
           color: theme.accentColor,
-          boxShadow: [
+          shadows: [
             BoxShadow(
               color: theme.accentColor.withValues(alpha: .32),
               blurRadius: 7,
@@ -225,7 +226,7 @@ class _ShellSidebarState extends State<ShellSidebar>
               style: ButtonStyle(
                 padding: const WidgetStatePropertyAll(EdgeInsets.zero),
                 shape: WidgetStatePropertyAll(
-                  RoundedRectangleBorder(
+                  RoundedSuperellipseBorder(
                     borderRadius: BorderRadius.circular(9),
                   ),
                 ),
@@ -510,7 +511,7 @@ class _CompactGroupState extends State<_CompactGroup> {
         barrierRecognizer: barrier,
         placementMode: FlyoutPlacementMode.rightCenter,
         builder: (context) => FlyoutContent(
-          shape: RoundedRectangleBorder(
+          shape: RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(11),
           ),
           padding: const EdgeInsets.all(10),

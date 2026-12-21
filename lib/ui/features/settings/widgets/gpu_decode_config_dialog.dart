@@ -13,6 +13,7 @@ import '../../../shared/overlay_glass.dart';
 import '../../../shared/painting_glass.dart';
 import '../../../shared/toast.dart';
 import 'settings_glass_controls.dart';
+import '../../../shared/g2_corner.dart';
 
 const String _noneValue = 'none';
 
@@ -239,10 +240,10 @@ class _GpuDecodeConfigDialogState extends ConsumerState<GpuDecodeConfigDialog> {
             Container(
               margin: const EdgeInsets.only(top: 2, bottom: 6),
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              decoration: BoxDecoration(
+              decoration: g2Decoration(
                 color: theme.resources.cardBackgroundFillColorDefault,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(
+                side: BorderSide(
                   color: theme.resources.cardStrokeColorDefault,
                 ),
               ),
@@ -407,7 +408,7 @@ class _GpuSelectorState extends State<_GpuSelector> {
           states.isHovered || states.isPressed ? null : Colors.transparent,
     ),
     shape: WidgetStatePropertyAll(
-      RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(6)),
     ),
   );
 

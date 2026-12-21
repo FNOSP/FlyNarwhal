@@ -13,6 +13,7 @@ import '../../../shared/app_button.dart';
 import '../../../shared/dialogs/app_dialog.dart';
 import '../../../shared/toast.dart';
 import 'settings_glass_controls.dart';
+import '../../../shared/g2_corner.dart';
 
 /// Configures the two dandanplay channels side by side: the official open
 /// network and a third-party ddp relay. Each can be switched on independently;
@@ -412,8 +413,8 @@ class _DanmuDandanSourceDialogState
     }
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        border: Border.all(color: appDialogDarkSecondaryBorderColor),
+      decoration: g2Decoration(
+        side: BorderSide(color: appDialogDarkSecondaryBorderColor),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(

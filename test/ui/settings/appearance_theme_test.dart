@@ -22,6 +22,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:fly_narwhal/ui/shared/g2_corner.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -46,7 +47,7 @@ void main() {
       );
       if (appearance == AppearanceTheme.carbon) {
         expect(find.byType(GlassContainer), findsNothing);
-        expect(find.byType(Card), findsOneWidget);
+        expect(find.byType(G2Card), findsOneWidget);
         continue;
       }
       final surface = tester.widget<GlassContainer>(
@@ -64,7 +65,7 @@ void main() {
       );
       final layer = surface.child as DecoratedBox;
       final gradient =
-          (layer.decoration as BoxDecoration).gradient as LinearGradient;
+          (layer.decoration as ShapeDecoration).gradient as LinearGradient;
       expect(
         gradient.colors.last,
         (usesRhoneGlass ? PaintingGlass.rhone.accent : Colors.white).withValues(
@@ -121,7 +122,7 @@ void main() {
         find.byType(GlassContainer),
         glass ? findsOneWidget : findsNothing,
       );
-      expect(find.byType(Card), glass ? findsNothing : findsOneWidget);
+      expect(find.byType(G2Card), glass ? findsNothing : findsOneWidget);
       expect(find.text('Two'), findsOneWidget);
     }
   });

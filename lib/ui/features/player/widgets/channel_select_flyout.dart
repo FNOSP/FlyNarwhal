@@ -5,6 +5,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import '../../../../data/models/movie_detail_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../tooling/driver_test_mode.dart';
+import '../../../shared/g2_corner.dart';
 
 // Shared dark-flyout palette, identical to the other player control flyouts.
 const Color _flyoutBackgroundColor = Color(0xCC000000);
@@ -328,7 +329,7 @@ class _ChannelSelectFlyoutState extends State<ChannelSelectFlyout>
             height: 30,
             padding: const EdgeInsets.symmetric(horizontal: 8),
             alignment: Alignment.center,
-            decoration: BoxDecoration(
+            decoration: g2Decoration(
               color: _isButtonHovered
                   ? Colors.white.withValues(alpha: 0.08)
                   : Colors.transparent,
@@ -387,10 +388,10 @@ class _ChannelFlyoutContent extends StatelessWidget {
     return Container(
       width: _flyoutWidth,
       constraints: const BoxConstraints(maxHeight: _flyoutMaxHeight),
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: _flyoutBackgroundColor,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _flyoutBorderColor),
+        side: BorderSide(color: _flyoutBorderColor),
       ),
       child: SingleChildScrollView(
         child: Column(

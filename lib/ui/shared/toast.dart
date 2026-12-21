@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'overlay_glass.dart';
 import 'window_caption.dart';
+import 'g2_corner.dart';
 
 const Duration _defaultToastDuration = Duration(seconds: 2);
 const Duration _toastAnimationDuration = Duration(milliseconds: 300);
@@ -435,11 +436,11 @@ class _ToastItemState extends State<_ToastItem>
     return Container(
       constraints: const BoxConstraints(minHeight: 16),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: borderColor),
-        boxShadow: const [
+        side: BorderSide(color: borderColor),
+        shadows: const [
           BoxShadow(
             color: Color(0x2E000000),
             blurRadius: 14,

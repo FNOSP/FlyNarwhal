@@ -63,7 +63,7 @@ class _GlassDropDownButtonState extends State<GlassDropDownButton> {
           states.isHovered || states.isPressed ? null : Colors.transparent,
     ),
     shape: const WidgetStatePropertyAll(
-      RoundedRectangleBorder(
+      RoundedSuperellipseBorder(
         borderRadius: BorderRadius.all(Radius.circular(6)),
       ),
     ),

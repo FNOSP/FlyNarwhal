@@ -137,7 +137,7 @@ class _ContinueWatchMenuPanelState extends State<_ContinueWatchMenuPanel> {
       blurAmount: 30,
       elevation: 8,
       shadowColor: Colors.black,
-      shape: RoundedRectangleBorder(
+      shape: RoundedSuperellipseBorder(
         borderRadius: BorderRadius.circular(_kPanelRadius),
         side: BorderSide(
           color: theme.resources.surfaceStrokeColorDefault,

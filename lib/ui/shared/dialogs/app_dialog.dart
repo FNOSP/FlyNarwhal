@@ -4,6 +4,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
+import '../g2_corner.dart';
 
 // Colors sampled from the reference web app (飞牛影视, Semi Design dark theme).
 // The web app only ships a dark theme, so dark keeps the sampled palette and
@@ -279,10 +280,10 @@ class AppDialog<T> extends StatelessWidget {
           ? constraints.copyWith(minWidth: 0, maxWidth: 380)
           : constraints,
       style: ContentDialogThemeData(
-        decoration: BoxDecoration(
+        decoration: g2Decoration(
           color: palette.surface,
           borderRadius: BorderRadius.circular(24),
-          boxShadow: const [
+          shadows: const [
             BoxShadow(
               color: Color(0x66000000),
               blurRadius: 24,
@@ -436,7 +437,7 @@ class AppDialog<T> extends StatelessWidget {
           TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
+          RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(glass ? 18 : 8),
           ),
         ),
@@ -510,7 +511,7 @@ class AppDialog<T> extends StatelessWidget {
           TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
+          RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(glass ? 18 : 8),
             side: glass && !isDanger
                 ? BorderSide.none

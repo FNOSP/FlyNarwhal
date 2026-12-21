@@ -11,6 +11,7 @@ import '../../../shared/movie_poster.dart' show formatVoteAverage;
 import '../../../shared/overlay_glass.dart';
 import '../../../shared/person_placeholder.dart';
 import '../search_view_model.dart';
+import '../../../shared/g2_corner.dart';
 
 /// Fixed height of each result row; the scroll-follow math in
 /// [_SearchResultDropdownState] depends on it.
@@ -110,7 +111,7 @@ class _SearchResultDropdownState extends ConsumerState<SearchResultDropdown> {
             blurAmount: 30,
             elevation: 8,
             shadowColor: Colors.black,
-            shape: RoundedRectangleBorder(
+            shape: RoundedSuperellipseBorder(
               borderRadius: BorderRadius.circular(8),
               side: BorderSide(
                 color: theme.resources.surfaceStrokeColorDefault,
@@ -129,7 +130,7 @@ class _SearchResultDropdownState extends ConsumerState<SearchResultDropdown> {
         SizedBox(
           width: widget.width,
           height: 500,
-          child: ClipRRect(
+          child: G2ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -340,16 +341,16 @@ class _SearchResultItemState extends State<_SearchResultItem> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // Poster, 11:17 aspect ratio
-              ClipRRect(
+              G2ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: Container(
                   width: 64 * 11 / 17,
                   height: 64,
-                  decoration: BoxDecoration(
+                  decoration: g2Decoration(
                     color: isPerson
                         ? personPlaceholderBackgroundColor(context)
                         : null,
-                    border: Border.all(
+                    side: BorderSide(
                       color: Colors.grey.withValues(alpha: 0.5),
                       width: 1,
                     ),

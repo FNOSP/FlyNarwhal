@@ -3,6 +3,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import '../../../../core/config/appearance_theme.dart';
 import '../../../shared/overlay_glass.dart';
 import '../../../shared/painting_glass.dart';
+import '../../../shared/g2_corner.dart';
 
 /// Scopes the painting backdrop to settings pages, excluding standalone dialogs.
 class SettingsCardTheme extends InheritedWidget {
@@ -60,7 +61,7 @@ class SettingsCard extends StatelessWidget {
       final appearance => PaintingGlass.forTheme(appearance),
     };
     if (palette == null) {
-      return Card(
+      return G2Card(
         margin: margin,
         padding: padding,
         borderRadius: radius,

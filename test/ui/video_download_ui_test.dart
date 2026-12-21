@@ -464,7 +464,7 @@ void main() {
       await tester.pumpAndSettle();
       final dialog = tester.widget<ContentDialog>(find.byType(ContentDialog));
       expect(
-        (dialog.style?.decoration as BoxDecoration?)?.color,
+        (dialog.style?.decoration as ShapeDecoration?)?.color,
         brightness == Brightness.dark
             ? const Color(0xFF202021)
             : const Color(0xFFFFFFFF),

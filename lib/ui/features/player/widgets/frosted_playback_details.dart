@@ -5,6 +5,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import '../../../../data/models/player_models.dart';
 import 'playback_details_overlay.dart';
 import 'player_action_button.dart';
+import '../../../shared/g2_corner.dart';
 
 /// The pre-liquid-glass playback details surface: a static frosted panel with
 /// no morph animation, anchored to the top-right of the player. Uses the same
@@ -53,15 +54,15 @@ class FrostedPlaybackDetails extends StatelessWidget {
             maxWidth: (panelSize.width - 32).clamp(0.0, _maxWidth),
             maxHeight: (panelSize.height - 76).clamp(0.0, _maxHeight),
           ),
-          child: ClipRRect(
+          child: G2ClipRRect(
             borderRadius: radius,
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
               child: Container(
-                decoration: BoxDecoration(
+                decoration: g2Decoration(
                   color: _background,
                   borderRadius: radius,
-                  border: Border.all(color: _border),
+                  side: BorderSide(color: _border),
                 ),
                 padding: const EdgeInsets.all(_contentPadding),
                 child: Stack(

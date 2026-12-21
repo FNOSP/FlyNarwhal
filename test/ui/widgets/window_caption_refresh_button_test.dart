@@ -207,8 +207,11 @@ void main() {
       final pinContainer = tester.widget<Container>(
         find.descendant(of: pin, matching: find.byType(Container)).first,
       );
-      final pinDecoration = pinContainer.decoration! as BoxDecoration;
-      expect(pinDecoration.borderRadius, BorderRadius.zero);
+      final pinDecoration = pinContainer.decoration! as ShapeDecoration;
+      expect(
+        (pinDecoration.shape as RoundedSuperellipseBorder).borderRadius,
+        BorderRadius.zero,
+      );
       expect(pinDecoration.color, isNot(Colors.transparent));
 
       await mouse.moveTo(tester.getCenter(details));
@@ -216,8 +219,12 @@ void main() {
       final detailsContainer = tester.widget<AnimatedContainer>(
         find.descendant(of: details, matching: find.byType(AnimatedContainer)),
       );
-      final detailsDecoration = detailsContainer.decoration! as BoxDecoration;
-      expect(detailsDecoration.borderRadius, BorderRadius.zero);
+      final detailsDecoration =
+          detailsContainer.decoration! as ShapeDecoration;
+      expect(
+        (detailsDecoration.shape as RoundedSuperellipseBorder).borderRadius,
+        BorderRadius.zero,
+      );
       expect(detailsDecoration.color, isNot(Colors.transparent));
     } finally {
       debugDefaultTargetPlatformOverride = null;

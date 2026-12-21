@@ -15,6 +15,7 @@ import '../layout/animated_painting.dart';
 import 'widgets/card_expander_item.dart';
 import 'widgets/segmented_slider.dart';
 import 'widgets/settings_glass_controls.dart';
+import '../../shared/g2_corner.dart';
 
 class AppearanceThemePicker extends StatefulWidget {
   const AppearanceThemePicker({
@@ -225,7 +226,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                     style: ButtonStyle(
                       padding: const WidgetStatePropertyAll(EdgeInsets.all(5)),
                       shape: WidgetStatePropertyAll(
-                        RoundedRectangleBorder(
+                        RoundedSuperellipseBorder(
                           borderRadius: BorderRadius.circular(9),
                           side: BorderSide(
                             color: ui.inactiveColor.withValues(alpha: .28),
@@ -239,10 +240,10 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                         AspectRatio(
                           aspectRatio: 16 / 9,
                           child: DecoratedBox(
-                            decoration: BoxDecoration(
+                            decoration: g2Decoration(
                               color: ui.inactiveColor.withValues(alpha: .04),
                               borderRadius: BorderRadius.circular(5),
-                              border: Border.all(
+                              side: BorderSide(
                                 color: ui.inactiveColor.withValues(alpha: .28),
                               ),
                             ),
@@ -287,7 +288,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                               EdgeInsets.all(5),
                             ),
                             shape: WidgetStatePropertyAll(
-                              RoundedRectangleBorder(
+                              RoundedSuperellipseBorder(
                                 borderRadius: BorderRadius.circular(9),
                                 side: BorderSide(
                                   color:
@@ -307,7 +308,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              ClipRRect(
+                              G2ClipRRect(
                                 borderRadius: BorderRadius.circular(5),
                                 child: AspectRatio(
                                   aspectRatio: 16 / 9,
@@ -561,7 +562,7 @@ class _CustomThemeCardState extends State<_CustomThemeCard> {
                       return Container(
                         width: 28,
                         height: 28,
-                        decoration: BoxDecoration(
+                        decoration: g2Decoration(
                           color: (dark ? Colors.black : Colors.white)
                               .withValues(alpha: .56),
                           borderRadius: BorderRadius.circular(7),
@@ -669,7 +670,7 @@ class _ThemeCard extends StatelessWidget {
         style: ButtonStyle(
           padding: const WidgetStatePropertyAll(EdgeInsets.all(5)),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
+            RoundedSuperellipseBorder(
               borderRadius: BorderRadius.circular(9),
               side: BorderSide(
                 color: selected
@@ -684,7 +685,7 @@ class _ThemeCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ExcludeSemantics(
-              child: ClipRRect(
+              child: G2ClipRRect(
                 borderRadius: BorderRadius.circular(5),
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
@@ -707,7 +708,7 @@ class _ThemeCard extends StatelessWidget {
                                   top: size.maxHeight * .18,
                                   right: 0,
                                   bottom: 0,
-                                  child: ClipRRect(
+                                  child: G2ClipRRect(
                                     borderRadius: const BorderRadius.only(
                                       topLeft: Radius.circular(5),
                                     ),
@@ -743,7 +744,7 @@ class _ThemeCard extends StatelessWidget {
                                   width: size.maxWidth * .11,
                                   height: size.maxHeight * .07,
                                   child: DecoratedBox(
-                                    decoration: BoxDecoration(
+                                    decoration: g2Decoration(
                                       color: ui.accentColor,
                                       borderRadius: BorderRadius.circular(8),
                                     ),

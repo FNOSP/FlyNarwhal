@@ -16,6 +16,7 @@ import '../../providers/providers.dart';
 import 'common/fn_cached_image.dart';
 import 'metadata_icon.dart';
 import 'app_button.dart';
+import 'g2_corner.dart';
 
 /// Metadata image fields. Keep a [GlobalKey] to call [MetadataImagesState.uploadPending]
 /// before saving the enclosing metadata form.
@@ -545,7 +546,7 @@ class _ImageCardState extends State<_ImageCard> {
   @override
   Widget build(BuildContext context) {
     final visible = !widget.disabled && (_hovering || _focused || widget.busy);
-    return ClipRRect(
+    return G2ClipRRect(
       borderRadius: BorderRadius.circular(10),
       child: Container(
         color: FluentTheme.of(context).resources.cardBackgroundFillColorDefault,
@@ -605,13 +606,12 @@ class _ImageCardState extends State<_ImageCard> {
                                           child: FittedBox(
                                             fit: BoxFit.scaleDown,
                                             child: Container(
-                                              decoration: BoxDecoration(
+                                              decoration: g2Decoration(
                                                 color: Colors.black.withValues(
                                                   alpha: 0.55,
                                                 ),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                                border: Border.all(
+                                                borderRadius: BorderRadius.circular(8),
+                                                side: BorderSide(
                                                   color: Colors.white
                                                       .withValues(alpha: 0.1),
                                                 ),
@@ -742,8 +742,8 @@ class _ImageSearchDialogState extends ConsumerState<_ImageSearchDialog> {
                   onPressed: () => setState(() => _selected = image),
                   cursor: SystemMouseCursors.click,
                   builder: (context, states) => Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(
+                    decoration: g2Decoration(
+                      side: BorderSide(
                         color: selected
                             ? FluentTheme.of(context).accentColor
                             : FluentTheme.of(context)
@@ -753,7 +753,7 @@ class _ImageSearchDialogState extends ConsumerState<_ImageSearchDialog> {
                       ),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: ClipRRect(
+                    child: G2ClipRRect(
                       borderRadius: BorderRadius.circular(7),
                       child: image.filename.isEmpty
                           ? const Center(child: Icon(FluentIcons.file_image))

@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import '../g2_corner.dart';
 
 /// Corner radius shared by the shell's content area and full-bleed detail
 /// pages so their top-left corners align.
@@ -18,7 +19,7 @@ class ContentAreaClip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
+    return G2ClipRRect(
       borderRadius: const BorderRadius.only(topLeft: kContentAreaTopLeftRadius),
       child: child,
     );

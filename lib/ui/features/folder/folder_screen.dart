@@ -717,7 +717,7 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
                     foregroundColor:
                         const WidgetStatePropertyAll(Colors.white),
                     shape: WidgetStatePropertyAll(
-                      RoundedRectangleBorder(
+                      RoundedSuperellipseBorder(
                         borderRadius:
                             BorderRadius.circular(27 * scaleFactor),
                       ),

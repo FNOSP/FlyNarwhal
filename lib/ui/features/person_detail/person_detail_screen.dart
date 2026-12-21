@@ -22,6 +22,7 @@ import '../../shared/person_placeholder.dart';
 import '../../shared/toast.dart';
 import '../movie_detail/detail_components.dart';
 import 'person_detail_view_model.dart';
+import '../../shared/g2_corner.dart';
 
 /// Person detail page: avatar, name, biography and works grouped by job.
 /// Built to mirror Compose PersonDetailScreen.
@@ -273,7 +274,7 @@ class _PersonHeaderState extends ConsumerState<_PersonHeader> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Avatar, 2:3 ratio
-        ClipRRect(
+        G2ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: SizedBox(
             width: 180,

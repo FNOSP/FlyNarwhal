@@ -9,6 +9,7 @@ import '../../core/utils/log/app_talker.dart';
 import '../../providers/providers.dart';
 import 'dialogs/app_dialog.dart';
 import 'celebration_overlay.dart';
+import 'g2_corner.dart';
 
 const String flyNarwhalProjectUrl = 'https://github.com/FNOSP/FlyNarwhal';
 
@@ -42,7 +43,7 @@ Future<void> showSupportAuthorDialog(BuildContext context) async {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ClipRRect(
+              G2ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: Image.asset(
                   'assets/images/donate_qr.jpg',
@@ -57,7 +58,7 @@ Future<void> showSupportAuthorDialog(BuildContext context) async {
                 // its full composition instead of being centre-cropped.
                 width: 260,
                 height: 260,
-                child: ClipRRect(
+                child: G2ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: Image.asset(
                     'assets/images/donate_mascot.gif',

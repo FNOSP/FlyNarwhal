@@ -62,7 +62,7 @@ void main() {
           );
           expect(surface.settings?.blur, palette.blur);
           final layer = surface.child as DecoratedBox;
-          final decoration = layer.decoration as BoxDecoration;
+          final decoration = layer.decoration as ShapeDecoration;
           final gradient = decoration.gradient as LinearGradient;
           if (type == DialogGlass || palette == PaintingGlass.rhone) {
             expect(surface.settings?.glassColor, palette.dialogTint);
@@ -180,7 +180,7 @@ void main() {
         ),
       );
       final decoration =
-          (container.child as DecoratedBox).decoration as BoxDecoration;
+          (container.child as DecoratedBox).decoration as ShapeDecoration;
       return (
         container.settings!.glassColor,
         decoration.gradient as LinearGradient,

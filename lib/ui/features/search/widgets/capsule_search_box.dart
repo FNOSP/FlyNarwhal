@@ -15,6 +15,7 @@ import '../../../../providers/providers.dart';
 import '../../../shared/overlay_glass.dart';
 import '../search_view_model.dart';
 import 'search_result_dropdown.dart';
+import '../../../shared/g2_corner.dart';
 
 /// Capsule-shaped search box placed in the title bar center.
 /// Replicates Compose CapsuleSearchBox: expands on focus, shows a dropdown
@@ -537,10 +538,10 @@ class _CapsuleSearchBoxState extends ConsumerState<CapsuleSearchBox>
                   curve: Curves.easeInOut,
                   width: width,
                   height: widget.height,
-                  decoration: BoxDecoration(
+                  decoration: g2Decoration(
                     color: backgroundColor,
                     borderRadius: BorderRadius.circular(widget.height / 2),
-                    border: Border.all(color: borderColor, width: 1),
+                    side: BorderSide(color: borderColor, width: 1),
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Row(

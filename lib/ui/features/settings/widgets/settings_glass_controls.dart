@@ -7,6 +7,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../../../shared/overlay_glass.dart';
 import '../../../shared/painting_glass.dart';
 import 'card_expander_item.dart';
+import '../../../shared/g2_corner.dart';
 
 /// Keeps Liquid Glass controls in sync with the app's Fluent appearance.
 class SettingsGlassTheme extends StatelessWidget {
@@ -553,83 +554,106 @@ class SettingsGlassTextBox extends StatelessWidget {
             ),
           ),
         ),
-        TextBox(
-          key: inputKey,
-          controller: controller,
+        G2StateSurface(
           focusNode: focusNode,
-          onTapOutside: onTapOutside,
-          onChanged: onChanged,
-          onSubmitted: onSubmitted,
-          prefix: prefix,
-          suffix: suffix,
-          obscureText: obscureText,
-          enabled: enabled,
-          padding: padding,
-          inputFormatters: inputFormatters,
-          placeholder: placeholder,
-          placeholderStyle: TextStyle(color: resources.textFillColorTertiary),
-          decoration: WidgetStateProperty.resolveWith((states) {
+          builder: (context, states) {
+            final focused = enabled && states.contains(WidgetState.focused);
             final active =
                 enabled &&
                 (states.contains(WidgetState.hovered) ||
                     states.contains(WidgetState.focused));
-            return BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(color: Colors.transparent),
-              color: shade.withValues(
-                alpha:
-                    depth *
-                    (!enabled
-                        ? .45
-                        : active
-                        ? .65
-                        : 1),
-              ),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: const [0, .14, .91, 1],
-                colors: [
-                  shade.withValues(
-                    alpha: !enabled
-                        ? .03
-                        : dark
-                        ? .16
-                        : .075,
-                  ),
-                  shade.withValues(alpha: 0),
-                  light.withValues(alpha: 0),
-                  light.withValues(
-                    alpha: !enabled
-                        ? .025
-                        : dark
-                        ? .07
-                        : .24,
-                  ),
-                ],
-              ),
+            final baseColor = shade.withValues(
+              alpha:
+                  depth *
+                  (!enabled
+                      ? .45
+                      : active
+                      ? .65
+                      : 1),
             );
-          }),
-          foregroundDecoration: WidgetStateProperty.resolveWith((states) {
-            final focused = enabled && states.contains(WidgetState.focused);
-            return BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(
-                color: focused
-                    ? accent
-                    : resources.textFillColorPrimary.withValues(
+            return DecoratedBox(
+              decoration: g2Decoration(
+                borderRadius: radius,
+                color: baseColor,
+              ),
+              child: DecoratedBox(
+                decoration: g2Decoration(
+                  borderRadius: radius,
+                  side: BorderSide(
+                    color: focused
+                        ? accent
+                        : resources.textFillColorPrimary.withValues(
+                            alpha: !enabled
+                                ? .05
+                                : states.contains(WidgetState.hovered)
+                                ? .18
+                                : .105,
+                          ),
+                    width: focused ? 2 : 1,
+                  ),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0, .14, .91, 1],
+                    colors: [
+                      shade.withValues(
                         alpha: !enabled
-                            ? .05
-                            : states.contains(WidgetState.hovered)
-                            ? .18
-                            : .105,
+                            ? .03
+                            : dark
+                            ? .16
+                            : .075,
                       ),
-                width: focused ? 2 : 1,
+                      shade.withValues(alpha: 0),
+                      light.withValues(alpha: 0),
+                      light.withValues(
+                        alpha: !enabled
+                            ? .025
+                            : dark
+                            ? .07
+                            : .24,
+                      ),
+                    ],
+                  ),
+                ),
+                child: TextBox(
+                  key: inputKey,
+                  controller: controller,
+                  focusNode: focusNode,
+                  onTapOutside: onTapOutside,
+                  onChanged: onChanged,
+                  onSubmitted: onSubmitted,
+                  prefix: prefix,
+                  suffix: suffix,
+                  obscureText: obscureText,
+                  enabled: enabled,
+                  padding: padding,
+                  inputFormatters: inputFormatters,
+                  placeholder: placeholder,
+                  placeholderStyle: TextStyle(
+                    color: resources.textFillColorTertiary,
+                  ),
+                  decoration: _transparentTextBoxDecoration,
+                  foregroundDecoration: _noTextBoxForegroundDecoration,
+                ),
               ),
             );
-          }),
+          },
         ),
       ],
     );
   }
 }
+
+const _transparentTextBoxDecoration =
+    WidgetStatePropertyAll<BoxDecoration>(
+      BoxDecoration(
+        color: Colors.transparent,
+        border: Border.fromBorderSide(
+          BorderSide(color: Colors.transparent),
+        ),
+      ),
+    );
+const _noTextBoxForegroundDecoration =
+    WidgetStatePropertyAll<BoxDecoration>(
+      BoxDecoration(border: Border()),
+    );

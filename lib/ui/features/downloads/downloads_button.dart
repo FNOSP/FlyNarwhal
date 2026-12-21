@@ -195,7 +195,7 @@ class _DownloadListState extends ConsumerState<_DownloadList> {
           )
         : FlyoutContent(
             padding: const EdgeInsets.all(16),
-            shape: RoundedRectangleBorder(
+            shape: RoundedSuperellipseBorder(
               borderRadius: BorderRadius.circular(12),
             ),
             child: child,

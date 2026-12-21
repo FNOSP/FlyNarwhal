@@ -20,6 +20,7 @@ import '../../../shared/dialogs/app_dialog.dart';
 import '../../../shared/dialogs/image_crop_dialog.dart';
 import '../../../shared/glass_menu_flyout.dart';
 import '../home_view_model.dart';
+import '../../../shared/g2_corner.dart';
 
 part 'media_library_cover_editor.dart';
 
@@ -199,9 +200,9 @@ class MediaLibraryCard extends StatelessWidget {
       child: AspectRatio(
         aspectRatio: 240 / 174,
         child: Container(
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             borderRadius: BorderRadius.circular(borderRadius),
-            border: Border.all(color: Colors.grey[120].withValues(alpha: 0.6)),
+            side: BorderSide(color: Colors.grey[120].withValues(alpha: 0.6)),
             color: Colors.transparent,
           ),
           clipBehavior: Clip.antiAlias,
@@ -210,7 +211,7 @@ class MediaLibraryCard extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.all(4 * scaleFactor),
                 child: Container(
-                  decoration: BoxDecoration(
+                  decoration: g2Decoration(
                     borderRadius: BorderRadius.circular(innerRadius),
                     color: Colors.grey[20].withValues(alpha: 0.12),
                   ),

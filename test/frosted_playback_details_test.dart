@@ -48,7 +48,7 @@ void main() {
     // The frosted surface is a blurred backdrop under a translucent panel,
     // with no liquid glass container and no morph animation.
     expect(find.byType(BackdropFilter), findsOneWidget);
-    expect(find.byType(ClipRRect), findsOneWidget);
+    expect(find.byType(ClipRSuperellipse), findsOneWidget);
     final backdrop = tester.widget<BackdropFilter>(find.byType(BackdropFilter));
     expect(backdrop.filter, isA<ImageFilter>());
 
@@ -69,7 +69,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final parentRect = tester.getRect(find.byType(Stack).first);
-    final panelRect = tester.getRect(find.byType(ClipRRect));
+    final panelRect = tester.getRect(find.byType(ClipRSuperellipse));
     // Top-offset 56 and right-offset 20 from the player bounds.
     expect((panelRect.top - parentRect.top - 56).abs(), lessThan(1));
     expect((parentRect.right - panelRect.right - 20).abs(), lessThan(1));

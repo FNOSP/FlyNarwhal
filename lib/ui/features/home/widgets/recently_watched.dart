@@ -14,6 +14,7 @@ import '../../../shared/common/media_poster_placeholder.dart';
 import '../../../shared/common/scroll_row.dart';
 import '../../../shared/overlay_glass.dart';
 import 'continue_watching_more_menu.dart';
+import '../../../shared/g2_corner.dart';
 
 // Accent color for watched state
 const Color kAccentColorDefault = Color(0xFF2173DF);
@@ -381,7 +382,7 @@ class _RecentlyWatchedItemState extends ConsumerState<RecentlyWatchedItem>
                     SizedBox(
                       width: posterWidth,
                       height: posterHeight,
-                      child: ClipRRect(
+                      child: G2ClipRRect(
                         key: _coverKey,
                         borderRadius: BorderRadius.circular(14 * scaleFactor),
                         clipBehavior: Clip.antiAlias,
@@ -443,7 +444,7 @@ class _RecentlyWatchedItemState extends ConsumerState<RecentlyWatchedItem>
                                   child: SizedBox(
                                     width: double.infinity,
                                     height: 5,
-                                    child: ClipRRect(
+                                    child: G2ClipRRect(
                                       borderRadius: BorderRadius.circular(2.5),
                                       child: Stack(
                                         fit: StackFit.expand,
@@ -456,10 +457,9 @@ class _RecentlyWatchedItemState extends ConsumerState<RecentlyWatchedItem>
                                               widthFactor: progress,
                                               alignment: Alignment.centerLeft,
                                               child: Container(
-                                                decoration: const BoxDecoration(
+                                                decoration: g2Decoration(
                                                   color: Color(0xFF2073DF),
-                                                  borderRadius:
-                                                      BorderRadius.only(
+                                                  borderRadius: BorderRadius.only(
                                                     topRight:
                                                         Radius.circular(2.5),
                                                     bottomRight:

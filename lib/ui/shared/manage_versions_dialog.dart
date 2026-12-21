@@ -17,6 +17,7 @@ import 'toast.dart';
 
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 import 'package:fly_narwhal/ui/shared/dialogs/app_dialog.dart';
+import 'g2_corner.dart';
 
 Future<void> openManageVersions(
   BuildContext context,
@@ -686,7 +687,7 @@ class _ManageVersionsDialogState extends State<ManageVersionsDialog> {
             child: Container(
               height: 100,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
+              decoration: g2Decoration(
                 color: dark ? const Color(0x0DFFFFFF) : const Color(0x08000000),
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -748,7 +749,7 @@ class _ManageVersionsDialogState extends State<ManageVersionsDialog> {
                                     horizontal: 5,
                                     vertical: 2,
                                   ),
-                                  decoration: BoxDecoration(
+                                  decoration: g2Decoration(
                                     color: dark
                                         ? const Color(0x1AFFFFFF)
                                         : const Color(0x14000000),

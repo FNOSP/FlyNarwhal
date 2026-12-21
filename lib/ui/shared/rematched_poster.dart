@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../providers/global_refresh.dart';
 import '../../l10n/generated/app_localizations.dart';
+import 'g2_corner.dart';
 
 /// Temporary card state; explicit refresh discards it, including offscreen cards.
 final rematchedPosterProvider = StateProvider.autoDispose.family<bool, String>((
@@ -58,7 +59,7 @@ class RematchedPoster extends ConsumerWidget {
                 child: Container(
                   key: ValueKey('rematched-poster-$guid'),
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
+                  decoration: g2Decoration(
                     color: const Color(0x99000000),
                     borderRadius: BorderRadius.circular(radius),
                   ),

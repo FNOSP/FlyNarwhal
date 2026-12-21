@@ -7,6 +7,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../providers/danmaku_controller.dart';
 import 'player_action_button.dart';
 import 'player_settings_components.dart';
+import '../../../shared/g2_corner.dart';
 
 enum DanmakuSettingsPage {
   main,
@@ -509,10 +510,10 @@ class _DanmakuSettingsFlyoutContentState
       width: _flyoutWidth,
       height: _flyoutHeight,
       padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: _flyoutBackgroundColor,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _flyoutBorderColor),
+        side: BorderSide(color: _flyoutBorderColor),
       ),
       child: _page == DanmakuSettingsPage.main
           ? _buildMainPage(l10n)

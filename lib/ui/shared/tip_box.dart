@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/gestures.dart';
+import 'g2_corner.dart';
 
 // 与播放器解码模式 tips 框一致的深色配色（半透明黑底 + 灰描边 + 白字）。
 const Color _backgroundColor = Color(0xCC000000);
@@ -89,10 +90,10 @@ class _TipBoxState extends State<TipBox> {
         verticalOffset: widget.verticalOffset,
         maxWidth: widget.maxWidth,
         textStyle: const TextStyle(color: _textColor, fontSize: 12),
-        decoration: BoxDecoration(
+        decoration: g2Decoration(
           color: _backgroundColor,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: _borderColor),
+          side: BorderSide(color: _borderColor),
         ),
       ),
       child: MouseRegion(cursor: SystemMouseCursors.click, child: widget.child),

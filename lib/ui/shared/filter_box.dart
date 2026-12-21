@@ -4,6 +4,7 @@ import '../../domain/entities/tag_entity.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'overlay_glass.dart';
 import 'semi_icons.dart';
+import 'g2_corner.dart';
 
 class FilterItem {
   final String label;
@@ -150,10 +151,10 @@ class _FilterButtonState extends State<FilterButton> {
                 duration: const Duration(milliseconds: 200),
                 height: 36,
                 padding: const EdgeInsets.only(left: 16, right: 12),
-                decoration: BoxDecoration(
+                decoration: g2Decoration(
                   color: backgroundColor,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
+                  side: BorderSide(
                     color: (textColor ?? Colors.white).withValues(alpha: 0.1),
                   ),
                 ),
@@ -194,10 +195,10 @@ class _FilterChipState extends State<FilterChip> {
         onTap: widget.onClear,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: theme.resources.controlStrokeColorSecondary,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(
+            side: BorderSide(
               color: Colors.grey[120].withValues(alpha: 0.6),
             ),
           ),
@@ -390,7 +391,7 @@ class _FilterBoxState extends State<FilterBox> {
     }
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: theme.resources.controlStrokeColorDefault,
         borderRadius: BorderRadius.circular(8),
       ),

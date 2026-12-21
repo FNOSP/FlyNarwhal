@@ -7,6 +7,7 @@ import 'glass_menu_flyout.dart';
 import 'semi_icons.dart';
 import 'common/media_poster_placeholder.dart';
 import 'common/fn_cached_image.dart';
+import 'g2_corner.dart';
 
 /// All user-visible text is supplied by the caller for localization.
 class ManageVersionsMatchStrings {
@@ -293,7 +294,7 @@ class _ManageVersionsMatchDialogState extends State<ManageVersionsMatchDialog> {
                             horizontal: 12,
                             vertical: 10,
                           ),
-                          decoration: BoxDecoration(
+                          decoration: g2Decoration(
                             color: FluentTheme.of(context)
                                 .resources
                                 .subtleFillColorSecondary,
@@ -341,26 +342,28 @@ class _ManageVersionsMatchDialogState extends State<ManageVersionsMatchDialog> {
                               children: [
                                 Text(s.season),
                                 const SizedBox(height: 8),
-                                TextBox(
-                                  decoration: _fieldDecoration(context),
-                                  foregroundDecoration:
-                                      const WidgetStatePropertyAll(
-                                        BoxDecoration(border: Border()),
-                                      ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
+                                G2StateSurface(
+                                  builder: (context, states) => DecoratedBox(
+                                    decoration: _fieldDecoration(context, states),
+                                    child: TextBox(
+                                                                      decoration: _transparentTextBoxDecoration,
+                                                                      foregroundDecoration: _noTextBoxForegroundDecoration,
+                                                                      padding: const EdgeInsets.symmetric(
+                                                                        horizontal: 12,
+                                                                        vertical: 8,
+                                                                      ),
+                                                                      style: FluentTheme.of(context).typography.body
+                                                                          ?.copyWith(fontSize: 16),
+                                                                      key: const ValueKey('match-season'),
+                                                                      controller: seasonController,
+                                                                      placeholder: s.seasonHint,
+                                                                      inputFormatters: [
+                                                                        FilteringTextInputFormatter.digitsOnly,
+                                                                        LengthLimitingTextInputFormatter(6),
+                                                                      ],
+                                                                      onChanged: (_) => setState(() {}),
+                                                                    )
                                   ),
-                                  style: FluentTheme.of(context).typography.body
-                                      ?.copyWith(fontSize: 16),
-                                  key: const ValueKey('match-season'),
-                                  controller: seasonController,
-                                  placeholder: s.seasonHint,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                    LengthLimitingTextInputFormatter(6),
-                                  ],
-                                  onChanged: (_) => setState(() {}),
                                 ),
                               ],
                             ),
@@ -372,26 +375,28 @@ class _ManageVersionsMatchDialogState extends State<ManageVersionsMatchDialog> {
                               children: [
                                 Text(s.episode),
                                 const SizedBox(height: 8),
-                                TextBox(
-                                  decoration: _fieldDecoration(context),
-                                  foregroundDecoration:
-                                      const WidgetStatePropertyAll(
-                                        BoxDecoration(border: Border()),
-                                      ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
+                                G2StateSurface(
+                                  builder: (context, states) => DecoratedBox(
+                                    decoration: _fieldDecoration(context, states),
+                                    child: TextBox(
+                                                                      decoration: _transparentTextBoxDecoration,
+                                                                      foregroundDecoration: _noTextBoxForegroundDecoration,
+                                                                      padding: const EdgeInsets.symmetric(
+                                                                        horizontal: 12,
+                                                                        vertical: 8,
+                                                                      ),
+                                                                      style: FluentTheme.of(context).typography.body
+                                                                          ?.copyWith(fontSize: 16),
+                                                                      key: const ValueKey('match-episode'),
+                                                                      controller: episodeController,
+                                                                      placeholder: s.episodeHint,
+                                                                      inputFormatters: [
+                                                                        FilteringTextInputFormatter.digitsOnly,
+                                                                        LengthLimitingTextInputFormatter(6),
+                                                                      ],
+                                                                      onChanged: (_) => setState(() {}),
+                                                                    )
                                   ),
-                                  style: FluentTheme.of(context).typography.body
-                                      ?.copyWith(fontSize: 16),
-                                  key: const ValueKey('match-episode'),
-                                  controller: episodeController,
-                                  placeholder: s.episodeHint,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                    LengthLimitingTextInputFormatter(6),
-                                  ],
-                                  onChanged: (_) => setState(() {}),
                                 ),
                                 if (!validEpisode) Text(s.invalidEpisode),
                               ],
@@ -523,67 +528,70 @@ class _SearchDialogState extends State<_SearchDialog> {
               Expanded(
                 child: SizedBox(
                   height: 40,
-                  child: TextBox(
-                    decoration: _fieldDecoration(context),
-                    foregroundDecoration: const WidgetStatePropertyAll(
-                      BoxDecoration(border: Border()),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    style: FluentTheme.of(context).typography.body
-                        ?.copyWith(fontSize: 16),
-                    prefix: _MatchSourceMenu(
-                      name: s.name,
-                      source: source,
-                      onChanged: loading
-                          ? null
-                          : (value) => setState(() => source = value),
-                    ),
-                    key: const ValueKey('match-search-input'),
-                    enabled: !loading,
-                    placeholder: source == 'title'
-                        ? s.searchHint
-                        : source == 'imdb_id'
-                        ? 'IMDb ID'
-                        : 'TMDB ID',
-                    controller: controller,
-                    autofocus: true,
-                    suffix: controller.text.isEmpty
-                        ? null
-                        : HoverButton(
-                            key: const ValueKey('match-search-clear'),
-                            cursor: loading
-                                ? SystemMouseCursors.forbidden
-                                : SystemMouseCursors.click,
-                            onPressed: loading
-                                ? null
-                                : () => setState(controller.clear),
-                            builder: (context, states) => SizedBox(
-                              width: 40,
-                              height: 38,
-                              child: Center(
-                                child: Opacity(
-                                  opacity: loading
-                                      ? .5
-                                      : states.isPressed
-                                      ? .8
-                                      : states.isHovered
-                                      ? 1
-                                      : .7,
-                                  child: SemiIcons.matchClear(
-                                    color: FluentTheme.of(context)
-                                        .resources
-                                        .textFillColorSecondary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                    onChanged: (_) => setState(() {}),
-                    onSubmitted: (_) => search(),
-                  ),
+                  child: G2StateSurface(
+   builder: (context, states) => DecoratedBox(
+     decoration: _fieldDecoration(context, states),
+     child: TextBox(
+                         decoration: _transparentTextBoxDecoration,
+                         foregroundDecoration: _noTextBoxForegroundDecoration,
+                         padding: const EdgeInsets.symmetric(
+                           horizontal: 12,
+                           vertical: 8,
+                         ),
+                         style: FluentTheme.of(context).typography.body
+                             ?.copyWith(fontSize: 16),
+                         prefix: _MatchSourceMenu(
+                           name: s.name,
+                           source: source,
+                           onChanged: loading
+                               ? null
+                               : (value) => setState(() => source = value),
+                         ),
+                         key: const ValueKey('match-search-input'),
+                         enabled: !loading,
+                         placeholder: source == 'title'
+                             ? s.searchHint
+                             : source == 'imdb_id'
+                             ? 'IMDb ID'
+                             : 'TMDB ID',
+                         controller: controller,
+                         autofocus: true,
+                         suffix: controller.text.isEmpty
+                             ? null
+                             : HoverButton(
+                                 key: const ValueKey('match-search-clear'),
+                                 cursor: loading
+                                     ? SystemMouseCursors.forbidden
+                                     : SystemMouseCursors.click,
+                                 onPressed: loading
+                                     ? null
+                                     : () => setState(controller.clear),
+                                 builder: (context, states) => SizedBox(
+                                   width: 40,
+                                   height: 38,
+                                   child: Center(
+                                     child: Opacity(
+                                       opacity: loading
+                                           ? .5
+                                           : states.isPressed
+                                           ? .8
+                                           : states.isHovered
+                                           ? 1
+                                           : .7,
+                                       child: SemiIcons.matchClear(
+                                         color: FluentTheme.of(context)
+                                             .resources
+                                             .textFillColorSecondary,
+                                       ),
+                                     ),
+                                   ),
+                                 ),
+                               ),
+                         onChanged: (_) => setState(() {}),
+                         onSubmitted: (_) => search(),
+                       )
+   ),
+ ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -771,7 +779,7 @@ class _MatchFilesState extends State<_MatchFiles> {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: theme.resources.subtleFillColorSecondary,
             borderRadius: BorderRadius.circular(8),
           ),
@@ -829,20 +837,32 @@ class _MatchFilesState extends State<_MatchFiles> {
   }
 }
 
-WidgetStateProperty<BoxDecoration> _fieldDecoration(BuildContext context) {
+ShapeDecoration _fieldDecoration(BuildContext context, Set<WidgetState> states) {
   final resources = FluentTheme.of(context).resources;
-  return WidgetStateProperty.resolveWith(
-    (states) => BoxDecoration(
-      color: states.isHovered
-          ? resources.subtleFillColorTertiary
-          : resources.subtleFillColorSecondary,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(
-        color: states.isFocused ? appDialogPrimaryColor : Colors.transparent,
-      ),
+  return g2Decoration(
+    color: states.contains(WidgetState.hovered)
+        ? resources.subtleFillColorTertiary
+        : resources.subtleFillColorSecondary,
+    borderRadius: BorderRadius.circular(8),
+    side: BorderSide(
+      color: states.contains(WidgetState.focused)
+          ? appDialogPrimaryColor
+          : Colors.transparent,
     ),
   );
 }
+
+const _transparentTextBoxDecoration =
+    WidgetStatePropertyAll<BoxDecoration>(
+      BoxDecoration(
+        color: Colors.transparent,
+        border: Border.fromBorderSide(
+          BorderSide(color: Colors.transparent),
+        ),
+      ),
+    );
+const _noTextBoxForegroundDecoration =
+    WidgetStatePropertyAll<BoxDecoration>(BoxDecoration(border: Border()));
 
 ButtonStyle _matchButtonStyle(
   BuildContext context, {
@@ -867,7 +887,7 @@ ButtonStyle _matchButtonStyle(
           : resources.textFillColorPrimary,
     ),
     shape: WidgetStatePropertyAll(
-      RoundedRectangleBorder(
+      RoundedSuperellipseBorder(
         borderRadius: BorderRadius.circular(result ? 12 : 8),
       ),
     ),
@@ -941,7 +961,7 @@ class _MatchSourceMenuState extends State<_MatchSourceMenu> {
           width: Localizations.localeOf(context).languageCode == 'en'
               ? 140
               : 110,
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: states.isHovered
                 ? theme.resources.subtleFillColorSecondary
                 : null,

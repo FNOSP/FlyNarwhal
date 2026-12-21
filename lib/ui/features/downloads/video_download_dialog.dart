@@ -17,6 +17,7 @@ import '../../shared/painting_glass.dart';
 import '../../shared/toast.dart';
 import '../settings/widgets/scan_folder_icon.dart';
 import '../settings/widgets/settings_glass_controls.dart';
+import '../../shared/g2_corner.dart';
 
 // Consent belongs to this installation, not a particular server or account.
 const _consentKey = 'video_download_disclaimer_accepted_v1';
@@ -400,7 +401,7 @@ class _DirectoryChooseButton extends StatelessWidget {
               EdgeInsets.symmetric(horizontal: 10),
             ),
             shape: const WidgetStatePropertyAll(
-              RoundedRectangleBorder(
+              RoundedSuperellipseBorder(
                 borderRadius: BorderRadius.all(Radius.circular(7)),
               ),
             ),
@@ -509,7 +510,7 @@ class _ResolutionSelectorState extends State<_ResolutionSelector> {
           states.isHovered || states.isPressed ? null : Colors.transparent,
     ),
     shape: WidgetStatePropertyAll(
-      RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(6)),
     ),
   );
 
@@ -583,7 +584,7 @@ class _VideoPreview extends StatelessWidget {
     return AspectRatio(
       key: const ValueKey('video-download-poster'),
       aspectRatio: 16 / 9,
-      child: ClipRRect(
+      child: G2ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: Stack(
           fit: StackFit.expand,
