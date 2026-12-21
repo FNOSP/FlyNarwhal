@@ -391,7 +391,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
             children: [
               CardExpanderItem(
                 key: const ValueKey('settings-liquid-glass-tint-row'),
-                icon: const Icon(FluentIcons.drop),
+                icon: const _TintContrastIcon(),
                 heading: Text(l10n.settingsAppearanceLiquidGlassTint),
                 caption: Text(l10n.settingsAppearanceLiquidGlassTintCaption),
                 trailing: _LiquidGlassTintSlider(
@@ -787,6 +787,30 @@ class _ThemeCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Contrast glyph used by the liquid-glass tint row.
+class _TintContrastIcon extends StatelessWidget {
+  const _TintContrastIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    final iconTheme = IconTheme.of(context);
+    final color =
+        iconTheme.color ??
+        FluentTheme.of(context).resources.textFillColorPrimary;
+    final size = iconTheme.size ?? 16;
+    return SvgPicture.asset(
+      'assets/icons/fluent/tint_contrast.svg',
+      width: size,
+      height: size,
+      excludeFromSemantics: true,
+      colorFilter: ColorFilter.mode(
+        color.withValues(alpha: color.a * (iconTheme.opacity ?? 1)),
+        BlendMode.srcIn,
       ),
     );
   }
