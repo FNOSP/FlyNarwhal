@@ -9,8 +9,8 @@ import 'package:fly_narwhal/providers/video_downloads.dart';
 import 'package:path/path.dart' as p;
 
 class _Remote implements VideoDownloadRemoteDataSource {
-  final started = Completer<void>();
-  final finish = Completer<void>();
+  Completer<void> started = Completer<void>();
+  Completer<void> finish = Completer<void>();
   int expected = 3;
 
   @override
@@ -107,12 +107,136 @@ void main() {
     await remote.started.future;
     await until(() => task.speed > 0);
     expect(task.status, VideoStatus.downloading);
-    jobs.remove(task);
-    expect(jobs.tasks, hasLength(1));
     jobs.cancel(task);
     await until(() => !task.active);
     expect(task.status, VideoStatus.cancelled);
     expect(task.speed, 0);
+    expect(directory.listSync(), isEmpty);
+  });
+
+  test('removing a completed task keeps its file unless deleteFiles', () async {
+    remote.finish.complete();
+    start();
+    final task = jobs.tasks.single;
+    await until(() => !task.active);
+    expect(task.status, VideoStatus.completed);
+    final file = File(task.path);
+    expect(await file.exists(), isTrue);
+
+    await jobs.removeAll([task], deleteFiles: false);
+    expect(jobs.tasks, isEmpty);
+    expect(await file.exists(), isTrue);
+
+    remote.finish = Completer<void>();
+    remote.started = Completer<void>();
+    remote.finish.complete();
+    start();
+    final published = jobs.tasks.single;
+    await until(() => !published.active);
+    expect(published.status, VideoStatus.completed);
+    final publishedFile = File(published.path);
+    expect(await publishedFile.exists(), isTrue);
+
+    await jobs.removeAll([published], deleteFiles: true);
+    expect(jobs.tasks, isEmpty);
+    expect(await publishedFile.exists(), isFalse);
+    expect(await file.exists(), isTrue);
+    expect(directory.listSync(), hasLength(1));
+  });
+
+  test(
+    'removing a paused task keeps or deletes its staging directory',
+    () async {
+      start();
+      await remote.started.future;
+      final kept = jobs.tasks.single;
+      await jobs.pause(kept);
+      expect(kept.status, VideoStatus.paused);
+      await jobs.removeAll([kept], deleteFiles: false);
+      expect(jobs.tasks, isEmpty);
+      final leftovers = directory.listSync();
+      expect(leftovers, hasLength(1));
+      final staging = leftovers.single as Directory;
+      expect(p.basename(staging.path), startsWith('.video-'));
+      expect(File(p.join(staging.path, 'download.part')).existsSync(), isTrue);
+
+      remote.finish = Completer<void>();
+      remote.started = Completer<void>();
+      start();
+      await remote.started.future;
+      final deleted = jobs.tasks.single;
+      await jobs.pause(deleted);
+      await jobs.removeAll([deleted], deleteFiles: true);
+      expect(jobs.tasks, isEmpty);
+      expect(directory.listSync().map((e) => e.path), [staging.path]);
+    },
+  );
+
+  test(
+    'removing an active task preserves staging unless deleteFiles',
+    () async {
+      start();
+      await remote.started.future;
+      final kept = jobs.tasks.single;
+      await jobs.removeAll([kept], deleteFiles: false);
+      expect(jobs.tasks, isEmpty);
+      await until(() => !kept.active);
+      expect(kept.status, VideoStatus.cancelled);
+      final leftovers = directory.listSync();
+      expect(leftovers, hasLength(1));
+      final staging = leftovers.single as Directory;
+      expect(p.basename(staging.path), startsWith('.video-'));
+      expect(File(p.join(staging.path, 'download.part')).existsSync(), isTrue);
+
+      remote.finish = Completer<void>();
+      remote.started = Completer<void>();
+      start();
+      await remote.started.future;
+      final deleted = jobs.tasks.single;
+      await jobs.removeAll([deleted], deleteFiles: true);
+      expect(jobs.tasks, isEmpty);
+      await until(() => !deleted.active);
+      expect(deleted.status, VideoStatus.cancelled);
+      expect(directory.listSync().map((e) => e.path), [staging.path]);
+    },
+  );
+
+  test('remove() deletes active and finished tasks by default', () async {
+    start();
+    await remote.started.future;
+    final active = jobs.tasks.single;
+    jobs.remove(active);
+    expect(jobs.tasks, isEmpty);
+    await until(() => !active.active);
+    expect(active.status, VideoStatus.cancelled);
+    expect(directory.listSync(), hasLength(1));
+    await directory.delete(recursive: true);
+    directory = await Directory.systemTemp.createTemp('video-test');
+
+    remote.started = Completer<void>();
+    remote.finish = Completer<void>();
+    remote.finish.complete();
+    start();
+    await until(() => jobs.tasks.isNotEmpty && !jobs.tasks.single.active);
+    final done = jobs.tasks.single;
+    expect(done.status, VideoStatus.completed);
+    final kept = File(done.path);
+    jobs.remove(done);
+    expect(jobs.tasks, isEmpty);
+    await until(() => kept.existsSync());
+    expect(await kept.exists(), isTrue);
+  });
+
+  test('failed tasks leave no published file behind', () async {
+    remote.expected = 10;
+    remote.finish.complete();
+    start();
+    final task = jobs.tasks.single;
+    await until(() => !task.active);
+    expect(task.status, VideoStatus.failed);
+    expect(await File(task.path).exists(), isFalse);
+    await jobs.removeAll([task], deleteFiles: true);
+    expect(jobs.tasks, isEmpty);
     expect(directory.listSync(), isEmpty);
   });
 
@@ -147,7 +271,7 @@ void main() {
     expect(start(), isFalse);
     expect(directory.listSync(), hasLength(1));
     start('720p');
-    await jobs.removeAll(jobs.tasks);
+    await jobs.removeAll(jobs.tasks, deleteFiles: true);
     expect(jobs.tasks, isEmpty);
     expect(directory.listSync(), isEmpty);
   });

@@ -98,7 +98,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoDownloadCancelled => '已取消';
 
   @override
-  String get videoDownloadRemove => '移除记录（保留文件）';
+  String get videoDownloadRemove => '删除任务';
+
+  @override
+  String get videoDownloadDeleteTitle => '删除下载任务';
+
+  @override
+  String videoDownloadDeleteBody(String title) {
+    return '确定要删除下载任务「$title」吗？';
+  }
+
+  @override
+  String get videoDownloadDeleteFiles => '是否同时删除已下载的文件';
+
+  @override
+  String get videoDownloadDeleteFilesHint => '包含未下载完的临时文件和已下载完成的视频文件，删除后无法恢复。';
 
   @override
   String get posterRematched => '已重新匹配';
@@ -4217,7 +4231,21 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get videoDownloadCancelled => '已取消';
 
   @override
-  String get videoDownloadRemove => '移除記錄（保留檔案）';
+  String get videoDownloadRemove => '刪除任務';
+
+  @override
+  String get videoDownloadDeleteTitle => '刪除下載任務';
+
+  @override
+  String videoDownloadDeleteBody(String title) {
+    return '確定要刪除下載任務「$title」嗎？';
+  }
+
+  @override
+  String get videoDownloadDeleteFiles => '是否同時刪除已下載的檔案';
+
+  @override
+  String get videoDownloadDeleteFilesHint => '包含未下載完的暫存檔案和已下載完成的影片檔案，刪除後無法復原。';
 
   @override
   String get posterRematched => '已重新匹配';

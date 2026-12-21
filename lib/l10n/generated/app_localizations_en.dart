@@ -102,7 +102,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoDownloadCancelled => 'Cancelled';
 
   @override
-  String get videoDownloadRemove => 'Remove from list (keep file)';
+  String get videoDownloadRemove => 'Delete task';
+
+  @override
+  String get videoDownloadDeleteTitle => 'Delete download task';
+
+  @override
+  String videoDownloadDeleteBody(String title) {
+    return 'Delete the download task \"$title\"?';
+  }
+
+  @override
+  String get videoDownloadDeleteFiles => 'Also delete downloaded files';
+
+  @override
+  String get videoDownloadDeleteFilesHint =>
+      'Includes unfinished temporary files and completed video files. This cannot be undone.';
 
   @override
   String get posterRematched => 'Matched again';

@@ -4,6 +4,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/settings_glass_controls.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/providers/providers.dart';
@@ -34,12 +35,19 @@ class _Task extends Fake implements VideoTask {
 }
 
 class _Manager extends ChangeNotifier implements VideoDownloads {
+  _Manager({List<VideoTask>? tasks})
+    : tasks =
+          tasks ??
+          <VideoTask>[
+            for (var i = 0; i < 16; i++)
+              _Task('Film $i', VideoStatus.downloading),
+            _Task('Complete', VideoStatus.completed),
+          ];
+
   int calls = 0;
+  final removeCalls = <(VideoTask, bool)>[];
   @override
-  final tasks = <VideoTask>[
-    for (var i = 0; i < 16; i++) _Task('Film $i', VideoStatus.downloading),
-    _Task('Complete', VideoStatus.completed),
-  ];
+  final List<VideoTask> tasks;
 
   @override
   Future<List<String>> qualities(String itemGuid, String mediaGuid) async {
@@ -49,7 +57,8 @@ class _Manager extends ChangeNotifier implements VideoDownloads {
   }
 
   @override
-  void remove(VideoTask task) {
+  void remove(VideoTask task, {bool deleteFiles = false}) {
+    removeCalls.add((task, deleteFiles));
     tasks.remove(task);
     notifyListeners();
   }
@@ -67,7 +76,13 @@ class _Manager extends ChangeNotifier implements VideoDownloads {
   }
 
   @override
-  Future<void> removeAll(Iterable<VideoTask> selection) async {
+  Future<void> removeAll(
+    Iterable<VideoTask> selection, {
+    bool deleteFiles = false,
+  }) async {
+    for (final task in selection) {
+      removeCalls.add((task, deleteFiles));
+    }
     tasks.removeWhere(selection.contains);
     notifyListeners();
   }
@@ -87,7 +102,12 @@ class _Manager extends ChangeNotifier implements VideoDownloads {
 }
 
 void main() {
-  Future<_Manager> pump(WidgetTester tester, {bool agreed = false}) async {
+  Future<_Manager> pump(
+    WidgetTester tester, {
+    bool agreed = false,
+    Brightness brightness = Brightness.light,
+    _Manager? manager,
+  }) async {
     SharedPreferences.setMockInitialValues({
       if (agreed) 'video_download_disclaimer_accepted_v1': true,
       if (!agreed)
@@ -95,16 +115,18 @@ void main() {
       'account.another-user.videoDownload.directory': 'other',
     });
     final prefs = await SharedPreferences.getInstance();
-    final manager = _Manager();
+    manager ??= _Manager();
+    final currentManager = manager;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           currentUserGuidProvider.overrideWithValue('test-user'),
-          videoDownloadsProvider.overrideWith((_) => manager),
+          videoDownloadsProvider.overrideWith((_) => currentManager),
         ],
         child: FluentApp(
           locale: const Locale('zh'),
+          theme: FluentThemeData(brightness: brightness),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Row(
@@ -130,7 +152,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    return manager;
+    return currentManager;
   }
 
   for (final interrupted in [false, true]) {
@@ -316,8 +338,18 @@ void main() {
       await tap('downloads-pause-0');
       expect(find.text('15'), findsOneWidget);
       expect(find.textContaining('已暂停'), findsOneWidget);
+      expect(find.byIcon(FluentIcons.play), findsNothing);
+      final resumeSvg = find.byWidgetPredicate(
+        (widget) =>
+            widget is SvgPicture &&
+            widget.bytesLoader is SvgAssetLoader &&
+            (widget.bytesLoader as SvgAssetLoader).assetName ==
+                'assets/images/play.svg',
+      );
+      expect(resumeSvg, findsOneWidget);
       await tap('downloads-resume-0');
       expect(find.text('16'), findsOneWidget);
+      expect(resumeSvg, findsNothing);
       await tap('downloads-select');
       await tap('downloads-check-0');
       await tap('downloads-completed');
@@ -335,4 +367,112 @@ void main() {
       expect(find.byKey(const ValueKey('downloads-badge')), findsNothing);
     },
   );
+
+  testWidgets('delete asks for confirmation and cancel keeps the task', (
+    tester,
+  ) async {
+    final manager = await pump(tester);
+    await tester.tap(find.byType(DownloadsButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('downloads-delete-0')).first);
+    await tester.pumpAndSettle();
+    expect(find.text('删除下载任务'), findsOneWidget);
+    expect(find.text('确定要删除下载任务「Film 0」吗？'), findsOneWidget);
+    expect(find.text('是否同时删除已下载的文件'), findsOneWidget);
+    expect(
+      tester
+          .widget<Checkbox>(
+            find.byKey(const ValueKey('downloads-delete-files')),
+          )
+          .checked,
+      isFalse,
+    );
+    await tester.tap(find.byKey(const ValueKey('app-dialog-secondary')).first);
+    await tester.pumpAndSettle();
+    expect(find.text('删除下载任务'), findsNothing);
+    expect(manager.removeCalls, isEmpty);
+    expect(manager.tasks, hasLength(17));
+  });
+
+  testWidgets('confirm without checkbox removes the record only', (
+    tester,
+  ) async {
+    final manager = await pump(tester);
+    await tester.tap(find.byType(DownloadsButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('downloads-delete-0')).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('app-dialog-primary')).first);
+    await tester.pumpAndSettle();
+    expect(find.text('删除下载任务'), findsNothing);
+    expect(manager.removeCalls, hasLength(1));
+    expect(manager.removeCalls.single.$2, isFalse);
+    expect(manager.tasks.any((task) => task.title == 'Film 0'), isFalse);
+  });
+
+  testWidgets('checking the checkbox deletes files with the task', (
+    tester,
+  ) async {
+    final manager = await pump(tester);
+    await tester.tap(find.byType(DownloadsButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('downloads-delete-0')).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('downloads-delete-files')));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Checkbox>(
+            find.byKey(const ValueKey('downloads-delete-files')),
+          )
+          .checked,
+      isTrue,
+    );
+    await tester.tap(find.byKey(const ValueKey('app-dialog-primary')).first);
+    await tester.pumpAndSettle();
+    expect(manager.removeCalls, hasLength(1));
+    expect(manager.removeCalls.single.$2, isTrue);
+    expect(manager.tasks.any((task) => task.title == 'Film 0'), isFalse);
+  });
+
+  testWidgets('paused and failed tasks delete through the same dialog', (
+    tester,
+  ) async {
+    final paused = _Task('Paused film', VideoStatus.paused);
+    final failed = _Task('Failed film', VideoStatus.failed);
+    final manager = _Manager(tasks: [paused, failed]);
+    await pump(tester, manager: manager);
+    await tester.tap(find.byType(DownloadsButton));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(FluentIcons.delete), findsNWidgets(2));
+    expect(find.byIcon(FluentIcons.cancel), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('downloads-delete-1')).first);
+    await tester.pumpAndSettle();
+    expect(find.text('确定要删除下载任务「Failed film」吗？'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('app-dialog-primary')).first);
+    await tester.pumpAndSettle();
+    expect(manager.removeCalls.single.$1.title, 'Failed film');
+    expect(manager.tasks.map((task) => task.title), ['Paused film']);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('delete dialog adapts to $brightness theme', (tester) async {
+      await pump(tester, brightness: brightness);
+      await tester.tap(find.byType(DownloadsButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('downloads-delete-0')).first);
+      await tester.pumpAndSettle();
+      final dialog = tester.widget<ContentDialog>(find.byType(ContentDialog));
+      expect(
+        (dialog.style?.decoration as BoxDecoration?)?.color,
+        brightness == Brightness.dark
+            ? const Color(0xFF202021)
+            : const Color(0xFFFFFFFF),
+      );
+      final checkbox = find.byKey(const ValueKey('downloads-delete-files'));
+      expect(checkbox, findsOneWidget);
+      expect(tester.getSize(checkbox).width, greaterThan(0));
+      expect(find.text('是否同时删除已下载的文件'), findsOneWidget);
+    });
+  }
 }

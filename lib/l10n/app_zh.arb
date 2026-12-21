@@ -29,7 +29,19 @@
   "videoDownloadPreparing": "准备中",
   "videoDownloadFailed": "下载失败",
   "videoDownloadCancelled": "已取消",
-  "videoDownloadRemove": "移除记录（保留文件）",
+  "videoDownloadRemove": "删除任务",
+  "videoDownloadDeleteTitle": "删除下载任务",
+  "videoDownloadDeleteBody": "确定要删除下载任务「{title}」吗？",
+  "@videoDownloadDeleteBody": {
+    "description": "Confirmation message shown before removing a download task.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "videoDownloadDeleteFiles": "是否同时删除已下载的文件",
+  "videoDownloadDeleteFilesHint": "包含未下载完的临时文件和已下载完成的视频文件，删除后无法恢复。",
   "posterRematched": "已重新匹配",
   "posterRefreshToView": "请刷新后再查看",
   "manualMatchMovie": "手动匹配影片",

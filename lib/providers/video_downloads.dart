@@ -70,6 +70,13 @@ class VideoTask {
   bool get active =>
       status == VideoStatus.preparing || status == VideoStatus.downloading;
 
+  /// Whether the final file was published into the download directory.
+  bool _published = false;
+
+  /// Set when the record is removed without deleting files, so the runner
+  /// leaves its staging directory on disk.
+  bool _keepStaging = false;
+
   void _progress(int count, int length) {
     if (!active || _token.isCancelled) return;
     if (count > 0) _status = VideoStatus.downloading;
@@ -193,25 +200,34 @@ class VideoDownloads extends ChangeNotifier {
     }
   }
 
-  /// Dismisses a finished task without deleting the downloaded video.
-  void remove(VideoTask task) {
-    if (!task.active) unawaited(removeAll([task]));
+  /// Removes a task record, optionally deleting its disk files as well.
+  void remove(VideoTask task, {bool deleteFiles = false}) {
+    unawaited(removeAll([task], deleteFiles: deleteFiles));
   }
 
-  /// Cancels unfinished items and removes records, never published videos.
-  Future<void> removeAll(Iterable<VideoTask> selection) async {
+  /// Cancels unfinished items and removes their records.
+  ///
+  /// When [deleteFiles] is true, the staging directory holding the partial
+  /// download and the published video file (if any) are deleted from disk.
+  Future<void> removeAll(
+    Iterable<VideoTask> selection, {
+    bool deleteFiles = false,
+  }) async {
     final selected = selection.toSet().intersection(_tasks.toSet());
     if (selected.isEmpty) return;
     _tasks.removeWhere(selected.contains);
     for (final task in selected) {
       task._pausing = false;
+      if (!deleteFiles) task._keepStaging = true;
       if (task.active) task._token.cancel();
     }
     if (!_disposed) notifyListeners();
     await Future.wait(
       selected.map((task) async {
         await task._runFuture;
+        if (!deleteFiles) return;
         await _cleanup(task);
+        if (task._published) await _deletePublished(task);
       }),
     );
   }
@@ -219,10 +235,20 @@ class VideoDownloads extends ChangeNotifier {
   Future<void> _cleanup(VideoTask task) async {
     final staging = task._staging;
     task._staging = null;
+    if (task._keepStaging) return;
     try {
       await staging?.delete(recursive: true);
     } on FileSystemException {
       // Losing access to the directory cannot undo a published download.
+    }
+  }
+
+  Future<void> _deletePublished(VideoTask task) async {
+    try {
+      final file = File(task.path);
+      if (await file.exists()) await file.delete();
+    } on FileSystemException {
+      // A file that is already gone or protected must not block the removal.
     }
   }
 
@@ -252,6 +278,7 @@ class VideoDownloads extends ChangeNotifier {
       if (size == 0 || task.total > 0 && size != task.total) return;
       if (task._token.isCancelled) return;
       task._path = await _publish(partial, task);
+      task._published = true;
       task._received = task._total = size;
       result = VideoStatus.completed;
     } catch (_) {

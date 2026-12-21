@@ -2,11 +2,13 @@ import 'dart:math' as math;
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/utils/file_utils.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/video_downloads.dart';
 import '../../shared/app_button.dart';
+import '../../shared/dialogs/app_dialog.dart';
 import '../../shared/overlay_glass.dart';
 
 /// Title-bar entry for this session's video downloads.
@@ -354,6 +356,66 @@ class _DownloadRow extends ConsumerWidget {
   final VoidCallback onCheck;
   final VideoTask task;
 
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    var deleteFiles = false;
+    final confirmed = await showAppDialog<bool>(
+      context: context,
+      type: AppDialogType.danger,
+      title: l10n.videoDownloadDeleteTitle,
+      content: StatefulBuilder(
+        builder: (context, setDialogState) {
+          final typography = FluentTheme.of(context).typography;
+          void toggle() => setDialogState(() => deleteFiles = !deleteFiles);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.videoDownloadDeleteBody(task.title)),
+              const SizedBox(height: 16),
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: toggle,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Checkbox(
+                        key: const ValueKey('downloads-delete-files'),
+                        checked: deleteFiles,
+                        onChanged: (value) =>
+                            setDialogState(() => deleteFiles = value ?? false),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(l10n.videoDownloadDeleteFiles),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.only(left: 28),
+                child: Text(
+                  l10n.videoDownloadDeleteFilesHint,
+                  style: typography.caption,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+      secondaryButtonText: l10n.commonCancel,
+      secondaryResult: false,
+      primaryButtonText: l10n.commonDelete,
+      primaryButtonType: AppDialogButtonType.danger,
+      primaryResult: true,
+      autoDismiss: true,
+    );
+    if (confirmed != true || !context.mounted) return;
+    ref.read(videoDownloadsProvider).remove(task, deleteFiles: deleteFiles);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -431,10 +493,21 @@ class _DownloadRow extends ConsumerWidget {
                   'downloads-${paused ? 'resume' : 'pause'}-$index',
                 ),
                 child: AppIconButton(
-                  icon: Icon(
-                    paused ? FluentIcons.play : FluentIcons.pause,
-                    size: 14,
-                  ),
+                  icon: paused
+                      ? Builder(
+                          builder: (context) {
+                            final color = IconTheme.of(context).color;
+                            return SvgPicture.asset(
+                              'assets/images/play.svg',
+                              width: 14,
+                              height: 14,
+                              colorFilter: color == null
+                                  ? null
+                                  : ColorFilter.mode(color, BlendMode.srcIn),
+                            );
+                          },
+                        )
+                      : const Icon(FluentIcons.pause, size: 14),
                   onPressed: () {
                     final manager = ref.read(videoDownloadsProvider);
                     if (paused) {
@@ -446,19 +519,11 @@ class _DownloadRow extends ConsumerWidget {
                 ),
               ),
             Tooltip(
-              message: task.active || paused
-                  ? l10n.updateActionCancelDownload
-                  : l10n.videoDownloadRemove,
+              message: l10n.videoDownloadRemove,
               child: AppIconButton(
-                icon: Icon(
-                  task.active || paused
-                      ? FluentIcons.cancel
-                      : FluentIcons.delete,
-                  size: 14,
-                ),
-                onPressed: task.active || paused
-                    ? () => ref.read(videoDownloadsProvider).cancel(task)
-                    : () => ref.read(videoDownloadsProvider).remove(task),
+                key: ValueKey('downloads-delete-$index'),
+                icon: const Icon(FluentIcons.delete, size: 14),
+                onPressed: () => _confirmDelete(context, ref),
               ),
             ),
           ],

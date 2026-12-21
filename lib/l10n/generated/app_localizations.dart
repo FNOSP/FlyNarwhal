@@ -273,8 +273,32 @@ abstract class AppLocalizations {
   /// No description provided for @videoDownloadRemove.
   ///
   /// In zh, this message translates to:
-  /// **'移除记录（保留文件）'**
+  /// **'删除任务'**
   String get videoDownloadRemove;
+
+  /// No description provided for @videoDownloadDeleteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除下载任务'**
+  String get videoDownloadDeleteTitle;
+
+  /// Confirmation message shown before removing a download task.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定要删除下载任务「{title}」吗？'**
+  String videoDownloadDeleteBody(String title);
+
+  /// No description provided for @videoDownloadDeleteFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'是否同时删除已下载的文件'**
+  String get videoDownloadDeleteFiles;
+
+  /// No description provided for @videoDownloadDeleteFilesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含未下载完的临时文件和已下载完成的视频文件，删除后无法恢复。'**
+  String get videoDownloadDeleteFilesHint;
 
   /// No description provided for @posterRematched.
   ///
