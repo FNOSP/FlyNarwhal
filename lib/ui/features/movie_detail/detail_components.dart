@@ -678,11 +678,47 @@ class CircleIconButton extends StatefulWidget {
 }
 
 class _CircleIconButtonState extends State<CircleIconButton> {
+  /// Minimum time the pressed effect stays visible, so a quick tap (trackpad
+  /// tap-to-click, fast mouse click) still shows the press feedback.
+  static const _minPressFeedback = Duration(milliseconds: 140);
+
   bool _hovered = false;
   bool _pressed = false;
+  DateTime? _pressedAt;
+  Timer? _releaseTimer;
 
   void _setPressed(bool value) {
     if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  void _handlePointerDown() {
+    _releaseTimer?.cancel();
+    _releaseTimer = null;
+    _pressedAt = DateTime.now();
+    _setPressed(true);
+  }
+
+  void _handlePointerRelease() {
+    final pressedAt = _pressedAt;
+    final elapsed = pressedAt == null
+        ? _minPressFeedback
+        : DateTime.now().difference(pressedAt);
+    final remaining = _minPressFeedback - elapsed;
+    if (remaining <= Duration.zero) {
+      _setPressed(false);
+      return;
+    }
+    _releaseTimer?.cancel();
+    _releaseTimer = Timer(remaining, () {
+      _releaseTimer = null;
+      if (mounted) _setPressed(false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _releaseTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -707,9 +743,9 @@ class _CircleIconButtonState extends State<CircleIconButton> {
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
         child: Listener(
-          onPointerDown: (_) => _setPressed(true),
-          onPointerUp: (_) => _setPressed(false),
-          onPointerCancel: (_) => _setPressed(false),
+          onPointerDown: (_) => _handlePointerDown(),
+          onPointerUp: (_) => _handlePointerRelease(),
+          onPointerCancel: (_) => _handlePointerRelease(),
           child: GestureDetector(
             onTap: widget.onPressed,
             child: glass
