@@ -1839,9 +1839,6 @@ class _AdminBadge extends StatelessWidget {
     final theme = FluentTheme.of(context);
     final background =
         OverlayGlass.paletteOf(context)?.accent ?? theme.accentColor.normal;
-    final foreground = background.computeLuminance() > .179
-        ? Colors.black
-        : Colors.white;
     return Container(
       key: const ValueKey('settings-account-admin-badge'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -1852,7 +1849,7 @@ class _AdminBadge extends StatelessWidget {
       child: Text(
         AppLocalizations.of(context).settingsAccountAdminBadge,
         style: theme.typography.caption?.copyWith(
-          color: foreground,
+          color: Colors.white,
           fontWeight: FontWeight.w600,
         ),
       ),
