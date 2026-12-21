@@ -3,6 +3,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import '../../domain/entities/live_library_settings.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'glass_menu_flyout.dart';
+import 'overlay_glass.dart';
 import 'semi_icons.dart';
 
 /// 布局菜单形态：
@@ -167,6 +168,48 @@ class _LayoutFlyoutState extends State<LayoutFlyout> {
     final textColor = theme.typography.body?.color ?? Colors.white;
     final active = _hovered || _isFlyoutOpen;
 
+    final content = GestureDetector(
+      key: const ValueKey('layout-menu-open'),
+      behavior: HitTestBehavior.opaque,
+      onTap: _showMenu,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            l10n.layoutTitle,
+            style: theme.typography.body?.copyWith(
+              fontSize: 16,
+              color: textColor,
+            ),
+          ),
+          const SizedBox(width: 6),
+          AnimatedRotation(
+            turns: _isFlyoutOpen ? 0.5 : 0.0,
+            duration: const Duration(milliseconds: 200),
+            child: SemiIcons.chevronDown(size: 16, color: textColor),
+          ),
+        ],
+      ),
+    );
+
+    if (OverlayGlass.of(context)) {
+      return FlyoutTarget(
+        controller: _controller,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          cursor: SystemMouseCursors.click,
+          child: PaintingGlassCapsule(
+            active: active,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 16, right: 12),
+              child: content,
+            ),
+          ),
+        ),
+      );
+    }
+
     return FlyoutTarget(
       controller: _controller,
       child: MouseRegion(
@@ -185,29 +228,7 @@ class _LayoutFlyoutState extends State<LayoutFlyout> {
               color: textColor.withValues(alpha: active ? 0.2 : 0.1),
             ),
           ),
-          child: GestureDetector(
-            key: const ValueKey('layout-menu-open'),
-            behavior: HitTestBehavior.opaque,
-            onTap: _showMenu,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  l10n.layoutTitle,
-                  style: theme.typography.body?.copyWith(
-                    fontSize: 16,
-                    color: textColor,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                AnimatedRotation(
-                  turns: _isFlyoutOpen ? 0.5 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: SemiIcons.chevronDown(size: 16, color: textColor),
-                ),
-              ],
-            ),
-          ),
+          child: content,
         ),
       ),
     );

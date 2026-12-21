@@ -2,6 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import 'glass_menu_flyout.dart';
+import 'overlay_glass.dart';
 import 'semi_icons.dart';
 
 class SortItem {
@@ -160,6 +161,70 @@ class _SortFlyoutState extends State<SortFlyout> {
       orElse: () => _buildSortOptions(l10n).first,
     ).label;
 
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(width: 16),
+        GestureDetector(
+          key: const ValueKey('sort-order-toggle'),
+          behavior: HitTestBehavior.opaque,
+          onTap: _toggleSortOrder,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                selectedLabel,
+                style: theme.typography.body?.copyWith(
+                  fontSize: 16,
+                  color: textColor,
+                ),
+              ),
+              const SizedBox(width: 6),
+              _SortDirectionArrows(isDesc: _isDesc, color: textColor),
+            ],
+          ),
+        ),
+        GestureDetector(
+          key: const ValueKey('sort-menu-open'),
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.hideSortMenu ? null : _showSortMenu,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(width: 4),
+              if (!widget.hideSortMenu) ...[
+                Container(
+                  width: 1,
+                  height: 34,
+                  color: textColor.withValues(alpha: 0.1),
+                ),
+                const SizedBox(width: 8),
+                AnimatedRotation(
+                  turns: _isFlyoutOpen ? 0.5 : 0.0,
+                  duration: const Duration(milliseconds: 200),
+                  child: SemiIcons.chevronDown(size: 16, color: textColor),
+                ),
+                const SizedBox(width: 12),
+              ] else
+                const SizedBox(width: 12),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    if (OverlayGlass.of(context)) {
+      return FlyoutTarget(
+        controller: _controller,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          cursor: SystemMouseCursors.click,
+          child: PaintingGlassCapsule(active: active, child: content),
+        ),
+      );
+    }
+
     return FlyoutTarget(
       controller: _controller,
       child: MouseRegion(
@@ -177,60 +242,7 @@ class _SortFlyoutState extends State<SortFlyout> {
               color: textColor.withValues(alpha: active ? 0.2 : 0.1),
             ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(width: 16),
-              GestureDetector(
-                key: const ValueKey('sort-order-toggle'),
-                behavior: HitTestBehavior.opaque,
-                onTap: _toggleSortOrder,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      selectedLabel,
-                      style: theme.typography.body?.copyWith(
-                        fontSize: 16,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    _SortDirectionArrows(isDesc: _isDesc, color: textColor),
-                  ],
-                ),
-              ),
-              GestureDetector(
-                key: const ValueKey('sort-menu-open'),
-                behavior: HitTestBehavior.opaque,
-                onTap: widget.hideSortMenu ? null : _showSortMenu,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(width: 4),
-                    if (!widget.hideSortMenu) ...[
-                      Container(
-                        width: 1,
-                        height: 34,
-                        color: textColor.withValues(alpha: 0.1),
-                      ),
-                      const SizedBox(width: 8),
-                      AnimatedRotation(
-                        turns: _isFlyoutOpen ? 0.5 : 0.0,
-                        duration: const Duration(milliseconds: 200),
-                        child: SemiIcons.chevronDown(
-                          size: 16,
-                          color: textColor,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                    ] else
-                      const SizedBox(width: 12),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          child: content,
         ),
       ),
     );

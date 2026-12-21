@@ -220,6 +220,154 @@ class CircleGlassSurface extends StatelessWidget {
   }
 }
 
+/// Glass optics shared by painting-themed popovers and expanded panels.
+LiquidGlassSettings paintingPanelSettings(BuildContext context) {
+  final palette = OverlayGlass.paletteOf(context) ?? PaintingGlass.rhone;
+  final tint = OverlayGlass.tintOf(context);
+  final isDark = FluentTheme.of(context).brightness == Brightness.dark;
+  return LiquidGlassSettings(
+    glassColor: LiquidGlassTint.apply(
+      isDark ? palette.dialogTint : Colors.white.withValues(alpha: .42),
+      tint: tint,
+    ),
+    thickness: 28,
+    blur: palette.blur,
+    refractiveIndex: 1.24,
+    lensModel: GlassLensModel.paraxial,
+    saturation: 1.15,
+    chromaticAberration: .015,
+    lightIntensity: .42,
+    ambientStrength: .1,
+    fresnelStrength: .55,
+    rimLight: 1.0,
+    rimShade: .28,
+    rimShadeEnds: .45,
+    whitenStrength: .05,
+  );
+}
+
+/// A liquid-glass capsule backing the painting themes' toolbar controls.
+///
+/// Mirrors [CircleGlassSurface]'s clear paraxial lens, rim lighting and
+/// touch-following glow so filter, sort and layout pills match the detail
+/// page's circular action buttons.
+class PaintingGlassCapsule extends StatefulWidget {
+  /// Creates a capsule around [child].
+  const PaintingGlassCapsule({
+    super.key,
+    required this.child,
+    this.active = false,
+    this.height = 36,
+  });
+
+  /// The pill content; it keeps its own internal padding.
+  final Widget child;
+
+  /// Brightens the glass while hovered or while its menu is open.
+  final bool active;
+
+  /// Height of the capsule.
+  final double height;
+
+  @override
+  State<PaintingGlassCapsule> createState() => _PaintingGlassCapsuleState();
+}
+
+class _PaintingGlassCapsuleState extends State<PaintingGlassCapsule> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OverlayGlass.paletteOf(context) ?? PaintingGlass.rhone;
+    final tint = OverlayGlass.tintOf(context);
+    final reflection = LiquidGlassTint.reflectionScale(tint);
+    final isDark = FluentTheme.of(context).brightness == Brightness.dark;
+    final lit = widget.active || _pressed;
+    final radius = widget.height / 2;
+    final shape = LiquidRoundedSuperellipse(borderRadius: radius);
+    return GlassGlow(
+      clipper: ShapeBorderClipper(shape: shape),
+      glowColor: palette.highlight.withValues(alpha: .28),
+      glowRadius: 1.2,
+      glowBlurRadius: 16,
+      glowOnTapOnly: true,
+      child: AnimatedScale(
+        scale: _pressed ? 1.04 : 1.0,
+        duration: Duration(milliseconds: _pressed ? 110 : 280),
+        curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
+        child: Listener(
+          onPointerDown: (_) => _setPressed(true),
+          onPointerUp: (_) => _setPressed(false),
+          onPointerCancel: (_) => _setPressed(false),
+          child: GlassContainer(
+            useOwnLayer: true,
+            quality: GlassQuality.premium,
+            shape: shape,
+            height: widget.height,
+            padding: EdgeInsets.zero,
+            settings: LiquidGlassSettings(
+              glassColor: LiquidGlassTint.apply(
+                isDark
+                    ? palette.dialogTint.withValues(
+                        alpha: palette.dialogTint.a *
+                            (_pressed ? .4 : lit ? .33 : .28),
+                      )
+                    : Colors.white.withValues(
+                        alpha: _pressed ? .24 : lit ? .2 : .16,
+                      ),
+                tint: tint,
+              ),
+              bodyMode: GlassBodyMode.clear,
+              thickness: 32,
+              blur: 1.2,
+              refractiveIndex: 1.3,
+              lensModel: GlassLensModel.paraxial,
+              saturation: 1.15,
+              chromaticAberration: .015,
+              lightIntensity: _pressed ? .78 : lit ? .62 : .48,
+              ambientStrength: _pressed ? .2 : .1,
+              fresnelStrength: _pressed ? .85 : .68,
+              rimLight: 1.0,
+              rimShade: _pressed ? .18 : lit ? .28 : .38,
+              rimShadeEnds: _pressed ? .4 : .5,
+              whitenStrength: _pressed ? .1 : .03,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(radius),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    palette.highlight.withValues(
+                      alpha:
+                          (_pressed
+                                  ? .46
+                                  : widget.active
+                                  ? .3
+                                  : .2) *
+                              reflection,
+                    ),
+                    Colors.white.withValues(alpha: _pressed ? .05 : .015),
+                    palette.accent.withValues(
+                      alpha: (_pressed ? .1 : .05) * reflection,
+                    ),
+                  ],
+                ),
+              ),
+              child: widget.child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A morphing liquid glass menu anchored at its trigger's top-left corner.
 ///
 /// Tapping the trigger morphs the button shape into a dropdown panel that
@@ -245,34 +393,13 @@ class PaintingGlassMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = OverlayGlass.paletteOf(context) ?? PaintingGlass.rhone;
-    final tint = OverlayGlass.tintOf(context);
-    final isDark = FluentTheme.of(context).brightness == Brightness.dark;
     return PaintingGlassTheme(
       child: GlassMenu(
         triggerBuilder: triggerBuilder,
         menuAlignment: GlassMenuAlignment.topLeft,
         menuWidth: width,
         quality: GlassQuality.premium,
-        settings: LiquidGlassSettings(
-          glassColor: LiquidGlassTint.apply(
-            isDark ? palette.dialogTint : Colors.white.withValues(alpha: .42),
-            tint: tint,
-          ),
-          thickness: 28,
-          blur: palette.blur,
-          refractiveIndex: 1.24,
-          lensModel: GlassLensModel.paraxial,
-          saturation: 1.15,
-          chromaticAberration: .015,
-          lightIntensity: .42,
-          ambientStrength: .1,
-          fresnelStrength: .55,
-          rimLight: 1.0,
-          rimShade: .28,
-          rimShadeEnds: .45,
-          whitenStrength: .05,
-        ),
+        settings: paintingPanelSettings(context),
         items: items,
       ),
     );
