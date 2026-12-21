@@ -656,7 +656,7 @@ class _ThemeCard extends StatelessWidget {
     final badge = switch (theme) {
       _ when scene != null => l10n.settingsThemeDynamic,
       AppearanceTheme.carbon => l10n.settingsThemeFlexible,
-      AppearanceTheme.frostedGlass => l10n.settingsThemeMacOnly,
+      AppearanceTheme.frostedGlass => l10n.settingsThemeFlexible,
       _ when theme.supportsMode => l10n.settingsThemeFlexible,
       _ when theme.isFixedLight => l10n.settingsThemeFixed,
       _ => l10n.settingsThemeDarkOnly,
