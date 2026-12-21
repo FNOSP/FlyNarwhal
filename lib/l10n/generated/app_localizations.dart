@@ -3432,6 +3432,12 @@ abstract class AppLocalizations {
   /// **'作为编剧'**
   String get personSectionWriter;
 
+  /// Works section title for producer roles.
+  ///
+  /// In zh, this message translates to:
+  /// **'作为制片人'**
+  String get personSectionProducer;
+
   /// Inline link that opens the full biography.
   ///
   /// In zh, this message translates to:
@@ -3821,6 +3827,48 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'此操作将更新所选影片的元数据，包括：媒体元数据信息、海报等图像、字幕。同项内容在 10 分钟内仅会执行一次刷新。'**
   String get metadataDescription;
+
+  /// Description shown in the person metadata refresh dialog.
+  ///
+  /// In zh, this message translates to:
+  /// **'此操作将更新所选人物的元数据，包括：人物信息、海报等图像。同项内容在 10 分钟内仅会执行一次刷新。'**
+  String get personMetadataDescription;
+
+  /// Metadata image field label for a person's profile image.
+  ///
+  /// In zh, this message translates to:
+  /// **'头像'**
+  String get metadataProfile;
+
+  /// Field label for a person's name in the metadata editor.
+  ///
+  /// In zh, this message translates to:
+  /// **'姓名'**
+  String get metadataPersonName;
+
+  /// Validation message when a person's name is empty.
+  ///
+  /// In zh, this message translates to:
+  /// **'不能为空'**
+  String get metadataPersonNameRequired;
+
+  /// Placeholder for the person name field in the metadata editor.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入姓名'**
+  String get metadataPersonNamePlaceholder;
+
+  /// Toast shown after favoriting a person, matching the web text.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏'**
+  String get personFavoriteToastAdded;
+
+  /// Toast shown after unfavoriting a person, matching the web text.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消收藏'**
+  String get personFavoriteToastRemoved;
 
   /// Menu action that refreshes the current folder's metadata.
   ///

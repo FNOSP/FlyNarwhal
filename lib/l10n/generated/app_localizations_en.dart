@@ -1881,6 +1881,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personSectionWriter => 'As writer';
 
   @override
+  String get personSectionProducer => 'As producer';
+
+  @override
   String get personMore => 'More';
 
   @override
@@ -2109,6 +2112,28 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get metadataDescription =>
       'This updates media information, posters and other images, and subtitles. Each item can only be refreshed once every 10 minutes.';
+
+  @override
+  String get personMetadataDescription =>
+      'This updates the person\'s information, profile image and other images. Each person can only be refreshed once every 10 minutes.';
+
+  @override
+  String get metadataProfile => 'Profile';
+
+  @override
+  String get metadataPersonName => 'Name';
+
+  @override
+  String get metadataPersonNameRequired => 'Cannot be empty';
+
+  @override
+  String get metadataPersonNamePlaceholder => 'Enter a name';
+
+  @override
+  String get personFavoriteToastAdded => 'Added to favorites';
+
+  @override
+  String get personFavoriteToastRemoved => 'Removed from favorites';
 
   @override
   String get folderRefreshMetadata => 'Refresh metadata';

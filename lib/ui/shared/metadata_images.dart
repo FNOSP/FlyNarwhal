@@ -29,6 +29,7 @@ class MetadataImages extends ConsumerStatefulWidget {
     required this.disabled,
     required this.guid,
     required this.type,
+    this.preferredCardWidth,
   });
 
   /// Current form values, including image lock and static option values.
@@ -48,6 +49,10 @@ class MetadataImages extends ConsumerStatefulWidget {
 
   /// Web resource type, such as `Movie` or `Directory`.
   final String type;
+
+  /// Optional fixed card width used by narrow editors such as the person
+  /// metadata dialog (Web renders the profile card at 150 px).
+  final double? preferredCardWidth;
 
   @override
   MetadataImagesState createState() => MetadataImagesState();
@@ -140,6 +145,7 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
     'posters' => _text('Cover', '封面'),
     'backdrops' => _text('Background', '背景'),
     'logos' => 'Logo',
+    'profile_path' => AppLocalizations.of(context).metadataProfile,
     _ => field,
   };
 
@@ -198,9 +204,10 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
             outputs: {
               if (field == 'logos')
                 '${source.width} × ${source.height}': original,
+              if (field == 'profile_path') '2:3': fit(2 / 3),
               if (field == 'posters' && widget.type != 'Episode')
                 '2:3': fit(2 / 3),
-              '16:9': fit(16 / 9),
+              if (field != 'profile_path') '16:9': fit(16 / 9),
             },
           ),
         );
@@ -235,7 +242,9 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
       builder: (_) => _ImageSearchDialog(
         guid: widget.guid,
         category: widget.type.toLowerCase(),
-        photoType: field == 'posters' && widget.type.toLowerCase() == 'episode'
+        photoType: field == 'profile_path'
+            ? 'profiles'
+            : field == 'posters' && widget.type.toLowerCase() == 'episode'
             ? 'stills'
             : field,
         selected: widget.values[field]?.toString() ?? '',
@@ -292,7 +301,10 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
       builder: (context, constraints) {
         final available = constraints.maxWidth;
         final columns = available >= 480 ? 3 : (available >= 272 ? 2 : 1);
-        final width = (available - 16 * (columns - 1)) / columns;
+        final preferred = widget.preferredCardWidth;
+        final width = preferred != null
+            ? (preferred < available ? preferred : available)
+            : (available - 16 * (columns - 1)) / columns;
         return Wrap(
           spacing: 16,
           runSpacing: 16,
@@ -306,6 +318,7 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
                   busy: _busy,
                   image: _image(field),
                   label: _label(field),
+                  aspectRatio: field == 'profile_path' ? 2 / 3 : 16 / 9,
                   guide: _uploadGuide(field),
                   lock: _action(
                     'metadata-lock-$field',
@@ -380,6 +393,7 @@ class MetadataImagesState extends ConsumerState<MetadataImages> {
   String _uploadGuide(String field) {
     final ratio = switch (field) {
       'logos' => _text('16:9 / unrestricted', '16:9 / 不限制', '16:9 / 不限制'),
+      'profile_path' => '2:3',
       'posters' when widget.type.toLowerCase() != 'episode' => '2:3 / 16:9',
       _ => '16:9',
     };
@@ -507,7 +521,10 @@ class _ImageCard extends StatefulWidget {
     required this.guide,
     required this.lock,
     required this.actions,
+    this.aspectRatio = 16 / 9,
   });
+
+  final double aspectRatio;
 
   final bool disabled;
   final bool busy;
@@ -541,7 +558,7 @@ class _ImageCardState extends State<_ImageCard> {
                 canRequestFocus: false,
                 onFocusChange: (focused) => setState(() => _focused = focused),
                 child: AspectRatio(
-                  aspectRatio: 16 / 9,
+                  aspectRatio: widget.aspectRatio,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [

@@ -2216,6 +2216,10 @@
   "@personSectionWriter": {
     "description": "Works section title for writing roles."
   },
+  "personSectionProducer": "作为制片人",
+  "@personSectionProducer": {
+    "description": "Works section title for producer roles."
+  },
   "personMore": "更多",
   "@personMore": {
     "description": "Inline link that opens the full biography."
@@ -2487,6 +2491,34 @@
   "metadataMissing": "仅补充缺失的元数据",
   "metadataStarted": "刷新元数据中，请稍后刷新页面",
   "metadataDescription": "此操作将更新所选影片的元数据，包括：媒体元数据信息、海报等图像、字幕。同项内容在 10 分钟内仅会执行一次刷新。",
+  "personMetadataDescription": "此操作将更新所选人物的元数据，包括：人物信息、海报等图像。同项内容在 10 分钟内仅会执行一次刷新。",
+  "@personMetadataDescription": {
+    "description": "Description shown in the person metadata refresh dialog."
+  },
+  "metadataProfile": "头像",
+  "@metadataProfile": {
+    "description": "Metadata image field label for a person's profile image."
+  },
+  "metadataPersonName": "姓名",
+  "@metadataPersonName": {
+    "description": "Field label for a person's name in the metadata editor."
+  },
+  "metadataPersonNameRequired": "不能为空",
+  "@metadataPersonNameRequired": {
+    "description": "Validation message when a person's name is empty."
+  },
+  "metadataPersonNamePlaceholder": "请输入姓名",
+  "@metadataPersonNamePlaceholder": {
+    "description": "Placeholder for the person name field in the metadata editor."
+  },
+  "personFavoriteToastAdded": "收藏",
+  "@personFavoriteToastAdded": {
+    "description": "Toast shown after favoriting a person, matching the web text."
+  },
+  "personFavoriteToastRemoved": "取消收藏",
+  "@personFavoriteToastRemoved": {
+    "description": "Toast shown after unfavoriting a person, matching the web text."
+  },
   "folderRefreshMetadata": "刷新元数据",
   "@folderRefreshMetadata": {
     "description": "Menu action that refreshes the current folder's metadata."

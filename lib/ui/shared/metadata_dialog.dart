@@ -1,4 +1,5 @@
 import 'package:fly_narwhal/data/models/home_models.dart';
+import 'package:fly_narwhal/data/models/person_models.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -131,6 +132,431 @@ List<_MetadataActionEntry> _metadataActionEntries(
         ),
       ),
   ];
+}
+
+/// Builds the admin actions shown in the person detail "more" menu. Mirrors
+/// the Web person page permissions: refresh only for official people with a
+/// trimmed source id, edit always for admins; non-admins get no menu at all.
+List<MenuFlyoutItem> personMetadataActions(
+  BuildContext page,
+  BuildContext menu,
+  PersonResponse person,
+) {
+  final container = ProviderScope.containerOf(page, listen: false);
+  if (container.read(userInfoProvider).valueOrNull?.isAdmin != 1) {
+    return const [];
+  }
+  final strings = AppLocalizations.of(page);
+  final iconColor = FluentTheme.of(page).typography.body?.color;
+  final canRefresh =
+      person.isOfficial && (person.trimId ?? '').trim().isNotEmpty;
+  return [
+    if (canRefresh)
+      _MetadataMenuItem(
+        key: ValueKey('metadata-refresh-${person.guid}'),
+        leading: SemiIcons.refreshMetadata(color: iconColor),
+        text: Text(strings.folderRefreshMetadata),
+        onPressed: () {
+          Flyout.of(menu).close();
+          showDialog<void>(
+            context: page,
+            barrierDismissible: false,
+            builder: (_) => PersonMetadataDialog(person.guid, false),
+          );
+        },
+      ),
+    _MetadataMenuItem(
+      key: ValueKey('metadata-edit-${person.guid}'),
+      leading: SemiIcons.editMetadata(color: iconColor),
+      text: Text(strings.metadataEdit),
+      onPressed: () {
+        Flyout.of(menu).close();
+        showDialog<void>(
+          context: page,
+          barrierDismissible: false,
+          builder: (_) => PersonMetadataDialog(person.guid, true),
+        );
+      },
+    ),
+  ];
+}
+
+/// Liquid glass variant of [personMetadataActions] used by the painting themes.
+List<GlassMenuItem> personMetadataGlassActions(
+  BuildContext page,
+  PersonResponse person,
+) {
+  final container = ProviderScope.containerOf(page, listen: false);
+  if (container.read(userInfoProvider).valueOrNull?.isAdmin != 1) {
+    return const [];
+  }
+  final strings = AppLocalizations.of(page);
+  final iconColor = FluentTheme.of(page).typography.body?.color;
+  final canRefresh =
+      person.isOfficial && (person.trimId ?? '').trim().isNotEmpty;
+  return [
+    if (canRefresh)
+      GlassMenuItem(
+        key: ValueKey('metadata-refresh-${person.guid}'),
+        icon: SemiIcons.refreshMetadata(color: iconColor),
+        title: strings.folderRefreshMetadata,
+        onTap: () => _showPersonMetadataDialog(page, person.guid, false),
+      ),
+    GlassMenuItem(
+      key: ValueKey('metadata-edit-${person.guid}'),
+      icon: SemiIcons.editMetadata(color: iconColor),
+      title: strings.metadataEdit,
+      onTap: () => _showPersonMetadataDialog(page, person.guid, true),
+    ),
+  ];
+}
+
+void _showPersonMetadataDialog(BuildContext page, String guid, bool edit) {
+  showDialog<void>(
+    context: page,
+    barrierDismissible: false,
+    builder: (_) => PersonMetadataDialog(guid, edit),
+  );
+}
+
+/// Person metadata refresh confirmation or full editor.
+class PersonMetadataDialog extends ConsumerStatefulWidget {
+  /// When [edit] is true opens the editor, otherwise the refresh dialog.
+  const PersonMetadataDialog(this.guid, this.edit, {super.key});
+
+  /// Person identifier.
+  final String guid;
+
+  /// Whether the dialog edits person metadata.
+  final bool edit;
+
+  @override
+  ConsumerState<PersonMetadataDialog> createState() =>
+      _PersonMetadataDialogState();
+}
+
+class _PersonMetadataDialogState extends ConsumerState<PersonMetadataDialog> {
+  final images = GlobalKey<MetadataImagesState>();
+  final editor = GlobalKey<FormState>();
+  Map<String, dynamic>? values;
+  bool missing = false;
+  bool busy = false;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.edit) load();
+  }
+
+  Future<void> load() async {
+    setState(() => error = null);
+    try {
+      final data =
+          (await ref
+                  .read(mediaRemoteDataSourceProvider)
+                  .getPersonEditDetail(widget.guid))
+              .getOrThrow();
+      if (!mounted) return;
+      setState(() {
+        values = {
+          'guid': widget.guid,
+          'is_official': false,
+          'name': '',
+          'name_locked': false,
+          'biography': '',
+          'biography_locked': false,
+          'profile_path': '',
+          'profile_path_locked': false,
+          ...data,
+        };
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => error = e is FailureInfo ? e.displayMessage : '$e');
+      }
+    }
+  }
+
+  bool get _allLocked =>
+      values?['name_locked'] == true &&
+      values?['biography_locked'] == true &&
+      values?['profile_path_locked'] == true;
+
+  void _lockAll(bool value) {
+    setState(() {
+      values?['name_locked'] = value;
+      values?['biography_locked'] = value;
+      values?['profile_path_locked'] = value;
+    });
+  }
+
+  Future<void> submit() async {
+    if (busy) return;
+    final l = AppLocalizations.of(context);
+    final toast = ref.read(toastManagerProvider.notifier);
+    final source = ref.read(mediaRemoteDataSourceProvider);
+    // Capture before popping: the dialog's ref is disposed with its route.
+    final manager = ref.read(globalRefreshManagerProvider);
+    if (widget.edit) {
+      final form = values;
+      if (form == null) return;
+      if (!(editor.currentState?.validate() ?? false)) return;
+      setState(() => busy = true);
+      try {
+        await images.currentState?.uploadPending();
+        if (!mounted) return;
+        final payload = <String, dynamic>{
+          'is_official': form['is_official'] == true,
+          'name': '${form['name'] ?? ''}'.trim(),
+          'name_locked': form['name_locked'] == true,
+          'biography': '${form['biography'] ?? ''}'.trim(),
+          'biography_locked': form['biography_locked'] == true,
+          'profile_path': '${form['profile_path'] ?? ''}'.trim(),
+          'profile_path_locked': form['profile_path_locked'] == true,
+        };
+        (await source.savePersonEditDetail(widget.guid, payload)).getOrThrow();
+        if (!mounted) return;
+        toast.showToast(l.metadataSaved, type: ToastType.success);
+        Navigator.of(context).pop();
+        await manager.requestRefresh(
+          metadata: ItemMetadataUpdate(widget.guid, payload),
+        );
+      } catch (e) {
+        if (mounted) {
+          setState(() => busy = false);
+          toast.showToast(
+            e is FailureInfo ? e.displayMessage : '$e',
+            type: ToastType.failed,
+          );
+        }
+      }
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      (await source.refreshPersonMetadata(
+        widget.guid,
+        missingOnly: missing,
+      )).getOrThrow();
+      if (!mounted) return;
+      toast.showToast(l.metadataStarted, type: ToastType.info);
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        setState(() => busy = false);
+        toast.showToast(
+          e is FailureInfo ? e.displayMessage : '$e',
+          type: ToastType.failed,
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final form = values;
+    void close() => Navigator.of(context).pop();
+    return PopScope(
+      canPop: !busy,
+      child: AppDialog<void>(
+        constraints: BoxConstraints(
+          maxWidth: widget.edit ? 800 : 450,
+          maxHeight: 740,
+        ),
+        title: widget.edit ? l.metadataEdit : l.folderRefreshMetadata,
+        onClose: busy ? null : close,
+        primaryButtonText: widget.edit ? l.commonConfirm : l.metadataRefresh,
+        secondaryButtonText: l.commonCancel,
+        primaryEnabled: !busy && (!widget.edit || form != null),
+        secondaryEnabled: !busy,
+        onPrimaryPressed: submit,
+        onSecondaryPressed: close,
+        actionLeading: form == null
+            ? null
+            : Expanded(
+                flex: 4,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        l.metadataLock,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Clickable(
+                      enabled: !busy,
+                      child: ToggleSwitch(
+                        key: const ValueKey('person-metadata-lock-all'),
+                        checked: _allLocked,
+                        onChanged: busy ? null : _lockAll,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+        content: !widget.edit
+            ? SingleChildScrollView(
+                child: RadioGroup<bool>(
+                  groupValue: missing,
+                  onChanged: (v) => setState(() => missing = v ?? false),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l.personMetadataDescription),
+                      const SizedBox(height: 24),
+                      Text(
+                        l.metadataMethod,
+                        style: FluentTheme.of(context).typography.bodyStrong,
+                      ),
+                      for (final value in [false, true])
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Clickable(
+                            enabled: !busy,
+                            child: RadioButton<bool>(
+                              key: ValueKey('person-metadata-missing-$value'),
+                              value: value,
+                              enabled: !busy,
+                              content: Text(
+                                value ? l.metadataMissing : l.metadataReplace,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              )
+            : form == null
+            ? Center(
+                child: error == null
+                    ? const ProgressRing()
+                    : AppButton(
+                        onPressed: load,
+                        child: Text('$error\n${l.homeRetryLoad}'),
+                      ),
+              )
+            : Form(
+                key: editor,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      MetadataImages(
+                        key: images,
+                        values: form,
+                        fields: const ['profile_path'],
+                        guid: widget.guid,
+                        type: 'Person',
+                        preferredCardWidth: 150,
+                        disabled: busy,
+                        onChanged: (field, value) {
+                          if (!mounted) return;
+                          setState(() => form[field] = value);
+                        },
+                      ),
+                      for (final field in const ['name', 'biography'])
+                        _PersonField(
+                          key: ValueKey(field),
+                          field: field,
+                          form: form,
+                          disabled: busy,
+                          onChanged: () => setState(() {}),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _PersonField extends StatelessWidget {
+  const _PersonField({
+    super.key,
+    required this.field,
+    required this.form,
+    required this.disabled,
+    required this.onChanged,
+  });
+
+  final String field;
+  final Map<String, dynamic> form;
+  final bool disabled;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final locked = form['${field}_locked'] == true;
+    final label = field == 'name' ? l.metadataPersonName : l.metadataOverview;
+    final heading = Text.rich(
+      TextSpan(
+        text: label,
+        children: [
+          if (field == 'name')
+            const TextSpan(
+              text: ' *',
+              style: TextStyle(color: appDialogDangerColor),
+            ),
+        ],
+      ),
+      style: FluentTheme.of(context).typography.bodyStrong,
+    );
+    final lock = Clickable(
+      enabled: !disabled,
+      child: IconButton(
+        key: ValueKey('metadata-lock-$field'),
+        icon: MetadataIcon(
+          locked ? FluentIcons.lock : FluentIcons.unlock,
+          size: 20,
+          color: locked ? appDialogPrimaryColor : null,
+        ),
+        onPressed: disabled
+            ? null
+            : () {
+                form['${field}_locked'] = !locked;
+                onChanged();
+              },
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          heading,
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _MetadataInput(
+                  field: field,
+                  initial: '${form[field] ?? ''}',
+                  disabled: disabled,
+                  onChanged: (value) {
+                    form[field] = value;
+                    form['${field}_locked'] = true;
+                    onChanged();
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              lock,
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Item editor or refresh confirmation, presented as a modal route.
@@ -591,11 +1017,12 @@ class _MetadataInputState extends State<_MetadataInput> {
   @override
   Widget build(BuildContext context) {
     final field = widget.field;
-    final overview = field == 'overview';
+    final overview = field == 'overview' || field == 'biography';
     final rating = field == 'rating';
     final l = AppLocalizations.of(context);
     Widget buildBox(bool showClear) => TextFormBox(
       controller: controller,
+      placeholder: field == 'name' ? l.metadataPersonNamePlaceholder : null,
       padding: overview
           ? const EdgeInsetsDirectional.fromSTEB(10, 5, 2, 6)
           : kTextBoxPadding,
@@ -614,7 +1041,11 @@ class _MetadataInputState extends State<_MetadataInput> {
       autovalidateMode: AutovalidateMode.onUnfocus,
       validator: (v) {
         final text = v?.trim() ?? '';
-        if (field == 'title' && text.isEmpty) return l.metadataRequired;
+        if ((field == 'title' || field == 'name') && text.isEmpty) {
+          return field == 'name'
+              ? l.metadataPersonNameRequired
+              : l.metadataRequired;
+        }
         if (!rating || text.isEmpty) return null;
         final number = double.tryParse(text);
         if (number == null || !number.isFinite || number < .1 || number > 10) {

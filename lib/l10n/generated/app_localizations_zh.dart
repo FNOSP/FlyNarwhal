@@ -1807,6 +1807,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get personSectionWriter => '作为编剧';
 
   @override
+  String get personSectionProducer => '作为制片人';
+
+  @override
   String get personMore => '更多';
 
   @override
@@ -2034,6 +2037,28 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get metadataDescription =>
       '此操作将更新所选影片的元数据，包括：媒体元数据信息、海报等图像、字幕。同项内容在 10 分钟内仅会执行一次刷新。';
+
+  @override
+  String get personMetadataDescription =>
+      '此操作将更新所选人物的元数据，包括：人物信息、海报等图像。同项内容在 10 分钟内仅会执行一次刷新。';
+
+  @override
+  String get metadataProfile => '头像';
+
+  @override
+  String get metadataPersonName => '姓名';
+
+  @override
+  String get metadataPersonNameRequired => '不能为空';
+
+  @override
+  String get metadataPersonNamePlaceholder => '请输入姓名';
+
+  @override
+  String get personFavoriteToastAdded => '收藏';
+
+  @override
+  String get personFavoriteToastRemoved => '取消收藏';
 
   @override
   String get folderRefreshMetadata => '刷新元数据';
@@ -5940,6 +5965,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get personSectionWriter => '作為編劇';
 
   @override
+  String get personSectionProducer => '作為製片人';
+
+  @override
   String get personMore => '更多';
 
   @override
@@ -6167,6 +6195,28 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get metadataDescription =>
       '此操作將更新所選影片的中繼資料，包括媒體資訊、海報等圖像、字幕。同一項內容在 10 分鐘內只會重新整理一次。';
+
+  @override
+  String get personMetadataDescription =>
+      '此操作將更新所選人物的中繼資料，包括人物資訊、海報等圖像。同一項內容在 10 分鐘內只會重新整理一次。';
+
+  @override
+  String get metadataProfile => '頭像';
+
+  @override
+  String get metadataPersonName => '姓名';
+
+  @override
+  String get metadataPersonNameRequired => '不能為空';
+
+  @override
+  String get metadataPersonNamePlaceholder => '請輸入姓名';
+
+  @override
+  String get personFavoriteToastAdded => '收藏';
+
+  @override
+  String get personFavoriteToastRemoved => '取消收藏';
 
   @override
   String get folderRefreshMetadata => '重新整理中繼資料';

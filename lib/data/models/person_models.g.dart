@@ -15,6 +15,8 @@ PersonResponse _$PersonResponseFromJson(Map<String, dynamic> json) =>
       profile: json['profile'] as String?,
       biography: json['biography'] as String?,
       isFavorite: (json['is_favorite'] as num?)?.toInt() ?? 0,
+      trimId: json['trim_id'] as String?,
+      isOfficial: json['is_official'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$PersonResponseToJson(PersonResponse instance) =>
@@ -26,6 +28,8 @@ Map<String, dynamic> _$PersonResponseToJson(PersonResponse instance) =>
       'profile': instance.profile,
       'biography': instance.biography,
       'is_favorite': instance.isFavorite,
+      'trim_id': instance.trimId,
+      'is_official': instance.isOfficial,
     };
 
 PersonItemList _$PersonItemListFromJson(Map<String, dynamic> json) =>

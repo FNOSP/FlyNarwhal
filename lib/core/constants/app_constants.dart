@@ -114,6 +114,10 @@ class ApiEndpoints {
   static const metadataPersonCreate = '$personPrefix/create';
   static const customGenresBatch = '$apiBase/tag/custom/genres/batch';
   static const String personItemList = '/v/api/v1/person/item/list';
+  /// Person metadata actions (Web `/person/refresh`, `getEditDetail`, `saveEditDetail`).
+  static const String personRefresh = '$personPrefix/refresh';
+  static const String personEditDetail = '$personPrefix/getEditDetail';
+  static const String personSaveDetail = '$personPrefix/saveEditDetail';
   static const String seasonListPrefix = '/v/api/v1/season/list';
   static const String episodeListPrefix = '/v/api/v1/episode/list';
   static const String configSetByItem = '/v/api/v1/play/setConfigByItem';

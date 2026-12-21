@@ -8,13 +8,19 @@ import '../../../core/network/api_result.dart';
 import '../../../data/models/person_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/global_refresh.dart';
+import '../../../providers/providers.dart';
 import '../../shared/common/fn_cached_image.dart';
 import '../../shared/common/app_load_error_view.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
 import '../../shared/common/content_area_clip.dart';
 import '../../shared/dialogs/app_dialog.dart';
+import '../../shared/glass_menu_flyout.dart';
+import '../../shared/metadata_dialog.dart';
 import '../../shared/movie_poster.dart';
+import '../../shared/overlay_glass.dart';
 import '../../shared/person_placeholder.dart';
+import '../../shared/toast.dart';
+import '../movie_detail/detail_components.dart';
 import 'person_detail_view_model.dart';
 
 /// Person detail page: avatar, name, biography and works grouped by job.
@@ -140,6 +146,9 @@ class _PersonDetailContent extends ConsumerWidget {
             if (state.screenplayWorks.isNotEmpty)
               _buildSection(context, ref, l10n.personSectionWriter,
                   state.screenplayWorks),
+            if (state.producerWorks.isNotEmpty)
+              _buildSection(context, ref, l10n.personSectionProducer,
+                  state.producerWorks),
             const SliverToBoxAdapter(child: SizedBox(height: 32)),
           ],
         ),
@@ -198,14 +207,65 @@ class _PersonDetailContent extends ConsumerWidget {
   }
 }
 
-class _PersonHeader extends StatelessWidget {
+class _PersonHeader extends ConsumerStatefulWidget {
   final PersonResponse person;
 
   const _PersonHeader({required this.person});
 
   @override
+  ConsumerState<_PersonHeader> createState() => _PersonHeaderState();
+}
+
+class _PersonHeaderState extends ConsumerState<_PersonHeader> {
+  final _moreFlyoutController = FlyoutController();
+
+  @override
+  void dispose() {
+    _moreFlyoutController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleToggleFavorite() async {
+    final result = await ref
+        .read(personDetailNotifierProvider(widget.person.guid).notifier)
+        .toggleFavorite();
+    if (!mounted) return;
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
+          result.success
+              ? result.message
+              : AppLocalizations.of(
+                  context,
+                ).toastOperationFailedReason(result.message),
+          type: result.success ? ToastType.success : ToastType.failed,
+          category: 'favorite:${widget.person.guid}',
+        );
+  }
+
+  void _showMoreMenu() {
+    if (_moreFlyoutController.isOpen) {
+      _moreFlyoutController.close();
+      return;
+    }
+    final person = widget.person;
+    _moreFlyoutController.showFlyout<void>(
+      placementMode: FlyoutPlacementMode.bottomLeft,
+      builder: (flyoutContext) => GlassMenuFlyout(
+        items: personMetadataActions(context, flyoutContext, person),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final person = widget.person;
     final theme = FluentTheme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final isAdmin = ref.watch(userInfoProvider).valueOrNull?.isAdmin == 1;
+    final isFavorite = person.isFavorite == 1;
+    final textColor = theme.typography.body?.color;
+    final resolvedTextColor = textColor ?? Colors.white;
     final hasBiography =
         person.biography != null && person.biography!.trim().isNotEmpty;
 
@@ -261,6 +321,58 @@ class _PersonHeader extends StatelessWidget {
                 const SizedBox(height: 16),
                 _BiographyText(biography: person.biography!),
               ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  CircleIconButton(
+                    key: ValueKey('person-favorite-${person.guid}'),
+                    icon: isFavorite
+                        ? FluentIcons.heart_fill
+                        : FluentIcons.heart,
+                    iconColor: textColor,
+                    iconWidget: SvgPicture.asset(
+                      isFavorite
+                          ? 'assets/images/favorite_fill.svg'
+                          : 'assets/images/favorite.svg',
+                      width: 22,
+                      height: 22,
+                      colorFilter: ColorFilter.mode(
+                        isFavorite
+                            ? const Color(0xFFFF0420)
+                            : resolvedTextColor,
+                        BlendMode.srcIn,
+                      ),
+                    ),
+                    tooltip: isFavorite
+                        ? l10n.actionFavoriteRemove
+                        : l10n.actionFavoriteAdd,
+                    onPressed: _handleToggleFavorite,
+                  ),
+                  if (isAdmin) ...[
+                    const SizedBox(width: 16),
+                    if (OverlayGlass.of(context))
+                      PaintingGlassMenu(
+                        triggerBuilder: (_, toggle) => CircleIconButton(
+                          key: ValueKey('person-more-${person.guid}'),
+                          icon: FluentIcons.more,
+                          tooltip: l10n.actionMore,
+                          onPressed: toggle,
+                        ),
+                        items: personMetadataGlassActions(context, person),
+                      )
+                    else
+                      FlyoutTarget(
+                        controller: _moreFlyoutController,
+                        child: CircleIconButton(
+                          key: ValueKey('person-more-${person.guid}'),
+                          icon: FluentIcons.more,
+                          tooltip: l10n.actionMore,
+                          onPressed: _showMoreMenu,
+                        ),
+                      ),
+                  ],
+                ],
+              ),
             ],
           ),
         ),

@@ -276,6 +276,50 @@ class MediaRemoteDataSource {
     return result;
   }
 
+  /// Loads the editable person metadata document (Web `POST /person/getEditDetail`).
+  Future<ApiResult<Map<String, dynamic>>> getPersonEditDetail(String guid) =>
+      _dioClient.post<Map<String, dynamic>>(
+        ApiEndpoints.personEditDetail,
+        data: {'guid': guid},
+        converter: _editData,
+      );
+
+  /// Saves the complete person editor document (Web `POST /person/saveEditDetail`).
+  Future<ApiResult<bool>> savePersonEditDetail(
+    String guid,
+    Map<String, dynamic> fields,
+  ) async {
+    final result = await _dioClient.post<bool>(
+      ApiEndpoints.personSaveDetail,
+      data: {...fields, 'guid': guid},
+      converter: (data) {
+        final response = FnBaseResponse<Object?>.fromJson(data, (json) => json);
+        _checkResponse(response);
+        return true;
+      },
+    );
+    if (result.isSuccess) _cache.invalidate(guid);
+    return result;
+  }
+
+  /// Requests person metadata refresh (Web `POST /person/refresh`).
+  Future<ApiResult<bool>> refreshPersonMetadata(
+    String guid, {
+    bool missingOnly = false,
+  }) async {
+    final result = await _dioClient.post<bool>(
+      ApiEndpoints.personRefresh,
+      data: {'guid': guid, 'refresh_mode': missingOnly ? 1 : 0},
+      converter: (data) {
+        final response = FnBaseResponse<Object?>.fromJson(data, (json) => json);
+        _checkResponse(response);
+        return true;
+      },
+    );
+    if (result.isSuccess) _cache.invalidate(guid);
+    return result;
+  }
+
   /// Get person list by guid
   Future<ApiResult<List<PersonList>>> getPersonList(String guid) async {
     final key = 'personList:$guid';

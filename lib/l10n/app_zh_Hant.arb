@@ -2182,6 +2182,10 @@
   "@personSectionWriter": {
     "description": "Works section title for writing roles."
   },
+  "personSectionProducer": "作為製片人",
+  "@personSectionProducer": {
+    "description": "Works section title for producer roles."
+  },
   "personMore": "更多",
   "@personMore": {
     "description": "Inline link that opens the full biography."
@@ -2424,6 +2428,13 @@
   "metadataMissing": "僅補充缺少的中繼資料",
   "metadataStarted": "正在重新整理中繼資料，請稍後重新整理頁面",
   "metadataDescription": "此操作將更新所選影片的中繼資料，包括媒體資訊、海報等圖像、字幕。同一項內容在 10 分鐘內只會重新整理一次。",
+  "personMetadataDescription": "此操作將更新所選人物的中繼資料，包括人物資訊、海報等圖像。同一項內容在 10 分鐘內只會重新整理一次。",
+  "metadataProfile": "頭像",
+  "metadataPersonName": "姓名",
+  "metadataPersonNameRequired": "不能為空",
+  "metadataPersonNamePlaceholder": "請輸入姓名",
+  "personFavoriteToastAdded": "收藏",
+  "personFavoriteToastRemoved": "取消收藏",
   "folderRefreshMetadata": "重新整理中繼資料",
   "folderRefreshMetadataStarted": "已發起重新整理中繼資料",
   "folderRefreshMetadataFailed": "重新整理中繼資料失敗",

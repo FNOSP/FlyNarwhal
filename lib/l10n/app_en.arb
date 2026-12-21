@@ -2183,6 +2183,10 @@
   "@personSectionWriter": {
     "description": "Works section title for writing roles."
   },
+  "personSectionProducer": "As producer",
+  "@personSectionProducer": {
+    "description": "Works section title for producer roles."
+  },
   "personMore": "More",
   "@personMore": {
     "description": "Inline link that opens the full biography."
@@ -2425,6 +2429,13 @@
   "metadataMissing": "Fill missing metadata only",
   "metadataStarted": "Refreshing metadata. Reload the page later.",
   "metadataDescription": "This updates media information, posters and other images, and subtitles. Each item can only be refreshed once every 10 minutes.",
+  "personMetadataDescription": "This updates the person's information, profile image and other images. Each person can only be refreshed once every 10 minutes.",
+  "metadataProfile": "Profile",
+  "metadataPersonName": "Name",
+  "metadataPersonNameRequired": "Cannot be empty",
+  "metadataPersonNamePlaceholder": "Enter a name",
+  "personFavoriteToastAdded": "Added to favorites",
+  "personFavoriteToastRemoved": "Removed from favorites",
   "folderRefreshMetadata": "Refresh metadata",
   "folderRefreshMetadataStarted": "Metadata refresh started",
   "folderRefreshMetadataFailed": "Metadata refresh failed",
