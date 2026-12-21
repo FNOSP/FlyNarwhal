@@ -29,7 +29,11 @@ enum PaintingScene {
   ),
 
   /// https://www.vincentvangogh.org/assets/img/paintings/the-starry-night.jpg
-  starry('starry_night', Duration(milliseconds: 4200)),
+  starry(
+    'starry_night',
+    Duration(milliseconds: 4200),
+    alignment: Alignment.topCenter,
+  ),
 
   /// https://www.claude-monet.com/assets/img/paintings/impression-sunrise.jpg
   sunrise('impression_sunrise', Duration(seconds: 31));
@@ -211,22 +215,16 @@ class _PaintingPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final height = scene == PaintingScene.starry
-        ? size.width * 640 / 1200
-        : size.height;
     shader
       ..setFloat(0, size.width)
-      ..setFloat(1, height)
+      ..setFloat(1, size.height)
       ..setFloat(4, phase.value);
     if (scene.alignment case final alignment?) {
       shader
         ..setFloat(5, (alignment.x + 1) / 2)
         ..setFloat(6, (alignment.y + 1) / 2);
     }
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.width, height.clamp(0.0, size.height)),
-      Paint()..shader = shader,
-    );
+    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
     if (scene == PaintingScene.almondBlossom) {
       _petals(canvas, size, phase.value);
     }

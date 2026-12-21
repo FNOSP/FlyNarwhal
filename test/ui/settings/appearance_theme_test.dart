@@ -5,6 +5,7 @@ import 'package:fly_narwhal/data/storage/preferences_manager.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fly_narwhal/ui/features/layout/appearance_background.dart';
+import 'package:fly_narwhal/ui/features/layout/gallery_background.dart';
 import 'package:fly_narwhal/ui/features/settings/appearance_theme_picker.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/card_expander_item.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/changelog_dialog.dart';
@@ -264,6 +265,25 @@ void main() {
         }
       }
     }
+  });
+
+  testWidgets('starry night shares one scrim across shell and content', (
+    tester,
+  ) async {
+    Widget background({required bool content}) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: AppearanceBackground(
+        theme: AppearanceTheme.starryNight,
+        dark: true,
+        content: content,
+        child: const SizedBox.expand(),
+      ),
+    );
+    await tester.pumpWidget(background(content: false));
+    expect(find.byType(GalleryBackground), findsOneWidget);
+    await tester.pumpWidget(background(content: true));
+    expect(find.byType(GalleryBackground), findsNothing);
+    expect(find.byType(DecoratedBox), findsNothing);
   });
 
   const gallery = [

@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import '../../../core/config/appearance_theme.dart';
 import 'animated_painting.dart';
 import 'gallery_background.dart';
-import 'starry_night.dart';
 import 'impression_sunrise.dart';
 
 /// Shared surface recipe for the main shell and settings swatches.
@@ -68,20 +67,6 @@ class AppearanceBackground extends StatelessWidget {
     }
     if (theme == AppearanceTheme.impressionSunrise) {
       return content ? child : ImpressionSunrise(child: child);
-    }
-    if (theme == AppearanceTheme.starryNight) {
-      if (!content) return StarryNight(child: child);
-      return DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x000b1528), Color(0x690b1528), Color(0xb00b1528)],
-            stops: [0, .28, 1],
-          ),
-        ),
-        child: child,
-      );
     }
     final (shell, ground) =
         _palettes[(theme, dark)] ?? _palettes[(theme, !dark)]!;
