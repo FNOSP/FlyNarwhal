@@ -307,40 +307,23 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                   style: theme.typography.bodyStrong,
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SettingsGlassTextBox(
-                        inputKey: const ValueKey('video-download-path'),
-                        controller: _path,
-                        enabled: !_busy,
-                        onChanged: _changed,
-                        placeholder: l10n.videoDownloadChooseFolder,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Tooltip(
-                      message: l10n.videoDownloadChooseFolder,
-                      child: SizedBox.square(
-                        dimension: 38,
-                        child: AppButton(
-                          key: const ValueKey('video-download-browse'),
-                          onPressed: _busy ? null : _browse,
-                          style: const ButtonStyle(
-                            padding: WidgetStatePropertyAll(EdgeInsets.zero),
-                          ),
-                          child: const SizedBox.square(
-                            dimension: 17,
-                            child: ScanFolderIcon(),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                SettingsGlassTextBox(
+                  inputKey: const ValueKey('video-download-path'),
+                  controller: _path,
+                  enabled: !_busy,
+                  onChanged: _changed,
+                  placeholder: l10n.videoDownloadChooseFolder,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 2,
+                    vertical: 9,
+                  ),
+                  prefix: _DirectoryFieldIcon(enabled: !_busy),
+                  suffix: _DirectoryChooseButton(
+                    key: const ValueKey('video-download-browse'),
+                    label: l10n.videoDownloadChooseShort,
+                    tooltip: l10n.videoDownloadChooseFolder,
+                    onPressed: _busy ? null : _browse,
+                  ),
                 ),
                 if (_error != null)
                   Padding(
@@ -357,6 +340,91 @@ class _DownloadDialogState extends State<_DownloadDialog> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Leading folder glyph inside the save-location field, styled like a macOS
+/// field accessory rather than a separate button.
+class _DirectoryFieldIcon extends StatelessWidget {
+  const _DirectoryFieldIcon({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final resources = FluentTheme.of(context).resources;
+    return Padding(
+      padding: const EdgeInsets.only(left: 12, right: 8),
+      child: IconTheme(
+        data: IconThemeData(
+          size: 16,
+          color: enabled
+              ? resources.textFillColorSecondary
+              : resources.textFillColorDisabled,
+        ),
+        child: const ScanFolderIcon(),
+      ),
+    );
+  }
+}
+
+/// Trailing "Choose…" action embedded in the save-location field, matching
+/// the path control of native macOS save dialogs.
+class _DirectoryChooseButton extends StatelessWidget {
+  const _DirectoryChooseButton({
+    super.key,
+    required this.label,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final String label;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final resources = theme.resources;
+    final enabled = onPressed != null;
+    final accent = theme.accentColor.defaultBrushFor(theme.brightness);
+    return Tooltip(
+      message: tooltip,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 5),
+        child: AppButton(
+          onPressed: onPressed,
+          style: ButtonStyle(
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 10),
+            ),
+            shape: const WidgetStatePropertyAll(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(7)),
+              ),
+            ),
+            backgroundColor: WidgetStateProperty.resolveWith((states) {
+              if (!enabled) return Colors.transparent;
+              if (states.contains(WidgetState.pressed)) {
+                return resources.subtleFillColorTertiary;
+              }
+              if (states.contains(WidgetState.hovered) ||
+                  states.contains(WidgetState.focused)) {
+                return resources.subtleFillColorSecondary;
+              }
+              return Colors.transparent;
+            }),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) => enabled ? accent : resources.textFillColorDisabled,
+            ),
+            textStyle: WidgetStatePropertyAll(
+              theme.typography.body?.copyWith(fontWeight: FontWeight.w500),
+            ),
+          ),
+          child: Text(label),
+        ),
+      ),
     );
   }
 }

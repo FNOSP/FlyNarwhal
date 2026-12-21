@@ -65,6 +65,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoDownloadChooseFolder => 'Choose folder';
 
   @override
+  String get videoDownloadChooseShort => 'Choose…';
+
+  @override
   String get videoDownloadLoadFailed => 'Could not load download options';
 
   @override

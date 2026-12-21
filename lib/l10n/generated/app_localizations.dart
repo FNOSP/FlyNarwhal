@@ -198,6 +198,12 @@ abstract class AppLocalizations {
   /// **'选择保存位置'**
   String get videoDownloadChooseFolder;
 
+  /// No description provided for @videoDownloadChooseShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择…'**
+  String get videoDownloadChooseShort;
+
   /// No description provided for @videoDownloadLoadFailed.
   ///
   /// In zh, this message translates to:

@@ -62,6 +62,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoDownloadChooseFolder => '选择保存位置';
 
   @override
+  String get videoDownloadChooseShort => '选择…';
+
+  @override
   String get videoDownloadLoadFailed => '无法获取下载画质';
 
   @override
@@ -4218,6 +4221,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get videoDownloadChooseFolder => '選擇儲存位置';
+
+  @override
+  String get videoDownloadChooseShort => '選擇…';
 
   @override
   String get videoDownloadLoadFailed => '無法取得下載畫質';

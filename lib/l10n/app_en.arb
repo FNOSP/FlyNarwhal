@@ -17,6 +17,7 @@
   "videoDownloadInvalidDirectory": "Choose an existing folder or enter its full path.",
   "videoDownloadPickerFailed": "Could not open the folder picker. Enter the path manually.",
   "videoDownloadChooseFolder": "Choose folder",
+  "videoDownloadChooseShort": "Choose…",
   "videoDownloadLoadFailed": "Could not load download options",
   "videoDownloadError": "Could not start the download. Try again.",
   "videoDownloadAdded": "Download added. Check progress in the title bar.",

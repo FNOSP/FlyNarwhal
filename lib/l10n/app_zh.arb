@@ -17,6 +17,7 @@
   "videoDownloadInvalidDirectory": "请选择或输入有效的绝对目录路径。",
   "videoDownloadPickerFailed": "无法打开目录选择器，请手动输入路径。",
   "videoDownloadChooseFolder": "选择保存位置",
+  "videoDownloadChooseShort": "选择…",
   "videoDownloadLoadFailed": "无法获取下载画质",
   "videoDownloadError": "无法创建下载任务，请重试",
   "videoDownloadAdded": "已添加下载，可在标题栏查看进度",
