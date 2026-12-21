@@ -453,7 +453,7 @@ class _DownloadRow extends ConsumerWidget {
                 icon: Icon(
                   task.active || paused
                       ? FluentIcons.cancel
-                      : FluentIcons.clear,
+                      : FluentIcons.delete,
                   size: 14,
                 ),
                 onPressed: task.active || paused
