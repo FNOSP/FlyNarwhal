@@ -19,6 +19,9 @@ class FnCachedImage extends ConsumerStatefulWidget {
   final int? requestWidth;
   final Widget? errorWidget;
   final Widget? placeholder;
+
+  /// Custom builder for the loaded image, receiving its [ImageProvider].
+  final ImageWidgetBuilder? imageBuilder;
   final Duration fadeOutDuration;
 
   const FnCachedImage({
@@ -30,6 +33,7 @@ class FnCachedImage extends ConsumerStatefulWidget {
     this.requestWidth,
     this.errorWidget,
     this.placeholder,
+    this.imageBuilder,
     this.fadeOutDuration = const Duration(milliseconds: 120),
   });
 
@@ -112,6 +116,7 @@ class _FnCachedImageState extends ConsumerState<FnCachedImage> {
       httpHeaders: httpHeaders,
       cacheManager: cacheManager,
       fit: widget.fit,
+      imageBuilder: widget.imageBuilder,
       fadeOutDuration: widget.fadeOutDuration,
       errorWidget: (context, url, error) {
         _retryGeneratedPoster();

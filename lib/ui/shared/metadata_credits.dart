@@ -13,6 +13,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../providers/metadata.dart';
 import 'common/fn_cached_image.dart';
 import 'metadata_icon.dart';
+import 'person_placeholder.dart';
 import 'app_button.dart';
 import 'dialogs/app_dialog.dart';
 
@@ -505,28 +506,19 @@ class _Avatar extends StatelessWidget {
     final path = '${item['profile_path'] ?? ''}'.trim();
     final theme = FluentTheme.of(context);
     final fallback = Container(
-      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: theme.brightness == Brightness.dark
-            ? appDialogDarkSurfaceColor
-            : theme.resources.cardBackgroundFillColorDefault,
         border: Border.all(color: theme.resources.controlStrokeColorDefault),
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Image.asset(
-        'assets/images/person_placeholder.png',
-        width: size * .625,
-        height: size * .625,
-        fit: BoxFit.contain,
-        color: theme.resources.textFillColorDisabled,
-      ),
+      clipBehavior: Clip.antiAlias,
+      child: PersonPlaceholder(iconSize: size * .625),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(6),
       child: Container(
         width: size,
         height: size,
-        color: FluentTheme.of(context).resources.subtleFillColorTertiary,
+        color: personPlaceholderBackgroundColor(context),
         child: bytes is Uint8List
             ? Image.memory(
                 bytes,
@@ -540,6 +532,10 @@ class _Avatar extends StatelessWidget {
                 width: size * MediaQuery.devicePixelRatioOf(context),
                 errorWidget: fallback,
                 placeholder: fallback,
+                imageBuilder: (context, imageProvider) => PersonAvatarImage(
+                  imageProvider: imageProvider,
+                  iconSize: size * .625,
+                ),
               ),
       ),
     );

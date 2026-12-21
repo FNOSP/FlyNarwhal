@@ -9,6 +9,7 @@ import '../../../shared/common/fn_cached_image.dart';
 import '../../../shared/common/app_loading_progress_ring.dart';
 import '../../../shared/movie_poster.dart' show formatVoteAverage;
 import '../../../shared/overlay_glass.dart';
+import '../../../shared/person_placeholder.dart';
 import '../search_view_model.dart';
 
 /// Fixed height of each result row; the scroll-follow math in
@@ -345,6 +346,9 @@ class _SearchResultItemState extends State<_SearchResultItem> {
                   width: 64 * 11 / 17,
                   height: 64,
                   decoration: BoxDecoration(
+                    color: isPerson
+                        ? personPlaceholderBackgroundColor(context)
+                        : null,
                     border: Border.all(
                       color: Colors.grey.withValues(alpha: 0.5),
                       width: 1,
@@ -357,11 +361,23 @@ class _SearchResultItemState extends State<_SearchResultItem> {
                           posterPath: item.poster!,
                           width: 64,
                           placeholderSize: 16,
+                          placeholder: isPerson
+                              ? const PersonPlaceholder(iconSize: 32)
+                              : null,
+                          errorWidget: isPerson
+                              ? const PersonPlaceholder(iconSize: 32)
+                              : null,
+                          imageBuilder: isPerson
+                              ? (context, imageProvider) => PersonAvatarImage(
+                                  imageProvider: imageProvider,
+                                  iconSize: 32,
+                                )
+                              : null,
                         )
+                      : isPerson
+                      ? const PersonPlaceholder(iconSize: 32)
                       : Image.asset(
-                          isPerson
-                              ? 'assets/images/person_placeholder.png'
-                              : 'assets/images/video_no_cover.png',
+                          'assets/images/video_no_cover.png',
                           width: 32,
                           height: 32,
                           fit: BoxFit.contain,

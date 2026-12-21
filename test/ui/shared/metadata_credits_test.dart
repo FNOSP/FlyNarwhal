@@ -9,13 +9,12 @@ import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/providers/metadata.dart';
 import 'package:fly_narwhal/ui/shared/metadata_credits.dart';
 
-Finder _personPlaceholder() => find.byWidgetPredicate(
-  (widget) =>
-      widget is Image &&
-      widget.image is AssetImage &&
-      (widget.image as AssetImage).assetName ==
-          'assets/images/person_placeholder.png',
-);
+Finder _personPlaceholder() => find.byWidgetPredicate((widget) {
+  if (widget is! Image || widget.image is! AssetImage) return false;
+  final name = (widget.image as AssetImage).assetName;
+  return name == 'assets/images/person_placeholder_light.png' ||
+      name == 'assets/images/person_placeholder_dark.png';
+});
 
 void main() {
   Future<void> mount(

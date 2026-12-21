@@ -14,6 +14,7 @@ import '../../shared/common/app_loading_progress_ring.dart';
 import '../../shared/common/content_area_clip.dart';
 import '../../shared/dialogs/app_dialog.dart';
 import '../../shared/movie_poster.dart';
+import '../../shared/person_placeholder.dart';
 import 'person_detail_view_model.dart';
 
 /// Person detail page: avatar, name, biography and works grouped by job.
@@ -214,28 +215,26 @@ class _PersonHeader extends StatelessWidget {
         // Avatar, 2:3 ratio
         ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Container(
+          child: SizedBox(
             width: 180,
             height: 270,
-            decoration: BoxDecoration(
-              color: theme.resources.subtleFillColorSecondary,
-              borderRadius: BorderRadius.circular(12),
+            child: ColoredBox(
+              color: personPlaceholderBackgroundColor(context),
+              child: person.profile != null && person.profile!.isNotEmpty
+                  ? FnCachedImage(
+                      posterPath: person.profile!,
+                      width: 180,
+                      placeholderSize: 28,
+                      placeholder: const PersonPlaceholder(iconSize: 96),
+                      errorWidget: const PersonPlaceholder(iconSize: 96),
+                      imageBuilder: (context, imageProvider) =>
+                          PersonAvatarImage(
+                            imageProvider: imageProvider,
+                            iconSize: 96,
+                          ),
+                    )
+                  : const PersonPlaceholder(iconSize: 96),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: person.profile != null && person.profile!.isNotEmpty
-                ? FnCachedImage(
-                    posterPath: person.profile!,
-                    width: 180,
-                    placeholderSize: 28,
-                  )
-                : Center(
-                    child: Image.asset(
-                      'assets/images/person_placeholder.png',
-                      width: 96,
-                      height: 96,
-                      fit: BoxFit.contain,
-                    ),
-                  ),
           ),
         ),
         const SizedBox(width: 32),
