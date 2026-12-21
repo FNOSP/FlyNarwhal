@@ -30,6 +30,7 @@ import '../../shared/window_caption.dart';
 import '../../shared/media_category_icon.dart';
 import '../../shared/compact_warning_banner.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
+import '../../shared/common/content_area_clip.dart';
 import '../search/widgets/capsule_search_box.dart';
 import '../update/update_badge.dart';
 import 'shell_sidebar.dart';
@@ -759,7 +760,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                   Expanded(
                     child: ClipRRect(
                       borderRadius: const BorderRadius.only(
-                        topLeft: Radius.circular(14),
+                        topLeft: kContentAreaTopLeftRadius,
                       ),
                       child: _AppearanceSurface(
                         appearance: appearance,

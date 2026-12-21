@@ -11,6 +11,7 @@ import '../../../providers/global_refresh.dart';
 import '../../shared/common/fn_cached_image.dart';
 import '../../shared/common/app_load_error_view.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
+import '../../shared/common/content_area_clip.dart';
 import '../../shared/dialogs/app_dialog.dart';
 import '../../shared/movie_poster.dart';
 import 'person_detail_view_model.dart';
@@ -47,30 +48,32 @@ class PersonDetailScreen extends ConsumerWidget {
 
     return FluentTheme(
       data: theme.copyWith(scaffoldBackgroundColor: scaffoldBackgroundColor),
-      child: ScaffoldPage(
-        padding: EdgeInsets.zero,
-        content: detailState.when(
-          data: (state) => _PersonDetailContent(state: state),
-          loading: () => const Center(child: AppLoadingProgressRing()),
-          error: (error, stack) {
-            // The server has no record for this person (e.g. a credits entry
-            // whose person row was never scraped); the web client shows its
-            // generic empty state instead of an error, so mirror that.
-            if (error is PersonNotFoundException) {
-              return const _PersonNoData();
-            }
-            final message = error is FailureInfo
-                ? (error.displayMessage.isEmpty
-                    ? error.message
-                    : error.displayMessage)
-                : '$error';
-            return AppLoadErrorView(
-              error: FailureInfo.fromMessage(message),
-              onRetry: () => ref
-                  .read(personDetailNotifierProvider(guid).notifier)
-                  .refresh(),
-            );
-          },
+      child: ContentAreaClip(
+        child: ScaffoldPage(
+          padding: EdgeInsets.zero,
+          content: detailState.when(
+            data: (state) => _PersonDetailContent(state: state),
+            loading: () => const Center(child: AppLoadingProgressRing()),
+            error: (error, stack) {
+              // The server has no record for this person (e.g. a credits entry
+              // whose person row was never scraped); the web client shows its
+              // generic empty state instead of an error, so mirror that.
+              if (error is PersonNotFoundException) {
+                return const _PersonNoData();
+              }
+              final message = error is FailureInfo
+                  ? (error.displayMessage.isEmpty
+                      ? error.message
+                      : error.displayMessage)
+                  : '$error';
+              return AppLoadErrorView(
+                error: FailureInfo.fromMessage(message),
+                onRetry: () => ref
+                    .read(personDetailNotifierProvider(guid).notifier)
+                    .refresh(),
+              );
+            },
+          ),
         ),
       ),
     );

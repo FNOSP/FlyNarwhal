@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../../shared/common/app_load_error_view.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
+import '../../shared/common/content_area_clip.dart';
 
 import '../../../data/models/movie_detail_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -74,21 +75,24 @@ class TvDetailScreen extends ConsumerWidget {
 
     return FluentTheme(
       data: theme.copyWith(scaffoldBackgroundColor: scaffoldBackgroundColor),
-      child: ScaffoldPage(
-        padding: EdgeInsets.zero,
-        content: detailState.when(
-          data: (state) => _TvDetailContent(
-            state: state,
-            baseUrl: baseUrl,
-            guid: guid,
-            httpHeaders: httpHeaders,
-            cacheManager: cacheManager,
-          ),
-          loading: () => const Center(child: AppLoadingProgressRing()),
-          error: (error, stack) => AppLoadErrorView(
-            error: error,
-            onRetry: () =>
-                ref.read(tvDetailNotifierProvider(guid).notifier).refresh(),
+      child: ContentAreaClip(
+        child: ScaffoldPage(
+          padding: EdgeInsets.zero,
+          content: detailState.when(
+            data: (state) => _TvDetailContent(
+              state: state,
+              baseUrl: baseUrl,
+              guid: guid,
+              httpHeaders: httpHeaders,
+              cacheManager: cacheManager,
+            ),
+            loading: () => const Center(child: AppLoadingProgressRing()),
+            error: (error, stack) => AppLoadErrorView(
+              error: error,
+              onRetry: () => ref
+                  .read(tvDetailNotifierProvider(guid).notifier)
+                  .refresh(),
+            ),
           ),
         ),
       ),

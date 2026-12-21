@@ -13,6 +13,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../../navigation/poster_transition.dart';
 import '../../shared/common/app_load_error_view.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
+import '../../shared/common/content_area_clip.dart';
 import '../../shared/common/episode_view_mode_toggle.dart';
 
 import '../../../data/models/movie_detail_models.dart';
@@ -89,22 +90,25 @@ class TvSeasonDetailScreen extends ConsumerWidget {
         : null;
     final cacheManager = ref.watch(imageCacheManagerProvider);
 
-    return ScaffoldPage(
-      padding: EdgeInsets.zero,
-      content: detailState.when(
-        data: (state) => _TvSeasonDetailContent(
-          state: state,
-          baseUrl: baseUrl,
-          guid: guid,
-          httpHeaders: httpHeaders,
-          cacheManager: cacheManager,
-          prefsManager: prefsManager,
-        ),
-        loading: () => const Center(child: AppLoadingProgressRing()),
-        error: (error, stack) => AppLoadErrorView(
-          error: error,
-          onRetry: () =>
-              ref.read(tvSeasonDetailNotifierProvider(guid).notifier).refresh(),
+    return ContentAreaClip(
+      child: ScaffoldPage(
+        padding: EdgeInsets.zero,
+        content: detailState.when(
+          data: (state) => _TvSeasonDetailContent(
+            state: state,
+            baseUrl: baseUrl,
+            guid: guid,
+            httpHeaders: httpHeaders,
+            cacheManager: cacheManager,
+            prefsManager: prefsManager,
+          ),
+          loading: () => const Center(child: AppLoadingProgressRing()),
+          error: (error, stack) => AppLoadErrorView(
+            error: error,
+            onRetry: () => ref
+                .read(tvSeasonDetailNotifierProvider(guid).notifier)
+                .refresh(),
+          ),
         ),
       ),
     );
