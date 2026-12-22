@@ -8,6 +8,7 @@ import '../../../../data/models/login_history.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../shared/g2_corner.dart';
 import 'login_glass.dart';
+import 'login_history_icon.dart';
 
 /// Floating macOS-style history sidebar for the login screen.
 ///
@@ -269,9 +270,8 @@ class _HistoryRowState extends State<_HistoryRow> {
                     width: 0.5,
                   ),
                 ),
-                child: Icon(
-                  history.isNasLogin ? FluentIcons.globe : FluentIcons.server,
-                  size: 14,
+                child: LoginHistoryLeadingIcon(
+                  history: history,
                   color: _textSecondary,
                 ),
               ),
@@ -342,7 +342,7 @@ class _NasBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+      padding: const EdgeInsets.fromLTRB(5, 2.75, 5, 0.25),
       decoration: g2Decoration(
         radius: 5,
         color: const Color(0x2E5B9BFF),

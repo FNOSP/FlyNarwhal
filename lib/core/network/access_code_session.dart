@@ -124,6 +124,19 @@ String? relayPortalFnId(String value) {
   return segments.length == 1 ? segments.first : null;
 }
 
+/// Whether [value] belongs to the FN Connect / FN ID login flow: a bare FN ID
+/// token, an FN Connect relay domain, or a relay portal URL in any accepted
+/// form. Shared by the login flow probe check and login-history icon
+/// classification so both interpret FN IDs the same way.
+bool isFnIdLoginAddress(String value) {
+  final h = value.trim().toLowerCase();
+  if (h.isEmpty) return false;
+  final hostPart = h.replaceFirst(RegExp(r'^https?://'), '').split('/').first;
+  if (relayPortalFnId(h) != null) return true;
+  if (isFnConnectHost(hostPart)) return true;
+  return !hostPart.replaceFirst(RegExp(r'^\d+\.'), '').contains('.');
+}
+
 /// Establishes a gateway session by calling `GET <base>/access_code_verify`
 /// with the Base64-encoded code, mirroring the Electron client.
 class AccessCodeSession {

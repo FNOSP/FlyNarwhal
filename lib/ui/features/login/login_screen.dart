@@ -1452,14 +1452,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   bool _needsProbe(String host) {
-    final h = host.trim().toLowerCase();
-    if (h.isEmpty) return false;
     // A bare token is an FN ID; a relay portal URL or an FN Connect domain also
     // needs the webview to resolve the NAS's real relay host.
-    final hostPart = h.replaceFirst(RegExp(r'^https?://'), '').split('/').first;
-    if (relayPortalFnId(h) != null) return true;
-    if (isFnConnectHost(hostPart)) return true;
-    return !hostPart.replaceFirst(RegExp(r'^\d+\.'), '').contains('.');
+    return isFnIdLoginAddress(host);
   }
 
   String _stripQuotes(String url) {
