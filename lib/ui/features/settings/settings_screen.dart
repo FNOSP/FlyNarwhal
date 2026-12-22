@@ -1095,7 +1095,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                         ),
                                       ),
                                       CardExpanderItem(
-                                        icon: const Icon(FluentIcons.photo),
+                                        icon: Builder(
+                                          builder: (context) {
+                                            final iconColor = IconTheme.of(
+                                              context,
+                                            ).color;
+                                            return SvgPicture.asset(
+                                              'assets/icons/fluent/refresh_cache.svg',
+                                              width: 16,
+                                              height: 16,
+                                              excludeFromSemantics: true,
+                                              colorFilter: iconColor == null
+                                                  ? null
+                                                  : ColorFilter.mode(
+                                                      iconColor,
+                                                      BlendMode.srcIn,
+                                                    ),
+                                            );
+                                          },
+                                        ),
                                         heading: Text(
                                           l10n.settingsGeneralResetImageCache,
                                         ),
