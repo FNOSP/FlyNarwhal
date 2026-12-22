@@ -448,6 +448,22 @@ class PaintingGlassTheme extends StatelessWidget {
   }
 }
 
+/// The label style for `GlassMenuItem`s in painting glass menus.
+///
+/// The package resolves its default menu text from the ambient Cupertino
+/// theme, which is always black in this Fluent app. Passing this style keeps
+/// menu labels in step with the active Fluent theme's foreground color.
+TextStyle paintingGlassMenuItemTitleStyle(BuildContext context) {
+  final theme = FluentTheme.of(context);
+  return TextStyle(
+    color:
+        theme.typography.body?.color ??
+        (theme.brightness == Brightness.dark ? Colors.white : Colors.black),
+    fontSize: 17,
+    fontWeight: FontWeight.w400,
+  );
+}
+
 /// A compact notification using the active painting’s blur.
 class ToastGlass extends StatelessWidget {
   /// Wraps a notification icon and message.

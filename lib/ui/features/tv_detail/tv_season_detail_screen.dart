@@ -251,6 +251,7 @@ class _TvSeasonDetailContentState
             GlassMenuItem(
               key: const ValueKey('season-detail-smart-analysis'),
               title: l10n.tvDetailSmartAnalysis,
+              titleStyle: paintingGlassMenuItemTitleStyle(context),
               enabled: !submitting,
               onTap: () => _handleAnalyzeSeason(item),
             ),

@@ -321,6 +321,7 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
               GlassMenuItem(
                 key: const ValueKey('tv-smart-analysis'),
                 title: l10n.tvDetailSmartAnalysis,
+                titleStyle: paintingGlassMenuItemTitleStyle(context),
                 enabled: !submitting,
                 onTap: () => _handleAnalyzeTv(item),
               ),

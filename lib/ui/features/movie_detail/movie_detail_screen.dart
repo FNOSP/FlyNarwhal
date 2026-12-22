@@ -425,6 +425,7 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
                 key: ValueKey('manage-versions-${widget.guid}'),
                 icon: SemiIcons.manageVersions(color: iconColor),
                 title: l10n.manageVersionsTitle,
+                titleStyle: paintingGlassMenuItemTitleStyle(context),
                 onTap: () =>
                     openManageVersions(context, widget.guid, item?.title ?? ''),
               ),
@@ -437,6 +438,7 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
                 child: SemiIcons.thumbnails(size: 14, color: iconColor),
               ),
               title: label,
+              titleStyle: paintingGlassMenuItemTitleStyle(context),
               enabled: enabled,
               onTap: _generateThumbnails,
             ),

@@ -17,6 +17,7 @@ import 'manage_versions_dialog.dart';
 import 'metadata_credits.dart';
 import 'metadata_icon.dart';
 import 'metadata_images.dart';
+import 'overlay_glass.dart';
 import 'semi_icons.dart';
 import 'toast.dart';
 
@@ -79,6 +80,7 @@ List<GlassMenuItem> metadataGlassActions(
         key: entry.key,
         icon: entry.leading,
         title: entry.label,
+        titleStyle: paintingGlassMenuItemTitleStyle(page),
         onTap: entry.onPressed,
       ),
   ];
@@ -200,12 +202,14 @@ List<GlassMenuItem> personMetadataGlassActions(
         key: ValueKey('metadata-refresh-${person.guid}'),
         icon: SemiIcons.refreshMetadata(color: iconColor),
         title: strings.folderRefreshMetadata,
+        titleStyle: paintingGlassMenuItemTitleStyle(page),
         onTap: () => _showPersonMetadataDialog(page, person.guid, false),
       ),
     GlassMenuItem(
       key: ValueKey('metadata-edit-${person.guid}'),
       icon: SemiIcons.editMetadata(color: iconColor),
       title: strings.metadataEdit,
+      titleStyle: paintingGlassMenuItemTitleStyle(page),
       onTap: () => _showPersonMetadataDialog(page, person.guid, true),
     ),
   ];
