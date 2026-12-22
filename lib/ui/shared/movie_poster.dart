@@ -371,45 +371,48 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                               child: AnimatedOpacity(
                                 duration: const Duration(milliseconds: 200),
                                 opacity: isHovered ? 1 : 0,
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    PosterIconButton(
-                                      svgAssetPath: _isWatched
-                                          ? 'assets/images/watched_fill.svg'
-                                          : 'assets/images/watched.svg',
-                                      isActive: _isWatched,
-                                      activeColor: overlayAccentColor(
-                                        context,
-                                        fallback: kAccentColorDefault,
-                                      ),
-                                      scaleFactor: scaleFactor,
-                                      onPressed: _handleWatchedToggle,
-                                    ),
-                                    if (showFavoriteButton) ...[
-                                      SizedBox(width: 12 * scaleFactor),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
                                       PosterIconButton(
-                                        svgAssetPath: _isFavorite
-                                            ? 'assets/images/favorite_fill.svg'
-                                            : 'assets/images/favorite.svg',
-                                        isActive: _isFavorite,
-                                        activeColor: kDangerDefaultColor,
+                                        svgAssetPath: _isWatched
+                                            ? 'assets/images/watched_fill.svg'
+                                            : 'assets/images/watched.svg',
+                                        isActive: _isWatched,
+                                        activeColor: overlayAccentColor(
+                                          context,
+                                          fallback: kAccentColorDefault,
+                                        ),
                                         scaleFactor: scaleFactor,
-                                        onPressed: _handleFavoriteToggle,
+                                        onPressed: _handleWatchedToggle,
+                                      ),
+                                      if (showFavoriteButton) ...[
+                                        SizedBox(width: 12 * scaleFactor),
+                                        PosterIconButton(
+                                          svgAssetPath: _isFavorite
+                                              ? 'assets/images/favorite_fill.svg'
+                                              : 'assets/images/favorite.svg',
+                                          isActive: _isFavorite,
+                                          activeColor: kDangerDefaultColor,
+                                          scaleFactor: scaleFactor,
+                                          onPressed: _handleFavoriteToggle,
+                                        ),
+                                      ],
+                                      SizedBox(width: 12 * scaleFactor),
+                                      _PosterMenu(
+                                        posterGuid: widget.guid,
+                                        trimId: widget.trimId,
+                                        title: widget.title,
+                                        type: widget.type,
+                                        scale: scaleFactor,
+                                        controller: widget.moreFlyoutController,
+                                        onTap: widget.onMoreTap,
+                                        extra: widget.extraAction,
                                       ),
                                     ],
-                                    SizedBox(width: 12 * scaleFactor),
-                                    _PosterMenu(
-                                      posterGuid: widget.guid,
-                                      trimId: widget.trimId,
-                                      title: widget.title,
-                                      type: widget.type,
-                                      scale: scaleFactor,
-                                      controller: widget.moreFlyoutController,
-                                      onTap: widget.onMoreTap,
-                                      extra: widget.extraAction,
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             ),
