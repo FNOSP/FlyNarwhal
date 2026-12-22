@@ -405,8 +405,15 @@ class _BiographyText extends StatefulWidget {
 }
 
 class _BiographyTextState extends State<_BiographyText> {
+  final _dialogScrollController = ScrollController();
   String? _visibleText;
   bool _overflowed = false;
+
+  @override
+  void dispose() {
+    _dialogScrollController.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(_BiographyText oldWidget) {
@@ -528,8 +535,23 @@ class _BiographyTextState extends State<_BiographyText> {
         onClose: () => Navigator.of(dialogContext).pop(),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 640),
-          child: SingleChildScrollView(
-            child: Text(widget.biography, style: _BiographyText._textStyle),
+          // Reserve a right gutter so the scrollbar sits beside the text rather
+          // than over it; macOS' default Cupertino scrollbar is replaced by
+          // fluent_ui's own so the gutter and theming stay consistent.
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(dialogContext)
+                .copyWith(scrollbars: false),
+            child: Scrollbar(
+              controller: _dialogScrollController,
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                controller: _dialogScrollController,
+                primary: false,
+                padding: const EdgeInsets.only(right: 16),
+                child:
+                    Text(widget.biography, style: _BiographyText._textStyle),
+              ),
+            ),
           ),
         ),
       ),
