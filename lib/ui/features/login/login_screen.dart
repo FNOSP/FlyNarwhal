@@ -1236,7 +1236,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ),
             ),
-            // History sidebar panel
             Positioned(
               left: 0,
               top: 0,
@@ -1254,8 +1253,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     child: IgnorePointer(
                       ignoring: !_showHistorySidebar,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+                        padding: isMacOS
+                            ? EdgeInsets.zero
+                            : const EdgeInsets.fromLTRB(12, 12, 0, 12),
                         child: HistorySidebar(
+                          docked: isMacOS,
                           historyList: history,
                           onDismiss: _hideHistorySidebar,
                           onDelete: (item) {

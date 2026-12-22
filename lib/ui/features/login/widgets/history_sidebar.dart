@@ -1,21 +1,21 @@
-import 'dart:io' show Platform;
-
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../../data/models/login_history.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../shared/g2_corner.dart';
+import '../../../shared/window_caption.dart';
 import 'login_glass.dart';
 import 'login_history_icon.dart';
 
-/// Floating macOS-style history sidebar for the login screen.
+/// Login history, docked under the macOS window controls or floating.
 ///
 /// The panel is a single thick liquid-glass sheet: a translucent header and a
 /// source list of saved accounts with hover highlights and inline delete
 /// actions, rather than nested glass cards per row.
 class HistorySidebar extends StatefulWidget {
+  /// Whether the sheet fills the window height and shares the title bar.
+  final bool docked;
   final List<LoginHistory> historyList;
   final VoidCallback onDismiss;
   final ValueChanged<LoginHistory> onDelete;
@@ -23,6 +23,7 @@ class HistorySidebar extends StatefulWidget {
 
   const HistorySidebar({
     super.key,
+    this.docked = false,
     required this.historyList,
     required this.onDismiss,
     required this.onDelete,
@@ -35,7 +36,7 @@ class HistorySidebar extends StatefulWidget {
 
 class _HistorySidebarState extends State<HistorySidebar> {
   static const double _panelWidth = 300;
-  static const double _panelRadius = 22;
+  double get _panelRadius => widget.docked ? 0 : 22;
   static const Color _textPrimary = Color(0xFFF1F4F8);
   static const Color _textSecondary = Color(0xFF9AA3AF);
   final ScrollController _scrollController = ScrollController();
@@ -49,7 +50,6 @@ class _HistorySidebarState extends State<HistorySidebar> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isMacOS = !kIsWeb && Platform.isMacOS;
 
     return DecoratedBox(
       decoration: g2Decoration(
@@ -70,7 +70,7 @@ class _HistorySidebarState extends State<HistorySidebar> {
       ),
       child: GlassContainer(
         width: _panelWidth,
-        shape: const LiquidRoundedSuperellipse(borderRadius: _panelRadius),
+        shape: LiquidRoundedSuperellipse(borderRadius: _panelRadius),
         padding: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         useOwnLayer: true,
@@ -94,7 +94,7 @@ class _HistorySidebarState extends State<HistorySidebar> {
               ),
               child: Column(
                 children: [
-                  _buildHeader(l10n, isMacOS),
+                  _buildHeader(l10n),
                   Container(
                     height: 0.5,
                     margin: const EdgeInsets.symmetric(horizontal: 12),
@@ -104,24 +104,37 @@ class _HistorySidebarState extends State<HistorySidebar> {
                 ],
               ),
             ),
-            Positioned.fill(child: LoginGlassRim(radius: _panelRadius)),
+            if (widget.docked)
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: ColoredBox(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    child: const SizedBox(width: 0.5),
+                  ),
+                ),
+              )
+            else
+              Positioned.fill(child: LoginGlassRim(radius: _panelRadius)),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHeader(AppLocalizations l10n, bool isMacOS) {
+  Widget _buildHeader(AppLocalizations l10n) {
     return SizedBox(
-      height: 50,
+      height: widget.docked ? kWindowTitleBarHeight : 50,
       child: Padding(
-        // On macOS leave room for the native window traffic lights.
-        padding: EdgeInsets.only(left: isMacOS ? 78 : 16, right: 10),
+        padding: EdgeInsets.only(left: widget.docked ? 80 : 16, right: 10),
         child: Row(
           children: [
             Expanded(
               child: Text(
                 l10n.loginHistoryTitle,
+                textAlign: widget.docked ? TextAlign.center : TextAlign.start,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -132,6 +145,8 @@ class _HistorySidebarState extends State<HistorySidebar> {
                 ),
               ),
             ),
+            // Balance the 80 px window controls against the 28 px close button.
+            if (widget.docked) const SizedBox(width: 42),
             _SidebarIconButton(
               key: const ValueKey('login-history-close'),
               icon: FluentIcons.chrome_close,
