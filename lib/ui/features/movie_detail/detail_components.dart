@@ -1000,7 +1000,9 @@ class _StreamSelectorState<T> extends State<StreamSelector<T>> {
       placementMode: FlyoutPlacementMode.auto,
       barrierDismissible: false,
       dismissOnPointerMoveAway: false,
-      buildTarget: true,
+      // Do not set buildTarget here: it paints a stale copy of the trigger in
+      // the flyout overlay, leaving a ghost (unrotated) arrow behind the
+      // rotated one while the flyout is open.
       builder: (context) {
         return FlyoutContent(
           child: MouseRegion(
@@ -1316,7 +1318,9 @@ class _SubtitleStreamSelectorState extends State<SubtitleStreamSelector> {
       placementMode: FlyoutPlacementMode.auto,
       barrierDismissible: false,
       dismissOnPointerMoveAway: false,
-      buildTarget: true,
+      // Do not set buildTarget here: it paints a stale copy of the trigger in
+      // the flyout overlay, leaving a ghost (unrotated) arrow behind the
+      // rotated one while the flyout is open.
       builder: (context) {
         return MouseRegion(
           opaque: true,
