@@ -3,13 +3,18 @@ import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import '../../../data/models/movie_detail_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
-import '../player/widgets/subtitle_selection_panel.dart';
+import '../../../data/utils/fn_data_convertor.dart';
+
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 import 'package:fly_narwhal/ui/shared/media_category_icon.dart';
+
 import '../../shared/g2_corner.dart';
 
 const kAccentColor = Color(0xFF2173DF);
@@ -88,10 +93,9 @@ class DetailPlayButton extends StatelessWidget {
           style: ButtonStyle(
             backgroundColor: WidgetStatePropertyAll(accent),
             shape: const WidgetStatePropertyAll(StadiumBorder()),
-            padding:
-                const WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: 24),
-                ),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 24),
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -135,10 +139,7 @@ class Separator extends StatelessWidget {
       child: Text(
         '/',
         style: TextStyle(
-          color: FluentTheme.of(context)
-              .typography
-              .caption
-              ?.color
+          color: FluentTheme.of(context).typography.caption?.color
               ?.withValues(alpha: 0.5),
           fontSize: 14,
         ),
@@ -184,43 +185,40 @@ class DetailTags extends StatelessWidget {
 
     final voteAverage = double.tryParse(item.voteAverage) ?? 0.0;
     if (!isEpisode && voteAverage > 0) {
-      items.add(Text(
-        l10n.tvDetailScore(voteAverage.toStringAsFixed(1)),
-        style: const TextStyle(
-          color: Color(0xFFFACC15),
-          fontSize: 14,
+      items.add(
+        Text(
+          l10n.tvDetailScore(voteAverage.toStringAsFixed(1)),
+          style: const TextStyle(color: Color(0xFFFACC15), fontSize: 14),
         ),
-      ));
+      );
     }
 
     if (!isEpisode &&
         item.contentRatings != null &&
         item.contentRatings!.isNotEmpty) {
-      items.add(Text(
-        item.contentRatings!,
-        style: TextStyle(
-          color: FluentTheme.of(context)
-              .typography
-              .body
-              ?.color
-              ?.withValues(alpha: 0.8),
-          fontSize: 14,
+      items.add(
+        Text(
+          item.contentRatings!,
+          style: TextStyle(
+            color: FluentTheme.of(context).typography.body?.color
+                ?.withValues(alpha: 0.8),
+            fontSize: 14,
+          ),
         ),
-      ));
+      );
     }
 
     if (item.airDate != null && item.airDate!.length >= 4) {
-      items.add(Text(
-        item.airDate!.substring(0, 4),
-        style: TextStyle(
-          color: FluentTheme.of(context)
-              .typography
-              .body
-              ?.color
-              ?.withValues(alpha: 0.8),
-          fontSize: 14,
+      items.add(
+        Text(
+          item.airDate!.substring(0, 4),
+          style: TextStyle(
+            color: FluentTheme.of(context).typography.body?.color
+                ?.withValues(alpha: 0.8),
+            fontSize: 14,
+          ),
         ),
-      ));
+      );
     }
 
     if (!isEpisode && item.genres != null && item.genres!.isNotEmpty) {
@@ -230,17 +228,16 @@ class DetailTags extends StatelessWidget {
           .join(' ');
 
       if (genresText.isNotEmpty) {
-        items.add(Text(
-          genresText,
-          style: TextStyle(
-            color: FluentTheme.of(context)
-                .typography
-                .body
-                ?.color
-                ?.withValues(alpha: 0.8),
-            fontSize: 14,
+        items.add(
+          Text(
+            genresText,
+            style: TextStyle(
+              color: FluentTheme.of(context).typography.body?.color
+                  ?.withValues(alpha: 0.8),
+              fontSize: 14,
+            ),
           ),
-        ));
+        );
       }
     }
 
@@ -249,103 +246,99 @@ class DetailTags extends StatelessWidget {
         item.productionCountries!.isNotEmpty) {
       final countriesText = item.productionCountries!
           .map((c) {
-            final parts =
-                c.split(RegExp(r'[^A-Za-z]+')).where((p) => p.isNotEmpty);
+            final parts = c
+                .split(RegExp(r'[^A-Za-z]+'))
+                .where((p) => p.isNotEmpty);
             final converted = parts.map((p) => iso3166Map[p] ?? p).join(' ');
             return converted.isNotEmpty ? converted : c;
           })
           .where((c) => c.isNotEmpty)
           .join(' ');
       if (countriesText.isNotEmpty) {
-        items.add(Text(
-          countriesText,
-          style: TextStyle(
-            color: FluentTheme.of(context)
-                .typography
-                .body
-                ?.color
-                ?.withValues(alpha: 0.8),
-            fontSize: 14,
+        items.add(
+          Text(
+            countriesText,
+            style: TextStyle(
+              color: FluentTheme.of(context).typography.body?.color
+                  ?.withValues(alpha: 0.8),
+              fontSize: 14,
+            ),
           ),
-        ));
+        );
       }
     }
 
     if (formatedTotalDuration != null && formatedTotalDuration!.isNotEmpty) {
-      items.add(Text(
-        formatedTotalDuration!,
-        style: TextStyle(
-          color: FluentTheme.of(context)
-              .typography
-              .body
-              ?.color
-              ?.withValues(alpha: 0.8),
-          fontSize: 14,
+      items.add(
+        Text(
+          formatedTotalDuration!,
+          style: TextStyle(
+            color: FluentTheme.of(context).typography.body?.color
+                ?.withValues(alpha: 0.8),
+            fontSize: 14,
+          ),
         ),
-      ));
+      );
     }
 
     if (!isEpisode && item.ancestorName.isNotEmpty) {
       final ancestorTextStyle = TextStyle(
-        color: FluentTheme.of(context)
-            .typography
-            .body
-            ?.color
+        color: FluentTheme.of(context).typography.body?.color
             ?.withValues(alpha: 0.8),
         fontSize: 14,
       );
       // 复刻 Web：媒体库名前显示按库 category 选择的图标
       // （Movie/TV/Mix/IPTV/Others，缺省按 Others）。
-      items.add(Row(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          buildMediaCategoryIcon(
-            category: item.ancestorCategory,
-            size: 16,
-            color: ancestorTextStyle.color,
-          ),
-          const SizedBox(width: 4),
-          Text(item.ancestorName, style: ancestorTextStyle),
-        ],
-      ));
+      items.add(
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            buildMediaCategoryIcon(
+              category: item.ancestorCategory,
+              size: 16,
+              color: ancestorTextStyle.color,
+            ),
+            const SizedBox(width: 4),
+            Text(item.ancestorName, style: ancestorTextStyle),
+          ],
+        ),
+      );
     }
 
     if (!isEpisode &&
         smartAnalysisStatusText != null &&
         smartAnalysisStatusText!.isNotEmpty) {
-      items.add(Text(
-        l10n.movieDetailSmartAnalysisStatus(smartAnalysisStatusText!),
-        style: TextStyle(
-          color: FluentTheme.of(context)
-              .typography
-              .body
-              ?.color
-              ?.withValues(alpha: 0.8),
-          fontSize: 14,
+      items.add(
+        Text(
+          l10n.movieDetailSmartAnalysisStatus(smartAnalysisStatusText!),
+          style: TextStyle(
+            color: FluentTheme.of(context).typography.body?.color
+                ?.withValues(alpha: 0.8),
+            fontSize: 14,
+          ),
         ),
-      ));
+      );
     }
 
     if (!isEpisode &&
         thumbnailStatusText != null &&
         thumbnailStatusText!.isNotEmpty) {
       final statusStyle = TextStyle(
-        color: FluentTheme.of(context)
-            .typography
-            .body
-            ?.color
+        color: FluentTheme.of(context).typography.body?.color
             ?.withValues(alpha: 0.8),
         fontSize: 14,
       );
       final label = l10n.movieDetailThumbnailStatus(thumbnailStatusText!);
-      items.add(onThumbnailStatusTap == null
-          ? Text(label, style: statusStyle)
-          : _TagLink(
-              label: label,
-              style: statusStyle,
-              onTap: onThumbnailStatusTap!,
-            ));
+      items.add(
+        onThumbnailStatusTap == null
+            ? Text(label, style: statusStyle)
+            : _TagLink(
+                label: label,
+                style: statusStyle,
+                onTap: onThumbnailStatusTap!,
+              ),
+      );
     }
 
     final List<Widget> displayItems = [];
@@ -383,8 +376,8 @@ class _TagLink extends StatefulWidget {
 }
 
 class _TagLinkState extends State<_TagLink> {
-  late final TapGestureRecognizer _recognizer =
-      TapGestureRecognizer()..onTap = () => widget.onTap();
+  late final TapGestureRecognizer _recognizer = TapGestureRecognizer()
+    ..onTap = () => widget.onTap();
 
   @override
   void dispose() {
@@ -432,10 +425,7 @@ class _ImdbLinkState extends State<ImdbLink> {
         Text(
           l10n.linkLabel,
           style: TextStyle(
-            color: FluentTheme.of(context)
-                .typography
-                .body
-                ?.color
+            color: FluentTheme.of(context).typography.body?.color
                 ?.withValues(alpha: 0.8),
             fontSize: 14,
           ),
@@ -498,23 +488,20 @@ class _MediaDescriptionState extends State<MediaDescription> {
     // 的 fontFamily 等），否则 TextPainter 与 RenderParagraph 对同一文本的
     // 换行宽度不一致，“更多”按钮会在窄宽度下被挤出裁掉。
     final bodyStyle = DefaultTextStyle.of(context).style.merge(
-          TextStyle(
-            color: FluentTheme.of(context)
-                .typography
-                .body
-                ?.color
-                ?.withValues(alpha: 0.8),
-            fontSize: 15,
-            height: 1.5,
-          ),
-        );
+      TextStyle(
+        color: FluentTheme.of(context).typography.body?.color
+            ?.withValues(alpha: 0.8),
+        fontSize: 15,
+        height: 1.5,
+      ),
+    );
     final moreStyle = TextStyle(
       color: overlayAccentColor(context, fallback: kAccentColor),
       fontSize: 15,
       height: 1.5,
     );
-    final measuredMoreStyle =
-        DefaultTextStyle.of(context).style.merge(moreStyle);
+    final measuredMoreStyle = DefaultTextStyle.of(context).style
+        .merge(moreStyle);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -536,8 +523,7 @@ class _MediaDescriptionState extends State<MediaDescription> {
         final moreWidth = (TextPainter(
           text: TextSpan(text: moreLabel, style: measuredMoreStyle),
           textDirection: TextDirection.ltr,
-        )..layout())
-            .width;
+        )..layout()).width;
         final reservedWidth = moreWidth + _moreGap;
 
         bool fitsWithMore(int prefixLen) {
@@ -582,30 +568,34 @@ class _MediaDescriptionState extends State<MediaDescription> {
             truncatedPainter.computeLineMetrics().lastOrNull?.width ?? 0.0;
         // 留出安全余量，避免“恰好填满”的临界宽度把按钮挤到被裁掉的下一行。
         final spacerWidth =
-            (maxWidth - lastLineWidth - reservedWidth - _layoutSlack)
-                .clamp(0.0, maxWidth);
+            (maxWidth - lastLineWidth - reservedWidth - _layoutSlack).clamp(
+              0.0,
+              maxWidth,
+            );
 
         return Text.rich(
-          TextSpan(children: [
-            TextSpan(text: '$truncated...', style: bodyStyle),
-            WidgetSpan(
-              alignment: PlaceholderAlignment.bottom,
-              child: SizedBox(width: spacerWidth, height: 1),
-            ),
-            WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  onTap: widget.onMore,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: _moreGap),
-                    child: Text(moreLabel, style: moreStyle),
+          TextSpan(
+            children: [
+              TextSpan(text: '$truncated...', style: bodyStyle),
+              WidgetSpan(
+                alignment: PlaceholderAlignment.bottom,
+                child: SizedBox(width: spacerWidth, height: 1),
+              ),
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    onTap: widget.onMore,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: _moreGap),
+                      child: Text(moreLabel, style: moreStyle),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ]),
+            ],
+          ),
           maxLines: maxLines,
           overflow: TextOverflow.clip,
         );
@@ -644,10 +634,7 @@ class MediaDescriptionDialog extends StatelessWidget {
           style: TextStyle(
             fontSize: 15,
             height: 1.6,
-            color: FluentTheme.of(context)
-                .typography
-                .body
-                ?.color
+            color: FluentTheme.of(context).typography.body?.color
                 ?.withValues(alpha: 0.8),
           ),
         ),
@@ -729,14 +716,12 @@ class _CircleIconButtonState extends State<CircleIconButton> {
     final borderColor = isDark
         ? Colors.white.withValues(alpha: _hovered ? 0.3 : 0.1)
         : Colors.black.withValues(alpha: _hovered ? 0.4 : 0.22);
-    final backgroundColor =
-        _hovered ? Colors.white.withValues(alpha: 0.02) : Colors.transparent;
-    final icon = widget.iconWidget ??
-        Icon(
-          widget.icon,
-          color: widget.iconColor,
-          size: widget.iconSize,
-        );
+    final backgroundColor = _hovered
+        ? Colors.white.withValues(alpha: 0.02)
+        : Colors.transparent;
+    final icon =
+        widget.iconWidget ??
+        Icon(widget.icon, color: widget.iconColor, size: widget.iconSize);
     return Tooltip(
       message: widget.tooltip,
       child: MouseRegion(
@@ -753,9 +738,7 @@ class _CircleIconButtonState extends State<CircleIconButton> {
                 ? AnimatedScale(
                     scale: _pressed ? 1.12 : 1.0,
                     duration: Duration(milliseconds: _pressed ? 110 : 280),
-                    curve: _pressed
-                        ? Curves.easeOutCubic
-                        : Curves.easeOutBack,
+                    curve: _pressed ? Curves.easeOutCubic : Curves.easeOutBack,
                     child: CircleGlassSurface(
                       hovered: _hovered,
                       pressed: _pressed,
@@ -876,10 +859,11 @@ class _VideoSelectionBoxState extends State<VideoSelectionBox> {
     final borderColor = widget.isSelected
         ? accent
         : _isHovered
-            ? Colors.white.withValues(alpha: 0.3)
-            : Colors.white.withValues(alpha: 0.1);
-    final backgroundColor =
-        _isHovered ? Colors.white.withValues(alpha: 0.02) : Colors.transparent;
+        ? Colors.white.withValues(alpha: 0.3)
+        : Colors.white.withValues(alpha: 0.1);
+    final backgroundColor = _isHovered
+        ? Colors.white.withValues(alpha: 0.02)
+        : Colors.transparent;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -936,6 +920,577 @@ class StreamOptionItem<T> {
   });
 }
 
+// ===========================================================================
+// macOS liquid-glass stream selectors (movie detail page only)
+// ===========================================================================
+//
+// These selectors are intentionally isolated from the player's subtitle and
+// audio controls. The player keeps its dark solid panel and Fluent styling;
+// the detail page adopts the active painting's liquid glass with macOS popover
+// motion. `SubtitleSelectionPanel` (shared with the player) is left untouched.
+
+/// A detail-page selector popover using the same liquid-glass morph engine as
+/// the web demo: [GlassPopover] drives the two-blob spring morph with the
+/// active painting's glass settings, anchored centered on its trigger. The
+/// vertical direction adapts to the available space: it opens downward when
+/// the panel fits below, and upward when only the space above is sufficient.
+class _SelectorLiquidPopover extends StatefulWidget {
+  const _SelectorLiquidPopover({
+    required this.width,
+    required this.triggerBuilder,
+    required this.contentBuilder,
+    this.onOpen,
+    this.onClose,
+  });
+
+  final double width;
+  final Widget Function(BuildContext context, VoidCallback toggle)
+  triggerBuilder;
+  final Widget Function(BuildContext context, VoidCallback close)
+  contentBuilder;
+  final VoidCallback? onOpen;
+  final VoidCallback? onClose;
+
+  @override
+  State<_SelectorLiquidPopover> createState() => _SelectorLiquidPopoverState();
+}
+
+class _SelectorLiquidPopoverState extends State<_SelectorLiquidPopover> {
+  static const EdgeInsets _screenPadding = EdgeInsets.all(12);
+
+  final GlassPopoverController _controller = GlassPopoverController();
+  final GlobalKey _triggerKey = GlobalKey();
+  double? _contentHeight;
+  bool _openUpward = false;
+
+  static void _ignoreClose() {}
+
+  void _handleTriggerTap() {
+    if (_controller.isOpen) return;
+    final triggerBox =
+        _triggerKey.currentContext?.findRenderObject() as RenderBox?;
+    final screenSize = MediaQuery.maybeSizeOf(context);
+    final contentHeight = _contentHeight;
+    var openUpward = false;
+    if (triggerBox != null &&
+        triggerBox.hasSize &&
+        screenSize != null &&
+        contentHeight != null) {
+      final overlay = Overlay.maybeOf(context);
+      final overlayBox = overlay?.context.findRenderObject() as RenderBox?;
+      final position = overlayBox != null
+          ? triggerBox.localToGlobal(Offset.zero, ancestor: overlayBox)
+          : triggerBox.localToGlobal(Offset.zero);
+      final view = View.of(context);
+      final insets = EdgeInsets.fromViewPadding(
+        view.padding,
+        view.devicePixelRatio,
+      );
+      final spaceAbove = position.dy - _screenPadding.top - insets.top;
+      final spaceBelow =
+          screenSize.height -
+          (position.dy + triggerBox.size.height) -
+          _screenPadding.bottom -
+          insets.bottom;
+      final availableHeight =
+          screenSize.height -
+          _screenPadding.top -
+          _screenPadding.bottom -
+          insets.top -
+          insets.bottom;
+      final neededHeight = contentHeight > availableHeight
+          ? availableHeight
+          : contentHeight;
+      openUpward =
+          spaceBelow < neededHeight &&
+          (spaceAbove >= neededHeight || spaceAbove > spaceBelow);
+    }
+    setState(() => _openUpward = openUpward);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _controller.open();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PaintingGlassTheme(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          GlassPopover(
+            controller: _controller,
+            triggerBuilder: (context, _) => KeyedSubtree(
+              key: _triggerKey,
+              child: widget.triggerBuilder(context, _handleTriggerTap),
+            ),
+            contentBuilder: widget.contentBuilder,
+            alignment: _openUpward
+                ? GlassMenuAlignment.bottomCenter
+                : GlassMenuAlignment.topCenter,
+            autoAdjustToScreen: true,
+            screenPadding: _screenPadding,
+            popoverWidth: widget.width,
+            popoverBorderRadius: 12,
+            quality: GlassQuality.premium,
+            settings: paintingPanelSettings(context),
+            morphSpeed: MorphSpeed.slow,
+            onOpen: widget.onOpen,
+            onClose: widget.onClose,
+          ),
+          Positioned(
+            left: 0,
+            top: 0,
+            child: IgnorePointer(
+              child: Offstage(
+                child: _SelectorContentMeasure(
+                  onChange: (size) => _contentHeight = size.height,
+                  child: SizedBox(
+                    width: widget.width,
+                    child: widget.contentBuilder(context, _ignoreClose),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SelectorContentMeasure extends SingleChildRenderObjectWidget {
+  const _SelectorContentMeasure({required this.onChange, super.child});
+
+  final ValueChanged<Size> onChange;
+
+  @override
+  _RenderSelectorContentMeasure createRenderObject(BuildContext context) =>
+      _RenderSelectorContentMeasure(onChange);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderSelectorContentMeasure renderObject,
+  ) {
+    renderObject.onChange = onChange;
+  }
+}
+
+class _RenderSelectorContentMeasure extends RenderProxyBox {
+  _RenderSelectorContentMeasure(this.onChange);
+
+  ValueChanged<Size> onChange;
+  Size? _lastSize;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final size = child?.size ?? Size.zero;
+    if (_lastSize != size) {
+      _lastSize = size;
+      onChange(size);
+    }
+  }
+}
+
+/// The entry pill (trigger) for a detail-page selector. Matches the app's
+/// other painting-glass capsules when a painting theme is active and falls
+/// back to a bordered Fluent pill otherwise.
+Widget _buildSelectorEntryPill(
+  BuildContext context, {
+  required String label,
+  required bool active,
+}) {
+  final theme = FluentTheme.of(context);
+  final textColor = theme.typography.body?.color ?? Colors.white;
+
+  final content = Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        label,
+        style: TextStyle(fontSize: 14, color: textColor, height: 1.1),
+      ),
+      const SizedBox(width: 5),
+      AnimatedRotation(
+        turns: active ? -0.5 : 0,
+        duration: const Duration(milliseconds: 160),
+        child: Icon(
+          FluentIcons.chevron_down_small,
+          size: 12,
+          color: textColor.withValues(alpha: 0.6),
+        ),
+      ),
+    ],
+  );
+
+  if (OverlayGlass.of(context)) {
+    return PaintingGlassCapsule(
+      active: active,
+      height: 32,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 12, right: 8),
+        child: content,
+      ),
+    );
+  }
+
+  return AnimatedContainer(
+    duration: const Duration(milliseconds: 160),
+    height: 32,
+    padding: const EdgeInsets.only(left: 12, right: 8),
+    alignment: Alignment.center,
+    decoration: g2Decoration(
+      color: active ? textColor.withValues(alpha: 0.08) : Colors.transparent,
+      borderRadius: BorderRadius.circular(999),
+      side: BorderSide(
+        color: textColor.withValues(alpha: active ? 0.22 : 0.12),
+      ),
+    ),
+    child: content,
+  );
+}
+
+/// A macOS-style menu row used inside both selector panels. It paints a soft
+/// rounded hover fill, an accent-coloured title with checkmark for the current
+/// selection, and (for external subtitles) a hover-revealed delete action.
+class _SelectorListTile extends StatefulWidget {
+  const _SelectorListTile({
+    super.key,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.isSelected = false,
+    this.onDelete,
+    this.footer,
+  });
+
+  final String title;
+  final String? subtitle;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final VoidCallback? onDelete;
+  final Widget? footer;
+
+  @override
+  State<_SelectorListTile> createState() => _SelectorListTileState();
+}
+
+class _SelectorListTileState extends State<_SelectorListTile> {
+  bool _hovered = false;
+  bool _deleteHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final accent = overlayAccentColor(context, fallback: kAccentColor);
+    final textColor = theme.typography.body?.color ?? Colors.white;
+    final secondaryColor = textColor.withValues(alpha: 0.62);
+    final hoverFill = isDark
+        ? Colors.white.withValues(alpha: 0.06)
+        : Colors.black.withValues(alpha: 0.05);
+
+    final titleColor = widget.isSelected ? accent : textColor;
+    final subtitleColor = widget.isSelected
+        ? accent.withValues(alpha: 0.78)
+        : secondaryColor;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() {
+        _hovered = false;
+        _deleteHovered = false;
+      }),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: g2Decoration(
+            borderRadius: BorderRadius.circular(8),
+            color: _hovered ? hoverFill : Colors.transparent,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: titleColor,
+                            fontSize: 14,
+                            fontWeight: widget.isSelected
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                        if (widget.subtitle != null &&
+                            widget.subtitle!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            widget.subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: subtitleColor,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (widget.isSelected)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Icon(
+                        FluentIcons.check_mark,
+                        size: 14,
+                        color: accent,
+                      ),
+                    )
+                  else if (widget.onDelete != null && _hovered)
+                    MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      onEnter: (_) => setState(() => _deleteHovered = true),
+                      onExit: (_) => setState(() => _deleteHovered = false),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: widget.onDelete,
+                        child: Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _deleteHovered
+                                ? hoverFill
+                                : Colors.transparent,
+                          ),
+                          child: Icon(
+                            FluentIcons.delete,
+                            size: 12,
+                            color: secondaryColor,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox(width: 26),
+                ],
+              ),
+              if (widget.footer != null) ...[
+                const SizedBox(height: 6),
+                widget.footer!,
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The "download similar subtitles for other episodes" pill shown inside a
+/// subtitle row.
+class _PredownloadSimilarPill extends StatefulWidget {
+  const _PredownloadSimilarPill({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  State<_PredownloadSimilarPill> createState() =>
+      _PredownloadSimilarPillState();
+}
+
+class _PredownloadSimilarPillState extends State<_PredownloadSimilarPill> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = FluentTheme.of(context);
+    final textColor = theme.typography.body?.color ?? Colors.white;
+    final accent = overlayAccentColor(context, fallback: kAccentColor);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: g2Decoration(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              color: textColor.withValues(alpha: _hovered ? 0.3 : 0.16),
+            ),
+            color: _hovered
+                ? textColor.withValues(alpha: 0.06)
+                : Colors.transparent,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SvgPicture.asset(
+                'assets/images/subtitle_predownload.svg',
+                width: 16,
+                height: 16,
+                colorFilter: ColorFilter.mode(accent, BlendMode.srcIn),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  l10n.playerSubtitleDownloadSimilarForEpisodes,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: accent, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A compact pill button used in a panel header ("添加" / add).
+class _PanelHeaderButton extends StatefulWidget {
+  const _PanelHeaderButton({
+    required this.label,
+    required this.onPressed,
+    this.trailing,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final Widget? trailing;
+
+  @override
+  State<_PanelHeaderButton> createState() => _PanelHeaderButtonState();
+}
+
+class _PanelHeaderButtonState extends State<_PanelHeaderButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final textColor = theme.typography.body?.color ?? Colors.white;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onPressed,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: g2Decoration(
+            color: _hovered
+                ? textColor.withValues(alpha: 0.07)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              color: textColor.withValues(alpha: _hovered ? 0.28 : 0.16),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.label,
+                style: TextStyle(color: textColor, fontSize: 12),
+              ),
+              if (widget.trailing != null) ...[
+                const SizedBox(width: 4),
+                widget.trailing!,
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A single item in the subtitle add menu (search / NAS / local file).
+class _SubtitleAddMenuItem extends StatefulWidget {
+  const _SubtitleAddMenuItem({
+    required this.label,
+    required this.iconAsset,
+    required this.onTap,
+  });
+
+  final String label;
+  final String iconAsset;
+  final VoidCallback onTap;
+
+  @override
+  State<_SubtitleAddMenuItem> createState() => _SubtitleAddMenuItemState();
+}
+
+class _SubtitleAddMenuItemState extends State<_SubtitleAddMenuItem> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = FluentTheme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final textColor = theme.typography.body?.color ?? Colors.white;
+    final hoverFill = isDark
+        ? Colors.white.withValues(alpha: 0.06)
+        : Colors.black.withValues(alpha: 0.05);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: g2Decoration(
+            color: _hovered ? hoverFill : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              SvgPicture.asset(
+                widget.iconAsset,
+                width: 16,
+                height: 16,
+                colorFilter: ColorFilter.mode(textColor, BlendMode.srcIn),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  widget.label,
+                  style: TextStyle(color: textColor, fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class StreamSelector<T> extends StatefulWidget {
   final String? placeholder;
   final String? selectedLabel;
@@ -957,35 +1512,8 @@ class StreamSelector<T> extends StatefulWidget {
 }
 
 class _StreamSelectorState<T> extends State<StreamSelector<T>> {
-  final FlyoutController _controller = FlyoutController();
-  bool _isTargetHovered = false;
-  bool _isFlyoutHovered = false;
   bool _isHovered = false;
-  Timer? _hideTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.addListener(() {
-      if (!mounted) return;
-      // flyout 程序化关闭时 MouseRegion 不触发 onExit，需显式复位，
-      // 否则触发器箭头保持旋转状态。
-      if (!_controller.isOpen && _isFlyoutHovered) {
-        _isFlyoutHovered = false;
-      }
-      // 关闭后 _isHovered 仍可能为 true（_handleTargetHover(false) 在
-      // flyout 仍开着时被设上去的），需要重新同步，否则箭头不会归位。
-      _syncHoveredState();
-      setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _hideTimer?.cancel();
-    _controller.dispose();
-    super.dispose();
-  }
+  bool _isOpen = false;
 
   StreamOptionItem<T>? _findSelectedItem() {
     for (final item in widget.items) {
@@ -994,89 +1522,19 @@ class _StreamSelectorState<T> extends State<StreamSelector<T>> {
     return null;
   }
 
-  void _showFlyout() {
-    if (_controller.isOpen) return;
-    _controller.showFlyout<void>(
-      placementMode: FlyoutPlacementMode.auto,
-      barrierDismissible: false,
-      dismissOnPointerMoveAway: false,
-      // Do not set buildTarget here: it paints a stale copy of the trigger in
-      // the flyout overlay, leaving a ghost (unrotated) arrow behind the
-      // rotated one while the flyout is open.
-      builder: (context) {
-        return FlyoutContent(
-          child: MouseRegion(
-            opaque: true,
-            onEnter: (_) => _handleFlyoutHover(true),
-            onExit: (_) => _handleFlyoutHover(false),
-            child: SizedBox(
-              width: 240,
-              child: _buildFlyoutContent(context),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  void _handleTargetHover(bool hovered) {
-    _isTargetHovered = hovered;
-    if (hovered) {
-      _cancelHide();
-      _showFlyout();
-    } else {
-      _scheduleHide();
-    }
-    _syncHoveredState();
-  }
-
-  void _handleFlyoutHover(bool hovered) {
-    _isFlyoutHovered = hovered;
-    if (hovered) {
-      _cancelHide();
-    } else {
-      _scheduleHide();
-    }
-    _syncHoveredState();
-  }
-
-  void _syncHoveredState() {
-    if (!mounted) return;
-    final nextHovered =
-        _isTargetHovered || _isFlyoutHovered || _controller.isOpen;
-    if (_isHovered != nextHovered) {
-      setState(() {
-        _isHovered = nextHovered;
-      });
-    }
-  }
-
-  void _scheduleHide() {
-    _hideTimer?.cancel();
-    _hideTimer = Timer(const Duration(milliseconds: 160), () {
-      if (!mounted) return;
-      if (!_isTargetHovered && !_isFlyoutHovered && _controller.isOpen) {
-        _controller.close();
-      }
-    });
-  }
-
-  void _cancelHide() {
-    _hideTimer?.cancel();
-  }
-
-  double _calculateFlyoutHeight() {
-    return 57.0 * widget.items.length;
+  void _setOpen(bool open) {
+    if (!mounted || _isOpen == open) return;
+    setState(() => _isOpen = open);
   }
 
   Widget _buildOptionItem(
     BuildContext context,
     StreamOptionItem<T> item,
+    VoidCallback close,
   ) {
-    final theme = FluentTheme.of(context);
-    final isSelected = item.value == widget.selectedValue;
+    final l10n = AppLocalizations.of(context);
     final titleText = item.isDefault
-        ? AppLocalizations.of(context).defaultSuffix(item.title)
+        ? l10n.defaultSuffix(item.title)
         : item.title;
     final subtitleText = [
       item.subtitle1,
@@ -1084,90 +1542,93 @@ class _StreamSelectorState<T> extends State<StreamSelector<T>> {
       item.subtitle3,
     ].where((s) => s.isNotEmpty).join('  ');
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: FlyoutListTile(
-        onPressed: () {
-          widget.onChanged(item.value);
-          Flyout.of(context).close();
-        },
-        text: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              titleText,
-              style: TextStyle(
-                fontSize: 15,
-                color: isSelected
-                    ? theme.accentColor
-                    : theme.typography.body?.color,
-              ),
-            ),
-            if (!item.isNoDisplay)
-              Text(
-                subtitleText,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isSelected
-                      ? theme.accentColor
-                      : theme.typography.body?.color?.withValues(alpha: 0.7),
-                ),
-              ),
-          ],
-        ),
-            trailing: isSelected
-                ? Icon(
-                    FluentIcons.check_mark,
-                    size: 14,
-                    color: theme.accentColor,
-                  )
-                : null,
-          ),
+    return _SelectorListTile(
+      title: titleText,
+      subtitle: item.isNoDisplay ? null : subtitleText,
+      isSelected: item.value == widget.selectedValue,
+      onTap: () {
+        widget.onChanged(item.value);
+        close();
+      },
     );
   }
 
-  Widget _buildFlyoutContent(BuildContext context) {
+  Widget _buildPanel(BuildContext context, VoidCallback close) {
+    final l10n = AppLocalizations.of(context);
+    final theme = FluentTheme.of(context);
+    final textColor = theme.typography.body?.color ?? Colors.white;
+
     final noDisplayItem = widget.items.where((i) => i.isNoDisplay).toList();
     final otherItems = widget.items.where((i) => !i.isNoDisplay).toList();
     final contentItems = <Widget>[];
 
     if (otherItems.isNotEmpty) {
       if (noDisplayItem.isNotEmpty) {
-        contentItems.add(_buildOptionItem(context, noDisplayItem.first));
+        contentItems.add(_buildOptionItem(context, noDisplayItem.first, close));
       }
       for (final item in otherItems) {
-        contentItems.add(_buildOptionItem(context, item));
+        contentItems.add(_buildOptionItem(context, item, close));
       }
     } else if (noDisplayItem.isNotEmpty) {
-      contentItems.add(_buildOptionItem(context, noDisplayItem.first));
+      contentItems.add(_buildOptionItem(context, noDisplayItem.first, close));
     } else {
       contentItems.add(
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Text(
-            AppLocalizations.of(context).mediaInfoNoContent,
+            l10n.mediaInfoNoContent,
             style: TextStyle(
               fontSize: 13,
-              color: FluentTheme.of(context)
-                  .typography
-                  .body
-                  ?.color
-                  ?.withValues(alpha: 0.7),
+              color: textColor.withValues(alpha: 0.7),
             ),
           ),
         ),
       );
     }
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: _calculateFlyoutHeight()),
-      child: SingleChildScrollView(
+    return SizedBox(
+      width: 260,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 320),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: contentItems,
+          children: [
+            SizedBox(
+              height: 42,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    widget.placeholder ?? l10n.movieDetailAudioLabel,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: textColor.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Container(
+                height: 1,
+                color: textColor.withValues(alpha: 0.1),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: contentItems,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
         ),
       ),
     );
@@ -1176,7 +1637,8 @@ class _StreamSelectorState<T> extends State<StreamSelector<T>> {
   @override
   Widget build(BuildContext context) {
     final selectedItem = _findSelectedItem();
-    final label = widget.selectedLabel ??
+    final label =
+        widget.selectedLabel ??
         selectedItem?.title ??
         widget.placeholder ??
         'Select';
@@ -1185,53 +1647,29 @@ class _StreamSelectorState<T> extends State<StreamSelector<T>> {
       return Text(
         label,
         style: TextStyle(
-          color: FluentTheme.of(context)
-              .typography
-              .body
-              ?.color
+          color: FluentTheme.of(context).typography.body?.color
               ?.withValues(alpha: 0.8),
           fontSize: 14,
         ),
       );
     }
 
-    return FlyoutTarget(
-      controller: _controller,
-      child: MouseRegion(
+    return _SelectorLiquidPopover(
+      width: 260,
+      onOpen: () => _setOpen(true),
+      onClose: () => _setOpen(false),
+      contentBuilder: _buildPanel,
+      triggerBuilder: (context, toggle) => MouseRegion(
+        key: const ValueKey('movie-detail-audio-selector'),
         cursor: SystemMouseCursors.click,
-        onEnter: (_) => _handleTargetHover(true),
-        onExit: (_) => _handleTargetHover(false),
+        onEnter: (_) => setState(() => _isHovered = true),
+        onExit: (_) => setState(() => _isHovered = false),
         child: GestureDetector(
-          onTap: _showFlyout,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: FluentTheme.of(context)
-                      .typography
-                      .body
-                      ?.color
-                      ?.withValues(alpha: 0.8),
-                  fontSize: 14,
-                ),
-              ),
-              const SizedBox(width: 4),
-              AnimatedRotation(
-                turns: _isHovered ? -0.5 : 0,
-                duration: const Duration(milliseconds: 160),
-                child: Icon(
-                  FluentIcons.chevron_down_small,
-                  size: 12,
-                  color: FluentTheme.of(context)
-                      .typography
-                      .body
-                      ?.color
-                      ?.withValues(alpha: 0.6),
-                ),
-              ),
-            ],
+          onTap: toggle,
+          child: _buildSelectorEntryPill(
+            context,
+            label: label,
+            active: _isHovered || _isOpen,
           ),
         ),
       ),
@@ -1239,9 +1677,329 @@ class _StreamSelectorState<T> extends State<StreamSelector<T>> {
   }
 }
 
-/// 详情页字幕选择器：复用播放器的 [SubtitleSelectionPanel]，
-/// 但不提供"调整"入口，使用 Fluent 毛玻璃背景，
-/// 滚动条在鼠标不活跃时自动隐藏。
+/// Detail-page subtitle panel. Mirrors the player's subtitle list behaviour
+/// (off row, add menu, delete for external subtitles, predownload for episodes)
+/// but renders with macOS liquid glass and theme-aware text.
+class _DetailSubtitlePanel extends StatefulWidget {
+  const _DetailSubtitlePanel({
+    required this.subtitles,
+    required this.selectedSubtitleGuid,
+    required this.iso6391Map,
+    required this.iso6392Map,
+    required this.onSubtitleSelected,
+    this.onOpenSubtitleSearch,
+    this.onOpenAddNasSubtitle,
+    this.onOpenAddLocalSubtitle,
+    this.onRequestDelete,
+    this.onPredownloadSimilar,
+    this.isEpisode = false,
+  });
+
+  final List<SubtitleStream> subtitles;
+  final String? selectedSubtitleGuid;
+  final Map<String, String> iso6391Map;
+  final Map<String, String> iso6392Map;
+  final ValueChanged<String?> onSubtitleSelected;
+  final VoidCallback? onOpenSubtitleSearch;
+  final VoidCallback? onOpenAddNasSubtitle;
+  final VoidCallback? onOpenAddLocalSubtitle;
+  final ValueChanged<SubtitleStream>? onRequestDelete;
+  final ValueChanged<SubtitleStream>? onPredownloadSimilar;
+  final bool isEpisode;
+
+  @override
+  State<_DetailSubtitlePanel> createState() => _DetailSubtitlePanelState();
+}
+
+class _DetailSubtitlePanelState extends State<_DetailSubtitlePanel> {
+  static const Duration _scrollbarAutoHideDelay = Duration(milliseconds: 800);
+
+  final ScrollController _scrollController = ScrollController();
+  final Map<int, GlobalKey> _itemKeys = {};
+  bool _addMenuExpanded = false;
+  bool _scrollbarVisible = false;
+  Timer? _scrollbarHideTimer;
+
+  bool get _hasAddActions =>
+      widget.onOpenSubtitleSearch != null ||
+      widget.onOpenAddNasSubtitle != null ||
+      widget.onOpenAddLocalSubtitle != null;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToSelection());
+  }
+
+  @override
+  void dispose() {
+    _scrollbarHideTimer?.cancel();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToSelection() {
+    if (!mounted || !_scrollController.hasClients) return;
+    final selectedIndex =
+        widget.selectedSubtitleGuid == null ||
+            widget.selectedSubtitleGuid!.isEmpty
+        ? 0
+        : widget.subtitles.indexWhere(
+                (subtitle) => subtitle.guid == widget.selectedSubtitleGuid,
+              ) +
+              1;
+    final safeIndex = selectedIndex < 0 ? 0 : selectedIndex;
+    final key = _itemKeys.putIfAbsent(safeIndex, () => GlobalKey());
+    final ctx = key.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.3,
+        duration: const Duration(milliseconds: 200),
+      );
+    }
+  }
+
+  void _onScrollActivity() {
+    _scrollbarHideTimer?.cancel();
+    if (!_scrollbarVisible && mounted) {
+      setState(() => _scrollbarVisible = true);
+    }
+    _scrollbarHideTimer = Timer(_scrollbarAutoHideDelay, () {
+      if (mounted) setState(() => _scrollbarVisible = false);
+    });
+  }
+
+  bool _hasPredownloadButton(SubtitleStream subtitle) {
+    return widget.isEpisode &&
+        subtitle.isExternal == 1 &&
+        subtitle.sourceId.isNotEmpty &&
+        widget.onPredownloadSimilar != null;
+  }
+
+  String _buildTitle(AppLocalizations l10n, SubtitleStream subtitle) {
+    final languageName = FnDataConvertor.getLanguageName(
+      subtitle.language,
+      widget.iso6391Map,
+      widget.iso6392Map,
+    );
+    final buffer = StringBuffer(languageName);
+    if (subtitle.isExternal == 1) {
+      buffer.write(l10n.playerSubtitleExternalSuffix);
+    }
+    if (subtitle.isDefault == 1) {
+      buffer.write(l10n.playerSubtitleDefaultSuffix);
+    }
+    return buffer.toString();
+  }
+
+  String _buildSubtitle(SubtitleStream subtitle) {
+    final parts = <String>[
+      subtitle.format.toUpperCase(),
+      if (subtitle.title.isNotEmpty) subtitle.title,
+    ];
+    return parts.join('  ');
+  }
+
+  Widget _buildAddMenu(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = FluentTheme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final fill = isDark
+        ? Colors.white.withValues(alpha: 0.03)
+        : Colors.black.withValues(alpha: 0.03);
+    final children = <Widget>[
+      if (widget.onOpenSubtitleSearch != null)
+        _SubtitleAddMenuItem(
+          label: l10n.playerSubtitleSearchMenu,
+          iconAsset: 'assets/images/subtitle_search.svg',
+          onTap: widget.onOpenSubtitleSearch!,
+        ),
+      if (widget.onOpenAddNasSubtitle != null)
+        _SubtitleAddMenuItem(
+          label: l10n.playerSubtitleAddNasFile,
+          iconAsset: 'assets/images/subtitle_add_nas.svg',
+          onTap: widget.onOpenAddNasSubtitle!,
+        ),
+      if (widget.onOpenAddLocalSubtitle != null)
+        _SubtitleAddMenuItem(
+          label: l10n.playerSubtitleAddLocalFile,
+          iconAsset: 'assets/images/subtitle_add_local.svg',
+          onTap: widget.onOpenAddLocalSubtitle!,
+        ),
+    ];
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(6, 0, 6, 4),
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      decoration: g2Decoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: children),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = FluentTheme.of(context);
+    final textColor = theme.typography.body?.color ?? Colors.white;
+
+    final listChildren = <Widget>[
+      KeyedSubtree(
+        key: _itemKeys.putIfAbsent(0, () => GlobalKey()),
+        child: _SelectorListTile(
+          key: const ValueKey('movie-detail-subtitle-off'),
+          title: l10n.playerSubtitleOff,
+          isSelected:
+              widget.selectedSubtitleGuid == null ||
+              widget.selectedSubtitleGuid!.isEmpty,
+          onTap: () => widget.onSubtitleSelected(null),
+        ),
+      ),
+      for (int i = 0; i < widget.subtitles.length; i++) ...[
+        KeyedSubtree(
+          key: _itemKeys.putIfAbsent(i + 1, () => GlobalKey()),
+          child: _SelectorListTile(
+            key: ValueKey('movie-detail-subtitle-${widget.subtitles[i].guid}'),
+            title: _buildTitle(l10n, widget.subtitles[i]),
+            subtitle: _buildSubtitle(widget.subtitles[i]),
+            isSelected: widget.selectedSubtitleGuid == widget.subtitles[i].guid,
+            onDelete:
+                widget.subtitles[i].isExternal == 1 &&
+                    widget.onRequestDelete != null
+                ? () => widget.onRequestDelete!(widget.subtitles[i])
+                : null,
+            footer: _hasPredownloadButton(widget.subtitles[i])
+                ? _PredownloadSimilarPill(
+                    onTap: () =>
+                        widget.onPredownloadSimilar!(widget.subtitles[i]),
+                  )
+                : null,
+            onTap: () => widget.onSubtitleSelected(widget.subtitles[i].guid),
+          ),
+        ),
+      ],
+    ];
+
+    return SizedBox(
+      width: 320,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 360),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 46,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 12, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n.playerSubtitlePanelTitle,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: textColor,
+                        ),
+                      ),
+                    ),
+                    if (_hasAddActions)
+                      _PanelHeaderButton(
+                        label: l10n.playerSubtitleAddButton,
+                        trailing: Icon(
+                          _addMenuExpanded
+                              ? FluentIcons.chevron_up_small
+                              : FluentIcons.chevron_down_small,
+                          size: 12,
+                          color: textColor.withValues(alpha: 0.7),
+                        ),
+                        onPressed: () => setState(
+                          () => _addMenuExpanded = !_addMenuExpanded,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (_addMenuExpanded && _hasAddActions) _buildAddMenu(context),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Container(
+                height: 1,
+                color: textColor.withValues(alpha: 0.1),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Flexible(
+              child: widget.subtitles.isEmpty
+                  ? const _SubtitleListEmpty()
+                  : NotificationListener<ScrollUpdateNotification>(
+                      onNotification: (_) {
+                        _onScrollActivity();
+                        return false;
+                      },
+                      child: ScrollConfiguration(
+                        behavior: ScrollConfiguration.of(context)
+                            .copyWith(scrollbars: false),
+                        child: Scrollbar(
+                          controller: _scrollController,
+                          thumbVisibility: _scrollbarVisible,
+                          child: SingleChildScrollView(
+                            controller: _scrollController,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: listChildren,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+            const SizedBox(height: 4),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Subtitle list empty state, mirroring the player's "no subtitles" graphic.
+class _SubtitleListEmpty extends StatelessWidget {
+  const _SubtitleListEmpty();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = FluentTheme.of(context);
+    final textColor = theme.typography.body?.color ?? Colors.white;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(
+            'assets/images/subtitle_empty.png',
+            width: 80,
+            height: 80,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.movieDetailSubtitleNone,
+            style: TextStyle(
+              color: textColor.withValues(alpha: 0.6),
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 详情页字幕选择器：使用 macOS liquid glass 面板，并从入口正下方弹出。
 class SubtitleStreamSelector extends StatefulWidget {
   final String? selectedLabel;
   final List<SubtitleStream> subtitles;
@@ -1281,178 +2039,70 @@ class SubtitleStreamSelector extends StatefulWidget {
 }
 
 class _SubtitleStreamSelectorState extends State<SubtitleStreamSelector> {
-  final FlyoutController _controller = FlyoutController();
-  bool _isTargetHovered = false;
-  bool _isFlyoutHovered = false;
   bool _isHovered = false;
-  Timer? _hideTimer;
+  bool _isOpen = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _controller.addListener(() {
-      if (!mounted) return;
-      // flyout 被程序化关闭（如选中字幕后）时，包裹面板的 MouseRegion
-      // 随路由销毁不会触发 onExit，_isFlyoutHovered 会卡死为 true，
-      // 导致触发器箭头不复位——这里随 controller 关闭显式复位。
-      if (!_controller.isOpen && _isFlyoutHovered) {
-        _isFlyoutHovered = false;
-      }
-      // 关闭后 _isHovered 仍可能为 true（_handleTargetHover(false) 在
-      // flyout 仍开着时被设上去的），需要重新同步，否则箭头不会归位。
-      _syncHoveredState();
-      setState(() {});
-    });
+  void _setOpen(bool open) {
+    if (!mounted || _isOpen == open) return;
+    setState(() => _isOpen = open);
   }
 
-  @override
-  void dispose() {
-    _hideTimer?.cancel();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _showFlyout() {
-    if (_controller.isOpen) return;
-    _controller.showFlyout<void>(
-      placementMode: FlyoutPlacementMode.auto,
-      barrierDismissible: false,
-      dismissOnPointerMoveAway: false,
-      // Do not set buildTarget here: it paints a stale copy of the trigger in
-      // the flyout overlay, leaving a ghost (unrotated) arrow behind the
-      // rotated one while the flyout is open.
-      builder: (context) {
-        return MouseRegion(
-          opaque: true,
-          onEnter: (_) => _handleFlyoutHover(true),
-          onExit: (_) => _handleFlyoutHover(false),
-          child: SubtitleSelectionPanel(
-            subtitles: widget.subtitles,
-            selectedSubtitleGuid: widget.selectedSubtitleGuid,
-            iso6391Map: widget.iso6391Map,
-            iso6392Map: widget.iso6392Map,
-            onAdjustmentClicked: null,
-            onSubtitleSelected: (guid) {
-              widget.onChanged(guid);
-              _controller.close();
-            },
-            onOpenSubtitleSearch: widget.onSearchSubtitle == null
-                ? null
-                : () {
-                    _controller.close();
-                    widget.onSearchSubtitle!.call();
-                  },
-            onOpenAddNasSubtitle: widget.onAddNasSubtitle == null
-                ? null
-                : () {
-                    _controller.close();
-                    widget.onAddNasSubtitle!.call();
-                  },
-            onOpenAddLocalSubtitle: widget.onAddLocalSubtitle == null
-                ? null
-                : () {
-                    _controller.close();
-                    widget.onAddLocalSubtitle!.call();
-                  },
-            onRequestDelete: widget.onRequestDelete,
-            onPredownloadSimilar: widget.onPredownloadSimilar,
-            isEpisode: widget.isEpisode,
-            useAcrylicBackground: true,
-            autoHideScrollbar: true,
-          ),
-        );
+  Widget _buildPanel(BuildContext context, VoidCallback close) {
+    return _DetailSubtitlePanel(
+      subtitles: widget.subtitles,
+      selectedSubtitleGuid: widget.selectedSubtitleGuid,
+      iso6391Map: widget.iso6391Map,
+      iso6392Map: widget.iso6392Map,
+      onSubtitleSelected: (guid) {
+        widget.onChanged(guid);
+        close();
       },
+      onOpenSubtitleSearch: widget.onSearchSubtitle == null
+          ? null
+          : () {
+              close();
+              widget.onSearchSubtitle!.call();
+            },
+      onOpenAddNasSubtitle: widget.onAddNasSubtitle == null
+          ? null
+          : () {
+              close();
+              widget.onAddNasSubtitle!.call();
+            },
+      onOpenAddLocalSubtitle: widget.onAddLocalSubtitle == null
+          ? null
+          : () {
+              close();
+              widget.onAddLocalSubtitle!.call();
+            },
+      onRequestDelete: widget.onRequestDelete,
+      onPredownloadSimilar: widget.onPredownloadSimilar,
+      isEpisode: widget.isEpisode,
     );
-  }
-
-  void _handleTargetHover(bool hovered) {
-    _isTargetHovered = hovered;
-    if (hovered) {
-      _cancelHide();
-      _showFlyout();
-    } else {
-      _scheduleHide();
-    }
-    _syncHoveredState();
-  }
-
-  void _handleFlyoutHover(bool hovered) {
-    _isFlyoutHovered = hovered;
-    if (hovered) {
-      _cancelHide();
-    } else {
-      _scheduleHide();
-    }
-    _syncHoveredState();
-  }
-
-  void _syncHoveredState() {
-    if (!mounted) return;
-    final nextHovered =
-        _isTargetHovered || _isFlyoutHovered || _controller.isOpen;
-    if (_isHovered != nextHovered) {
-      setState(() {
-        _isHovered = nextHovered;
-      });
-    }
-  }
-
-  void _scheduleHide() {
-    _hideTimer?.cancel();
-    _hideTimer = Timer(const Duration(milliseconds: 160), () {
-      if (!mounted) return;
-      if (!_isTargetHovered && !_isFlyoutHovered && _controller.isOpen) {
-        _controller.close();
-      }
-    });
-  }
-
-  void _cancelHide() {
-    _hideTimer?.cancel();
   }
 
   @override
   Widget build(BuildContext context) {
-    final label = widget.selectedLabel ?? AppLocalizations.of(context).movieDetailSubtitleLabel;
+    final label =
+        widget.selectedLabel ??
+        AppLocalizations.of(context).movieDetailSubtitleLabel;
 
-    return FlyoutTarget(
-      controller: _controller,
-      child: MouseRegion(
+    return _SelectorLiquidPopover(
+      width: 320,
+      onOpen: () => _setOpen(true),
+      onClose: () => _setOpen(false),
+      contentBuilder: _buildPanel,
+      triggerBuilder: (context, toggle) => MouseRegion(
         key: const ValueKey('movie-detail-subtitle-selector'),
         cursor: SystemMouseCursors.click,
-        onEnter: (_) => _handleTargetHover(true),
-        onExit: (_) => _handleTargetHover(false),
+        onEnter: (_) => setState(() => _isHovered = true),
+        onExit: (_) => setState(() => _isHovered = false),
         child: GestureDetector(
-          onTap: _showFlyout,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: FluentTheme.of(context)
-                      .typography
-                      .body
-                      ?.color
-                      ?.withValues(alpha: 0.8),
-                  fontSize: 14,
-                ),
-              ),
-              const SizedBox(width: 4),
-              AnimatedRotation(
-                turns: _isHovered ? -0.5 : 0,
-                duration: const Duration(milliseconds: 160),
-                child: Icon(
-                  FluentIcons.chevron_down_small,
-                  size: 12,
-                  color: FluentTheme.of(context)
-                      .typography
-                      .body
-                      ?.color
-                      ?.withValues(alpha: 0.6),
-                ),
-              ),
-            ],
+          onTap: toggle,
+          child: _buildSelectorEntryPill(
+            context,
+            label: label,
+            active: _isHovered || _isOpen,
           ),
         ),
       ),
