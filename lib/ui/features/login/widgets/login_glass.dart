@@ -10,49 +10,48 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 /// look (clear body, lens refraction, chromatic dispersion, Fresnel/rim
 /// highlights) instead of inheriting the theme-dependent defaults.
 
-/// Main login card: a thick, clear slab with a pronounced refractive bevel.
+/// Main login card: a flat center with refraction concentrated at the bevel.
 const LiquidGlassSettings loginCardGlassSettings = LiquidGlassSettings(
   glassColor: Color(0x5509121F),
   bodyMode: GlassBodyMode.clear,
-  thickness: 150,
-  blur: 0.6,
+  thickness: 36,
+  blur: 2.4,
   refractiveIndex: 1.45,
-  lensModel: GlassLensModel.paraxial,
-  saturation: 1.2,
-  chromaticAberration: 0.045,
+  lensModel: GlassLensModel.spherical,
+  saturation: 1.08,
+  chromaticAberration: 0.012,
   lightIntensity: 0,
   ambientStrength: 0,
   ambientRim: 0,
-  fresnelStrength: 0,
+  fresnelStrength: 0.12,
   glowIntensity: 0.75,
   rimLight: 0,
-  rimShade: 0.42,
-  rimShadeEnds: 0.48,
-  edgeAbsorption: 0.28,
+  rimShade: 0.16,
+  rimShadeEnds: 0.2,
+  edgeAbsorption: 0.1,
   whitenStrength: 0.01,
   backerColor: Color(0x26000000),
 );
 
-/// History sidebar: a floating macOS-style glass sheet with a clear, thick
-/// refracting bevel and minimal tint so the wallpaper reads through it.
+/// History sidebar: a thinner bevel and softer backdrop behind dense text.
 const LiquidGlassSettings loginSidebarGlassSettings = LiquidGlassSettings(
   glassColor: Color(0x0CFFFFFF),
   bodyMode: GlassBodyMode.clear,
-  thickness: 128,
-  blur: 0,
+  thickness: 24,
+  blur: 3.2,
   refractiveIndex: 1.42,
-  lensModel: GlassLensModel.paraxial,
-  saturation: 1.35,
-  chromaticAberration: 0.05,
+  lensModel: GlassLensModel.spherical,
+  saturation: 1.08,
+  chromaticAberration: 0.01,
   lightIntensity: 0,
   ambientStrength: 0,
   ambientRim: 0,
-  fresnelStrength: 0,
+  fresnelStrength: 0.08,
   glowIntensity: 0.75,
   rimLight: 0,
-  rimShade: 0.2,
-  rimShadeEnds: 0.5,
-  edgeAbsorption: 0.12,
+  rimShade: 0.12,
+  rimShadeEnds: 0.16,
+  edgeAbsorption: 0.08,
   whitenStrength: 0,
 );
 
@@ -127,56 +126,67 @@ class LoginGlassTheme extends StatelessWidget {
   }
 }
 
-/// A crisp specular rim traced along a glass surface's edge.
-///
-/// Light comes from the top-left: the highlight is strongest at the top-left
-/// corner, fades along the top and left edges into a faint cool reflection,
-/// and drops to nothing at the bottom-right corner.
+/// A directional reflection along the edge of a login glass surface.
 class LoginGlassRim extends StatelessWidget {
+  /// Creates a sidebar highlight. A zero radius exposes only the right edge.
   const LoginGlassRim({
     super.key,
     required this.radius,
-    this.strokeWidth = 1.1,
-  });
+    this.strokeWidth = 0.75,
+  }) : _isCard = false;
 
+  /// Creates a finer highlight with a soft inner reflection for the card.
+  const LoginGlassRim.card({super.key, required this.radius})
+    : strokeWidth = 0.85,
+      _isCard = true;
+
+  /// Outer corner radius of the glass surface.
   final double radius;
+
+  /// Width of the specular edge in logical pixels.
   final double strokeWidth;
+  final bool _isCard;
 
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
-      child: CustomPaint(painter: _LoginGlassRimPainter(radius, strokeWidth)),
+      child: CustomPaint(
+        painter: _LoginGlassRimPainter(radius, strokeWidth, _isCard),
+      ),
     );
   }
 }
 
 class _LoginGlassRimPainter extends CustomPainter {
-  const _LoginGlassRimPainter(this.radius, this.strokeWidth);
+  const _LoginGlassRimPainter(this.radius, this.strokeWidth, this.isCard);
 
   final double radius;
   final double strokeWidth;
+  final bool isCard;
 
-  static const _colors = <Color>[
-    Color(0xF2FFFFFF),
-    Color(0xC8FFFFFF),
-    Color(0x78DFF3FF),
-    Color(0x30C8EBFF),
-    Color(0x12B8E4FF),
-    Color(0x06A9DBFF),
-    Color(0x00A2D8FF),
-    Color(0x00000000),
+  static const _cardColors = <Color>[
+    Color(0xA8FFFFFF),
+    Color(0x82FFFFFF),
+    Color(0x48DFF3FF),
+    Color(0x20C8EBFF),
+    Color(0x08B8E4FF),
+    Color(0x04B8E4FF),
+    Color(0x18DFF3FF),
+    Color(0x55FFFFFF),
   ];
 
-  static const _stops = <double>[
-    0.0,
-    0.08,
-    0.20,
-    0.34,
-    0.48,
-    0.64,
-    0.82,
-    1.0,
+  static const _sidebarColors = <Color>[
+    Color(0x70FFFFFF),
+    Color(0x56FFFFFF),
+    Color(0x36DFF3FF),
+    Color(0x1CC8EBFF),
+    Color(0x0CB8E4FF),
+    Color(0x08B8E4FF),
+    Color(0x16DFF3FF),
+    Color(0x38FFFFFF),
   ];
+
+  static const _stops = <double>[0.0, 0.08, 0.20, 0.34, 0.48, 0.64, 0.82, 1.0];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -196,16 +206,35 @@ class _LoginGlassRimPainter extends CustomPainter {
       2 * h * h * w / lengthSquared,
       2 * w * w * h / lengthSquared,
     );
-    canvas.drawRSuperellipse(
-      shape,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = strokeWidth
-        ..shader = ui.Gradient.linear(Offset.zero, end, _colors, _stops),
-    );
+    final docked = !isCard && radius == 0;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..shader = ui.Gradient.linear(
+        Offset.zero,
+        docked ? rect.bottomLeft : end,
+        isCard ? _cardColors : _sidebarColors,
+        _stops,
+      );
+    final reflection = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = isCard ? 2.5 : 1.5
+      ..shader = paint.shader
+      ..color = isCard ? const Color(0x28FFFFFF) : const Color(0x20FFFFFF)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, isCard ? 1.6 : 1.0);
+    if (docked) {
+      final edge = rect.right - strokeWidth / 2;
+      canvas.drawLine(Offset(edge - 1, 0), Offset(edge - 1, h), reflection);
+      canvas.drawLine(Offset(edge, 0), Offset(edge, h), paint);
+      return;
+    }
+    canvas.drawRSuperellipse(shape.deflate(isCard ? 1.5 : 1), reflection);
+    canvas.drawRSuperellipse(shape, paint);
   }
 
   @override
   bool shouldRepaint(_LoginGlassRimPainter oldDelegate) =>
-      radius != oldDelegate.radius || strokeWidth != oldDelegate.strokeWidth;
+      isCard != oldDelegate.isCard ||
+      radius != oldDelegate.radius ||
+      strokeWidth != oldDelegate.strokeWidth;
 }

@@ -1215,7 +1215,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                       ),
-                      Positioned.fill(child: LoginGlassRim(radius: 18)),
+                      Positioned.fill(child: LoginGlassRim.card(radius: 18)),
                     ],
                   ),
                 ),

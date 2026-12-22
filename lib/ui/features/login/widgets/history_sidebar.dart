@@ -104,20 +104,7 @@ class _HistorySidebarState extends State<HistorySidebar> {
                 ],
               ),
             ),
-            if (widget.docked)
-              Positioned(
-                top: 0,
-                bottom: 0,
-                right: 0,
-                child: IgnorePointer(
-                  child: ColoredBox(
-                    color: Colors.white.withValues(alpha: 0.14),
-                    child: const SizedBox(width: 0.5),
-                  ),
-                ),
-              )
-            else
-              Positioned.fill(child: LoginGlassRim(radius: _panelRadius)),
+            Positioned.fill(child: LoginGlassRim(radius: _panelRadius)),
           ],
         ),
       ),
