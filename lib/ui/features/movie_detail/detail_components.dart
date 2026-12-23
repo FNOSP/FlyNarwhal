@@ -1885,14 +1885,18 @@ class _DetailSubtitlePanelState extends State<_DetailSubtitlePanel> {
               1;
     final safeIndex = selectedIndex < 0 ? 0 : selectedIndex;
     final key = _itemKeys.putIfAbsent(safeIndex, () => GlobalKey());
-    final ctx = key.currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(
-        ctx,
+    final target = key.currentContext?.findRenderObject();
+    if (target == null || !target.attached) return;
+    // Scroll only this panel's own list. `Scrollable.ensureVisible` also walks
+    // every ancestor scrollable, which would page-scroll the detail view when
+    // this panel is built as the popover's hidden sizing copy inside it.
+    unawaited(
+      _scrollController.position.ensureVisible(
+        target,
         alignment: 0.3,
         duration: const Duration(milliseconds: 200),
-      );
-    }
+      ),
+    );
   }
 
   void _onScrollActivity() {

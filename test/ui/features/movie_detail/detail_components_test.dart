@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fly_narwhal/data/models/movie_detail_models.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/ui/features/movie_detail/detail_components.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
+import 'package:fly_narwhal/ui/shared/painting_glass.dart';
 import 'package:fly_narwhal/ui/features/player/widgets/subtitle_selection_panel.dart';
 
 SubtitleStream _subtitle(String guid) => SubtitleStream(
@@ -96,4 +98,49 @@ void main() {
       1,
     );
   });
+
+  testWidgets(
+    'subtitle selector sizing copy does not scroll the page it sits in',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        FluentApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: OverlayGlass(
+            palette: PaintingGlass.rhone,
+            child: ScaffoldPage(
+              content: SingleChildScrollView(
+                controller: controller,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 600),
+                    SubtitleStreamSelector(
+                      selectedLabel: '中文字幕',
+                      subtitles: [
+                        _subtitle('sub-1'),
+                        _subtitle('sub-2'),
+                        _subtitle('sub-3'),
+                      ],
+                      selectedSubtitleGuid: 'sub-3',
+                      iso6391Map: const {},
+                      iso6392Map: const {},
+                      onChanged: (_) {},
+                    ),
+                    const SizedBox(height: 2000),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(controller.offset, 0);
+    },
+  );
 }
