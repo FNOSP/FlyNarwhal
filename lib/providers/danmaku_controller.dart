@@ -160,6 +160,7 @@ class DanmakuController extends StateNotifier<DanmakuState> {
     this._canLoadDanmaku,
   ) : super(
           DanmakuState(
+            isVisible: _settingsManager.getDanmakuVisible(),
             settings: DanmakuSettings.clamped(
               area: _settingsManager.getDanmakuArea(),
               opacity: _settingsManager.getDanmakuOpacity(),
@@ -230,11 +231,22 @@ class DanmakuController extends StateNotifier<DanmakuState> {
   }
 
   void toggleVisibility() {
-    setVisibility(!state.isVisible);
+    setUserVisibility(!state.isVisible);
   }
 
+  /// Updates the in-memory flag without persisting it. Use this for
+  /// system-forced changes (server not fully configured, danmaku load failure)
+  /// so a temporary state never overwrites the user's saved preference.
   void setVisibility(bool visible) {
     state = state.copyWith(isVisible: visible);
+  }
+
+  /// User-driven visibility change: updates the flag and persists it under the
+  /// current user's scope. The switch toggle must go through here so the
+  /// choice survives restarts.
+  void setUserVisibility(bool visible) {
+    state = state.copyWith(isVisible: visible);
+    _persistSetting(() => _settingsManager.setDanmakuVisible(visible));
   }
 
   void updateArea(double value) {

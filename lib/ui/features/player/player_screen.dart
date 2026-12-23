@@ -6999,7 +6999,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final turningOn = !danmakuState.isVisible;
 
     if (!turningOn) {
-      ref.read(danmakuControllerProvider.notifier).setVisibility(false);
+      ref.read(danmakuControllerProvider.notifier).setUserVisibility(false);
       return;
     }
 
@@ -7025,7 +7025,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         danmakuState.loadStatus == DanmakuLoadStatus.idle;
     if (shouldReload) {
       if (playInfo == null) {
-        controller.setVisibility(true);
+        controller.setUserVisibility(true);
         return;
       }
       final capabilities = await probeFlyNarwhalServerCapabilities(ref);
@@ -7036,7 +7036,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       );
       if (!mounted) return;
       if (loaded) {
-        controller.setVisibility(true);
+        controller.setUserVisibility(true);
       } else {
         ref.read(toastManagerProvider.notifier).showToast(
               _l10n.playerDanmakuRequestFailed,
@@ -7049,7 +7049,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
 
     // Already loaded (loaded / empty): just toggle visibility, no re-request.
-    controller.setVisibility(true);
+    controller.setUserVisibility(true);
   }
 
   Future<bool> _setSmartSkipEnabled(bool enabled) async {
