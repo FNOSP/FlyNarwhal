@@ -1143,7 +1143,6 @@ class _SelectorLiquidPopoverState extends State<_SelectorLiquidPopover> {
             popoverBorderRadius: 12,
             quality: GlassQuality.premium,
             settings: paintingPanelSettings(context),
-            morphSpeed: MorphSpeed.slow,
             onOpen: widget.onOpen,
             onClose: widget.onClose,
           ),
