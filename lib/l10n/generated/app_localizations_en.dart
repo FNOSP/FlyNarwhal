@@ -39,7 +39,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoDownloadTerms =>
-      'You are solely responsible for any copyright violations arising from downloading, sharing or distributing content. Feiniu is not liable for any consequences of using this application or the downloaded content.\nPlease read and accept this disclaimer before continuing.';
+      'You are solely responsible for any copyright violations arising from downloading, sharing or distributing content. Feiniu and FlyNarwhal are not liable for any consequences of using this application or the downloaded content.\nPlease read and accept this disclaimer before continuing.';
 
   @override
   String get videoDownloadAgree => 'Agree and continue';

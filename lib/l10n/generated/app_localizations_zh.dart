@@ -38,7 +38,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoDownloadTerms =>
-      '请注意，如果由于下载、分享或传播内容违反相关的版权法律和规定，您需自行承担全部责任。飞牛不对因使用本应用程序或下载的内容所引发的任何后果承担责任。\n请理解并同意此声明后，再继续下载内容。';
+      '请注意，如果由于下载、分享或传播内容违反相关的版权法律和规定，您需自行承担全部责任。飞牛和飞鲸影视不对因使用本应用程序或下载的内容所引发的任何后果承担责任。\n请理解并同意此声明后，再继续下载内容。';
 
   @override
   String get videoDownloadAgree => '同意并继续';
@@ -4199,7 +4199,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get videoDownloadTerms =>
-      '請注意，如果由於下載、分享或傳播內容違反相關的版權法律和規定，您需自行承擔全部責任。飛牛不對因使用本應用程式或下載的內容所引發的任何後果承擔責任。\n請理解並同意此聲明後，再繼續下載內容。';
+      '請注意，如果由於下載、分享或傳播內容違反相關的版權法律和規定，您需自行承擔全部責任。飛牛和飛鯨影視不對因使用本應用程式或下載的內容所引發的任何後果承擔責任。\n請理解並同意此聲明後，再繼續下載內容。';
 
   @override
   String get videoDownloadAgree => '同意並繼續';

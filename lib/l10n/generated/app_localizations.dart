@@ -153,7 +153,7 @@ abstract class AppLocalizations {
   /// No description provided for @videoDownloadTerms.
   ///
   /// In zh, this message translates to:
-  /// **'请注意，如果由于下载、分享或传播内容违反相关的版权法律和规定，您需自行承担全部责任。飞牛不对因使用本应用程序或下载的内容所引发的任何后果承担责任。\n请理解并同意此声明后，再继续下载内容。'**
+  /// **'请注意，如果由于下载、分享或传播内容违反相关的版权法律和规定，您需自行承担全部责任。飞牛和飞鲸影视不对因使用本应用程序或下载的内容所引发的任何后果承担责任。\n请理解并同意此声明后，再继续下载内容。'**
   String get videoDownloadTerms;
 
   /// No description provided for @videoDownloadAgree.
