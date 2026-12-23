@@ -920,6 +920,116 @@ class StreamOptionItem<T> {
   });
 }
 
+/// Hover-open Fluent popover used by non-painting themes.
+class _SelectorFluentPopover extends StatefulWidget {
+  const _SelectorFluentPopover({
+    required this.width,
+    required this.triggerBuilder,
+    required this.contentBuilder,
+    this.onOpen,
+    this.onClose,
+  });
+
+  final double width;
+  final Widget Function(BuildContext context, VoidCallback toggle)
+  triggerBuilder;
+  final Widget Function(BuildContext context, VoidCallback close)
+  contentBuilder;
+
+  final VoidCallback? onOpen;
+  final VoidCallback? onClose;
+
+  @override
+  State<_SelectorFluentPopover> createState() => _SelectorFluentPopoverState();
+}
+
+class _SelectorFluentPopoverState extends State<_SelectorFluentPopover> {
+  final FlyoutController _controller = FlyoutController();
+  Timer? _hideTimer;
+  final _panelKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_handleControllerChanged);
+  }
+
+  void _handleControllerChanged() {
+    if (_controller.isOpen) {
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_trackPointer);
+      widget.onOpen?.call();
+    } else {
+      _stopTracking();
+      widget.onClose?.call();
+    }
+  }
+
+  void _stopTracking() {
+    _hideTimer?.cancel();
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_trackPointer);
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_handleControllerChanged);
+    if (_controller.isOpen) _stopTracking();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _show() {
+    if (_controller.isOpen) return;
+    _controller.showFlyout<void>(
+      placementMode: FlyoutPlacementMode.auto,
+      barrierDismissible: false,
+      dismissOnPointerMoveAway: false,
+      builder: (context) => FlyoutContent(
+        key: _panelKey,
+        child: SizedBox(
+          width: widget.width,
+          child: widget.contentBuilder(context, _controller.close),
+        ),
+      ),
+    );
+  }
+
+  static bool _contains(BuildContext? context, Offset position) {
+    final box = context?.findRenderObject();
+    return box is RenderBox &&
+        box.attached &&
+        box.hasSize &&
+        box.size.contains(box.globalToLocal(position));
+  }
+
+  // The modal route sends a synthetic exit to the trigger even when the
+  // mouse is stationary. Track real movement across both route surfaces.
+  void _trackPointer(PointerEvent event) {
+    if (event.kind != PointerDeviceKind.mouse) return;
+    if (event is PointerHoverEvent || event is PointerMoveEvent) {
+      if (_contains(context, event.position) ||
+          _contains(_panelKey.currentContext, event.position)) {
+        _hideTimer?.cancel();
+        return;
+      }
+    } else if (event is! PointerRemovedEvent) {
+      return;
+    }
+    if (_hideTimer?.isActive ?? false) return;
+    _hideTimer = Timer(const Duration(milliseconds: 160), () {
+      if (mounted && _controller.isOpen) _controller.close();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => FlyoutTarget(
+    controller: _controller,
+    child: MouseRegion(
+      onEnter: (_) => _show(),
+      child: widget.triggerBuilder(context, _show),
+    ),
+  );
+}
+
 // ===========================================================================
 // macOS liquid-glass stream selectors (movie detail page only)
 // ===========================================================================
@@ -1100,6 +1210,7 @@ Widget _buildSelectorEntryPill(
   BuildContext context, {
   required String label,
   required bool active,
+  required bool isOpen,
 }) {
   final theme = FluentTheme.of(context);
   final textColor = theme.typography.body?.color ?? Colors.white;
@@ -1113,7 +1224,7 @@ Widget _buildSelectorEntryPill(
       ),
       const SizedBox(width: 5),
       AnimatedRotation(
-        turns: active ? -0.5 : 0,
+        turns: isOpen ? -0.5 : 0,
         duration: const Duration(milliseconds: 160),
         child: Icon(
           FluentIcons.chevron_down_small,
@@ -1654,6 +1765,30 @@ class _StreamSelectorState<T> extends State<StreamSelector<T>> {
       );
     }
 
+    if (!OverlayGlass.of(context)) {
+      return _SelectorFluentPopover(
+        width: 260,
+        onOpen: () => _setOpen(true),
+        onClose: () => _setOpen(false),
+        contentBuilder: _buildPanel,
+        triggerBuilder: (context, toggle) => MouseRegion(
+          key: const ValueKey('movie-detail-audio-selector'),
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _isHovered = true),
+          onExit: (_) => setState(() => _isHovered = false),
+          child: GestureDetector(
+            onTap: toggle,
+            child: _buildSelectorEntryPill(
+              context,
+              label: label,
+              active: _isHovered || _isOpen,
+              isOpen: _isOpen,
+            ),
+          ),
+        ),
+      );
+    }
+
     return _SelectorLiquidPopover(
       width: 260,
       onOpen: () => _setOpen(true),
@@ -1670,6 +1805,7 @@ class _StreamSelectorState<T> extends State<StreamSelector<T>> {
             context,
             label: label,
             active: _isHovered || _isOpen,
+            isOpen: _isOpen,
           ),
         ),
       ),
@@ -2087,6 +2223,30 @@ class _SubtitleStreamSelectorState extends State<SubtitleStreamSelector> {
         widget.selectedLabel ??
         AppLocalizations.of(context).movieDetailSubtitleLabel;
 
+    if (!OverlayGlass.of(context)) {
+      return _SelectorFluentPopover(
+        width: 320,
+        onOpen: () => _setOpen(true),
+        onClose: () => _setOpen(false),
+        contentBuilder: _buildPanel,
+        triggerBuilder: (context, toggle) => MouseRegion(
+          key: const ValueKey('movie-detail-subtitle-selector'),
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _isHovered = true),
+          onExit: (_) => setState(() => _isHovered = false),
+          child: GestureDetector(
+            onTap: toggle,
+            child: _buildSelectorEntryPill(
+              context,
+              label: label,
+              active: _isHovered || _isOpen,
+              isOpen: _isOpen,
+            ),
+          ),
+        ),
+      );
+    }
+
     return _SelectorLiquidPopover(
       width: 320,
       onOpen: () => _setOpen(true),
@@ -2103,6 +2263,7 @@ class _SubtitleStreamSelectorState extends State<SubtitleStreamSelector> {
             context,
             label: label,
             active: _isHovered || _isOpen,
+            isOpen: _isOpen,
           ),
         ),
       ),
