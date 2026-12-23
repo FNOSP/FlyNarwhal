@@ -37,6 +37,7 @@ class _SegmentedSliderState<T> extends State<SegmentedSlider<T>> {
   ScrollPosition? _position;
   Key _controlKey = UniqueKey();
   bool _checkPending = false;
+  bool _trackpadPanZoomActive = false;
 
   @override
   void didChangeDependencies() {
@@ -83,6 +84,17 @@ class _SegmentedSliderState<T> extends State<SegmentedSlider<T>> {
     });
   }
 
+  /// liquid_glass_widgets only clears its pressed state from `onDragCancel`
+  /// when the horizontal drag was accepted. A trackpad two-finger pan-zoom
+  /// that the enclosing scrollable claims cancels the drag while it is still
+  /// pending, leaving the glass lens lifted indefinitely. Recreating the
+  /// control once the gesture ends drops that stale pressed state.
+  void _resetAfterTrackpadGesture() {
+    _trackpadPanZoomActive = false;
+    if (!mounted) return;
+    setState(() => _controlKey = UniqueKey());
+  }
+
   @override
   void dispose() {
     _watchScroll(null);
@@ -119,27 +131,34 @@ class _SegmentedSliderState<T> extends State<SegmentedSlider<T>> {
 
     final segmentWidth = (widestLabel.ceilToDouble() + 20).clamp(44.0, 120.0);
     return SettingsGlassTheme(
-      child: SizedBox(
-        width: segmentWidth * segments.length + 4,
-        child: GlassSegmentedControl(
-          key: _controlKey,
-          segments: segments,
-          selectedIndex: selectedIndex,
-          enabled: onChanged != null,
-          onSegmentSelected: (index) {
-            if (index != selectedIndex) onChanged?.call(values[index]);
-          },
-          height: math.max(28, scaler.scale(labelStyle.fontSize ?? 14) + 12),
-          selectedTextStyle: selectedStyle,
-          unselectedTextStyle: labelStyle,
-          useOwnLayer: true,
-          quality: GlassQuality.premium,
-          indicatorPinchStrength: 0.72,
-          indicatorSettings: const LiquidGlassSettings(
-            blur: 0,
-            refractiveIndex: 1.32,
-            lightIntensity: 2.0,
-            ambientRim: 0.13,
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerPanZoomStart: (_) => _trackpadPanZoomActive = true,
+        onPointerPanZoomEnd: (_) {
+          if (_trackpadPanZoomActive) _resetAfterTrackpadGesture();
+        },
+        child: SizedBox(
+          width: segmentWidth * segments.length + 4,
+          child: GlassSegmentedControl(
+            key: _controlKey,
+            segments: segments,
+            selectedIndex: selectedIndex,
+            enabled: onChanged != null,
+            onSegmentSelected: (index) {
+              if (index != selectedIndex) onChanged?.call(values[index]);
+            },
+            height: math.max(28, scaler.scale(labelStyle.fontSize ?? 14) + 12),
+            selectedTextStyle: selectedStyle,
+            unselectedTextStyle: labelStyle,
+            useOwnLayer: true,
+            quality: GlassQuality.premium,
+            indicatorPinchStrength: 0.72,
+            indicatorSettings: const LiquidGlassSettings(
+              blur: 0,
+              refractiveIndex: 1.32,
+              lightIntensity: 2.0,
+              ambientRim: 0.13,
+            ),
           ),
         ),
       ),
