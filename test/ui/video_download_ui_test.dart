@@ -4,6 +4,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:path/path.dart' as p;
@@ -724,4 +725,80 @@ void main() {
       expect(find.text('是否同时删除已下载的文件'), findsOneWidget);
     });
   }
+
+  testWidgets(
+    'local playback closes the downloads flyout before pushing the player',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final manager = _Manager(
+        tasks: [_Task('Complete', VideoStatus.completed)],
+      );
+      final router = GoRouter(
+        initialLocation: '/home',
+        routes: [
+          GoRoute(
+            path: '/home',
+            builder: (context, state) => const Align(
+              alignment: Alignment.topLeft,
+              child: DownloadsButton(compact: true),
+            ),
+          ),
+          GoRoute(
+            path: '/player/local',
+            pageBuilder: (context, state) => NoTransitionPage<void>(
+              name: '/player/:guid',
+              child: const Text('local-player'),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            currentUserGuidProvider.overrideWithValue('test-user'),
+            videoDownloadsProvider.overrideWith((_) => manager),
+          ],
+          child: FluentApp.router(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DownloadsButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('已下载'));
+      await tester.pumpAndSettle();
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.text('Complete')));
+      await tester.pumpAndSettle();
+
+      final playIcon = find.byWidgetPredicate(
+        (widget) =>
+            widget is SvgPicture &&
+            widget.bytesLoader is SvgAssetLoader &&
+            (widget.bytesLoader as SvgAssetLoader).assetName ==
+                'assets/images/play_circle.svg',
+      );
+      await tester.tap(playIcon);
+      await tester.pumpAndSettle();
+      expect(find.text('local-player'), findsOneWidget);
+      expect(find.text('Complete'), findsNothing);
+
+      // Opening the player restores its own window geometry, which notifies
+      // widgets of a metrics change. A flyout left open would react by
+      // popping the topmost route — the freshly pushed player.
+      tester.binding.handleMetricsChanged();
+      await tester.pumpAndSettle();
+      expect(find.text('local-player'), findsOneWidget);
+    },
+  );
 }

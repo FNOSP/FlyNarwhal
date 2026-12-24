@@ -70,7 +70,13 @@ class _DownloadsButtonState extends State<DownloadsButton> {
                           child: child,
                         ),
                       ),
-                  builder: (_) => const _DownloadList(),
+                  builder: (_) => _DownloadList(
+                    onBeforeLocalPlay: () {
+                      if (_controller.isAttached && _controller.isOpen) {
+                        _controller.forceClose();
+                      }
+                    },
+                  ),
                 ),
               ),
               Positioned(
@@ -160,7 +166,15 @@ class _DownloadCount extends ConsumerWidget {
 }
 
 class _DownloadList extends ConsumerStatefulWidget {
-  const _DownloadList();
+  const _DownloadList({required this.onBeforeLocalPlay});
+
+  /// Closes the flyout route before pushing the local player.
+  ///
+  /// The player restores its own window geometry on open, which fires
+  /// `didChangeMetrics`; an open [FlyoutController] reacts by calling
+  /// `maybePop()`, which would pop the freshly pushed player route instead of
+  /// the flyout.
+  final VoidCallback onBeforeLocalPlay;
 
   @override
   ConsumerState<_DownloadList> createState() => _DownloadListState();
@@ -274,6 +288,7 @@ class _DownloadListState extends ConsumerState<_DownloadList> {
                         index: index,
                         selecting: _selecting,
                         checked: selected.contains(tasks[index]),
+                        onBeforeLocalPlay: widget.onBeforeLocalPlay,
                         onCheck: () => setState(() {
                           _confirming = false;
                           final task = tasks[index];
@@ -351,11 +366,13 @@ class _DownloadRow extends ConsumerStatefulWidget {
     required this.selecting,
     required this.checked,
     required this.onCheck,
+    required this.onBeforeLocalPlay,
   });
   final int index;
   final bool selecting;
   final bool checked;
   final VoidCallback onCheck;
+  final VoidCallback onBeforeLocalPlay;
   final VideoTask task;
 
   @override
@@ -372,6 +389,8 @@ class _DownloadRowState extends ConsumerState<_DownloadRow> {
   VoidCallback get onCheck => widget.onCheck;
 
   void _playLocal(BuildContext context) {
+    final router = GoRouter.of(context);
+    widget.onBeforeLocalPlay();
     final query = <String, String>{
       'path': task.path,
       'item_guid': task.itemGuid,
@@ -380,8 +399,7 @@ class _DownloadRowState extends ConsumerState<_DownloadRow> {
       if (task.danmakuFile != null) 'danmaku': task.danmakuFile!,
       if (task.danmakuRequestJson != null) 'request': task.danmakuRequestJson!,
     };
-    GoRouter.of(context)
-        .push(Uri(path: '/player/local', queryParameters: query).toString());
+    router.push(Uri(path: '/player/local', queryParameters: query).toString());
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
