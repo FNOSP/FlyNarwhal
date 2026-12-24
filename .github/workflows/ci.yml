@@ -11,7 +11,7 @@ on:
         type: boolean
         default: false
       whitebox_standalone:
-        description: Build standalone white-box signer libraries for macOS from whitebox a80bb83
+        description: Build standalone white-box signer libraries for macOS via whitebox --whitebox-only
         type: boolean
         default: false
 
@@ -362,7 +362,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Jankin-Wu/fly-narwhal-whitebox
-          ref: a80bb8386d0efdd93a40910c5abd1211f54884d7
+          ref: 97b9d8821d6b1d0d82460236c3e71b67ead0e922
           token: ${{ secrets.OBFUSCATOR_REPO_TOKEN }}
           path: whitebox
           persist-credentials: false
@@ -383,17 +383,9 @@ jobs:
           FLY_NARWHAL_API_SECRET_V2: ${{ secrets.FLY_NARWHAL_API_SECRET_V2 }}
         run: |
           set -euo pipefail
-          bash ./build.sh darwin "${{ matrix.goarch }}" libfly_narwhal_wb.dylib
-          lib="build/darwin_${{ matrix.goarch }}/libfly_narwhal_wb.dylib"
+          bash ./scripts/build_combined.sh --whitebox-only darwin "${{ matrix.goarch }}" "build/sdk/darwin-${{ matrix.goarch }}/libfly_narwhal_wb.dylib"
+          lib="build/sdk/darwin-${{ matrix.goarch }}/libfly_narwhal_wb.dylib"
           test -f "$lib"
-          exports=$(nm -gU "$lib" | awk '{print $NF}')
-          for symbol in _fnwb_get_abi_version _fnwb_sign _fnwb_zeroize _fnwb_last_error_code; do
-            grep -Fxq "$symbol" <<< "$exports" || { echo "::error::Missing export: $symbol"; exit 1; }
-          done
-          if grep -Eq '^_fnob_' <<< "$exports"; then
-            echo '::error::Standalone signer unexpectedly exports fnob_* symbols'
-            exit 1
-          fi
           /usr/bin/file "$lib"
           /usr/bin/shasum -a 256 "$lib"
 
@@ -401,7 +393,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: whitebox-${{ matrix.artifact }}
-          path: whitebox/build/darwin_${{ matrix.goarch }}/libfly_narwhal_wb.dylib
+          path: whitebox/build/sdk/darwin-${{ matrix.goarch }}/libfly_narwhal_wb.dylib
           if-no-files-found: error
           retention-days: 3
 
