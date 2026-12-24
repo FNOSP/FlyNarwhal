@@ -8226,9 +8226,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         : null;
     final cacheManager = ref.watch(imageCacheManagerProvider);
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        final controls = Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
         PlayerActionButton.svg(
           key: const ValueKey('player-play-pause'),
           svgAssetPath:
@@ -8554,6 +8557,23 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           onClick: _toggleFullscreen,
         ),
       ],
+        );
+        if (!maxWidth.isFinite || maxWidth <= 0) {
+          return controls;
+        }
+        // On narrow windows the control bar scales down uniformly instead of
+        // overflowing: IntrinsicWidth lets the row lay out at its natural width
+        // (the Spacer collapses to zero) and FittedBox scales it back to the
+        // available width.
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.center,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: maxWidth),
+            child: IntrinsicWidth(child: controls),
+          ),
+        );
+      },
     );
   }
 
