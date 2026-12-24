@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -5,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fly_narwhal/core/network/api_result.dart';
 import 'package:fly_narwhal/data/datasources/remote/fly_narwhal_remote_data_source.dart';
 import 'package:fly_narwhal/data/models/fly_narwhal/danmaku.dart';
+import 'package:fly_narwhal/data/storage/danmaku_cache_store.dart';
 import 'package:fly_narwhal/data/storage/player_settings_store.dart';
 import 'package:fly_narwhal/providers/danmaku_controller.dart';
 
@@ -40,12 +43,15 @@ void main() {
     SharedPreferences prefs, {
     String? userGuid,
     _MockRemoteDataSource? dataSource,
+    DanmakuCacheStore? cacheStore,
   }) {
     final manager = PlayerSettingsManager(prefs, userGuid: userGuid);
     final controller = DanmakuController(
       dataSource ?? _MockRemoteDataSource(),
       manager,
       () => true,
+      cacheStore ??
+          DanmakuCacheStore(Directory.systemTemp.createTempSync('danmaku-test')),
     );
     addTearDown(controller.dispose);
     return controller;

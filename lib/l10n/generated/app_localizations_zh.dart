@@ -118,6 +118,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoDownloadDeleteFilesHint => '包含未下载完的临时文件和已下载完成的视频文件，删除后无法恢复。';
 
   @override
+  String get videoDownloadDanmaku => '同时下载弹幕';
+
+  @override
+  String get videoDownloadDanmakuFailed => '弹幕下载失败，已仅下载视频';
+
+  @override
+  String get localPlayerAudio => '音频';
+
+  @override
+  String get localPlayerSubtitle => '字幕';
+
+  @override
+  String get localPlayerTrackOff => '关闭';
+
+  @override
+  String get localPlayerTrackAuto => '自动';
+
+  @override
+  String get localPlayerDanmakuUnavailable => '无可用弹幕';
+
+  @override
   String get posterRematched => '已重新匹配';
 
   @override
@@ -4277,6 +4298,27 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get videoDownloadDeleteFilesHint => '包含未下載完的暫存檔案和已下載完成的影片檔案，刪除後無法復原。';
+
+  @override
+  String get videoDownloadDanmaku => '同時下載彈幕';
+
+  @override
+  String get videoDownloadDanmakuFailed => '彈幕下載失敗，已僅下載影片';
+
+  @override
+  String get localPlayerAudio => '音訊';
+
+  @override
+  String get localPlayerSubtitle => '字幕';
+
+  @override
+  String get localPlayerTrackOff => '關閉';
+
+  @override
+  String get localPlayerTrackAuto => '自動';
+
+  @override
+  String get localPlayerDanmakuUnavailable => '無可用彈幕';
 
   @override
   String get posterRematched => '已重新匹配';

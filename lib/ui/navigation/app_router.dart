@@ -23,6 +23,7 @@ import '../features/tv_detail/tv_season_detail_screen.dart';
 import '../features/person_detail/person_detail_screen.dart';
 import '../features/player/player_screen.dart';
 import '../features/player/live_player_screen.dart';
+import '../features/player/local_player_screen.dart';
 import '../../core/utils/log/app_talker.dart';
 import '../../providers/providers.dart';
 import '../../services/watch_time_tracker.dart';
@@ -220,6 +221,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/live/:guid',
         builder: (context, state) =>
             LivePlayerScreen(guid: state.pathParameters['guid'] ?? ''),
+      ),
+      // Locally downloaded video playback route (offline-capable).
+      GoRoute(
+        path: '/player/local',
+        builder: (context, state) => LocalPlayerScreen(
+          path: state.uri.queryParameters['path'] ?? '',
+          itemGuid: state.uri.queryParameters['item_guid'],
+          posterFile: state.uri.queryParameters['poster'],
+          danmakuFile: state.uri.queryParameters['danmaku'],
+          danmakuRequestJson: state.uri.queryParameters['request'],
+        ),
       ),
       ShellRoute(
         builder: (context, state, child) {

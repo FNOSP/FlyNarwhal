@@ -306,6 +306,48 @@ abstract class AppLocalizations {
   /// **'包含未下载完的临时文件和已下载完成的视频文件，删除后无法恢复。'**
   String get videoDownloadDeleteFilesHint;
 
+  /// No description provided for @videoDownloadDanmaku.
+  ///
+  /// In zh, this message translates to:
+  /// **'同时下载弹幕'**
+  String get videoDownloadDanmaku;
+
+  /// No description provided for @videoDownloadDanmakuFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'弹幕下载失败，已仅下载视频'**
+  String get videoDownloadDanmakuFailed;
+
+  /// No description provided for @localPlayerAudio.
+  ///
+  /// In zh, this message translates to:
+  /// **'音频'**
+  String get localPlayerAudio;
+
+  /// No description provided for @localPlayerSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'字幕'**
+  String get localPlayerSubtitle;
+
+  /// No description provided for @localPlayerTrackOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get localPlayerTrackOff;
+
+  /// No description provided for @localPlayerTrackAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动'**
+  String get localPlayerTrackAuto;
+
+  /// No description provided for @localPlayerDanmakuUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无可用弹幕'**
+  String get localPlayerDanmakuUnavailable;
+
   /// No description provided for @posterRematched.
   ///
   /// In zh, this message translates to:

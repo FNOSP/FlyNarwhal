@@ -1,14 +1,18 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/utils/file_utils.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/video_downloads.dart';
 import '../../shared/app_button.dart';
+import '../../shared/common/fn_cached_image.dart';
 import '../../shared/dialogs/app_dialog.dart';
+import '../../shared/g2_corner.dart';
 import '../../shared/overlay_glass.dart';
 
 /// Title-bar entry for this session's video downloads.
@@ -448,6 +452,8 @@ class _DownloadRow extends ConsumerWidget {
             ),
             const SizedBox(width: 10),
           ],
+          _DownloadPoster(task: task, index: index),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -528,6 +534,172 @@ class _DownloadRow extends ConsumerWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Compact 16:9 banner cover at the start of each download row, mirroring the
+/// banner-poster look but sized for the popover. Shows the downloaded cover
+/// file when present, falling back to the remote poster; the resolution sits
+/// in the bottom-right corner. Completed tasks reveal a play button that opens
+/// the local file directly.
+class _DownloadPoster extends ConsumerStatefulWidget {
+  const _DownloadPoster({required this.task, required this.index});
+
+  final VideoTask task;
+  final int index;
+
+  @override
+  ConsumerState<_DownloadPoster> createState() => _DownloadPosterState();
+}
+
+class _DownloadPosterState extends ConsumerState<_DownloadPoster> {
+  static const double _width = 104;
+  static const double _height = 58.5;
+
+  File? _posterFile;
+  bool _hovered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolvePosterFile();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DownloadPoster oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.task.posterFile != widget.task.posterFile) {
+      _resolvePosterFile();
+    }
+  }
+
+  void _resolvePosterFile() {
+    final path = widget.task.posterFile;
+    _posterFile = path == null || path.isEmpty ? null : File(path);
+  }
+
+  void _playLocal() {
+    final task = widget.task;
+    final query = <String, String>{
+      'path': task.path,
+      'item_guid': task.itemGuid,
+      if (task.posterFile != null) 'poster': task.posterFile!,
+      if (task.danmakuFile != null) 'danmaku': task.danmakuFile!,
+      if (task.danmakuRequestJson != null) 'request': task.danmakuRequestJson!,
+    };
+    GoRouter.of(context).push(Uri(path: '/player/local', queryParameters: query).toString());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final task = widget.task;
+    final theme = FluentTheme.of(context);
+    final completed = task.status == VideoStatus.completed;
+    final poster = _posterFile;
+
+    Widget cover;
+    if (poster != null && poster.existsSync()) {
+      cover = Image.file(
+        poster,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => _placeholder(theme),
+      );
+    } else if (task.posterPath?.trim().isNotEmpty == true) {
+      cover = FnCachedImage(
+        posterPath: task.posterPath!,
+        fit: BoxFit.contain,
+        errorWidget: _placeholder(theme),
+      );
+    } else {
+      cover = _placeholder(theme);
+    }
+
+    return Tooltip(
+      message: task.path,
+      child: MouseRegion(
+        cursor: completed ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        onEnter: completed
+            ? (_) => setState(() => _hovered = true)
+            : null,
+        onExit: completed ? (_) => setState(() => _hovered = false) : null,
+        child: GestureDetector(
+          onTap: completed ? _playLocal : null,
+          child: SizedBox(
+            width: _width,
+            height: _height,
+            child: G2ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(
+                    color: theme.resources.controlStrokeColorSecondary,
+                    child: cover,
+                  ),
+                  Positioned(
+                    right: 4,
+                    bottom: 4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
+                      decoration: g2Decoration(
+                        color: Colors.black.withValues(alpha: 0.6),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: Text(
+                        task.quality,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (completed)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 160),
+                          opacity: _hovered ? 1 : 0,
+                          child: ColoredBox(
+                            color: const Color(
+                              0xFF1C1C1C,
+                            ).withValues(alpha: 0.5),
+                            child: Center(
+                              child: SvgPicture.asset(
+                                'assets/images/play_circle.svg',
+                                width: 30,
+                                height: 30,
+                                colorFilter: const ColorFilter.mode(
+                                  Colors.white,
+                                  BlendMode.srcIn,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _placeholder(FluentThemeData theme) {
+    return Center(
+      child: Icon(
+        FluentIcons.video,
+        size: 20,
+        color: theme.typography.caption?.color,
       ),
     );
   }

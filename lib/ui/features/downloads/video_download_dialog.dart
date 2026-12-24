@@ -1,13 +1,22 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:file_selector/file_selector.dart';
+import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/utils/log/app_talker.dart';
+import '../../../data/models/fly_narwhal/danmaku.dart';
+import '../../../data/models/movie_detail_models.dart';
+import '../../../domain/entities/media_type.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../../providers/danmaku_controller.dart';
+import '../../../providers/fly_narwhal_client_auth.dart';
+import '../../../providers/fly_narwhal_server_capabilities.dart';
 import '../../../providers/providers.dart';
 import '../../../providers/video_downloads.dart';
 import '../../shared/app_button.dart';
@@ -50,6 +59,87 @@ String _resolveDirectory(String input) {
 Future<bool> _isDirectory(String path) async =>
     p.isAbsolute(path) && await Directory(path).exists();
 
+/// Builds the danmaku request for [item], mirroring the player's request so a
+/// downloaded work fetches the same danmaku as its online playback.
+DanmakuRequest buildDanmakuRequestFromItem(ItemResponse item) {
+  final isSeason = MediaType.tryParse(item.type) != MediaType.movie;
+  return DanmakuRequest(
+    doubanId: item.imdbId ?? '',
+    episodeNumber: item.episodeNumber,
+    episodeTitle: item.title,
+    title: isSeason && item.tvTitle.isNotEmpty ? item.tvTitle : item.title,
+    seasonNumber: item.seasonNumber,
+    season: isSeason,
+    guid: item.guid,
+    parentGuid: item.parentGuid,
+  );
+}
+
+/// Sanitizes [title] into a filesystem-safe folder name.
+String _safeFolderName(String title) {
+  final safe = title
+      .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_')
+      .replaceAll(RegExp(r'[. ]+$'), '')
+      .trim();
+  return safe.isEmpty ? 'video' : String.fromCharCodes(safe.runes.take(80));
+}
+
+String _posterExtension(String url) {
+  final path = (Uri.tryParse(url)?.path ?? url).toLowerCase();
+  if (path.endsWith('.png')) return '.png';
+  if (path.endsWith('.webp')) return '.webp';
+  if (path.endsWith('.gif')) return '.gif';
+  return '.jpg';
+}
+
+Future<String?> _downloadPoster(
+  WidgetRef ref,
+  String url,
+  String destination,
+) async {
+  try {
+    final dio = ref.read(dioClientProvider).dio;
+    final response = await dio.get<List<int>>(
+      url,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    final bytes = response.data;
+    if (bytes == null || bytes.isEmpty) return null;
+    final file = File(destination);
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(bytes, flush: true);
+    return destination;
+  } catch (error) {
+    AppTalker.warning('Download', 'poster download failed: $error');
+    return null;
+  }
+}
+
+/// Fetches the danmaku for [request] and serializes the selected list to JSON.
+/// Returns null when the server has no danmaku or the request fails.
+Future<String?> _fetchDanmakuJson(
+  WidgetRef ref,
+  DanmakuRequest request,
+) async {
+  try {
+    final capabilities = await probeFlyNarwhalServerCapabilities(ref);
+    final result = await ref
+        .read(flyNarwhalRemoteDataSourceProvider)
+        .getDanmaku(request);
+    final payload = result.getOrThrow();
+    final selected = selectDanmakuList(
+      payload,
+      request.episodeNumber,
+      allowLegacyKeyFallback: !capabilities.supportsModernContract,
+    );
+    if (selected.isEmpty) return null;
+    return jsonEncode(selected.map((d) => d.toJson()).toList());
+  } catch (error) {
+    AppTalker.warning('Download', 'danmaku download failed: $error');
+    return null;
+  }
+}
+
 /// Prompts once per installation before querying or downloading a video.
 Future<void> showVideoDownloadDialog(
   BuildContext context,
@@ -59,6 +149,9 @@ Future<void> showVideoDownloadDialog(
   required String title,
   required String fileName,
   ImageProvider? poster,
+  String? posterPath,
+  String? posterUrl,
+  DanmakuRequest? danmakuRequest,
 }) async {
   final l10n = AppLocalizations.of(context);
   final prefs = ref.read(sharedPreferencesProvider);
@@ -101,38 +194,90 @@ Future<void> showVideoDownloadDialog(
     final initial = saved ?? await _systemDownloads();
     if (!context.mounted || manager != ref.read(videoDownloadsProvider)) return;
     var directory = initial;
-    final quality = await showDialog<String>(
+    // The danmaku toggle is only offered while the server can actually answer.
+    final serverAvailable = ref.read(settingsProvider).isFlyNarwhalServerAvailable &&
+        !ref.read(legacyAuthRestrictedProvider) &&
+        danmakuRequest != null;
+    final selection = await showDialog<_DownloadSelection>(
       context: context,
       builder: (_) => _DownloadDialog(
         title: title,
         poster: poster,
         initialDirectory: initial,
+        showDanmakuOption: serverAvailable,
         onDirectoryChanged: (value) => directory = _resolveDirectory(value),
         load: () => manager.qualities(itemGuid, mediaGuid),
       ),
     );
     // Remember valid edits even when closing without starting a transfer.
     if (directory != initial &&
-        (quality != null || await _isDirectory(directory))) {
+        (selection != null || await _isDirectory(directory))) {
       await store.writeAccount(
         guid: guid,
         setting: _directorySetting,
         value: directory,
       );
     }
-    if (quality == null ||
+    if (selection == null ||
         !context.mounted ||
         manager != ref.read(videoDownloadsProvider)) {
       return;
     }
+
+    // The chosen path is the base; the video, cover and danmaku all live in a
+    // per-movie subdirectory so a download never scatters files into the base.
+    final downloadDir = p.join(directory, _safeFolderName(title));
+
+    // Download the cover first so offline playback always has one.
+    final resolvedPosterUrl = posterUrl;
+    final posterFile = resolvedPosterUrl == null || resolvedPosterUrl.isEmpty
+        ? null
+        : await _downloadPoster(
+            ref,
+            resolvedPosterUrl,
+            p.join(
+              downloadDir,
+              'poster${_posterExtension(resolvedPosterUrl)}',
+            ),
+          );
+
+    // Optionally fetch and persist danmaku into the same directory.
+    final danmakuJson = selection.withDanmaku && danmakuRequest != null
+        ? await _fetchDanmakuJson(ref, danmakuRequest)
+        : null;
+    final danmakuFile = danmakuJson == null
+        ? null
+        : p.join(downloadDir, 'danmaku.json');
+
     final started = manager.start(
       itemGuid: itemGuid,
       mediaGuid: mediaGuid,
       title: title,
       fileName: fileName,
-      quality: quality,
-      directory: directory,
+      quality: selection.quality,
+      directory: downloadDir,
+      posterPath: posterPath,
+      posterFile: posterFile,
+      danmakuFile: danmakuFile,
+      danmakuRequestJson: danmakuRequest == null
+          ? null
+          : jsonEncode(danmakuRequest.toJson()),
     );
+    // The danmaku bytes are written once the folder exists (after start).
+    if (danmakuJson != null && danmakuFile != null && started) {
+      try {
+        final file = File(danmakuFile);
+        await file.parent.create(recursive: true);
+        await file.writeAsString(danmakuJson, flush: true);
+      } catch (error) {
+        AppTalker.warning('Download', 'danmaku file write failed: $error');
+      }
+    }
+    if (selection.withDanmaku && danmakuFile == null) {
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(l10n.videoDownloadDanmakuFailed, type: ToastType.warning);
+    }
     ref
         .read(toastManagerProvider.notifier)
         .showToast(
@@ -147,17 +292,27 @@ Future<void> showVideoDownloadDialog(
   }
 }
 
+/// Result of the download dialog: the chosen resolution plus whether the user
+/// also wants the danmaku downloaded alongside.
+class _DownloadSelection {
+  const _DownloadSelection({required this.quality, required this.withDanmaku});
+  final String quality;
+  final bool withDanmaku;
+}
+
 class _DownloadDialog extends StatefulWidget {
   const _DownloadDialog({
     required this.title,
     required this.poster,
     required this.initialDirectory,
+    required this.showDanmakuOption,
     required this.onDirectoryChanged,
     required this.load,
   });
   final String title;
   final ImageProvider? poster;
   final String initialDirectory;
+  final bool showDanmakuOption;
   final ValueChanged<String> onDirectoryChanged;
   final Future<List<String>> Function() load;
 
@@ -171,6 +326,7 @@ class _DownloadDialogState extends State<_DownloadDialog> {
   String? _selected;
   String? _error;
   bool _busy = false;
+  bool _withDanmaku = false;
 
   @override
   void dispose() {
@@ -212,7 +368,9 @@ class _DownloadDialogState extends State<_DownloadDialog> {
     final valid = await _isDirectory(_resolveDirectory(_path.text));
     if (!mounted) return;
     if (valid) {
-      Navigator.of(context).pop(quality);
+      Navigator.of(context).pop(
+        _DownloadSelection(quality: quality, withDanmaku: _withDanmaku),
+      );
     } else {
       setState(() {
         _busy = false;
@@ -231,7 +389,7 @@ class _DownloadDialogState extends State<_DownloadDialog> {
       builder: (context, snapshot) {
         final options = snapshot.data ?? const <String>[];
         final selected = _selected ?? options.firstOrNull;
-        return AppDialog<String>(
+        return AppDialog<_DownloadSelection>(
           title: l10n.videoDownloadTitle,
           constraints: BoxConstraints(
             maxWidth: 496,
@@ -326,6 +484,34 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                     onPressed: _busy ? null : _browse,
                   ),
                 ),
+                if (widget.showDanmakuOption) ...[
+                  const SizedBox(height: 14),
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () =>
+                          setState(() => _withDanmaku = !_withDanmaku),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Checkbox(
+                            key: const ValueKey('video-download-danmaku'),
+                            checked: _withDanmaku,
+                            onChanged: (value) => setState(
+                              () => _withDanmaku = value ?? false,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            l10n.videoDownloadDanmaku,
+                            style: theme.typography.body,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),

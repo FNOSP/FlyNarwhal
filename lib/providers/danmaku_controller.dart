@@ -6,6 +6,7 @@ import '../core/utils/log/app_talker.dart';
 import '../core/utils/log/error_describer.dart';
 import '../data/datasources/remote/fly_narwhal_remote_data_source.dart';
 import '../data/models/fly_narwhal/index.dart';
+import '../data/storage/danmaku_cache_store.dart';
 import '../data/storage/player_settings_store.dart';
 
 enum DanmakuLoadStatus {
@@ -151,6 +152,7 @@ class DanmakuState {
 class DanmakuController extends StateNotifier<DanmakuState> {
   final FlyNarwhalRemoteDataSource _remoteDataSource;
   final PlayerSettingsManager _settingsManager;
+  final DanmakuCacheStore _cacheStore;
   final bool Function() _canLoadDanmaku;
   int _requestGeneration = 0;
 
@@ -158,6 +160,7 @@ class DanmakuController extends StateNotifier<DanmakuState> {
     this._remoteDataSource,
     this._settingsManager,
     this._canLoadDanmaku,
+    this._cacheStore,
   ) : super(
           DanmakuState(
             isVisible: _settingsManager.getDanmakuVisible(),
@@ -210,6 +213,9 @@ class DanmakuController extends StateNotifier<DanmakuState> {
         loadStatus: loadStatus,
         clearErrorMessage: true,
       );
+      if (normalizedDanmaku.isNotEmpty && request.guid.isNotEmpty) {
+        unawaited(_cacheStore.save(request.guid, normalizedDanmaku));
+      }
       return true;
     } catch (error) {
       if (currentRequestGeneration != _requestGeneration) {
@@ -232,6 +238,22 @@ class DanmakuController extends StateNotifier<DanmakuState> {
 
   void toggleVisibility() {
     setUserVisibility(!state.isVisible);
+  }
+
+  /// Loads danmaku already held locally (a downloaded file or the playback
+  /// cache), bypassing the server availability gate so offline playback can
+  /// still show danmaku. Returns whether any danmaku was loaded.
+  bool loadLocalDanmaku(List<Danmaku> danmakuList) {
+    final normalizedDanmaku = _normalizeAndSort(danmakuList);
+    _requestGeneration++;
+    state = state.copyWith(
+      danmakuList: normalizedDanmaku,
+      loadStatus: normalizedDanmaku.isEmpty
+          ? DanmakuLoadStatus.empty
+          : DanmakuLoadStatus.loaded,
+      clearErrorMessage: true,
+    );
+    return normalizedDanmaku.isNotEmpty;
   }
 
   /// Updates the in-memory flag without persisting it. Use this for
@@ -306,35 +328,11 @@ class DanmakuController extends StateNotifier<DanmakuState> {
     int episodeNumber, {
     required bool allowLegacyKeyFallback,
   }) {
-    // Only the current episode's key is accepted. Falling back to an arbitrary
-    // entry would silently show one episode's danmaku for all of them.
-    // A work requested as a whole (a movie has no episode ordinal) comes back
-    // under a named key, never under an episode number.
-    if (episodeNumber != 0) {
-      return danmakuByEpisode[episodeNumber.toString()] ?? const <Danmaku>[];
-    }
-
-    final byWholeWorkKey = danmakuByEpisode[danmakuWholeWorkKey];
-    if (byWholeWorkKey != null) {
-      return byWholeWorkKey;
-    }
-    if (!allowLegacyKeyFallback) {
-      return const <Danmaku>[];
-    }
-    // Pre-2.0.0 servers echo back the ordinal the request was made with, so a
-    // movie asked for as episode 0 comes back under "0". They only fall back to
-    // "1" when no episode number was sent at all.
-    for (final legacyKey in const <String>['0', '1']) {
-      final byEpisode = danmakuByEpisode[legacyKey];
-      if (byEpisode != null && byEpisode.isNotEmpty) {
-        return byEpisode;
-      }
-    }
-    // Servers that key a movie by its title answer with a single entry.
-    if (danmakuByEpisode.length == 1) {
-      return danmakuByEpisode.values.first;
-    }
-    return const <Danmaku>[];
+    return selectDanmakuList(
+      danmakuByEpisode,
+      episodeNumber,
+      allowLegacyKeyFallback: allowLegacyKeyFallback,
+    );
   }
 
   List<Danmaku> _normalizeAndSort(List<Danmaku> danmakuList) {
@@ -369,3 +367,43 @@ class DanmakuController extends StateNotifier<DanmakuState> {
     );
   }
 }
+
+/// Picks the danmaku list that belongs to [episodeNumber] from the server's
+/// episode-keyed payload. Shared by the online player and the download dialog
+/// so both select exactly the same list for a given work/episode.
+List<Danmaku> selectDanmakuList(
+  Map<String, List<Danmaku>> danmakuByEpisode,
+  int episodeNumber, {
+  required bool allowLegacyKeyFallback,
+}) {
+  // Only the current episode's key is accepted. Falling back to an arbitrary
+  // entry would silently show one episode's danmaku for all of them.
+  // A work requested as a whole (a movie has no episode ordinal) comes back
+  // under a named key, never under an episode number.
+  if (episodeNumber != 0) {
+    return danmakuByEpisode[episodeNumber.toString()] ?? const <Danmaku>[];
+  }
+
+  final byWholeWorkKey = danmakuByEpisode[danmakuWholeWorkKey];
+  if (byWholeWorkKey != null) {
+    return byWholeWorkKey;
+  }
+  if (!allowLegacyKeyFallback) {
+    return const <Danmaku>[];
+  }
+  // Pre-2.0.0 servers echo back the ordinal the request was made with, so a
+  // movie asked for as episode 0 comes back under "0". They only fall back to
+  // "1" when no episode number was sent at all.
+  for (final legacyKey in const <String>['0', '1']) {
+    final byEpisode = danmakuByEpisode[legacyKey];
+    if (byEpisode != null && byEpisode.isNotEmpty) {
+      return byEpisode;
+    }
+  }
+  // Servers that key a movie by its title answer with a single entry.
+  if (danmakuByEpisode.length == 1) {
+    return danmakuByEpisode.values.first;
+  }
+  return const <Danmaku>[];
+}
+

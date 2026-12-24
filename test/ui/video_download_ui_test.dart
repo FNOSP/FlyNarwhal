@@ -32,6 +32,18 @@ class _Task extends Fake implements VideoTask {
   int get total => 2048;
   @override
   int get speed => 1024;
+  @override
+  String get itemGuid => 'item';
+  @override
+  String get mediaGuid => 'media';
+  @override
+  String? get posterPath => null;
+  @override
+  String? get posterFile => null;
+  @override
+  String? get danmakuFile => null;
+  @override
+  String? get danmakuRequestJson => null;
 }
 
 class _Manager extends ChangeNotifier implements VideoDownloads {
@@ -98,6 +110,10 @@ class _Manager extends ChangeNotifier implements VideoDownloads {
     required String fileName,
     required String quality,
     required String directory,
+    String? posterPath,
+    String? posterFile,
+    String? danmakuFile,
+    String? danmakuRequestJson,
   }) => fail('Unexpected task');
 }
 

@@ -62,6 +62,15 @@ void main() {
     directory: directory.path,
   );
 
+  bool startNamed(String fileName, {String quality = '4k'}) => jobs.start(
+    itemGuid: 'item',
+    mediaGuid: 'media',
+    title: 'Example',
+    fileName: fileName,
+    quality: quality,
+    directory: directory.path,
+  );
+
   Future<void> until(bool Function() condition) async {
     final done = Completer<void>();
     void check() {
@@ -103,7 +112,7 @@ void main() {
     expect(start('1080p'), isFalse);
     final task = jobs.tasks.single;
     expect(task.status, VideoStatus.preparing);
-    expect(p.extension(task.path), '.mp4');
+    expect(p.extension(task.path), '.mkv');
     await remote.started.future;
     await until(() => task.speed > 0);
     expect(task.status, VideoStatus.downloading);
@@ -145,61 +154,47 @@ void main() {
   });
 
   test(
-    'removing a paused task keeps or deletes its staging directory',
+    'transcoded downloads keep the source extension or fall back to mp4',
     () async {
-      start();
-      await remote.started.future;
-      final kept = jobs.tasks.single;
-      await jobs.pause(kept);
-      expect(kept.status, VideoStatus.paused);
-      await jobs.removeAll([kept], deleteFiles: false);
-      expect(jobs.tasks, isEmpty);
-      final leftovers = directory.listSync();
-      expect(leftovers, hasLength(1));
-      final staging = leftovers.single as Directory;
-      expect(p.basename(staging.path), startsWith('.video-'));
-      expect(File(p.join(staging.path, 'download.part')).existsSync(), isTrue);
+      remote.finish.complete();
+      start('1080p');
+      final mkv = jobs.tasks.first;
+      expect(p.basename(mkv.path), 'example - 1080p.mkv');
+      await until(() => !mkv.active);
 
-      remote.finish = Completer<void>();
-      remote.started = Completer<void>();
-      start();
-      await remote.started.future;
-      final deleted = jobs.tasks.single;
-      await jobs.pause(deleted);
-      await jobs.removeAll([deleted], deleteFiles: true);
-      expect(jobs.tasks, isEmpty);
-      expect(directory.listSync().map((e) => e.path), [staging.path]);
+      startNamed('clip.mov', quality: '720p');
+      final mov = jobs.tasks.first;
+      expect(p.basename(mov.path), 'clip - 720p.mov');
+      await until(() => !mov.active);
+
+      startNamed('no-extension');
+      final unknown = jobs.tasks.first;
+      expect(p.basename(unknown.path), 'no-extension - 4k.mp4');
+      await until(() => !unknown.active);
     },
   );
 
-  test(
-    'removing an active task preserves staging unless deleteFiles',
-    () async {
-      start();
-      await remote.started.future;
-      final kept = jobs.tasks.single;
-      await jobs.removeAll([kept], deleteFiles: false);
-      expect(jobs.tasks, isEmpty);
-      await until(() => !kept.active);
-      expect(kept.status, VideoStatus.cancelled);
-      final leftovers = directory.listSync();
-      expect(leftovers, hasLength(1));
-      final staging = leftovers.single as Directory;
-      expect(p.basename(staging.path), startsWith('.video-'));
-      expect(File(p.join(staging.path, 'download.part')).existsSync(), isTrue);
+  test('removing a paused task removes its staging directory without deleting files', () async {
+    start();
+    await remote.started.future;
+    final task = jobs.tasks.single;
+    await jobs.pause(task);
+    expect(task.status, VideoStatus.paused);
+    await jobs.removeAll([task], deleteFiles: false);
+    expect(jobs.tasks, isEmpty);
+    expect(directory.listSync(), isEmpty);
+  });
 
-      remote.finish = Completer<void>();
-      remote.started = Completer<void>();
-      start();
-      await remote.started.future;
-      final deleted = jobs.tasks.single;
-      await jobs.removeAll([deleted], deleteFiles: true);
-      expect(jobs.tasks, isEmpty);
-      await until(() => !deleted.active);
-      expect(deleted.status, VideoStatus.cancelled);
-      expect(directory.listSync().map((e) => e.path), [staging.path]);
-    },
-  );
+  test('removing an active task removes its staging directory without deleting files', () async {
+    start();
+    await remote.started.future;
+    final task = jobs.tasks.single;
+    await jobs.removeAll([task], deleteFiles: false);
+    expect(jobs.tasks, isEmpty);
+    await until(() => !task.active);
+    expect(task.status, VideoStatus.cancelled);
+    expect(directory.listSync(), isEmpty);
+  });
 
   test('remove() deletes active and finished tasks by default', () async {
     start();
@@ -209,7 +204,7 @@ void main() {
     expect(jobs.tasks, isEmpty);
     await until(() => !active.active);
     expect(active.status, VideoStatus.cancelled);
-    expect(directory.listSync(), hasLength(1));
+    expect(directory.listSync(), isEmpty);
     await directory.delete(recursive: true);
     directory = await Directory.systemTemp.createTemp('video-test');
 

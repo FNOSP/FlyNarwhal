@@ -123,6 +123,28 @@ class AppLocalizationsEn extends AppLocalizations {
       'Includes unfinished temporary files and completed video files. This cannot be undone.';
 
   @override
+  String get videoDownloadDanmaku => 'Also download danmaku';
+
+  @override
+  String get videoDownloadDanmakuFailed =>
+      'Danmaku download failed; only the video was downloaded.';
+
+  @override
+  String get localPlayerAudio => 'Audio';
+
+  @override
+  String get localPlayerSubtitle => 'Subtitle';
+
+  @override
+  String get localPlayerTrackOff => 'Off';
+
+  @override
+  String get localPlayerTrackAuto => 'Auto';
+
+  @override
+  String get localPlayerDanmakuUnavailable => 'No danmaku available';
+
+  @override
   String get posterRematched => 'Matched again';
 
   @override

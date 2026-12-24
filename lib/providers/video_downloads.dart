@@ -28,10 +28,24 @@ enum VideoStatus {
 
 /// A live task owned by the session's [VideoDownloads].
 class VideoTask {
-  VideoTask._(this._item, this._media, this.title, this.quality, this._path);
+  VideoTask._(
+    this.itemGuid,
+    this.mediaGuid,
+    this.title,
+    this.quality,
+    this._path,
+    this.posterPath,
+    this.posterFile,
+    this.danmakuFile,
+    this.danmakuRequestJson,
+  );
 
-  final String _item;
-  final String _media;
+  /// GUID of the item being downloaded (movie or episode).
+  final String itemGuid;
+
+  /// GUID of the media file being downloaded.
+  final String mediaGuid;
+
   CancelToken _token = CancelToken();
   final _checkpoint = DownloadCheckpoint();
   Directory? _staging;
@@ -43,6 +57,19 @@ class VideoTask {
 
   /// Resolution selected on the detail page.
   final String quality;
+
+  /// Remote NAS poster path, used as the offline-cover fallback until the
+  /// cover file itself finishes downloading.
+  final String? posterPath;
+
+  /// Local cover file downloaded next to the video.
+  final String? posterFile;
+
+  /// Local danmaku JSON file downloaded next to the video, when requested.
+  final String? danmakuFile;
+
+  /// Serialized [DanmakuRequest] for a server-side danmaku fallback.
+  final String? danmakuRequestJson;
 
   /// Destination, adjusted on completion if another file took the name.
   String get path => _path;
@@ -73,10 +100,6 @@ class VideoTask {
   /// Whether the final file was published into the download directory.
   bool _published = false;
 
-  /// Set when the record is removed without deleting files, so the runner
-  /// leaves its staging directory on disk.
-  bool _keepStaging = false;
-
   void _progress(int count, int length) {
     if (!active || _token.isCancelled) return;
     if (count > 0) _status = VideoStatus.downloading;
@@ -100,7 +123,6 @@ class VideoDownloads extends ChangeNotifier {
   VideoDownloads(this._remote);
 
   final VideoDownloadRemoteDataSource _remote;
-  final _originals = <(String, String), String>{};
   final _tasks = <VideoTask>[];
   Timer? _timer;
   bool _disposed = false;
@@ -109,11 +131,8 @@ class VideoDownloads extends ChangeNotifier {
   List<VideoTask> get tasks => List.unmodifiable(_tasks);
 
   /// Returns the available resolutions with the original quality first.
-  Future<List<String>> qualities(String itemGuid, String mediaGuid) async {
-    final values = (await _remote.qualities(itemGuid, mediaGuid)).getOrThrow();
-    if (values.isNotEmpty) _originals[(itemGuid, mediaGuid)] = values.first;
-    return values;
-  }
+  Future<List<String>> qualities(String itemGuid, String mediaGuid) async =>
+      (await _remote.qualities(itemGuid, mediaGuid)).getOrThrow();
 
   /// Starts a transfer unless the same variant is already active.
   bool start({
@@ -123,25 +142,32 @@ class VideoDownloads extends ChangeNotifier {
     required String fileName,
     required String quality,
     required String directory,
+    String? posterPath,
+    String? posterFile,
+    String? danmakuFile,
+    String? danmakuRequestJson,
   }) {
     if (_disposed ||
         _tasks.any(
           (task) =>
               (task.active || task.status == VideoStatus.paused) &&
-              task._item == itemGuid &&
-              task._media == mediaGuid &&
+              task.itemGuid == itemGuid &&
+              task.mediaGuid == mediaGuid &&
               task.quality == quality,
         )) {
       return false;
     }
-    final original = _originals[(itemGuid, mediaGuid)] == quality;
-    final name = _outputName(fileName, title, quality, original);
+    final name = _outputName(fileName, title, quality);
     final task = VideoTask._(
       itemGuid,
       mediaGuid,
       title,
       quality,
       p.join(directory, name),
+      posterPath,
+      posterFile,
+      danmakuFile,
+      danmakuRequestJson,
     );
     _tasks.insert(0, task);
     _launch(task);
@@ -207,8 +233,9 @@ class VideoDownloads extends ChangeNotifier {
 
   /// Cancels unfinished items and removes their records.
   ///
-  /// When [deleteFiles] is true, the staging directory holding the partial
-  /// download and the published video file (if any) are deleted from disk.
+  /// Staging directories are always deleted because a removed task can no
+  /// longer resume. When [deleteFiles] is true, the published video file (if
+  /// any) is deleted from disk as well.
   Future<void> removeAll(
     Iterable<VideoTask> selection, {
     bool deleteFiles = false,
@@ -218,16 +245,14 @@ class VideoDownloads extends ChangeNotifier {
     _tasks.removeWhere(selected.contains);
     for (final task in selected) {
       task._pausing = false;
-      if (!deleteFiles) task._keepStaging = true;
       if (task.active) task._token.cancel();
     }
     if (!_disposed) notifyListeners();
     await Future.wait(
       selected.map((task) async {
         await task._runFuture;
-        if (!deleteFiles) return;
         await _cleanup(task);
-        if (task._published) await _deletePublished(task);
+        if (deleteFiles && task._published) await _deletePublished(task);
       }),
     );
   }
@@ -235,7 +260,6 @@ class VideoDownloads extends ChangeNotifier {
   Future<void> _cleanup(VideoTask task) async {
     final staging = task._staging;
     task._staging = null;
-    if (task._keepStaging) return;
     try {
       await staging?.delete(recursive: true);
     } on FileSystemException {
@@ -249,6 +273,21 @@ class VideoDownloads extends ChangeNotifier {
       if (await file.exists()) await file.delete();
     } on FileSystemException {
       // A file that is already gone or protected must not block the removal.
+    }
+    // Delete the task's cover/danmaku sidecars unless another remaining task
+    // still references the same file (two resolutions of one movie share them).
+    final remaining = _tasks.where((other) => other != task);
+    for (final sidecar in [task.posterFile, task.danmakuFile]) {
+      if (sidecar == null || remaining.any((other) =>
+          other.posterFile == sidecar || other.danmakuFile == sidecar)) {
+        continue;
+      }
+      try {
+        final file = File(sidecar);
+        if (await file.exists()) await file.delete();
+      } on FileSystemException {
+        // A missing sidecar must not block the removal.
+      }
     }
   }
 
@@ -264,8 +303,8 @@ class VideoDownloads extends ChangeNotifier {
       if (task._token.isCancelled) return;
       if (task.received == 0 || task.received != task.total) {
         (await _remote.transfer(
-          itemGuid: task._item,
-          mediaGuid: task._media,
+          itemGuid: task.itemGuid,
+          mediaGuid: task.mediaGuid,
           quality: task.quality,
           path: partial.path,
           checkpoint: task._checkpoint,
@@ -336,19 +375,15 @@ class VideoDownloads extends ChangeNotifier {
     }
   }
 
-  String _outputName(
-    String source,
-    String title,
-    String quality,
-    bool original,
-  ) {
+  /// Keeps the source video's extension for every resolution so the output
+  /// name matches the original container, falling back to `.mp4` when unknown.
+  String _outputName(String source, String title, String quality) {
     final file = p.basename(source.replaceAll('\\', '/'));
     final extension = p.extension(file).toLowerCase();
     final ext =
-        original &&
-            RegExp(
-              r'^\.(mp4|mkv|mov|avi|wmv|webm|ts|m2ts|m4v|mpg|mpeg|flv|rmvb|vob|iso|m2v|3gp|asf|mxf|mts|ogv)$',
-            ).hasMatch(extension)
+        RegExp(
+          r'^\.(mp4|mkv|mov|avi|wmv|webm|ts|m2ts|m4v|mpg|mpeg|flv|rmvb|vob|iso|m2v|3gp|asf|mxf|mts|ogv)$',
+        ).hasMatch(extension)
         ? extension
         : '.mp4';
     final stem = file.isEmpty ? title : p.basenameWithoutExtension(file);

@@ -35,6 +35,7 @@ import '../data/datasources/remote/user_remote_data_source.dart';
 import '../data/models/user_info.dart';
 import '../data/repositories/tag_repository_impl.dart';
 import '../data/storage/account_settings_store.dart';
+import '../data/storage/danmaku_cache_store.dart';
 import '../data/storage/fly_narwhal_settings.dart';
 import '../data/storage/thumbnail_sprite_cache.dart';
 import '../data/models/fly_narwhal/index.dart';
@@ -610,16 +611,25 @@ void dropAllDecodedSpriteSheets(ProviderContainer container) {
   }
 }
 
+final danmakuCacheStoreProvider = Provider<DanmakuCacheStore>((ref) {
+  return DanmakuCacheStore();
+});
+
 final danmakuControllerProvider =
     StateNotifierProvider<DanmakuController, DanmakuState>((ref) {
       final dataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
       final settingsManager = ref.watch(playerSettingsManagerProvider);
-      final controller = DanmakuController(dataSource, settingsManager, () {
-        final settings = ref.read(settingsProvider);
-        return settings.flyNarwhalServerEnabled &&
-            settings.flyNarwhalServerBaseUrl.isNotEmpty &&
-            settings.hasFlyNarwhalAuthCode;
-      });
+      final controller = DanmakuController(
+        dataSource,
+        settingsManager,
+        () {
+          final settings = ref.read(settingsProvider);
+          return settings.flyNarwhalServerEnabled &&
+              settings.flyNarwhalServerBaseUrl.isNotEmpty &&
+              settings.hasFlyNarwhalAuthCode;
+        },
+        ref.watch(danmakuCacheStoreProvider),
+      );
       ref.listen<SettingsState>(settingsProvider, (previous, next) {
         final wasAvailable =
             previous != null &&

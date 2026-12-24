@@ -1525,6 +1525,10 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
                                   poster: backdropUrl.isEmpty
                                       ? null
                                       : fnCachedImageProvider(ref, backdropUrl),
+                                  posterPath: backdropPath,
+                                  posterUrl: backdropUrl.isEmpty ? null : backdropUrl,
+                                  danmakuRequest:
+                                      buildDanmakuRequestFromItem(item),
                                   fileName: downloadFile.fileName,
                                 ),
                               ),
