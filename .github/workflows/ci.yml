@@ -351,7 +351,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-15
+          - runner: macos-15-intel
             goarch: arm64
             artifact: darwin-arm64
           - runner: macos-15-intel
