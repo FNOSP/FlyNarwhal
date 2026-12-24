@@ -494,9 +494,10 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                           style: theme.typography.bodyStrong,
                         ),
                       ),
-                      ToggleSwitch(
+                      SettingsGlassSwitch(
                         key: const ValueKey('video-download-danmaku'),
-                        checked: _withDanmaku,
+                        value: _withDanmaku,
+                        semanticLabel: l10n.videoDownloadDanmaku,
                         onChanged: _busy
                             ? null
                             : (value) => setState(() => _withDanmaku = value),

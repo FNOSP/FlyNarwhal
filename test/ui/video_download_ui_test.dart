@@ -494,7 +494,7 @@ void main() {
 
     final toggle = find.byKey(const ValueKey('video-download-danmaku'));
     expect(toggle, findsOneWidget);
-    expect(tester.widget<ToggleSwitch>(toggle).checked, isFalse);
+    expect(tester.widget<SettingsGlassSwitch>(toggle).value, isFalse);
     final danmakuLabel = find.text('同时下载弹幕');
     expect(danmakuLabel, findsOneWidget);
     final directoryLabel = find.text('保存位置');
@@ -510,7 +510,7 @@ void main() {
 
     await tester.tap(toggle);
     await tester.pumpAndSettle();
-    expect(tester.widget<ToggleSwitch>(toggle).checked, isTrue);
+    expect(tester.widget<SettingsGlassSwitch>(toggle).value, isTrue);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
   });
