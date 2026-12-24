@@ -194,6 +194,18 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+      // Locally downloaded video playback route (offline-capable). Declared
+      // before `/player/:guid` so it is not captured as guid == "local".
+      GoRoute(
+        path: '/player/local',
+        builder: (context, state) => LocalPlayerScreen(
+          path: state.uri.queryParameters['path'] ?? '',
+          itemGuid: state.uri.queryParameters['item_guid'],
+          posterFile: state.uri.queryParameters['poster'],
+          danmakuFile: state.uri.queryParameters['danmaku'],
+          danmakuRequestJson: state.uri.queryParameters['request'],
+        ),
+      ),
       // Player route - outside ShellRoute for fullscreen
       GoRoute(
         path: '/player/:guid',
@@ -223,16 +235,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             LivePlayerScreen(guid: state.pathParameters['guid'] ?? ''),
       ),
       // Locally downloaded video playback route (offline-capable).
-      GoRoute(
-        path: '/player/local',
-        builder: (context, state) => LocalPlayerScreen(
-          path: state.uri.queryParameters['path'] ?? '',
-          itemGuid: state.uri.queryParameters['item_guid'],
-          posterFile: state.uri.queryParameters['poster'],
-          danmakuFile: state.uri.queryParameters['danmaku'],
-          danmakuRequestJson: state.uri.queryParameters['request'],
-        ),
-      ),
       ShellRoute(
         builder: (context, state, child) {
           return MainLayout(state: state, child: child);
