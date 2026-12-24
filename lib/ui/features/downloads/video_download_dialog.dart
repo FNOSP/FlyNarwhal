@@ -75,51 +75,6 @@ DanmakuRequest buildDanmakuRequestFromItem(ItemResponse item) {
   );
 }
 
-const _videoFileExtensions = <String>{
-  'mp4',
-  'mkv',
-  'avi',
-  'mov',
-  'wmv',
-  'flv',
-  'webm',
-  'm4v',
-  'mpg',
-  'mpeg',
-  'ts',
-  'm2ts',
-  'mts',
-  'rmvb',
-  'rm',
-  '3gp',
-  'vob',
-  'ogv',
-  'f4v',
-  'asf',
-  'divx',
-  'm2v',
-  'mxf',
-  'wtv',
-};
-
-/// Sanitizes [title] into a filesystem-safe folder name, dropping a known
-/// video file extension first (e.g. `BigBuckBunny.mp4` -> `BigBuckBunny`).
-String _safeFolderName(String title) {
-  var base = title.trim();
-  final dot = base.lastIndexOf('.');
-  if (dot > 0) {
-    final extension = base.substring(dot + 1).toLowerCase();
-    if (_videoFileExtensions.contains(extension)) {
-      base = base.substring(0, dot);
-    }
-  }
-  final safe = base
-      .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_')
-      .replaceAll(RegExp(r'[. ]+$'), '')
-      .trim();
-  return safe.isEmpty ? 'video' : String.fromCharCodes(safe.runes.take(80));
-}
-
 /// The base folder to remember when the user accepts [destination]: when the
 /// final path ends with the movie folder, persist its parent so reopening the
 /// dialog does not append the movie folder a second time.
@@ -238,7 +193,7 @@ Future<void> showVideoDownloadDialog(
     }
     final store = ref.read(accountSettingsStoreProvider);
     final manager = ref.read(videoDownloadsProvider);
-    final folderName = _safeFolderName(title);
+    final folderName = videoDownloadFolderName(title);
     final saved = store.readAccount<String>(
       guid: guid,
       setting: _directorySetting,

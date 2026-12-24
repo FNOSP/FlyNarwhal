@@ -13,6 +13,29 @@ class DownloadCheckpoint {
   String? _task;
   String? _validator;
   int? _length;
+
+  /// Server task identifier, or null before the transfer created one.
+  String? get taskId => _task;
+
+  /// Strong validator used to guard a ranged resume.
+  String? get validator => _validator;
+
+  /// Representation length learned from the server.
+  int? get length => _length;
+
+  /// Restores a checkpoint persisted by an earlier app session.
+  void restore({String? taskId, String? validator, int? length}) {
+    _task = taskId;
+    _validator = validator;
+    _length = length;
+  }
+
+  /// Drops the server task so the next transfer starts from the beginning.
+  void clear() {
+    _task = null;
+    _validator = null;
+    _length = null;
+  }
 }
 
 /// Server-side preparation and streaming for a single media file.

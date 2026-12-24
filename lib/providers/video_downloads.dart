@@ -6,14 +6,25 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
+import '../core/utils/log/app_talker.dart';
 import '../data/datasources/remote/video_download_remote_data_source.dart';
+import '../data/storage/video_download_task_store.dart';
 import 'providers.dart';
 
-/// Downloads survive navigation, but never a change of account or server.
+/// Persists download tasks so a restart can restore and resume them.
+final videoDownloadTaskStoreProvider = Provider<VideoDownloadTaskStore>((ref) {
+  return AccountVideoDownloadTaskStore(ref.watch(accountSettingsStoreProvider));
+});
+
+/// Downloads survive navigation, restarts, but never a change of account or
+/// server: each account owns its persisted task list.
 final videoDownloadsProvider = ChangeNotifierProvider<VideoDownloads>((ref) {
   ref.watch(authRefreshProvider);
-  ref.watch(currentUserGuidProvider);
-  return VideoDownloads(ref.watch(videoDownloadRemoteDataSourceProvider));
+  return VideoDownloads(
+    ref.watch(videoDownloadRemoteDataSourceProvider),
+    store: ref.watch(videoDownloadTaskStoreProvider),
+    accountGuid: ref.watch(currentUserGuidProvider),
+  );
 });
 
 /// Lifecycle of a local download, including server-side preparation.
@@ -24,6 +35,51 @@ enum VideoStatus {
   completed,
   failed,
   cancelled,
+}
+
+const _videoFileExtensions = <String>{
+  'mp4',
+  'mkv',
+  'avi',
+  'mov',
+  'wmv',
+  'flv',
+  'webm',
+  'm4v',
+  'mpg',
+  'mpeg',
+  'ts',
+  'm2ts',
+  'mts',
+  'rmvb',
+  'rm',
+  '3gp',
+  'vob',
+  'ogv',
+  'f4v',
+  'asf',
+  'divx',
+  'm2v',
+  'mxf',
+  'wtv',
+};
+
+/// Sanitizes [title] into the default download folder name, dropping a known
+/// video file extension first (e.g. `BigBuckBunny.mp4` -> `BigBuckBunny`).
+String videoDownloadFolderName(String title) {
+  var base = title.trim();
+  final dot = base.lastIndexOf('.');
+  if (dot > 0) {
+    final extension = base.substring(dot + 1).toLowerCase();
+    if (_videoFileExtensions.contains(extension)) {
+      base = base.substring(0, dot);
+    }
+  }
+  final safe = base
+      .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_')
+      .replaceAll(RegExp(r'[. ]+$'), '')
+      .trim();
+  return safe.isEmpty ? 'video' : String.fromCharCodes(safe.runes.take(80));
 }
 
 /// A live task owned by the session's [VideoDownloads].
@@ -117,18 +173,183 @@ class VideoTask {
   }
 }
 
-/// Coordinates in-memory download history and file publication for one session.
+/// Coordinates the download task list, its persistence and file publication
+/// for one account session.
 class VideoDownloads extends ChangeNotifier {
   /// Creates a manager backed by the authenticated download API.
-  VideoDownloads(this._remote);
+  ///
+  /// When [store] and [accountGuid] are both provided, tasks are restored
+  /// from the store and unfinished transfers resume automatically. Without
+  /// them the manager only keeps tasks in memory for the current session.
+  VideoDownloads(
+    this._remote, {
+    VideoDownloadTaskStore? store,
+    String? accountGuid,
+  }) : // Named parameters cannot use private initializing formals.
+       // ignore: prefer_initializing_formals
+       _store = store,
+       // ignore: prefer_initializing_formals
+       _accountGuid = accountGuid {
+    unawaited(_restore());
+  }
 
   final VideoDownloadRemoteDataSource _remote;
+  final VideoDownloadTaskStore? _store;
+  final String? _accountGuid;
   final _tasks = <VideoTask>[];
   Timer? _timer;
   bool _disposed = false;
+  bool _restoring = false;
 
   /// Newest tasks first, including finished tasks until dismissed.
   List<VideoTask> get tasks => List.unmodifiable(_tasks);
+
+  /// Restores the persisted task list and resumes tasks that were active
+  /// when the previous session ended.
+  Future<void> _restore() async {
+    final store = _store;
+    final guid = _accountGuid;
+    if (store == null || guid == null) return;
+    _restoring = true;
+    try {
+      for (final record in store.load(guid)) {
+        final task = _taskFromRecord(record);
+        await _reconcileRestored(task);
+        if (_disposed) return;
+        _tasks.add(task);
+      }
+      if (_disposed) return;
+      _restoring = false;
+      for (final task in _tasks) {
+        if (task.active) _launch(task);
+      }
+      _persist();
+      notifyListeners();
+    } catch (error) {
+      _restoring = false;
+      AppTalker.warning('Download', 'restore failed: $error');
+    }
+  }
+
+  VideoTask _taskFromRecord(VideoDownloadTaskRecord record) {
+    final task = VideoTask._(
+      record.itemGuid,
+      record.mediaGuid,
+      record.title,
+      record.quality,
+      record.path,
+      record.posterPath,
+      record.posterFile,
+      record.danmakuFile,
+      record.danmakuRequestJson,
+    );
+    task._status = VideoStatus.values.firstWhere(
+      (status) => status.name == record.status,
+      orElse: () => VideoStatus.failed,
+    );
+    task._received = record.received;
+    task._total = record.total;
+    task._checkpoint.restore(
+      taskId: record.taskId,
+      validator: record.validator,
+      length: record.length,
+    );
+    final stagingPath = record.stagingPath;
+    if (stagingPath != null) task._staging = Directory(stagingPath);
+    return task;
+  }
+
+  /// Reconciles a restored task with what actually reached the disk.
+  Future<void> _reconcileRestored(VideoTask task) async {
+    if (task._status == VideoStatus.completed) {
+      if (await File(task.path).exists()) {
+        task._published = true;
+      } else {
+        task._status = VideoStatus.failed;
+      }
+      return;
+    }
+    if (task._status == VideoStatus.failed ||
+        task._status == VideoStatus.cancelled) {
+      task._received = 0;
+      return;
+    }
+    final staging = task._staging;
+    File? partial;
+    if (staging != null && await staging.exists()) {
+      partial = File(p.join(staging.path, 'download.part'));
+    } else {
+      task._staging = null;
+    }
+    final length = partial != null && await partial.exists()
+        ? await partial.length()
+        : 0;
+    if (length > 0 && task._checkpoint.taskId != null) {
+      task._received = length;
+      if (task._status != VideoStatus.paused) {
+        task._status = VideoStatus.downloading;
+      }
+      return;
+    }
+    // Without a server checkpoint a ranged resume is impossible, so the
+    // transfer has to start over from zero.
+    if (length > 0) {
+      try {
+        await partial!.delete();
+      } on FileSystemException {
+        // A partial that cannot be removed is replaced by a fresh staging dir.
+      }
+    }
+    task._received = 0;
+    task._total = -1;
+    task._checkpoint.clear();
+    if (task._status != VideoStatus.paused) {
+      task._status = VideoStatus.preparing;
+    }
+  }
+
+  VideoDownloadTaskRecord _recordFor(VideoTask task) {
+    return VideoDownloadTaskRecord(
+      itemGuid: task.itemGuid,
+      mediaGuid: task.mediaGuid,
+      title: task.title,
+      quality: task.quality,
+      path: task.path,
+      status: task.status.name,
+      posterPath: task.posterPath,
+      posterFile: task.posterFile,
+      danmakuFile: task.danmakuFile,
+      danmakuRequestJson: task.danmakuRequestJson,
+      stagingPath: task._staging?.path,
+      received: task.received,
+      total: task.total,
+      taskId: task._checkpoint.taskId,
+      validator: task._checkpoint.validator,
+      length: task._checkpoint.length,
+    );
+  }
+
+  /// Writes the current task list to the account store.
+  void _persist() {
+    if (_disposed || _restoring) return;
+    final store = _store;
+    final guid = _accountGuid;
+    if (store == null || guid == null) return;
+    final records = [for (final task in _tasks) _recordFor(task)];
+    unawaited(_save(store, guid, records));
+  }
+
+  Future<void> _save(
+    VideoDownloadTaskStore store,
+    String guid,
+    List<VideoDownloadTaskRecord> records,
+  ) async {
+    try {
+      await store.save(guid, records);
+    } catch (error) {
+      AppTalker.warning('Download', 'persist failed: $error');
+    }
+  }
 
   /// Returns the available resolutions with the original quality first.
   Future<List<String>> qualities(String itemGuid, String mediaGuid) async =>
@@ -180,12 +401,15 @@ class VideoDownloads extends ChangeNotifier {
       ..reset()
       ..start();
     _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
-      for (final task in _tasks.where((t) => t.active)) {
+      final active = _tasks.where((t) => t.active).toList();
+      for (final task in active) {
         task._sample();
       }
+      if (active.isNotEmpty) _persist();
       notifyListeners();
     });
     task._runFuture = _run(task);
+    _persist();
     notifyListeners();
   }
 
@@ -197,6 +421,7 @@ class VideoDownloads extends ChangeNotifier {
     task._pausing = true;
     task._token.cancel();
     await task._runFuture;
+    _persist();
   }
 
   /// Restarts only a stopped writer, reusing its original NAS task.
@@ -222,6 +447,7 @@ class VideoDownloads extends ChangeNotifier {
     } else if (task.status == VideoStatus.paused) {
       task._status = VideoStatus.cancelled;
       unawaited(_cleanup(task));
+      _persist();
       if (!_disposed) notifyListeners();
     }
   }
@@ -247,6 +473,7 @@ class VideoDownloads extends ChangeNotifier {
       task._pausing = false;
       if (task.active) task._token.cancel();
     }
+    _persist();
     if (!_disposed) notifyListeners();
     await Future.wait(
       selected.map((task) async {
@@ -276,10 +503,13 @@ class VideoDownloads extends ChangeNotifier {
     }
     // Delete the task's cover/danmaku sidecars unless another remaining task
     // still references the same file (two resolutions of one movie share them).
-    final remaining = _tasks.where((other) => other != task);
+    final remaining = _tasks.where((other) => other != task).toList();
     for (final sidecar in [task.posterFile, task.danmakuFile]) {
-      if (sidecar == null || remaining.any((other) =>
-          other.posterFile == sidecar || other.danmakuFile == sidecar)) {
+      if (sidecar == null ||
+          remaining.any(
+            (other) =>
+                other.posterFile == sidecar || other.danmakuFile == sidecar,
+          )) {
         continue;
       }
       try {
@@ -289,6 +519,34 @@ class VideoDownloads extends ChangeNotifier {
         // A missing sidecar must not block the removal.
       }
     }
+    await _deleteMovieFolderIfEmpty(task, remaining);
+  }
+
+  /// Removes the movie-named folder once it is empty.
+  ///
+  /// Only the default folder named after the movie is removed: a folder the
+  /// user chose with a different name is left alone, and any folder that still
+  /// contains files (shared tasks or unrelated files) is kept.
+  Future<void> _deleteMovieFolderIfEmpty(
+    VideoTask task,
+    List<VideoTask> remaining,
+  ) async {
+    final folder = File(task.path).parent;
+    if (p.basename(folder.path) != videoDownloadFolderName(task.title)) {
+      return;
+    }
+    if (remaining.any(
+      (other) => p.equals(File(other.path).parent.path, folder.path),
+    )) {
+      return;
+    }
+    try {
+      if (!await folder.exists()) return;
+      if (!await folder.list().isEmpty) return;
+      await folder.delete();
+    } on FileSystemException {
+      // Keep folders that cannot be removed without blocking the removal.
+    }
   }
 
   Future<void> _run(VideoTask task) async {
@@ -296,6 +554,7 @@ class VideoDownloads extends ChangeNotifier {
     try {
       final staging = task._staging ??= await File(task.path).parent
           .createTemp('.video-');
+      _persist();
       final partial = File(p.join(staging.path, 'download.part'));
       if (task.received > 0 && await partial.length() != task.received) {
         throw StateError('Partial download was modified');
@@ -323,32 +582,43 @@ class VideoDownloads extends ChangeNotifier {
     } catch (_) {
       result = VideoStatus.failed;
     } finally {
-      if (result != VideoStatus.completed &&
-          task._pausing &&
-          task._staging != null) {
-        final partial = File(p.join(task._staging!.path, 'download.part'));
-        try {
-          task._received = await partial.exists() ? await partial.length() : 0;
-          if (task._pausing) result = VideoStatus.paused;
-        } on FileSystemException {
-          result = VideoStatus.failed;
+      if (_disposed) {
+        // Detached (account/session change or provider teardown): keep the
+        // staging directory so the next session can resume from it.
+        task._pausing = false;
+        task._interval.stop();
+        task._speed = 0;
+      } else {
+        if (result != VideoStatus.completed &&
+            task._pausing &&
+            task._staging != null) {
+          final partial = File(p.join(task._staging!.path, 'download.part'));
+          try {
+            task._received = await partial.exists()
+                ? await partial.length()
+                : 0;
+            if (task._pausing) result = VideoStatus.paused;
+          } on FileSystemException {
+            result = VideoStatus.failed;
+          }
         }
-      }
-      task._pausing = false;
-      if (result != VideoStatus.paused) {
-        await _cleanup(task);
-        if (result != VideoStatus.completed && task._token.isCancelled) {
-          result = VideoStatus.cancelled;
+        task._pausing = false;
+        if (result != VideoStatus.paused) {
+          await _cleanup(task);
+          if (result != VideoStatus.completed && task._token.isCancelled) {
+            result = VideoStatus.cancelled;
+          }
         }
+        task._interval.stop();
+        task._speed = 0;
+        task._status = result;
+        if (!_tasks.any((t) => t.active)) {
+          _timer?.cancel();
+          _timer = null;
+        }
+        _persist();
+        notifyListeners();
       }
-      task._interval.stop();
-      task._speed = 0;
-      task._status = result;
-      if (!_tasks.any((t) => t.active)) {
-        _timer?.cancel();
-        _timer = null;
-      }
-      if (!_disposed) notifyListeners();
     }
   }
 
@@ -396,10 +666,16 @@ class VideoDownloads extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
+    // Persist before detaching: unfinished tasks stay recorded as active (or
+    // paused) and the next session resumes them from their staging files.
+    _persist();
     _disposed = true;
     _timer?.cancel();
+    _timer = null;
     for (final task in _tasks) {
-      cancel(task);
+      task._pausing = false;
+      if (task.active) task._token.cancel();
     }
     super.dispose();
   }
