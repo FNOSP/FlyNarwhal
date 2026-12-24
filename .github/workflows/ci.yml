@@ -10,6 +10,10 @@ on:
         description: Build only the macOS arm64 production artifact
         type: boolean
         default: false
+      whitebox_standalone:
+        description: Build standalone white-box signer libraries for macOS from whitebox a80bb83
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,7 +24,7 @@ concurrency:
 
 jobs:
   analyze:
-    if: ${{ !inputs.production_artifact }}
+    if: ${{ !inputs.production_artifact && !inputs.whitebox_standalone }}
     name: Analyze
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -70,7 +74,7 @@ jobs:
           fi
 
   test:
-    if: ${{ !inputs.production_artifact }}
+    if: ${{ !inputs.production_artifact && !inputs.whitebox_standalone }}
     name: Tests (live excluded)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -102,7 +106,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   build:
-    if: ${{ !inputs.production_artifact }}
+    if: ${{ !inputs.production_artifact && !inputs.whitebox_standalone }}
     name: Build ${{ matrix.platform }} ${{ matrix.architecture }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
@@ -263,7 +267,7 @@ jobs:
           retention-days: 3
 
   macos-arm64-production:
-    if: ${{ inputs.production_artifact }}
+    if: ${{ inputs.production_artifact && !inputs.whitebox_standalone }}
     name: macOS arm64 production DMG
     runs-on: macos-15
     timeout-minutes: 90
@@ -334,3 +338,73 @@ jobs:
       - name: Remove private build material
         if: always()
         run: rm -rf .private
+
+  whitebox-darwin-standalone:
+    if: ${{ inputs.whitebox_standalone }}
+    name: White-box signer (darwin ${{ matrix.goarch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            goarch: arm64
+            artifact: darwin-arm64
+          - runner: macos-15-intel
+            goarch: amd64
+            artifact: darwin-x64
+    steps:
+      - name: Check out private white-box signer
+        uses: actions/checkout@v4
+        with:
+          repository: Jankin-Wu/fly-narwhal-whitebox
+          ref: a80bb8386d0efdd93a40910c5abd1211f54884d7
+          token: ${{ secrets.OBFUSCATOR_REPO_TOKEN }}
+          path: whitebox
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+
+      - name: Build standalone signer
+        working-directory: whitebox
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '12.0'
+          CGO_CFLAGS: '-O2 -g -mmacosx-version-min=12.0'
+          CGO_LDFLAGS: '-O2 -g -mmacosx-version-min=12.0'
+          FLY_NARWHAL_API_SECRET_V2: ${{ secrets.FLY_NARWHAL_API_SECRET_V2 }}
+        run: |
+          set -euo pipefail
+          bash ./build.sh darwin "${{ matrix.goarch }}" libfly_narwhal_wb.dylib
+          lib="build/darwin_${{ matrix.goarch }}/libfly_narwhal_wb.dylib"
+          test -f "$lib"
+          exports=$(nm -gU "$lib" | awk '{print $NF}')
+          for symbol in _fnwb_get_abi_version _fnwb_sign _fnwb_zeroize _fnwb_last_error_code; do
+            grep -Fxq "$symbol" <<< "$exports" || { echo "::error::Missing export: $symbol"; exit 1; }
+          done
+          if grep -Eq '^_fnob_' <<< "$exports"; then
+            echo '::error::Standalone signer unexpectedly exports fnob_* symbols'
+            exit 1
+          fi
+          /usr/bin/file "$lib"
+          /usr/bin/shasum -a 256 "$lib"
+
+      - name: Upload standalone signer
+        uses: actions/upload-artifact@v4
+        with:
+          name: whitebox-${{ matrix.artifact }}
+          path: whitebox/build/darwin_${{ matrix.goarch }}/libfly_narwhal_wb.dylib
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Remove private build material
+        if: always()
+        run: rm -rf whitebox
