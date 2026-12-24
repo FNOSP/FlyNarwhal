@@ -199,6 +199,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/player/local',
         pageBuilder: (context, state) => playerPage(
           key: state.pageKey,
+          origin: switch (state.extra) {
+            final PosterOrigin origin => origin,
+            _ => null,
+          },
+          // Downloads expand from the cover on entry but close instantly.
+          animateExit: false,
           child: PlayerScreen.local(
             path: state.uri.queryParameters['path'] ?? '',
             itemGuid: state.uri.queryParameters['item_guid'],
@@ -224,9 +230,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             subtitleGuid: state.uri.queryParameters['subtitle_guid'],
             // `from_beginning=1` skips the server-side resume point and starts at
             // zero, mirroring the web "从头开始播放" menu action.
-            initialPositionMs: state.uri.queryParameters['from_beginning'] == '1'
-                ? 0
-                : null,
+            initialPositionMs:
+                state.uri.queryParameters['from_beginning'] == '1' ? 0 : null,
           ),
         ),
       ),

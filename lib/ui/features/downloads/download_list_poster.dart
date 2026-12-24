@@ -4,6 +4,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../domain/entities/media_type.dart';
+import '../../navigation/poster_transition.dart';
 import '../../shared/common/fn_cached_image.dart';
 import '../../shared/common/media_poster_placeholder.dart';
 import '../../shared/g2_corner.dart';
@@ -39,8 +40,9 @@ class DownloadListPoster extends StatefulWidget {
   /// Remote poster path used until the local cover is available.
   final String? remotePosterPath;
 
-  /// When non-null the poster shows a hover play button and calls this on tap.
-  final VoidCallback? onPlayTap;
+  /// When non-null the poster shows a hover play button and calls this on tap
+  /// with the launch geometry of its cover, mirroring the shared posters.
+  final ValueChanged<PosterOrigin?>? onPlayTap;
 
   /// Whether the enclosing download task row is hovered. The host row owns
   /// this state so the overlay covers the whole row instead of only the poster.
@@ -60,7 +62,20 @@ class DownloadListPoster extends StatefulWidget {
 }
 
 class _DownloadListPosterState extends State<DownloadListPoster> {
+  final _coverKey = GlobalKey();
   bool _isPlayButtonHovered = false;
+
+  void _handlePlay() {
+    widget.onPlayTap?.call(
+      PosterOrigin.capture(
+        _coverKey,
+        widget.remotePosterPath,
+        7 * widget.scaleFactor,
+        localPath: widget.localPosterPath,
+        fit: BoxFit.contain,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,10 +101,11 @@ class _DownloadListPosterState extends State<DownloadListPoster> {
             side: BorderSide(color: Colors.grey[160].withValues(alpha: 0.6)),
           ),
           child: G2ClipRRect(
+            key: _coverKey,
             borderRadius: BorderRadius.circular(7 * scale),
             child: HoverButton(
               cursor: playable ? SystemMouseCursors.click : null,
-              onPressed: widget.onPlayTap,
+              onPressed: playable ? _handlePlay : null,
               builder: (context, _) {
                 return Stack(
                   fit: StackFit.expand,
@@ -125,7 +141,7 @@ class _DownloadListPosterState extends State<DownloadListPoster> {
                             onExit: (_) =>
                                 setState(() => _isPlayButtonHovered = false),
                             child: GestureDetector(
-                              onTap: widget.onPlayTap,
+                              onTap: _handlePlay,
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
                                 width: playButtonSize,

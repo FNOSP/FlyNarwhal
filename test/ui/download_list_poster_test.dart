@@ -78,7 +78,7 @@ void main() {
         DownloadListPoster(
           quality: '4k',
           showHoverOverlay: hovered,
-          onPlayTap: () => taps++,
+          onPlayTap: (_) => taps++,
         ),
       );
       await tester.pumpWidget(poster(hovered: false));
@@ -126,7 +126,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      _app(DownloadListPoster(quality: '4k', onPlayTap: () {})),
+      _app(DownloadListPoster(quality: '4k', onPlayTap: (_) {})),
     );
     await tester.pumpAndSettle();
 

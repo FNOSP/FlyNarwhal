@@ -11,6 +11,7 @@ import '../../../providers/video_downloads.dart';
 import '../../shared/app_button.dart';
 import '../../shared/dialogs/app_dialog.dart';
 import '../../shared/overlay_glass.dart';
+import '../../navigation/poster_transition.dart';
 import 'download_list_poster.dart';
 
 /// Title-bar entry for this session's video downloads.
@@ -388,7 +389,7 @@ class _DownloadRowState extends ConsumerState<_DownloadRow> {
   bool get checked => widget.checked;
   VoidCallback get onCheck => widget.onCheck;
 
-  void _playLocal(BuildContext context) {
+  void _playLocal(BuildContext context, PosterOrigin? origin) {
     final router = GoRouter.of(context);
     widget.onBeforeLocalPlay();
     final query = <String, String>{
@@ -399,7 +400,10 @@ class _DownloadRowState extends ConsumerState<_DownloadRow> {
       if (task.danmakuFile != null) 'danmaku': task.danmakuFile!,
       if (task.danmakuRequestJson != null) 'request': task.danmakuRequestJson!,
     };
-    router.push(Uri(path: '/player/local', queryParameters: query).toString());
+    router.push(
+      Uri(path: '/player/local', queryParameters: query).toString(),
+      extra: origin,
+    );
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
@@ -506,7 +510,7 @@ class _DownloadRowState extends ConsumerState<_DownloadRow> {
                 semanticLabel: task.title,
                 showHoverOverlay: _hovered,
                 onPlayTap: task.status == VideoStatus.completed
-                    ? () => _playLocal(context)
+                    ? (origin) => _playLocal(context, origin)
                     : null,
               ),
             ),

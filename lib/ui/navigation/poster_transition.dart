@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,6 +14,8 @@ class PosterOrigin {
     this._radius,
     this._path,
     this._width,
+    this._localPath,
+    this._fit,
   );
 
   final GlobalKey _returnKey;
@@ -19,21 +23,36 @@ class PosterOrigin {
   final double _radius;
   final String? _path;
   final double? _width;
+  final String? _localPath;
+  final BoxFit _fit;
 
   /// Captures the launch bounds. [returnKey] can target a reordered cover.
+  /// [localPath] takes precedence over [path] when the file exists, so
+  /// offline covers can be shown while the player expands. [fit] matches the
+  /// source cover's [BoxFit] so the morphing image does not jump.
   static PosterOrigin? capture(
     GlobalKey key,
     String? path,
     double radius, {
     double? width,
     GlobalKey? returnKey,
+    String? localPath,
+    BoxFit fit = BoxFit.cover,
   }) {
     final context = key.currentContext;
     if (context == null || MediaQuery.disableAnimationsOf(context)) return null;
     final rect = _bounds(key);
     return rect == null
         ? null
-        : PosterOrigin._(returnKey ?? key, rect, radius, path, width);
+        : PosterOrigin._(
+            returnKey ?? key,
+            rect,
+            radius,
+            path,
+            width,
+            localPath,
+            fit,
+          );
   }
 
   static Rect? _bounds(GlobalKey key) {
@@ -54,10 +73,13 @@ class PosterOrigin {
 }
 
 /// Keeps non-poster launches instant and preserves the player observer name.
+/// When [animateExit] is false the player still expands from the cover on
+/// entry but is dismissed instantly on exit.
 Page<void> playerPage({
   required LocalKey key,
   required Widget child,
   PosterOrigin? origin,
+  bool animateExit = true,
 }) {
   const name = '/player/:guid';
   if (origin == null) {
@@ -70,13 +92,14 @@ Page<void> playerPage({
     key: key,
     name: name,
     transitionDuration: duration,
-    reverseTransitionDuration: duration,
+    reverseTransitionDuration: animateExit ? duration : Duration.zero,
     child: child,
     transitionsBuilder: (context, animation, secondaryAnimation, player) {
+      final reversing = animation.status == AnimationStatus.reverse;
+      if (reversing && !animateExit) return player;
       final value = MediaQuery.disableAnimationsOf(context)
           ? 1.0
           : animation.value;
-      final reversing = animation.status == AnimationStatus.reverse;
       final t = reversing
           ? 1 - collapse.transform(1 - value)
           : expand.transform(value);
@@ -84,6 +107,37 @@ Page<void> playerPage({
           ? PosterOrigin._bounds(origin._returnKey) ?? origin._rect
           : origin._rect;
       final path = origin._path;
+      final localPath = origin._localPath?.trim();
+      final localFile =
+          localPath != null &&
+              localPath.isNotEmpty &&
+              File(localPath).existsSync()
+          ? File(localPath)
+          : null;
+      final hasLocalPoster = localFile != null;
+      final hasRemotePoster = path != null && path.isNotEmpty;
+      Widget buildPosterLayer() => localFile != null
+          ? Image.file(
+              localFile,
+              fit: origin._fit,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => hasRemotePoster
+                  ? FnCachedImage(
+                      posterPath: path,
+                      width: origin._width,
+                      fit: origin._fit,
+                      placeholder: const SizedBox.shrink(),
+                      errorWidget: const SizedBox.shrink(),
+                    )
+                  : const SizedBox.shrink(),
+            )
+          : FnCachedImage(
+              posterPath: path ?? '',
+              width: origin._width,
+              fit: origin._fit,
+              placeholder: const SizedBox.shrink(),
+              errorWidget: const SizedBox.shrink(),
+            );
       return LayoutBuilder(
         builder: (context, constraints) {
           final size = constraints.biggest;
@@ -110,7 +164,7 @@ Page<void> playerPage({
                   ),
                 ),
               ),
-              if (opacity > 0 && path != null && path.isNotEmpty)
+              if (opacity > 0 && (hasLocalPoster || hasRemotePoster))
                 Positioned.fromRect(
                   rect: rect,
                   child: IgnorePointer(
@@ -120,12 +174,7 @@ Page<void> playerPage({
                         borderRadius: BorderRadius.circular(
                           origin._radius * (1 - t),
                         ),
-                        child: FnCachedImage(
-                          posterPath: path,
-                          width: origin._width,
-                          placeholder: const SizedBox.shrink(),
-                          errorWidget: const SizedBox.shrink(),
-                        ),
+                        child: buildPosterLayer(),
                       ),
                     ),
                   ),

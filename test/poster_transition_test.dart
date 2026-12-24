@@ -181,6 +181,61 @@ void main() {
     },
   );
 
+  testWidgets(
+    'animateExit false expands from the cover but dismisses instantly',
+    (tester) async {
+      final cover = GlobalKey();
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => Stack(
+              children: [
+                Positioned(
+                  left: 40,
+                  top: 60,
+                  width: 120,
+                  height: 180,
+                  child: SizedBox(key: cover),
+                ),
+              ],
+            ),
+          ),
+          GoRoute(
+            path: '/player/:guid',
+            pageBuilder: (context, state) => playerPage(
+              key: state.pageKey,
+              origin: state.extra as PosterOrigin?,
+              animateExit: false,
+              child: const SizedBox(key: ValueKey('video')),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(FluentApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      final origin = PosterOrigin.capture(cover, null, 14);
+      expect(origin, isNotNull);
+      router.push('/player/1', extra: origin);
+      await tester.pump();
+      await tester.pump();
+      final clip = find
+          .ancestor(
+            of: find.byKey(const ValueKey('video')),
+            matching: find.byType(ClipRSuperellipse),
+          )
+          .first;
+      expect(tester.getRect(clip), tester.getRect(find.byKey(cover)));
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(tester.getSize(clip).width, inExclusiveRange(460, 800));
+      router.pop();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('video')), findsNothing);
+      expect(find.byKey(cover), findsOneWidget);
+    },
+  );
+
   testWidgets('reduced motion skips cover animation', (tester) async {
     final key = GlobalKey();
     await tester.pumpWidget(
