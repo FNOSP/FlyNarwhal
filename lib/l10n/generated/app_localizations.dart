@@ -5100,6 +5100,12 @@ abstract class AppLocalizations {
   /// **'跟随视频比例'**
   String get playerSettingsWindowAspectRatioFollowVideo;
 
+  /// Value of the window aspect ratio setting allowing free window resizing.
+  ///
+  /// In zh, this message translates to:
+  /// **'自由'**
+  String get playerSettingsWindowAspectRatioFree;
+
   /// Value of the video fill mode setting meaning the original aspect ratio.
   ///
   /// In zh, this message translates to:

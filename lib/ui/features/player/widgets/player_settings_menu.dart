@@ -200,7 +200,7 @@ class PlayerSettingsMenu extends StatefulWidget {
   final double popupBottomOffset;
   final void Function(AudioStream) onAudioSelected;
 
-  /// Current window aspect ratio setting ("AUTO", "4:3", "16:9", "21:9").
+  /// Current window aspect ratio setting ("AUTO", "FREE", "4:3", "16:9", "21:9").
   final String windowAspectRatio;
   final void Function(String) onWindowAspectRatioChanged;
 
@@ -1091,9 +1091,11 @@ class _MainSettingsScreen extends StatelessWidget {
         _SettingsMenuItem(
           key: const ValueKey('player-settings-window-ratio'),
           title: l10n.playerSettingsWindowRatio,
-          value: windowAspectRatio == 'AUTO'
-              ? l10n.playerSettingsWindowAspectRatioFollowVideo
-              : windowAspectRatio,
+          value: switch (windowAspectRatio) {
+            'AUTO' => l10n.playerSettingsWindowAspectRatioFollowVideo,
+            'FREE' => l10n.playerSettingsWindowAspectRatioFree,
+            _ => windowAspectRatio,
+          },
           onClick: onNavigateToWindowAspectRatio,
         ),
         _SettingsMenuItem(
@@ -1796,9 +1798,10 @@ class _WindowAspectRatioSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    const options = ['AUTO', '4:3', '16:9', '21:9'];
+    const options = ['AUTO', 'FREE', '4:3', '16:9', '21:9'];
     final optionLabels = {
       'AUTO': l10n.playerSettingsWindowAspectRatioFollowVideo,
+      'FREE': l10n.playerSettingsWindowAspectRatioFree,
       '4:3': '4:3',
       '16:9': '16:9',
       '21:9': '21:9',

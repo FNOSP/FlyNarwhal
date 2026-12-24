@@ -3317,6 +3317,10 @@
   "@playerSettingsWindowAspectRatioFollowVideo": {
     "description": "Value of the window aspect ratio setting when it follows the video."
   },
+  "playerSettingsWindowAspectRatioFree": "Free",
+  "@playerSettingsWindowAspectRatioFree": {
+    "description": "Value of the window aspect ratio setting allowing free window resizing."
+  },
   "playerSettingsAspectRatioDefault": "Default",
   "@playerSettingsAspectRatioDefault": {
     "description": "Value of the video fill mode setting meaning the original aspect ratio."

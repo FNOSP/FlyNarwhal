@@ -2857,6 +2857,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerSettingsWindowAspectRatioFollowVideo => 'Follow video';
 
   @override
+  String get playerSettingsWindowAspectRatioFree => 'Free';
+
+  @override
   String get playerSettingsAspectRatioDefault => 'Default';
 
   @override

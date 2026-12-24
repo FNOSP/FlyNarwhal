@@ -69,6 +69,57 @@ void main() {
     },
   );
 
+  test(
+    'FREE releases the ratio lock and restores the player minimum',
+    () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      const channel = MethodChannel('window_manager');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(channel, null);
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        switch (call.method) {
+          case 'isMaximized':
+            return false;
+          case 'getBounds':
+            return {'x': 0.0, 'y': 0.0, 'width': 1280.0, 'height': 720.0};
+          case 'getAllDisplays':
+            return [];
+        }
+        return null;
+      });
+
+      final controller = PlayerWindowAspectRatioController();
+      await controller.apply(setting: '16:9');
+      expect(controller.hasActiveLock, isTrue);
+      calls.clear();
+
+      await controller.apply(
+        setting: PlayerWindowAspectRatioController.freeSetting,
+      );
+      expect(controller.hasActiveLock, isFalse);
+      expect(
+        controller.appliedSetting,
+        PlayerWindowAspectRatioController.freeSetting,
+      );
+      final ratioCall = calls.firstWhere((c) => c.method == 'setAspectRatio');
+      expect(ratioCall.arguments['aspectRatio'], 0.0);
+      final minCall = calls.firstWhere((c) => c.method == 'setMinimumSize');
+      expect(minCall.arguments['width'], 640.0);
+      expect(minCall.arguments['height'], 360.0);
+      expect(
+        controller.observeSettledBounds(const Rect.fromLTWH(0, 0, 900, 700)),
+        isFalse,
+      );
+    },
+  );
+
   group('minimumSizeForRatio', () {
     test('keeps 16:9 at the player minimum', () {
       final size = PlayerWindowAspectRatioController.minimumSizeForRatio(

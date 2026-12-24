@@ -2758,6 +2758,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playerSettingsWindowAspectRatioFollowVideo => '跟随视频比例';
 
   @override
+  String get playerSettingsWindowAspectRatioFree => '自由';
+
+  @override
   String get playerSettingsAspectRatioDefault => '默认';
 
   @override
@@ -6938,6 +6941,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get playerSettingsWindowAspectRatioFollowVideo => '跟隨影片比例';
+
+  @override
+  String get playerSettingsWindowAspectRatioFree => '自由';
 
   @override
   String get playerSettingsAspectRatioDefault => '預設';
