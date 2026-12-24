@@ -23,7 +23,6 @@ import '../features/tv_detail/tv_season_detail_screen.dart';
 import '../features/person_detail/person_detail_screen.dart';
 import '../features/player/player_screen.dart';
 import '../features/player/live_player_screen.dart';
-import '../features/player/local_player_screen.dart';
 import '../../core/utils/log/app_talker.dart';
 import '../../providers/providers.dart';
 import '../../services/watch_time_tracker.dart';
@@ -198,12 +197,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       // before `/player/:guid` so it is not captured as guid == "local".
       GoRoute(
         path: '/player/local',
-        builder: (context, state) => LocalPlayerScreen(
-          path: state.uri.queryParameters['path'] ?? '',
-          itemGuid: state.uri.queryParameters['item_guid'],
-          posterFile: state.uri.queryParameters['poster'],
-          danmakuFile: state.uri.queryParameters['danmaku'],
-          danmakuRequestJson: state.uri.queryParameters['request'],
+        pageBuilder: (context, state) => playerPage(
+          key: state.pageKey,
+          child: PlayerScreen.local(
+            path: state.uri.queryParameters['path'] ?? '',
+            itemGuid: state.uri.queryParameters['item_guid'],
+            mediaGuid: state.uri.queryParameters['media_guid'],
+            danmakuFile: state.uri.queryParameters['danmaku'],
+            danmakuRequestJson: state.uri.queryParameters['request'],
+          ),
         ),
       ),
       // Player route - outside ShellRoute for fullscreen

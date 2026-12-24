@@ -375,6 +375,7 @@ class _DownloadRowState extends ConsumerState<_DownloadRow> {
     final query = <String, String>{
       'path': task.path,
       'item_guid': task.itemGuid,
+      'media_guid': task.mediaGuid,
       if (task.posterFile != null) 'poster': task.posterFile!,
       if (task.danmakuFile != null) 'danmaku': task.danmakuFile!,
       if (task.danmakuRequestJson != null) 'request': task.danmakuRequestJson!,

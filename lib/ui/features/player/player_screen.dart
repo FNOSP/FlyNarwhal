@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
@@ -15,6 +16,7 @@ import '../../shared/common/app_loading_progress_ring.dart';
 import '../../shared/dialogs/app_dialog.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:path/path.dart' as p;
 import 'package:window_manager/window_manager.dart' hide DragToMoveArea;
 import '../../../core/window/player_shutdown.dart';
 import '../../../core/network/api_result.dart';
@@ -54,6 +56,7 @@ import 'models/resolved_skip_segments.dart';
 import 'services/skip_segment_resolver.dart';
 import 'services/direct_link_audio_track_resolver.dart';
 import 'services/direct_link_subtitle_track_resolver.dart';
+import 'services/local_playback_track_service.dart';
 import 'services/hls_subtitle_repository.dart';
 import 'services/player_instance_context_service.dart';
 import 'services/play_record_request_builder.dart';
@@ -108,6 +111,15 @@ class PlayerScreen extends ConsumerStatefulWidget {
   final String? subtitleGuid;
   final int? initialPositionMs;
 
+  /// Local downloaded-file playback mode: opens [localPath] directly instead
+  /// of negotiating an online playback session. Server-backed capabilities
+  /// (skip points, progress, online subtitle search/download, danmaku
+  /// fallback) stay available when the servers are reachable and the item
+  /// metadata can be resolved.
+  final String? localPath;
+  final String? localDanmakuFile;
+  final String? localDanmakuRequestJson;
+
   const PlayerScreen({
     super.key,
     required this.guid,
@@ -115,7 +127,25 @@ class PlayerScreen extends ConsumerStatefulWidget {
     this.audioGuid,
     this.subtitleGuid,
     this.initialPositionMs,
+    this.localPath,
+    this.localDanmakuFile,
+    this.localDanmakuRequestJson,
   });
+
+  const PlayerScreen.local({
+    super.key,
+    required String path,
+    String? itemGuid,
+    this.mediaGuid,
+    String? danmakuFile,
+    String? danmakuRequestJson,
+  })  : guid = itemGuid ?? 'local',
+        audioGuid = null,
+        subtitleGuid = null,
+        initialPositionMs = null,
+        localPath = path,
+        localDanmakuFile = danmakuFile,
+        localDanmakuRequestJson = danmakuRequestJson;
 
   @override
   ConsumerState<PlayerScreen> createState() => _PlayerScreenState();
@@ -290,6 +320,23 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   int _embeddedSubtitleSwitchToken = 0;
   final DirectLinkSubtitleTrackResolver _directLinkSubtitleTrackResolver =
       const DirectLinkSubtitleTrackResolver();
+  final LocalPlaybackTrackService _localTrackService =
+      const LocalPlaybackTrackService();
+  Set<String>? _localEmbeddedAudioTrackIds;
+  Set<String>? _localEmbeddedSubtitleTrackIds;
+  bool _localTrackCaptureSealed = false;
+  List<AudioTrack> _localCapturedAudioTracks = const <AudioTrack>[];
+  List<SubtitleTrack> _localCapturedSubtitleTracks = const <SubtitleTrack>[];
+  List<AudioStream> _localEmbeddedAudioStreams = const <AudioStream>[];
+  List<SubtitleStream> _localEmbeddedSubtitleStreams = const <SubtitleStream>[];
+  List<SubtitleStream> _localSidecarSubtitleStreams = const <SubtitleStream>[];
+  List<SubtitleStream> _localServerExternalSubtitles = const <SubtitleStream>[];
+  bool _localServerMetadataAvailable = false;
+  bool _localDanmakuAvailable = false;
+  bool _localDanmakuLoadedLocally = false;
+  bool _localDanmakuServerLoading = false;
+  bool _localUserSeeked = false;
+  bool _localMetadataResumeApplied = false;
   final DesktopPseudoFullscreenController _fullscreenController =
       DesktopPseudoFullscreenController();
   final PipWindowModeController _pipController = PipWindowModeController();
@@ -999,9 +1046,34 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     };
   }
 
+  bool get _isLocalMode =>
+      widget.localPath != null && widget.localPath!.trim().isNotEmpty;
+
   bool get _isStrmDirect =>
+      !_isLocalMode &&
       _playingInfoCache?.isUseDirectLink == true &&
       _playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm == true;
+
+  List<AudioStream> get _localAudioPanelStreams => <AudioStream>[
+        _localTrackService.autoAudioStream(),
+        ..._localEmbeddedAudioStreams,
+      ];
+
+  List<SubtitleStream> get _localSubtitlePanelStreams => <SubtitleStream>[
+        ..._localEmbeddedSubtitleStreams,
+        ..._localSidecarSubtitleStreams,
+        ..._localServerExternalSubtitles,
+      ];
+
+  bool _isLocalEmbeddedSubtitleStream(SubtitleStream? subtitle) {
+    return _isLocalMode &&
+        _localTrackService.isLocalEmbeddedSubtitle(subtitle) &&
+        _localEmbeddedSubtitleStreams.any((stream) => stream.guid == subtitle!.guid);
+  }
+
+  bool _isLocalSidecarSubtitleStream(SubtitleStream? subtitle) {
+    return _isLocalMode && _localTrackService.isLocalSidecarSubtitle(subtitle);
+  }
 
   String _cacheBudget(PlaybackSourceLease source) => playbackCacheBytes(
         baseUrl: ref.read(preferencesManagerProvider).getBaseUrl(),
@@ -1667,6 +1739,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   /// cannot analyze intro/outro segments for these sources, so the smart-skip
   /// toggle and its config entry must stay hidden and smart skip must not run.
   bool get _isCloudOrStrmPlayback {
+    if (_isLocalMode) return false;
     final cloudType =
         _playingInfoCache?.streamInfo?.cloudStorageInfo?.cloudStorageType;
     return CloudStorageType.fromValue(cloudType).isKnown;
@@ -1742,6 +1815,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   void _updateEpisodeAnalysisContext() {
     final cache = _playingInfoCache;
+    if (_isLocalMode && !_localServerMetadataAvailable) {
+      unawaited(
+        ref.read(episodeAnalysisControllerProvider.notifier).updateContext(
+              isEpisode: false,
+              serviceEnabled: false,
+              smartSkipEnabled: false,
+              episodeGuid: null,
+              mediaGuid: null,
+            ),
+      );
+      return;
+    }
     final settings = ref.read(settingsProvider);
     final smartSkipSettings = ref.read(smartSkipSettingsControllerProvider);
     unawaited(
@@ -1846,6 +1931,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   Future<void> _refreshSubtitleStreams() async {
+    if (_isLocalMode) {
+      await _refreshLocalServerExternalSubtitles();
+      return;
+    }
     final cache = _playingInfoCache;
     if (cache == null) return;
 
@@ -2531,18 +2620,35 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }) {
     // Route play/record requests through a pure builder so direct-link and
     // HLS sessions pick the correct play_link source consistently.
+    final cache = cacheOverride ?? _playingInfoCache;
+    if (_isLocalMode && cache != null) {
+      // Local embedded/sidecar tracks have no server guids; omit both fields
+      // rather than reporting local track ids or borrowing playInfo guids.
+      return buildPlayRecordRequest(
+        positionSeconds: positionSeconds,
+        fallbackItemGuid: _currentItemGuid,
+        instanceId: instanceId,
+        instanceName: instanceName,
+        cache: cache,
+        useAudioGuidOverride: true,
+        audioGuid: '',
+        useSubtitleGuidOverride: true,
+        subtitleGuid: null,
+      );
+    }
     return buildPlayRecordRequest(
       positionSeconds: positionSeconds,
       fallbackItemGuid: _currentItemGuid,
       instanceId: instanceId,
       instanceName: instanceName,
-      cache: cacheOverride ?? _playingInfoCache,
+      cache: cache,
     );
   }
 
   void _queuePlayRecordUpdate(
       {int? positionMs, PlayingInfoCache? cacheOverride}) {
     if (!_isInitialized) return;
+    if (_isLocalMode && !_localServerMetadataAvailable) return;
 
     final player = _player;
     final cache = cacheOverride ?? _playingInfoCache;
@@ -3008,6 +3114,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   /// 字幕轨道（对齐 web 端 `isDirectLinkEnabled && !isRemuxQuality`，STRM
   /// 除外）：字幕列表需隐藏内置字幕并提示「直连播放缺失内置字幕」。
   bool get _isDirectLinkTranscodePlayback {
+    if (_isLocalMode) return false;
     final cache = _playingInfoCache;
     if (cache == null || !cache.isUseDirectLink) return false;
     final streamInfo = cache.streamInfo;
@@ -3146,6 +3253,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }) {
     unawaited(() async {
       try {
+        if (_isLocalSidecarSubtitleStream(subtitleStream)) {
+          await _applyLocalSidecarSubtitle(subtitleStream);
+          return;
+        }
         final content = await ref
             .read(playerServiceProvider)
             .downloadExternalSubtitle(subtitleStream.guid);
@@ -3163,6 +3274,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         }
 
         _clearPositionLockedSubtitle();
+        if (_isLocalMode) _sealLocalTrackCapture();
         await player.setSubtitleTrack(SubtitleTrack.no());
         source?.ensureCurrent(isConsumerCurrent: () => mounted);
         await player.setSubtitleTrack(
@@ -3352,6 +3464,32 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       return;
     }
 
+    if (_isLocalEmbeddedSubtitleStream(subtitleStream)) {
+      _clearPendingEmbeddedSubtitleSwitch();
+      final applied = await _applyLocalEmbeddedSubtitleTrack(subtitleStream);
+      if (!applied) {
+        final error = StateError(
+          'Unable to resolve embedded subtitle track for ${subtitleStream.guid}',
+        );
+        AppTalker.warning('Player', 'apply local embedded subtitle failed: $error');
+        if (strict) {
+          throw error;
+        }
+      }
+      return;
+    }
+
+    if (_isLocalSidecarSubtitleStream(subtitleStream)) {
+      _clearPendingEmbeddedSubtitleSwitch();
+      try {
+        await _applyLocalSidecarSubtitle(subtitleStream);
+      } catch (error) {
+        AppTalker.warning('Player', 'apply local sidecar subtitle failed: $error');
+        if (strict) rethrow;
+      }
+      return;
+    }
+
     if (_useHlsSubtitleOverlay && subtitleStream.isExternal != 1) {
       _clearPendingEmbeddedSubtitleSwitch();
       _clearPositionLockedSubtitle();
@@ -3386,6 +3524,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     try {
       _clearPendingEmbeddedSubtitleSwitch();
       _clearPositionLockedSubtitle();
+      if (_isLocalMode) _sealLocalTrackCapture();
       await player.setSubtitleTrack(SubtitleTrack.no());
       final content = await ref
           .read(playerServiceProvider)
@@ -3856,11 +3995,919 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
+  void _captureLocalEmbeddedTracks(Tracks tracks, {bool notify = false}) {
+    final audioTracks =
+        _directLinkAudioTrackResolver.embeddedTracksOf(tracks.audio);
+    final subtitleTracks =
+        _directLinkSubtitleTrackResolver.embeddedTracksOf(tracks.subtitle);
+    if (audioTracks.isNotEmpty || _localEmbeddedAudioTrackIds == null) {
+      _localEmbeddedAudioTrackIds =
+          audioTracks.map((track) => track.id).toSet();
+      if (audioTracks.isNotEmpty) {
+        _localCapturedAudioTracks = audioTracks;
+      }
+    }
+    if (subtitleTracks.isNotEmpty ||
+        _localEmbeddedSubtitleTrackIds == null) {
+      _localEmbeddedSubtitleTrackIds =
+          subtitleTracks.map((track) => track.id).toSet();
+      if (subtitleTracks.isNotEmpty) {
+        _localCapturedSubtitleTracks = subtitleTracks;
+      }
+    }
+    _applyLocalTrackSnapshot(tracks, notify: notify);
+  }
+
+  void _applyLocalTrackSnapshot(Tracks tracks, {bool notify = true}) {
+    final audioTracks =
+        _directLinkAudioTrackResolver.embeddedTracksOf(tracks.audio);
+    final subtitleTracks =
+        _directLinkSubtitleTrackResolver.embeddedTracksOf(tracks.subtitle);
+    // Until an explicitly added sidecar/server subtitle enters mpv's track
+    // list, keep absorbing the real embedded tracks: mpv can publish them in
+    // more than one track-list update, and at EOF it reports an empty list
+    // that must not wipe out the tracks already discovered.
+    if (!_localTrackCaptureSealed) {
+      if (audioTracks.isNotEmpty) {
+        _localEmbeddedAudioTrackIds =
+            audioTracks.map((track) => track.id).toSet();
+        _localCapturedAudioTracks = audioTracks;
+      } else {
+        _localEmbeddedAudioTrackIds ??= <String>{};
+      }
+      if (subtitleTracks.isNotEmpty) {
+        _localEmbeddedSubtitleTrackIds =
+            subtitleTracks.map((track) => track.id).toSet();
+        _localCapturedSubtitleTracks = subtitleTracks;
+      } else {
+        _localEmbeddedSubtitleTrackIds ??= <String>{};
+      }
+    }
+    final capturedAudioIds = _localEmbeddedAudioTrackIds;
+    final capturedSubtitleIds = _localEmbeddedSubtitleTrackIds;
+    final visibleAudioTracks =
+        audioTracks.isNotEmpty ? audioTracks : _localCapturedAudioTracks;
+    final visibleSubtitleTracks = subtitleTracks.isNotEmpty
+        ? subtitleTracks
+        : _localCapturedSubtitleTracks;
+    _embeddedAudioTracks = capturedAudioIds == null
+        ? const <AudioTrack>[]
+        : visibleAudioTracks
+            .where((track) => capturedAudioIds.contains(track.id))
+            .toList(growable: false);
+    _embeddedSubtitleTracks = capturedSubtitleIds == null
+        ? const <SubtitleTrack>[]
+        : visibleSubtitleTracks
+            .where((track) => capturedSubtitleIds.contains(track.id))
+            .toList(growable: false);
+    _localEmbeddedAudioStreams =
+        _localTrackService.audioStreamsFromTracks(_embeddedAudioTracks);
+    _localEmbeddedSubtitleStreams =
+        _localTrackService.subtitleStreamsFromTracks(_embeddedSubtitleTracks);
+    if (_selectedAudioGuid == null ||
+        !_localAudioPanelStreams
+            .any((audio) => audio.guid == _selectedAudioGuid)) {
+      _selectedAudioGuid = LocalPlaybackTrackService.audioAutoGuid;
+    }
+    if (_selectedSubtitleGuid != null &&
+        !_localSubtitlePanelStreams
+            .any((subtitle) => subtitle.guid == _selectedSubtitleGuid)) {
+      _selectedSubtitleGuid = null;
+      _requestedSubtitleGuid = null;
+    }
+    _rebuildLocalPlayingInfoCache(notifyState: false);
+    if (notify && mounted) setState(() {});
+    final pendingGuid = _pendingEmbeddedSubtitleGuid;
+    if (pendingGuid != null && pendingGuid == _selectedSubtitleGuid) {
+      final target = _localEmbeddedSubtitleStreams
+          .where((subtitle) => subtitle.guid == pendingGuid)
+          .firstOrNull;
+      if (target != null) {
+        unawaited(() async {
+          final applied = await _applyLocalEmbeddedSubtitleTrack(target);
+          if (applied && mounted && _selectedSubtitleGuid == pendingGuid) {
+            _rebuildLocalPlayingInfoCache();
+          }
+        }());
+      }
+    }
+  }
+
+  void _attachLocalTrackTracking(Player player) {
+    _tracksSubscription?.cancel();
+    _tracksSubscription = null;
+    _localEmbeddedAudioTrackIds = null;
+    _localEmbeddedSubtitleTrackIds = null;
+    _localTrackCaptureSealed = false;
+    _localCapturedAudioTracks = const <AudioTrack>[];
+    _localCapturedSubtitleTracks = const <SubtitleTrack>[];
+    _tracksSubscription = player.stream.tracks.listen((tracks) {
+      if (!mounted || !identical(player, _player) || !_isLocalMode) return;
+      _applyLocalTrackSnapshot(tracks);
+    });
+  }
+
+  void _sealLocalTrackCapture() {
+    if (_localTrackCaptureSealed) return;
+    final player = _player;
+    if (player != null) {
+      final tracks = player.state.tracks;
+      final audioTracks = _directLinkAudioTrackResolver.embeddedTracksOf(
+        tracks.audio,
+      );
+      final subtitleTracks =
+          _directLinkSubtitleTrackResolver.embeddedTracksOf(tracks.subtitle);
+      if (audioTracks.isNotEmpty) {
+        _localEmbeddedAudioTrackIds =
+            audioTracks.map((track) => track.id).toSet();
+        _localCapturedAudioTracks = audioTracks;
+      } else {
+        _localEmbeddedAudioTrackIds ??= <String>{};
+      }
+      if (subtitleTracks.isNotEmpty) {
+        _localEmbeddedSubtitleTrackIds =
+            subtitleTracks.map((track) => track.id).toSet();
+        _localCapturedSubtitleTracks = subtitleTracks;
+      } else {
+        _localEmbeddedSubtitleTrackIds ??= <String>{};
+      }
+    }
+    _localTrackCaptureSealed = true;
+  }
+
+  Future<void> _captureInitialLocalTracks(Player player) async {
+    var tracks = player.state.tracks;
+    if (tracks.video.isEmpty &&
+        tracks.audio.isEmpty &&
+        tracks.subtitle.isEmpty) {
+      try {
+        tracks = await player.stream.tracks
+            .firstWhere(
+              (candidate) =>
+                  candidate.video.isNotEmpty ||
+                  candidate.audio.isNotEmpty ||
+                  candidate.subtitle.isNotEmpty,
+            )
+            .timeout(const Duration(seconds: 2));
+      } catch (_) {
+        tracks = player.state.tracks;
+      }
+    }
+    if (!mounted || !identical(player, _player) || !_isLocalMode) return;
+    _captureLocalEmbeddedTracks(tracks);
+  }
+
+  PlayingInfoCache _composeLocalPlayingInfoCache() {
+    final existing = _playingInfoCache;
+    final playInfo = _playInfo;
+    final item = playInfo?.item ?? existing?.item;
+    final audioList = _localAudioPanelStreams;
+    final selectedAudio = audioList
+            .where((audio) => audio.guid == _selectedAudioGuid)
+            .firstOrNull ??
+        audioList.first;
+    final subtitleList = _localSubtitlePanelStreams;
+    final selectedSubtitle = _selectedSubtitleGuid == null
+        ? null
+        : subtitleList
+            .where((subtitle) => subtitle.guid == _selectedSubtitleGuid)
+            .firstOrNull;
+    final itemGuid = playInfo?.item.guid ??
+        (widget.guid.isNotEmpty && widget.guid != 'local'
+            ? widget.guid
+            : existing?.itemGuid);
+    final isEpisode =
+        item != null && MediaType.tryParse(item.type) == MediaType.episode;
+    return PlayingInfoCache(
+      itemGuid: itemGuid,
+      parentGuid: playInfo?.parentGuid ?? existing?.parentGuid,
+      item: item,
+      currentFileStream:
+          _streamInfo?.fileStream ?? existing?.currentFileStream,
+      currentVideoStream:
+          _streamInfo?.videoStream ?? existing?.currentVideoStream,
+      currentAudioStream: selectedAudio,
+      currentSubtitleStream: selectedSubtitle,
+      currentQualities: const [],
+      currentQuality: null,
+      currentAudioStreamList: audioList,
+      currentSubtitleStreamList: subtitleList,
+      playLink: null,
+      playRecordLink: existing?.playRecordLink ??
+          _sessionCoordinator.ensureDirectPlayRecordLink(null),
+      isUseDirectLink: true,
+      playConfig: playInfo?.playConfig ?? existing?.playConfig,
+      streamInfo: _streamInfo ?? existing?.streamInfo,
+      isEpisode: isEpisode,
+      subhead: item == null
+          ? ''
+          : _sessionCoordinator.buildDisplaySubhead(
+              item,
+              episodeNumber: item.episodeNumber,
+            ),
+    );
+  }
+
+  void _rebuildLocalPlayingInfoCache({bool notifyState = true}) {
+    if (!_isLocalMode) return;
+    final updated = _composeLocalPlayingInfoCache();
+    _playingInfoCache = updated;
+    ref.read(playerViewModelProvider.notifier).updatePlayingInfo(updated);
+    if (notifyState && mounted) setState(() {});
+  }
+
+  Future<void> _scanLocalSidecarSubtitles(int requestToken) async {
+    final path = widget.localPath;
+    if (path == null || path.isEmpty) return;
+    final sidecars = await _localTrackService.sidecarSubtitlesForVideo(path);
+    if (!mounted || requestToken != _loadRequestToken || !_isLocalMode) return;
+    _localSidecarSubtitleStreams = sidecars;
+    if (_selectedSubtitleGuid != null &&
+        _localTrackService.isLocalSidecarSubtitle(
+          _localSubtitlePanelStreams
+              .where((subtitle) => subtitle.guid == _selectedSubtitleGuid)
+              .firstOrNull,
+        ) &&
+        !_localSidecarSubtitleStreams
+            .any((subtitle) => subtitle.guid == _selectedSubtitleGuid)) {
+      _selectedSubtitleGuid = null;
+    }
+    _rebuildLocalPlayingInfoCache();
+  }
+
+  DanmakuRequest? _parseLocalDanmakuRequest() {
+    final raw = widget.localDanmakuRequestJson;
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return DanmakuRequest.fromJson(Map<String, dynamic>.from(decoded));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _loadLocalDanmaku({required int requestToken}) async {
+    final controller = ref.read(danmakuControllerProvider.notifier);
+    final savedVisible =
+        ref.read(playerSettingsManagerProvider).getDanmakuVisible();
+
+    Future<bool> applyLocalDanmaku(List<Danmaku> list) async {
+      if (!mounted || requestToken != _loadRequestToken || !_isLocalMode) {
+        return false;
+      }
+      final loaded = controller.loadLocalDanmaku(list);
+      controller.setVisibility(savedVisible && loaded);
+      _localDanmakuLoadedLocally = loaded;
+      _localDanmakuAvailable = loaded;
+      if (mounted) setState(() {});
+      return loaded;
+    }
+
+    final file = widget.localDanmakuFile;
+    if (file != null && file.isNotEmpty) {
+      final list = await _localTrackService.readDanmakuFile(file);
+      if (list != null && list.isNotEmpty) {
+        if (await applyLocalDanmaku(list)) return;
+      }
+    }
+
+    final cacheGuid = widget.guid;
+    if (cacheGuid.isNotEmpty && cacheGuid != 'local') {
+      try {
+        final cached = await ref.read(danmakuCacheStoreProvider).load(cacheGuid);
+        if (!mounted || requestToken != _loadRequestToken) return;
+        if (cached != null && cached.isNotEmpty) {
+          if (await applyLocalDanmaku(cached)) return;
+        }
+      } catch (error) {
+        AppTalker.warning('Player', 'read local danmaku cache failed: $error');
+      }
+    }
+
+    await _loadLocalDanmakuFromServer(requestToken: requestToken);
+  }
+
+  Future<bool> _loadLocalDanmakuFromServer({
+    required int requestToken,
+    PlayInfoResponse? playInfo,
+  }) async {
+    if (!mounted || requestToken != _loadRequestToken || !_isLocalMode) {
+      return false;
+    }
+    if (_localDanmakuServerLoading) return false;
+    _localDanmakuServerLoading = true;
+    final controller = ref.read(danmakuControllerProvider.notifier);
+    final savedVisible =
+        ref.read(playerSettingsManagerProvider).getDanmakuVisible();
+
+    void markUnavailable() {
+      if (!mounted || requestToken != _loadRequestToken) return;
+      _localDanmakuAvailable = false;
+      controller.clear();
+      controller.setVisibility(false);
+      if (mounted) setState(() {});
+    }
+
+    try {
+      final settings = ref.read(settingsProvider);
+      final request = _parseLocalDanmakuRequest() ??
+          (playInfo != null ? _buildDanmakuRequest(playInfo) : null);
+      if (!settings.isFlyNarwhalServerAvailable ||
+          ref.read(legacyAuthRestrictedProvider) ||
+          request == null) {
+        markUnavailable();
+        return false;
+      }
+      final capabilities = await probeFlyNarwhalServerCapabilities(ref);
+      if (!mounted || requestToken != _loadRequestToken) return false;
+      final loaded = await controller.loadDanmaku(
+        request,
+        allowLegacyKeyFallback: !capabilities.supportsModernContract,
+      );
+      if (!mounted || requestToken != _loadRequestToken) return false;
+      _localDanmakuAvailable = loaded;
+      controller.setVisibility(savedVisible && loaded);
+      if (mounted) setState(() {});
+      return loaded;
+    } catch (error) {
+      AppTalker.warning('Player', 'local danmaku server fallback failed: $error');
+      markUnavailable();
+      return false;
+    } finally {
+      _localDanmakuServerLoading = false;
+    }
+  }
+
+  Future<void> _loadLocalServerMetadata({required int requestToken}) async {
+    final itemGuid = widget.guid;
+    if (itemGuid.isEmpty || itemGuid == 'local') return;
+    final prefs = ref.read(preferencesManagerProvider);
+    final baseUrl = prefs.getBaseUrl() ?? '';
+    final token = prefs.getToken() ?? '';
+    if (baseUrl.isEmpty || token.isEmpty) return;
+    try {
+      final service = ref.read(playerServiceProvider);
+      final playInfo = await service
+          .getPlayInfo(itemGuid, mediaGuid: widget.mediaGuid)
+          .timeout(const Duration(seconds: 12));
+      if (!mounted ||
+          requestToken != _loadRequestToken ||
+          !_isLocalMode) {
+        return;
+      }
+      final mediaGuid = playInfo.mediaGuid.isNotEmpty
+          ? playInfo.mediaGuid
+          : (widget.mediaGuid ?? '');
+      if (mediaGuid.isEmpty) {
+        throw StateError('Missing media guid for local metadata');
+      }
+      final streamInfo = await service
+          .getStreamInfo(mediaGuid, ip: service.getIpHash(token))
+          .timeout(const Duration(seconds: 12));
+      if (!mounted ||
+          requestToken != _loadRequestToken ||
+          !_isLocalMode) {
+        return;
+      }
+      _playInfo = playInfo;
+      _streamInfo = streamInfo;
+      _localServerExternalSubtitles =
+          (streamInfo.subtitleStreams ?? const <SubtitleStream>[])
+              .where(
+                (subtitle) =>
+                    subtitle.isExternal == 1 || subtitle.extraFile == 1,
+              )
+              .toList();
+      _localServerMetadataAvailable = true;
+      if (playInfo.item.guid.isNotEmpty) {
+        _currentItemGuid = playInfo.item.guid;
+      }
+      _rebuildLocalPlayingInfoCache();
+      if (mounted) {
+        setState(() {
+          _episodeList = const [];
+          _currentEpisode = null;
+          _nextEpisode = null;
+          _nextEpisodeLoadPhase = NextEpisodeLoadPhase.unavailable;
+        });
+      }
+      _updateEpisodeAnalysisContext();
+      _resolveAndDispatchSkipSegments();
+      await _applyLocalMetadataResumeIfNeeded(playInfo);
+      if (!mounted || requestToken != _loadRequestToken || !_isLocalMode) {
+        return;
+      }
+      _queuePlayRecordUpdate(
+        positionMs: math.max(_timeline.value.position, 1000),
+      );
+      if (!_localDanmakuLoadedLocally && !_localDanmakuAvailable) {
+        unawaited(
+          _loadLocalDanmakuFromServer(
+            requestToken: requestToken,
+            playInfo: playInfo,
+          ),
+        );
+      }
+    } catch (error) {
+      AppTalker.warning(
+        'Player',
+        'local playback server metadata unavailable: $error',
+      );
+      if (!mounted || requestToken != _loadRequestToken) return;
+      if (_localServerMetadataAvailable) {
+        _localServerMetadataAvailable = false;
+        if (mounted) setState(() {});
+      }
+    }
+  }
+
+  Future<void> _applyLocalMetadataResumeIfNeeded(PlayInfoResponse playInfo) async {
+    if (_localMetadataResumeApplied || _localUserSeeked) return;
+    final player = _player;
+    if (player == null) return;
+    final resumeMs = playInfo.ts * 1000;
+    if (resumeMs <= 0) return;
+    if (player.state.position.inMilliseconds > 1500) return;
+    var target = resumeMs;
+    final durationMs = player.state.duration.inMilliseconds;
+    if (durationMs > 0 && target > durationMs - 1000) {
+      target = math.max(0, durationMs - 1000);
+    }
+    if (target <= 1000) return;
+    _localMetadataResumeApplied = true;
+    try {
+      await player.seek(Duration(milliseconds: target));
+      _lastCommandedSeekTarget = target;
+      _timeline.value = (position: target, buffered: _bufferedPosition);
+      _danmakuPosition.value = Duration(milliseconds: target);
+    } catch (error) {
+      AppTalker.warning('Player', 'local resume seek failed: $error');
+    }
+  }
+
+  Future<void> _refreshLocalServerExternalSubtitles() async {
+    final mediaGuid = _playInfo?.mediaGuid ??
+        _playingInfoCache?.currentVideoStream?.mediaGuid ??
+        '';
+    if (mediaGuid.isEmpty) return;
+    final service = ref.read(playerServiceProvider);
+    final prefs = ref.read(preferencesManagerProvider);
+    final token = prefs.getToken() ?? '';
+    final streamInfo = await service
+        .getStreamInfo(mediaGuid, ip: service.getIpHash(token))
+        .timeout(const Duration(seconds: 12));
+    if (!mounted || !_isLocalMode) return;
+    _streamInfo = streamInfo;
+    _localServerExternalSubtitles =
+        (streamInfo.subtitleStreams ?? const <SubtitleStream>[])
+            .where(
+              (subtitle) =>
+                  subtitle.isExternal == 1 || subtitle.extraFile == 1,
+            )
+            .toList();
+    _localServerMetadataAvailable = true;
+    if (_selectedSubtitleGuid != null &&
+        !_localSubtitlePanelStreams
+            .any((subtitle) => subtitle.guid == _selectedSubtitleGuid)) {
+      _selectedSubtitleGuid = null;
+      _requestedSubtitleGuid = null;
+    }
+    _rebuildLocalPlayingInfoCache();
+  }
+
+  Future<bool> _applyLocalEmbeddedSubtitleTrack(
+    SubtitleStream subtitleStream,
+  ) async {
+    final player = _player;
+    if (player == null) return false;
+    final trackId =
+        _localTrackService.embeddedSubtitleTrackId(subtitleStream);
+    final currentTracks =
+        _directLinkSubtitleTrackResolver.embeddedTracksOf(
+      player.state.tracks.subtitle,
+    );
+    if (currentTracks.isNotEmpty) {
+      final capturedIds = _localEmbeddedSubtitleTrackIds;
+      _embeddedSubtitleTracks = capturedIds == null
+          ? currentTracks
+          : currentTracks
+              .where((track) => capturedIds.contains(track.id))
+              .toList(growable: false);
+    }
+    var targetTrack = _embeddedSubtitleTracks
+        .where((track) => track.id == trackId)
+        .firstOrNull;
+    targetTrack ??= _localCapturedSubtitleTracks
+        .where((track) => track.id == trackId)
+        .firstOrNull;
+    if (targetTrack == null) {
+      _pendingEmbeddedSubtitleGuid = subtitleStream.guid;
+      return false;
+    }
+    _clearPositionLockedSubtitle();
+    final platform = player.platform;
+    try {
+      if (platform is NativePlayer) {
+        await platform.setProperty(
+          'sid',
+          targetTrack.id,
+          waitForInitialization: false,
+        );
+      } else {
+        await player.setSubtitleTrack(targetTrack);
+      }
+    } catch (error) {
+      AppTalker.warning(
+        'Player',
+        'local embedded subtitle sid switch failed: $error',
+      );
+      await player.setSubtitleTrack(targetTrack);
+    }
+    _pendingEmbeddedSubtitleGuid = null;
+    if (mounted && _isLocalMode) {
+      await _applySubtitleSettingsToMpv(ref.read(subtitleSettingsProvider));
+    }
+    return true;
+  }
+
+  Future<void> _applyLocalSidecarSubtitle(
+    SubtitleStream subtitleStream,
+  ) async {
+    final player = _player;
+    if (player == null) return;
+    final path = _localTrackService.sidecarFilePath(subtitleStream);
+    final bytes = await File(path).readAsBytes();
+    final content = utf8.decode(bytes, allowMalformed: true);
+    if (!mounted || !identical(player, _player)) return;
+    final expectedGuid = _requestedSubtitleGuid ?? _selectedSubtitleGuid;
+    if (expectedGuid != null && expectedGuid != subtitleStream.guid) return;
+    _clearPositionLockedSubtitle();
+    _sealLocalTrackCapture();
+    await player.setSubtitleTrack(SubtitleTrack.no());
+    await player.setSubtitleTrack(
+      SubtitleTrack.data(
+        content,
+        title:
+            subtitleStream.title.isNotEmpty ? subtitleStream.title : null,
+        language: subtitleStream.language.isNotEmpty
+            ? subtitleStream.language
+            : null,
+      ),
+    );
+    _updatePositionLockedSubtitle(content, subtitleStream.format);
+    if (mounted && _isLocalMode) {
+      await _applySubtitleSettingsToMpv(ref.read(subtitleSettingsProvider));
+    }
+  }
+
+  Future<void> _switchLocalSubtitleWithSessionFlow(
+    SubtitleStream? subtitle,
+  ) async {
+    final player = _player;
+    if (player == null) return;
+    final previousCache = _playingInfoCache;
+    final previousSubtitle = previousCache?.currentSubtitleStream;
+    if (subtitle != null && subtitle.guid != previousSubtitle?.guid) {
+      ref.read(toastManagerProvider.notifier).showToast(
+            _subtitleSwitchToastText(subtitle),
+            style: ToastStyle.liquidGlass,
+            type: ToastType.info,
+            category: 'subtitle-switch',
+          );
+    }
+    _clearPendingEmbeddedSubtitleSwitch(advanceToken: true);
+    if (subtitle != null &&
+        !_localSubtitlePanelStreams
+            .any((item) => item.guid == subtitle.guid) &&
+        !_isLocalEmbeddedSubtitleStream(subtitle) &&
+        !_isLocalSidecarSubtitleStream(subtitle)) {
+      _localServerExternalSubtitles = [
+        ..._localServerExternalSubtitles,
+        subtitle,
+      ];
+    }
+    try {
+      setState(() {
+        _isSubtitleSwitching = true;
+        _requestedSubtitleGuid = subtitle?.guid;
+        _selectedSubtitleGuid = subtitle?.guid;
+      });
+      final updatedCache = _composeLocalPlayingInfoCache();
+      _playingInfoCache = updatedCache;
+      ref
+          .read(playerViewModelProvider.notifier)
+          .updatePlayingInfo(updatedCache);
+      if (_localServerMetadataAvailable) {
+        _queuePlayRecordUpdate(
+          positionMs: player.state.position.inMilliseconds,
+          cacheOverride: updatedCache,
+        );
+      }
+      await _applyCurrentSubtitleTrack(subtitle, strict: true);
+      if (mounted) {
+        setState(() {
+          _isSubtitleSwitching = false;
+          _selectedSubtitleGuid = subtitle?.guid;
+        });
+      }
+    } catch (error) {
+      _playingInfoCache = previousCache;
+      if (previousCache != null) {
+        ref
+            .read(playerViewModelProvider.notifier)
+            .updatePlayingInfo(previousCache);
+      }
+      AppTalker.warning('Player', 'local switch subtitle failed: $error');
+      ref.read(toastManagerProvider.notifier).showToast(
+            _l10n.playerSubtitleSwitchFailed('$error'),
+            style: ToastStyle.liquidGlass,
+            type: ToastType.failed,
+            category: 'subtitle-switch:${widget.guid}',
+          );
+      if (mounted) {
+        setState(() {
+          _isSubtitleSwitching = false;
+          _selectedSubtitleGuid = previousSubtitle?.guid;
+          _requestedSubtitleGuid = previousSubtitle?.guid;
+        });
+      }
+    }
+  }
+
+  Future<void> _switchLocalAudioWithSessionFlow(AudioStream audio) async {
+    final player = _player;
+    if (player == null) return;
+    final cache = _playingInfoCache;
+    if (audio.guid.isNotEmpty &&
+        cache?.currentAudioStream?.guid == audio.guid) {
+      return;
+    }
+    final previousAudio = cache?.currentAudioStream;
+    final switchToken = ++_audioSwitchToken;
+    _requestedAudioGuid = audio.guid;
+    setState(() => _isLoading = true);
+    try {
+      final currentAudioTracks =
+          _directLinkAudioTrackResolver.embeddedTracksOf(
+        player.state.tracks.audio,
+      );
+      if (currentAudioTracks.isNotEmpty) {
+        final capturedIds = _localEmbeddedAudioTrackIds;
+        _embeddedAudioTracks = capturedIds == null
+            ? currentAudioTracks
+            : currentAudioTracks
+                .where((track) => capturedIds.contains(track.id))
+                .toList(growable: false);
+      }
+      if (!_isCurrentAudioSwitch(switchToken)) return;
+      if (_localTrackService.isAutoAudio(audio) || audio.guid.isEmpty) {
+        await player.setAudioTrack(AudioTrack.auto());
+      } else {
+        final trackId = _localTrackService.embeddedAudioTrackId(audio);
+        var track = _embeddedAudioTracks
+            .where((item) => item.id == trackId)
+            .firstOrNull;
+        track ??= _localCapturedAudioTracks
+            .where((item) => item.id == trackId)
+            .firstOrNull;
+        if (track == null) {
+          throw StateError('未找到匹配的本地音轨');
+        }
+        final platform = player.platform;
+        try {
+          if (platform is NativePlayer) {
+            await platform.setProperty(
+              'aid',
+              track.id,
+              waitForInitialization: false,
+            );
+          } else {
+            await player.setAudioTrack(track);
+          }
+        } catch (error) {
+          AppTalker.warning(
+            'Player',
+            'local mpv aid switch failed, fallback to setAudioTrack: $error',
+          );
+          await player.setAudioTrack(track);
+        }
+      }
+      if (!_isCurrentAudioSwitch(switchToken)) return;
+      _selectedAudioGuid = audio.guid;
+      final updatedCache = _composeLocalPlayingInfoCache();
+      _playingInfoCache = updatedCache;
+      ref
+          .read(playerViewModelProvider.notifier)
+          .updatePlayingInfo(updatedCache);
+      if (_localServerMetadataAvailable) {
+        _queuePlayRecordUpdate(
+          positionMs: player.state.position.inMilliseconds,
+          cacheOverride: updatedCache,
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _selectedAudioGuid = audio.guid;
+          _isLoading = false;
+        });
+      }
+      _refreshPlaybackDetailsImmediately();
+    } catch (error, stackTrace) {
+      if (_isCurrentAudioSwitch(switchToken)) {
+        _requestedAudioGuid = null;
+        ref.read(toastManagerProvider.notifier).showToast(
+              _l10n.playerSwitchAudioFailed('$error'),
+              style: ToastStyle.liquidGlass,
+              type: ToastType.failed,
+              category: 'player-audio-switch',
+            );
+        if (mounted) {
+          setState(() {
+            _selectedAudioGuid = previousAudio?.guid;
+            _isLoading = false;
+          });
+        }
+      }
+      AppTalker.error(
+        'Player',
+        error: error,
+        stackTrace: stackTrace,
+        message: 'local audio switch failed',
+      );
+    }
+  }
+
+  Future<void> _loadAndPlayLocalMedia({
+    required int requestToken,
+    required bool Function() isCurrent,
+    required bool fromBeginning,
+  }) async {
+    final localPath = widget.localPath?.trim() ?? '';
+    final player = _player;
+    if (player == null || localPath.isEmpty) return;
+    try {
+      await _closePlaybackSource();
+      _ensurePlaybackOperation(isCurrent);
+      _suspendPlaybackTransitionFeedback = true;
+      _hidePlaybackIndicator();
+      setState(() {
+        _isLoading = true;
+        _missingStrmLink = false;
+        _cloudPlaybackErrorVisible = false;
+      });
+
+      _localEmbeddedAudioTrackIds = null;
+      _localEmbeddedSubtitleTrackIds = null;
+      _localTrackCaptureSealed = false;
+      _localCapturedAudioTracks = const <AudioTrack>[];
+      _localCapturedSubtitleTracks = const <SubtitleTrack>[];
+      _localEmbeddedAudioStreams = const <AudioStream>[];
+      _localEmbeddedSubtitleStreams = const <SubtitleStream>[];
+      _localSidecarSubtitleStreams = const <SubtitleStream>[];
+      _localServerExternalSubtitles = const <SubtitleStream>[];
+      _localServerMetadataAvailable = false;
+      _localDanmakuAvailable = false;
+      _localDanmakuLoadedLocally = false;
+      _localDanmakuServerLoading = false;
+      _localUserSeeked = false;
+      _localMetadataResumeApplied = false;
+      _embeddedAudioTracks = const <AudioTrack>[];
+      _embeddedSubtitleTracks = const <SubtitleTrack>[];
+      _clearPendingEmbeddedSubtitleSwitch(advanceToken: true);
+      _disposeHlsSubtitleSession();
+      _playInfo = null;
+      _streamInfo = null;
+      _qualities = const [];
+      _currentQuality = null;
+      _currentResolution = '';
+      _currentBitrate = null;
+      _selectedAudioGuid = LocalPlaybackTrackService.audioAutoGuid;
+      _selectedSubtitleGuid = null;
+      _requestedAudioGuid = null;
+      _requestedSubtitleGuid = null;
+      _episodeList = const [];
+      _currentEpisode = null;
+      _nextEpisode = null;
+      _nextEpisodeLoadPhase = NextEpisodeLoadPhase.unavailable;
+      ref.read(danmakuControllerProvider.notifier).clear();
+      ref.read(danmakuControllerProvider.notifier).setVisibility(false);
+      _playingInfoCache = _composeLocalPlayingInfoCache();
+      ref
+          .read(playerViewModelProvider.notifier)
+          .updatePlayingInfo(_playingInfoCache!);
+
+      final platform = player.platform;
+      if (platform is NativePlayer) {
+        try {
+          await platform.setProperty('start', 'none');
+        } catch (_) {}
+        // Sidecar subtitles are discovered and applied explicitly below; stop
+        // mpv from auto-loading co-located files as extra external tracks.
+        try {
+          await platform.setProperty('sub-auto', 'no');
+        } catch (_) {}
+        // Local playback starts with subtitles off; mpv would otherwise
+        // auto-select a default embedded track while the panel shows off.
+        try {
+          await platform.setProperty('sid', 'no');
+        } catch (_) {}
+      }
+      _attachLocalTrackTracking(player);
+      await player.open(Media(localPath), play: false);
+      if (!mounted || !isCurrent() || !identical(player, _player)) return;
+      await _captureInitialLocalTracks(player);
+      if (!mounted || !isCurrent() || !identical(player, _player)) return;
+      unawaited(_scanLocalSidecarSubtitles(requestToken));
+
+      _volume = ref.read(playerSettingsManagerProvider).getVolume();
+      await player.setVolume(uiVolumeToMpvVolume(_volume));
+      if (!mounted || !isCurrent() || !identical(player, _player)) return;
+      _speed = ref.read(playerSettingsManagerProvider).getSpeed();
+      await player.setRate(_speed);
+      if (!mounted || !isCurrent() || !identical(player, _player)) return;
+
+      final playerDuration = player.state.duration.inMilliseconds;
+      setState(() {
+        _isLoading = false;
+        _isInitialized = true;
+        _isPlaying = player.state.playing;
+        _duration = playerDuration > 0 ? playerDuration : 0;
+      });
+
+      await _resumeAfterInitialSurfaceMount(isCurrent);
+      if (!isCurrent()) return;
+      if (!_localTrackCaptureSealed) {
+        _captureLocalEmbeddedTracks(player.state.tracks);
+      }
+      unawaited(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        if (!mounted ||
+            !isCurrent() ||
+            !identical(player, _player) ||
+            _localTrackCaptureSealed) {
+          return;
+        }
+        _captureLocalEmbeddedTracks(player.state.tracks);
+      }());
+
+      _resolveAndDispatchSkipSegments();
+      _introSkipController.dispatch(
+        EpisodeSessionStarted(
+          episodeGuid: _currentItemGuid,
+          effectiveStartPositionMilliseconds:
+              fromBeginning ? 0 : (widget.initialPositionMs ?? 0),
+          segments: _resolvedSkipSegments,
+          isAutoPlayEnabled:
+              ref.read(playerOverlayControllerProvider).isAutoPlayEnabled,
+          nextEpisodeLoadPhase: _nextEpisodeLoadPhase,
+        ),
+      );
+      _introSkipController.dispatch(const MediaOpened());
+      _introSkipController.dispatch(PlayingChanged(_isPlaying));
+      _updateEpisodeAnalysisContext();
+      _startPlayRecordTimer();
+      _suspendPlaybackTransitionFeedback = false;
+      _showUi();
+      unawaited(_applyWindowAspectRatio());
+
+      unawaited(_loadLocalDanmaku(requestToken: requestToken));
+      unawaited(_loadLocalServerMetadata(requestToken: requestToken));
+    } catch (error, stackTrace) {
+      if (error is PlaybackSourceSuperseded || !isCurrent()) return;
+      AppTalker.error(
+        'Player',
+        error: error,
+        stackTrace: stackTrace,
+        message: 'Error loading local media: $localPath',
+      );
+      ref.read(toastManagerProvider.notifier).showToast(
+            _l10n.playerLoadFailed('$error'),
+            style: ToastStyle.liquidGlass,
+            type: ToastType.failed,
+            category: 'playback-load:${widget.guid}',
+          );
+      _suspendPlaybackTransitionFeedback = false;
+    } finally {
+      if (isCurrent() && _isLoading) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
   Future<void> _loadAndPlayMedia({bool fromBeginning = false}) async {
     _strmStartupTimer?.cancel();
     _canRestartStrm = false;
     final requestToken = ++_loadRequestToken;
     final isCurrent = _capturePlaybackOperation();
+    if (_isLocalMode) {
+      await _loadAndPlayLocalMedia(
+        requestToken: requestToken,
+        isCurrent: isCurrent,
+        fromBeginning: fromBeginning,
+      );
+      return;
+    }
     PlaybackSourceLease? source;
     try {
       await _closePlaybackSource();
@@ -4439,6 +5486,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     // reported position echoes the request optimistically.
     final clampedTarget = targetMilliseconds.clamp(0, _duration).toInt();
     _lastCommandedSeekTarget = clampedTarget;
+    if (_isLocalMode) _localUserSeeked = true;
     await _seekExecutor.performSeek(
       targetMilliseconds: targetMilliseconds,
       origin: origin,
@@ -5721,9 +6769,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   Future<void> _onSubtitleSelected(String? subtitleGuid) async {
-    final stream = _streamInfo?.subtitleStreams
-        ?.where((item) => item.guid == subtitleGuid)
-        .firstOrNull;
+    final stream = _isLocalMode
+        ? (subtitleGuid == null
+            ? null
+            : _localSubtitlePanelStreams
+                .where((item) => item.guid == subtitleGuid)
+                .firstOrNull)
+        : _streamInfo?.subtitleStreams
+            ?.where((item) => item.guid == subtitleGuid)
+            .firstOrNull;
     await _switchSubtitleWithSessionFlow(stream);
   }
 
@@ -5875,6 +6929,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   Future<void> _switchAudioWithSessionFlow(AudioStream audio) async {
+    if (_isLocalMode) {
+      await _switchLocalAudioWithSessionFlow(audio);
+      return;
+    }
     final cache = _playingInfoCache;
     final player = _player;
     if (cache == null || player == null) {
@@ -6085,6 +7143,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   Future<void> _switchSubtitleWithSessionFlow(SubtitleStream? subtitle) async {
+    if (_isLocalMode) {
+      await _switchLocalSubtitleWithSessionFlow(subtitle);
+      return;
+    }
     final cache = _playingInfoCache;
     final player = _player;
     if (cache == null || player == null) {
@@ -6365,7 +7427,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               child: ValueListenableBuilder<Duration>(
                 valueListenable: _danmakuPosition,
                 builder: (context, position, _) {
-                  if (!_isInitialized || _visibleVideoSource?.isCurrent != true) {
+                  if (!_isInitialized ||
+                      (_visibleVideoSource?.isCurrent != true && !_isLocalMode)) {
                     return const SizedBox.shrink();
                   }
                   return PlayerDanmakuOverlay(
@@ -6996,6 +8059,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   Future<void> _onDanmakuTogglePressed() async {
     final danmakuState = ref.read(danmakuControllerProvider);
+    if (_isLocalMode) {
+      if (!_localDanmakuAvailable) {
+        ref.read(toastManagerProvider.notifier).showToast(
+              _l10n.localPlayerDanmakuUnavailable,
+              style: ToastStyle.liquidGlass,
+              type: ToastType.warning,
+              category: 'danmaku-unavailable',
+            );
+        return;
+      }
+      ref
+          .read(danmakuControllerProvider.notifier)
+          .setUserVisibility(!danmakuState.isVisible);
+      return;
+    }
     final turningOn = !danmakuState.isVisible;
 
     if (!turningOn) {
@@ -7199,8 +8277,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         // ahead of the trailing control cluster, mirroring the web player.
         // STRM files instead show a plain cloud icon with a static
         // 「正在直连播放 STRM 文件」hover tip (no direct/proxy switch, like web).
-        if (_playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm ??
-            false) ...[
+        if (!_isLocalMode &&
+            (_playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm ??
+                false)) ...[
           StrmPlayTipsFlyout(
             key: const ValueKey('player-strm-play-tips'),
             yOffset: _controlFlyoutOffset,
@@ -7210,8 +8289,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 PlayerFlyoutType.strmDirectPlay, hovered),
           ),
           const SizedBox(width: _trailingControlSpacing),
-        ] else if (_playingInfoCache?.streamInfo?.isCloudDirectMedia ??
-            false) ...[
+        ] else if (!_isLocalMode &&
+            (_playingInfoCache?.streamInfo?.isCloudDirectMedia ??
+                false)) ...[
           CloudAccountChip(
             key: const ValueKey('player-cloud-account-chip'),
             cloudStorageInfo: _playingInfoCache!.streamInfo!.cloudStorageInfo!,
@@ -7253,7 +8333,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           ),
           const SizedBox(width: _trailingControlSpacing),
         ],
-        if (_qualities.isNotEmpty && _currentResolution.isNotEmpty)
+        if (!_isLocalMode &&
+            _qualities.isNotEmpty &&
+            _currentResolution.isNotEmpty)
           QualityControlFlyout(
             qualities: _qualities,
             currentResolution: _currentResolution,
@@ -7269,7 +8351,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             onQualitySelected: _onQualitySelected,
           ),
         const SizedBox(width: _trailingControlSpacing),
-        if (settings.flyNarwhalServerEnabled) ...[
+        if (settings.flyNarwhalServerEnabled || _isLocalMode) ...[
           MouseRegion(
             onEnter: (_) => _overlayController.setHovered(
                 PlayerHoverZone.danmakuControl, true),
@@ -7282,10 +8364,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               svgAssetPath: danmakuState.isVisible
                   ? 'assets/images/danmu_open.svg'
                   : 'assets/images/danmu_close.svg',
-              onPressed: () => unawaited(_onDanmakuTogglePressed()),
-              tooltip: danmakuState.isVisible
-                  ? _l10n.playerDanmakuClose
-                  : _l10n.playerDanmakuOpen,
+              onPressed: _isLocalMode
+                  ? (_localDanmakuAvailable
+                      ? () => unawaited(_onDanmakuTogglePressed())
+                      : null)
+                  : () => unawaited(_onDanmakuTogglePressed()),
+              tooltip: _isLocalMode && !_localDanmakuAvailable
+                  ? _l10n.localPlayerDanmakuUnavailable
+                  : danmakuState.isVisible
+                      ? _l10n.playerDanmakuClose
+                      : _l10n.playerDanmakuOpen,
               size: 34,
               iconSize: 24,
             ),
@@ -7336,11 +8424,27 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           onSubtitleSettingsChanged: (settings) =>
               ref.read(subtitleSettingsProvider.notifier).state = settings,
           onSubtitleSelected: _onSubtitleSelected,
-          onOpenSubtitleSearch: _openSubtitleSearchDialog,
-          onOpenAddNasSubtitle: _openAddNasSubtitleDialog,
-          onOpenAddLocalSubtitle: _pickAndUploadLocalSubtitle,
+          onOpenSubtitleSearch:
+              _isLocalMode && !_localServerMetadataAvailable
+                  ? null
+                  : _openSubtitleSearchDialog,
+          onOpenAddNasSubtitle:
+              _isLocalMode && !_localServerMetadataAvailable
+                  ? null
+                  : _openAddNasSubtitleDialog,
+          onOpenAddLocalSubtitle:
+              _isLocalMode && !_localServerMetadataAvailable
+                  ? null
+                  : _pickAndUploadLocalSubtitle,
           onRequestDelete: _handleRequestDeleteSubtitle,
-          onPredownloadSimilar: _handlePredownloadSimilarSubtitle,
+          onPredownloadSimilar: _isLocalMode && !_localServerMetadataAvailable
+              ? null
+              : _handlePredownloadSimilarSubtitle,
+          canDeleteSubtitle: _isLocalMode
+              ? (subtitle) =>
+                  !_isLocalEmbeddedSubtitleStream(subtitle) &&
+                  !_isLocalSidecarSubtitleStream(subtitle)
+              : null,
           isEpisode: _isPlayingEpisode,
         ),
         const SizedBox(width: _trailingControlSpacing),
@@ -7348,6 +8452,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           listenable: _timeline,
           builder: (_, _) => PlayerSettingsMenu(
             playingInfoCache: _playingInfoCache,
+            localPlaybackMode: _isLocalMode,
             iso6391Map: _iso6391Map,
             iso6392Map: _iso6392Map,
             currentPositionMillis: _currentPosition,
@@ -7402,7 +8507,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             forceSdrDisabledReason: _forceSdrDisabledReason,
             directLinkCdnRange: _isDirectLinkCdnRange,
             onDirectLinkCdnRangeChanged: _onDirectLinkCdnRangeChanged,
-            directLinkCdnRangeVisible: _showDirectLinkCdnRange,
+            directLinkCdnRangeVisible:
+                !_isLocalMode && _showDirectLinkCdnRange,
             decodeMode: _decodeMode,
             onDecodeModeChanged: _onDecodeModeChanged,
             audioPassthrough: _isAudioPassthrough,
@@ -7656,24 +8762,26 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           iconSize: isWindowsStyle || _isMacOS ? 16 : 18,
                           borderRadius: playerTopBarActionBorderRadius,
                         ),
-                        const SizedBox(width: 4),
-                        // The GlobalKey lets the playback details morph
-                        // measure the trigger's rect as its spawn anchor (see
-                        // _resolvePlaybackDetailsSpawnRect).
-                        Builder(
-                          key: _playbackDetailsButtonKey,
-                          builder: (context) => PlayerActionButton.icon(
-                            key: const ValueKey(
-                              'player-playback-details-button',
+                        if (!_isLocalMode) ...[
+                          const SizedBox(width: 4),
+                          // The GlobalKey lets the playback details morph
+                          // measure the trigger's rect as its spawn anchor (see
+                          // _resolvePlaybackDetailsSpawnRect).
+                          Builder(
+                            key: _playbackDetailsButtonKey,
+                            builder: (context) => PlayerActionButton.icon(
+                              key: const ValueKey(
+                                'player-playback-details-button',
+                              ),
+                              iconData: FluentIcons.info,
+                              onPressed: _togglePlaybackDetails,
+                              tooltip: _l10n.playerPlaybackDetailsTooltip,
+                              size: _isMacOS ? 30 : 34,
+                              iconSize: isWindowsStyle || _isMacOS ? 16 : 18,
+                              borderRadius: playerTopBarActionBorderRadius,
                             ),
-                            iconData: FluentIcons.info,
-                            onPressed: _togglePlaybackDetails,
-                            tooltip: _l10n.playerPlaybackDetailsTooltip,
-                            size: _isMacOS ? 30 : 34,
-                            iconSize: isWindowsStyle || _isMacOS ? 16 : 18,
-                            borderRadius: playerTopBarActionBorderRadius,
                           ),
-                        ),
+                        ],
                         const SizedBox(width: 8),
                         const PlayerWindowCaptionControls(
                           keyPrefix: 'player-window',
@@ -8257,7 +9365,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   String get _displayTitle {
     final item = _playInfo?.item ?? _playingInfoCache?.item;
-    if (item == null) return '';
+    if (item == null) {
+      if (_isLocalMode) {
+        final path = widget.localPath ?? '';
+        final base = p.basenameWithoutExtension(path).trim();
+        return base;
+      }
+      return '';
+    }
     if (item.type == 'Episode' && item.tvTitle.isNotEmpty) {
       return item.tvTitle;
     }

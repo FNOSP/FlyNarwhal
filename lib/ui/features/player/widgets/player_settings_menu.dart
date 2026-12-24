@@ -12,6 +12,7 @@ import '../../../../providers/providers.dart';
 import '../../../../tooling/driver_test_mode.dart';
 import '../../../shared/tip_box.dart';
 import '../models/resolved_skip_segments.dart';
+import '../services/local_playback_track_service.dart';
 import 'player_action_button.dart';
 import 'player_settings_components.dart';
 import '../../../shared/g2_corner.dart';
@@ -253,6 +254,9 @@ class PlayerSettingsMenu extends StatefulWidget {
   final bool isFlyNarwhalServerAvailable;
   // Called when user tries to enable smart skip without full config
   final VoidCallback? onFlyNarwhalConfigMissing;
+  // Local downloaded-file playback: hides server-transcode-only entries
+  // (advanced H.264/SDR forcing) and the next-episode autoplay toggle.
+  final bool localPlaybackMode;
   // Whether this flyout is the currently-active one in the player overlay.
   final bool isActiveControl;
 
@@ -297,6 +301,7 @@ class PlayerSettingsMenu extends StatefulWidget {
     this.availableHwdec = const [],
     this.isFlyNarwhalServerAvailable = false,
     this.onFlyNarwhalConfigMissing,
+    this.localPlaybackMode = false,
     this.isActiveControl = false,
   });
 
@@ -713,6 +718,7 @@ class _PlayerSettingsMenuState extends State<PlayerSettingsMenu>
         availableHwdec: widget.availableHwdec,
         isFlyNarwhalServerAvailable: widget.isFlyNarwhalServerAvailable,
         onFlyNarwhalConfigMissing: widget.onFlyNarwhalConfigMissing,
+        localPlaybackMode: widget.localPlaybackMode,
       ),
     );
   }
@@ -808,6 +814,7 @@ class _SettingsFlyoutContent extends StatelessWidget {
   final bool isFlyNarwhalServerAvailable;
   // Called when user tries to enable smart skip without full config
   final VoidCallback? onFlyNarwhalConfigMissing;
+  final bool localPlaybackMode;
 
   const _SettingsFlyoutContent({
     super.key,
@@ -852,6 +859,7 @@ class _SettingsFlyoutContent extends StatelessWidget {
     required this.isFlyNarwhalServerAvailable,
     required this.onFlyNarwhalConfigMissing,
     required this.isSmartSkipConfigAvailable,
+    this.localPlaybackMode = false,
   });
 
   @override
@@ -985,6 +993,7 @@ class _SettingsFlyoutContent extends StatelessWidget {
             onNavigateToDecodeMode: () => onNavigate('DecodeMode'),
             onNavigateToSkipConfig: () => onNavigate('SkipConfig'),
             onNavigateToAdvanced: () => onNavigate('Advanced'),
+            localPlaybackMode: localPlaybackMode,
           ),
         );
     }
@@ -1009,6 +1018,7 @@ class _MainSettingsScreen extends StatelessWidget {
   final VoidCallback onNavigateToDecodeMode;
   final VoidCallback onNavigateToSkipConfig;
   final VoidCallback onNavigateToAdvanced;
+  final bool localPlaybackMode;
 
   const _MainSettingsScreen({
     required this.playingInfoCache,
@@ -1028,35 +1038,46 @@ class _MainSettingsScreen extends StatelessWidget {
     required this.onNavigateToDecodeMode,
     required this.onNavigateToSkipConfig,
     required this.onNavigateToAdvanced,
+    this.localPlaybackMode = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final currentAudio = playingInfoCache?.currentAudioStream;
-    final audioDisplayTexts = buildPlayerAudioDisplayTexts(
-      currentAudio,
-      iso6391Map,
-      iso6392Map,
-      unknownLabel: l10n.playerUnknown,
-      defaultSuffixTemplate: l10n.playerAudioDefaultSuffix('{language}'),
-    );
+    final audioDisplayTexts = currentAudio?.guid ==
+            LocalPlaybackTrackService.audioAutoGuid
+        ? PlayerAudioDisplayTexts(
+            summaryText: l10n.localPlayerTrackAuto,
+            primaryText: l10n.localPlayerTrackAuto,
+            secondaryLeadingText: '',
+            secondaryTrailingText: '',
+          )
+        : buildPlayerAudioDisplayTexts(
+            currentAudio,
+            iso6391Map,
+            iso6392Map,
+            unknownLabel: l10n.playerUnknown,
+            defaultSuffixTemplate: l10n.playerAudioDefaultSuffix('{language}'),
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         PlayerSettingsHeader(
           title: l10n.settingsTitle,
-          actionLabel: l10n.playerSettingsAdvanced,
-          onAction: onNavigateToAdvanced,
+          actionLabel:
+              localPlaybackMode ? null : l10n.playerSettingsAdvanced,
+          onAction: localPlaybackMode ? null : onNavigateToAdvanced,
         ),
         const SizedBox(height: 8),
-        PlayerSettingsToggleRow(
-          key: const ValueKey('player-settings-autoplay-toggle'),
-          title: l10n.playerSettingsAutoNext,
-          checked: isAutoPlay,
-          onChanged: onAutoPlayChanged,
-        ),
+        if (!localPlaybackMode)
+          PlayerSettingsToggleRow(
+            key: const ValueKey('player-settings-autoplay-toggle'),
+            title: l10n.playerSettingsAutoNext,
+            checked: isAutoPlay,
+            onChanged: onAutoPlayChanged,
+          ),
         // Skip config for episodes
         if (playingInfoCache?.isEpisode == true ||
             MediaType.tryParse(playingInfoCache?.item?.type) ==
@@ -1422,14 +1443,22 @@ class _AudioSettingsScreenState extends State<_AudioSettingsScreen> {
                   ...audioList.map((audio) {
                     final isSelected =
                         _isSameAudioStream(currentAudioStream, audio);
-                    final audioDisplayTexts = buildPlayerAudioDisplayTexts(
-                      audio,
-                      widget.iso6391Map,
-                      widget.iso6392Map,
-                      unknownLabel: l10n.playerUnknown,
-                      defaultSuffixTemplate:
-                          l10n.playerAudioDefaultSuffix('{language}'),
-                    );
+                    final audioDisplayTexts = audio.guid ==
+                            LocalPlaybackTrackService.audioAutoGuid
+                        ? PlayerAudioDisplayTexts(
+                            summaryText: l10n.localPlayerTrackAuto,
+                            primaryText: l10n.localPlayerTrackAuto,
+                            secondaryLeadingText: '',
+                            secondaryTrailingText: '',
+                          )
+                        : buildPlayerAudioDisplayTexts(
+                            audio,
+                            widget.iso6391Map,
+                            widget.iso6392Map,
+                            unknownLabel: l10n.playerUnknown,
+                            defaultSuffixTemplate:
+                                l10n.playerAudioDefaultSuffix('{language}'),
+                          );
 
                     return KeyedSubtree(
                       key: ValueKey(

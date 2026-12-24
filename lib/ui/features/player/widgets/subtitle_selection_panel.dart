@@ -60,6 +60,10 @@ class SubtitleSelectionPanel extends StatefulWidget {
   final ValueChanged<SubtitleStream>? onRequestDelete;
   final ValueChanged<SubtitleStream>? onPredownloadSimilar;
 
+  /// Optional per-item guard for the delete action. Returning false hides the
+  /// delete button for that subtitle (e.g. local sidecar files).
+  final bool Function(SubtitleStream)? canDeleteSubtitle;
+
   /// 当前播放的是否为剧集（有同系列其他集可下载字幕）；为 false 时
   /// 隐藏"为其他集下载相似字幕"入口。
   final bool isEpisode;
@@ -89,6 +93,7 @@ class SubtitleSelectionPanel extends StatefulWidget {
     this.onOpenAddLocalSubtitle,
     this.onRequestDelete,
     this.onPredownloadSimilar,
+    this.canDeleteSubtitle,
     this.isEpisode = false,
     this.useAcrylicBackground = false,
     this.autoHideScrollbar = false,
@@ -280,6 +285,11 @@ class _SubtitleSelectionPanelState extends State<SubtitleSelectionPanel> {
                                 final subtitle = widget.subtitles[index - 1];
                                 final showPredownload =
                                     _hasPredownloadButton(subtitle);
+                                final canDelete =
+                                    widget.onRequestDelete != null &&
+                                        (widget.canDeleteSubtitle
+                                                ?.call(subtitle) ??
+                                            true);
                                 return KeyedSubtree(
                                   key: key,
                                   child: _SubtitleItem(
@@ -291,10 +301,10 @@ class _SubtitleSelectionPanelState extends State<SubtitleSelectionPanel> {
                                         subtitle.guid,
                                     isExternal: subtitle.isExternal == 1,
                                     showPredownloadSimilar: showPredownload,
-                                    onDelete: widget.onRequestDelete == null
-                                        ? null
-                                        : () => widget.onRequestDelete!
-                                            .call(subtitle),
+                                    onDelete: canDelete
+                                        ? () => widget.onRequestDelete!
+                                            .call(subtitle)
+                                        : null,
                                     onPredownloadSimilar: showPredownload
                                         ? () => widget.onPredownloadSimilar!
                                             .call(subtitle)
