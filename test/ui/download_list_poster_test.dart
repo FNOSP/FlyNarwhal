@@ -33,10 +33,10 @@ void main() {
     FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic;
   });
 
-  testWidgets('renders a 16:9 poster with the resolution badge', (tester) async {
-    await tester.pumpWidget(
-      _app(const DownloadListPoster(quality: '1080p')),
-    );
+  testWidgets('renders a 16:9 poster with the resolution badge', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(const DownloadListPoster(quality: '1080p')));
     await tester.pumpAndSettle();
 
     final size = tester.getSize(find.byType(DownloadListPoster));
@@ -70,18 +70,70 @@ void main() {
     expect(find.text('4k'), findsOneWidget);
   });
 
-  testWidgets('shows the play button on hover and invokes onPlayTap', (
-    tester,
-  ) async {
-    var taps = 0;
-    await tester.pumpWidget(
-      _app(
+  testWidgets(
+    'shows overlay and hides badge when row hover is active, then plays on tap',
+    (tester) async {
+      var taps = 0;
+      Widget poster({required bool hovered}) => _app(
         DownloadListPoster(
           quality: '4k',
+          showHoverOverlay: hovered,
           onPlayTap: () => taps++,
         ),
-      ),
+      );
+      await tester.pumpWidget(poster(hovered: false));
+      await tester.pumpAndSettle();
+
+      final playIcon = find.byWidgetPredicate(
+        (widget) =>
+            widget is SvgPicture &&
+            widget.bytesLoader is SvgAssetLoader &&
+            (widget.bytesLoader as SvgAssetLoader).assetName ==
+                'assets/images/play_circle.svg',
+      );
+      expect(playIcon, findsOneWidget);
+      double playOpacity() => tester
+          .widget<AnimatedOpacity>(
+            find
+                .ancestor(of: playIcon, matching: find.byType(AnimatedOpacity))
+                .first,
+          )
+          .opacity;
+      double badgeOpacity() => tester
+          .widget<AnimatedOpacity>(
+            find
+                .ancestor(
+                  of: find.text('4k'),
+                  matching: find.byType(AnimatedOpacity),
+                )
+                .first,
+          )
+          .opacity;
+      expect(playOpacity(), 0);
+      expect(badgeOpacity(), 1);
+
+      await tester.pumpWidget(poster(hovered: true));
+      await tester.pumpAndSettle();
+      expect(playOpacity(), 1);
+      expect(badgeOpacity(), 0);
+      await tester.tap(find.byType(DownloadListPoster));
+      await tester.pump();
+      expect(taps, 1);
+    },
+  );
+
+  testWidgets('hovering the poster alone does not show the overlay', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(DownloadListPoster(quality: '4k', onPlayTap: () {})),
     );
+    await tester.pumpAndSettle();
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byType(DownloadListPoster)));
     await tester.pumpAndSettle();
 
     final playIcon = find.byWidgetPredicate(
@@ -91,25 +143,15 @@ void main() {
           (widget.bytesLoader as SvgAssetLoader).assetName ==
               'assets/images/play_circle.svg',
     );
-    expect(playIcon, findsOneWidget);
-    double overlayOpacity() => tester
+    final opacity = tester
         .widget<AnimatedOpacity>(
           find
               .ancestor(of: playIcon, matching: find.byType(AnimatedOpacity))
               .first,
         )
         .opacity;
-    expect(overlayOpacity(), 0);
-
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer();
-    addTearDown(mouse.removePointer);
-    await mouse.moveTo(tester.getCenter(find.byType(DownloadListPoster)));
-    await tester.pumpAndSettle();
-    expect(overlayOpacity(), 1);
-    await tester.tap(find.byType(DownloadListPoster));
-    await tester.pump();
-    expect(taps, 1);
+    expect(opacity, 0);
+    expect(find.text('4k'), findsOneWidget);
   });
 
   testWidgets('no play button or tap affordance without onPlayTap', (

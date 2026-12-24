@@ -12,10 +12,10 @@ import '../../shared/g2_corner.dart';
 ///
 /// Visually mirrors the shared banner poster (rounded G2 frame, contain-fit
 /// cover on a neutral track, hover scrim with a centered play button) but is
-/// purpose-built for downloads: it can show a downloaded cover file, always
-/// displays the resolution badge in the bottom-right corner, and never renders
-/// a score. It is independent of the shared [BannerPoster] so that component
-/// stays untouched.
+/// purpose-built for downloads: it can show a downloaded cover file, shows the
+/// resolution badge in the bottom-right unless the hover overlay is shown, and
+/// never renders a score. It is independent of the shared [BannerPoster] so
+/// that component stays untouched.
 class DownloadListPoster extends StatefulWidget {
   const DownloadListPoster({
     super.key,
@@ -23,6 +23,7 @@ class DownloadListPoster extends StatefulWidget {
     this.localPosterPath,
     this.remotePosterPath,
     this.onPlayTap,
+    this.showHoverOverlay = false,
     this.width = 104,
     this.scaleFactor = 1,
     this.semanticLabel,
@@ -40,6 +41,10 @@ class DownloadListPoster extends StatefulWidget {
 
   /// When non-null the poster shows a hover play button and calls this on tap.
   final VoidCallback? onPlayTap;
+
+  /// Whether the enclosing download task row is hovered. The host row owns
+  /// this state so the overlay covers the whole row instead of only the poster.
+  final bool showHoverOverlay;
 
   /// Layout width; height is derived from the fixed 16:9 aspect ratio.
   final double width;
@@ -66,6 +71,7 @@ class _DownloadListPosterState extends State<DownloadListPoster> {
     final width = snap(widget.width);
     final height = snap(widget.width * 9 / 16);
     final playable = widget.onPlayTap != null;
+    final showOverlay = widget.showHoverOverlay && playable;
     final playButtonSize = (_isPlayButtonHovered ? 34.0 : 30.0) * scale;
 
     return Semantics(
@@ -77,17 +83,14 @@ class _DownloadListPosterState extends State<DownloadListPoster> {
         child: DecoratedBox(
           decoration: g2Decoration(
             borderRadius: BorderRadius.circular(8 * scale),
-            side: BorderSide(
-              color: Colors.grey[160].withValues(alpha: 0.6),
-            ),
+            side: BorderSide(color: Colors.grey[160].withValues(alpha: 0.6)),
           ),
           child: G2ClipRRect(
             borderRadius: BorderRadius.circular(7 * scale),
             child: HoverButton(
               cursor: playable ? SystemMouseCursors.click : null,
               onPressed: widget.onPlayTap,
-              builder: (context, states) {
-                final isHovered = states.isHovered;
+              builder: (context, _) {
                 return Stack(
                   fit: StackFit.expand,
                   children: [
@@ -97,11 +100,11 @@ class _DownloadListPosterState extends State<DownloadListPoster> {
                       color: theme.resources.controlStrokeColorSecondary,
                       child: _buildCover(theme),
                     ),
-                    // Hover scrim.
+                    // Hover scrim driven by the enclosing task row.
                     Positioned.fill(
                       child: AnimatedOpacity(
                         duration: const Duration(milliseconds: 200),
-                        opacity: isHovered && playable ? 1 : 0,
+                        opacity: showOverlay ? 1 : 0,
                         child: ColoredBox(
                           color: const Color(0xFF1C1C1C).withValues(alpha: 0.5),
                         ),
@@ -114,7 +117,7 @@ class _DownloadListPosterState extends State<DownloadListPoster> {
                         alignment: Alignment.center,
                         child: AnimatedOpacity(
                           duration: const Duration(milliseconds: 200),
-                          opacity: isHovered ? 1 : 0,
+                          opacity: showOverlay ? 1 : 0,
                           child: MouseRegion(
                             cursor: SystemMouseCursors.click,
                             onEnter: (_) =>
@@ -141,25 +144,30 @@ class _DownloadListPosterState extends State<DownloadListPoster> {
                           ),
                         ),
                       ),
-                    // Resolution badge: always visible in the bottom-right.
+                    // Resolution badge: visible except while the hover
+                    // overlay is shown.
                     Positioned(
                       right: 4 * scale,
                       bottom: 4 * scale,
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 4 * scale,
-                          vertical: 1 * scale,
-                        ),
-                        decoration: g2Decoration(
-                          color: Colors.black.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(3 * scale),
-                        ),
-                        child: Text(
-                          widget.quality,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10 * scale,
-                            fontWeight: FontWeight.w600,
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 200),
+                        opacity: showOverlay ? 0 : 1,
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 4 * scale,
+                            vertical: 1 * scale,
+                          ),
+                          decoration: g2Decoration(
+                            color: Colors.black.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(3 * scale),
+                          ),
+                          child: Text(
+                            widget.quality,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 10 * scale,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),

@@ -344,7 +344,7 @@ class _DownloadListState extends ConsumerState<_DownloadList> {
   }
 }
 
-class _DownloadRow extends ConsumerWidget {
+class _DownloadRow extends ConsumerStatefulWidget {
   const _DownloadRow({
     required this.task,
     required this.index,
@@ -358,6 +358,19 @@ class _DownloadRow extends ConsumerWidget {
   final VoidCallback onCheck;
   final VideoTask task;
 
+  @override
+  ConsumerState<_DownloadRow> createState() => _DownloadRowState();
+}
+
+class _DownloadRowState extends ConsumerState<_DownloadRow> {
+  bool _hovered = false;
+
+  VideoTask get task => widget.task;
+  int get index => widget.index;
+  bool get selecting => widget.selecting;
+  bool get checked => widget.checked;
+  VoidCallback get onCheck => widget.onCheck;
+
   void _playLocal(BuildContext context) {
     final query = <String, String>{
       'path': task.path,
@@ -366,9 +379,8 @@ class _DownloadRow extends ConsumerWidget {
       if (task.danmakuFile != null) 'danmaku': task.danmakuFile!,
       if (task.danmakuRequestJson != null) 'request': task.danmakuRequestJson!,
     };
-    GoRouter.of(context).push(
-      Uri(path: '/player/local', queryParameters: query).toString(),
-    );
+    GoRouter.of(context)
+        .push(Uri(path: '/player/local', queryParameters: query).toString());
   }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
@@ -432,7 +444,7 @@ class _DownloadRow extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final text = FluentTheme.of(context).typography;
     final progress = task.total > 0
@@ -448,116 +460,120 @@ class _DownloadRow extends ConsumerWidget {
       VideoStatus.failed => l10n.videoDownloadFailed,
       VideoStatus.cancelled => l10n.videoDownloadCancelled,
     };
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          if (selecting) ...[
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: Checkbox(
-                key: ValueKey('downloads-check-$index'),
-                checked: checked,
-                onChanged: (_) => onCheck(),
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            if (selecting) ...[
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: Checkbox(
+                  key: ValueKey('downloads-check-$index'),
+                  checked: checked,
+                  onChanged: (_) => onCheck(),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            Tooltip(
+              message: task.path,
+              child: DownloadListPoster(
+                localPosterPath: task.posterFile,
+                remotePosterPath: task.posterPath,
+                quality: task.quality,
+                semanticLabel: task.title,
+                showHoverOverlay: _hovered,
+                onPlayTap: task.status == VideoStatus.completed
+                    ? () => _playLocal(context)
+                    : null,
               ),
             ),
-            const SizedBox(width: 10),
-          ],
-          Tooltip(
-            message: task.path,
-            child: DownloadListPoster(
-              localPosterPath: task.posterFile,
-              remotePosterPath: task.posterPath,
-              quality: task.quality,
-              semanticLabel: task.title,
-              onPlayTap: task.status == VideoStatus.completed
-                  ? () => _playLocal(context)
-                  : null,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  task.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodyStrong,
-                ),
-                const SizedBox(height: 6),
-                Text('${task.quality}  ·  $state', style: text.caption),
-                if (task.active || paused) ...[
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    task.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodyStrong,
+                  ),
                   const SizedBox(height: 6),
-                  ProgressBar(value: paused ? progress ?? 0 : progress),
-                  if (task.status == VideoStatus.downloading || paused)
-                    Text(
-                      progress == null
-                          ? bytes
-                          : '$bytes / ${FileUtils.formatFileSize(task.total)}  ·  ${progress.toStringAsFixed(1)}%',
-                      style: text.caption,
+                  Text('${task.quality}  ·  $state', style: text.caption),
+                  if (task.active || paused) ...[
+                    const SizedBox(height: 6),
+                    ProgressBar(value: paused ? progress ?? 0 : progress),
+                    if (task.status == VideoStatus.downloading || paused)
+                      Text(
+                        progress == null
+                            ? bytes
+                            : '$bytes / ${FileUtils.formatFileSize(task.total)}  ·  ${progress.toStringAsFixed(1)}%',
+                        style: text.caption,
+                      ),
+                  ],
+                  if (task.status == VideoStatus.completed)
+                    Tooltip(
+                      message: task.path,
+                      child: Text(
+                        task.path,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.caption,
+                      ),
                     ),
                 ],
-                if (task.status == VideoStatus.completed)
-                  Tooltip(
-                    message: task.path,
-                    child: Text(
-                      task.path,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.caption,
-                    ),
+              ),
+            ),
+            if (!selecting) ...[
+              const SizedBox(width: 8),
+              if (task.active || paused)
+                Tooltip(
+                  message: paused ? l10n.videoDownloadResume : l10n.playerPause,
+                  key: ValueKey(
+                    'downloads-${paused ? 'resume' : 'pause'}-$index',
                   ),
-              ],
-            ),
-          ),
-          if (!selecting) ...[
-            const SizedBox(width: 8),
-            if (task.active || paused)
+                  child: AppIconButton(
+                    icon: paused
+                        ? Builder(
+                            builder: (context) {
+                              final color = IconTheme.of(context).color;
+                              return SvgPicture.asset(
+                                'assets/images/play.svg',
+                                width: 14,
+                                height: 14,
+                                colorFilter: color == null
+                                    ? null
+                                    : ColorFilter.mode(color, BlendMode.srcIn),
+                              );
+                            },
+                          )
+                        : const Icon(FluentIcons.pause, size: 14),
+                    onPressed: () {
+                      final manager = ref.read(videoDownloadsProvider);
+                      if (paused) {
+                        manager.resume(task);
+                      } else {
+                        manager.pause(task);
+                      }
+                    },
+                  ),
+                ),
               Tooltip(
-                message: paused ? l10n.videoDownloadResume : l10n.playerPause,
-                key: ValueKey(
-                  'downloads-${paused ? 'resume' : 'pause'}-$index',
-                ),
+                message: l10n.videoDownloadRemove,
                 child: AppIconButton(
-                  icon: paused
-                      ? Builder(
-                          builder: (context) {
-                            final color = IconTheme.of(context).color;
-                            return SvgPicture.asset(
-                              'assets/images/play.svg',
-                              width: 14,
-                              height: 14,
-                              colorFilter: color == null
-                                  ? null
-                                  : ColorFilter.mode(color, BlendMode.srcIn),
-                            );
-                          },
-                        )
-                      : const Icon(FluentIcons.pause, size: 14),
-                  onPressed: () {
-                    final manager = ref.read(videoDownloadsProvider);
-                    if (paused) {
-                      manager.resume(task);
-                    } else {
-                      manager.pause(task);
-                    }
-                  },
+                  key: ValueKey('downloads-delete-$index'),
+                  icon: const Icon(FluentIcons.delete, size: 14),
+                  onPressed: () => _confirmDelete(context, ref),
                 ),
               ),
-            Tooltip(
-              message: l10n.videoDownloadRemove,
-              child: AppIconButton(
-                key: ValueKey('downloads-delete-$index'),
-                icon: const Icon(FluentIcons.delete, size: 14),
-                onPressed: () => _confirmDelete(context, ref),
-              ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 }
-

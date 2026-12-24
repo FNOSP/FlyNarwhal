@@ -1,14 +1,18 @@
 import 'dart:io';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:path/path.dart' as p;
+import 'package:fly_narwhal/data/models/fly_narwhal/danmaku.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/settings_glass_controls.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fly_narwhal/providers/video_downloads.dart';
+import 'package:fly_narwhal/ui/features/downloads/download_list_poster.dart';
 import 'package:fly_narwhal/ui/features/downloads/downloads_button.dart';
 import 'package:fly_narwhal/ui/features/downloads/video_download_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -58,6 +62,7 @@ class _Manager extends ChangeNotifier implements VideoDownloads {
 
   int calls = 0;
   final removeCalls = <(VideoTask, bool)>[];
+  final started = <Map<String, String>>[];
   @override
   final List<VideoTask> tasks;
 
@@ -114,7 +119,15 @@ class _Manager extends ChangeNotifier implements VideoDownloads {
     String? posterFile,
     String? danmakuFile,
     String? danmakuRequestJson,
-  }) => fail('Unexpected task');
+  }) {
+    started.add(<String, String>{
+      'title': title,
+      'fileName': fileName,
+      'quality': quality,
+      'directory': directory,
+    });
+    return true;
+  }
 }
 
 void main() {
@@ -123,12 +136,22 @@ void main() {
     bool agreed = false,
     Brightness brightness = Brightness.light,
     _Manager? manager,
+    bool flyNarwhalServer = false,
+    String? baseDirectory,
+    String title = 'Title',
   }) async {
     SharedPreferences.setMockInitialValues({
       if (agreed) 'video_download_disclaimer_accepted_v1': true,
-      if (!agreed)
+      if (baseDirectory != null)
+        'account.test-user.videoDownload.directory': baseDirectory
+      else if (!agreed || flyNarwhalServer)
         'account.test-user.videoDownload.directory': Directory.systemTemp.path,
       'account.another-user.videoDownload.directory': 'other',
+      if (flyNarwhalServer) ...{
+        'test-user::fly_narwhal_server_enabled': true,
+        'test-user::fly_narwhal_server_base_url': 'http://127.0.0.1:9',
+        'test-user::fly_narwhal_server_auth_code': 'test-code',
+      },
     });
     final prefs = await SharedPreferences.getInstance();
     manager ??= _Manager();
@@ -156,8 +179,20 @@ void main() {
                     ref,
                     itemGuid: 'movie',
                     mediaGuid: 'file',
-                    title: 'Title',
+                    title: title,
                     fileName: 'file.mkv',
+                    danmakuRequest: flyNarwhalServer
+                        ? const DanmakuRequest(
+                            doubanId: '',
+                            episodeNumber: 0,
+                            episodeTitle: 'Title',
+                            title: 'Title',
+                            seasonNumber: 0,
+                            season: true,
+                            guid: 'movie',
+                            parentGuid: '',
+                          )
+                        : null,
                   ),
                   child: const Text('Open'),
                 ),
@@ -169,6 +204,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     return currentManager;
+  }
+
+  Future<void> settleDownload(WidgetTester tester, _Manager manager) async {
+    for (var i = 0; i < 10 && manager.started.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+    }
   }
 
   for (final interrupted in [false, true]) {
@@ -222,6 +266,7 @@ void main() {
     (tester) async {
       final parent = Directory.systemTemp.absolute.path;
       final picked = Directory.current.absolute.path;
+      final finalPicked = p.join(picked, 'Title');
       await pump(tester, agreed: true);
       final prefs = await SharedPreferences.getInstance();
       final field = find.byKey(const ValueKey('video-download-path'));
@@ -250,9 +295,9 @@ void main() {
       expect(value(), parent);
       final browse = find.byKey(const ValueKey('video-download-browse'));
       await tap(browse);
-      expect(value(), picked);
+      expect(value(), finalPicked);
       await tap(browse);
-      expect(value(), picked);
+      expect(value(), finalPicked);
       expect(initialPaths, [parent, picked]);
       await tap(find.text('取消'));
       await tester.runAsync(() async {
@@ -268,7 +313,7 @@ void main() {
         'other',
       );
       await tap(find.text('Open'));
-      expect(value(), picked);
+      expect(value(), finalPicked);
       await tester.enterText(field, 'relative/path');
       await tap(find.text('下载'));
       expect(find.textContaining('绝对目录'), findsOneWidget);
@@ -280,6 +325,105 @@ void main() {
       expect(
         prefs.getString('account.test-user.videoDownload.directory'),
         picked,
+      );
+    },
+  );
+
+  testWidgets(
+    'dialog shows final folder path without video extension and downloads there',
+    (tester) async {
+      final base = Directory.systemTemp.createTempSync('download-dialog-test');
+      addTearDown(() => base.deleteSync(recursive: true));
+      final expected = p.join(base.path, 'BigBuckBunny');
+      final manager = _Manager(tasks: const <VideoTask>[]);
+      await pump(
+        tester,
+        agreed: true,
+        baseDirectory: base.path,
+        title: 'BigBuckBunny.mp4',
+        manager: manager,
+      );
+      final field = find.byKey(const ValueKey('video-download-path'));
+      String value() => tester.widget<TextBox>(field).controller!.text;
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(value(), expected);
+      expect(value(), isNot(endsWith('.mp4')));
+
+      await tester.runAsync(() async {
+        await tester.tap(find.text('下载'));
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+      });
+      await tester.pumpAndSettle();
+      await settleDownload(tester, manager);
+      expect(manager.started, hasLength(1));
+      expect(manager.started.single['directory'], expected);
+      expect(Directory(expected).existsSync(), isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getString('account.test-user.videoDownload.directory'),
+        base.path,
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(value(), expected);
+    },
+  );
+
+  testWidgets(
+    'picker appends the movie folder and starts in the displayed directory',
+    (tester) async {
+      final base = Directory.systemTemp.createTempSync('download-picker-base');
+      final picked = Directory.systemTemp.createTempSync(
+        'download-picker-picked',
+      );
+      addTearDown(() {
+        base.deleteSync(recursive: true);
+        picked.deleteSync(recursive: true);
+      });
+      final manager = _Manager(tasks: const <VideoTask>[]);
+      await pump(
+        tester,
+        agreed: true,
+        baseDirectory: base.path,
+        title: 'Serie.mkv',
+        manager: manager,
+      );
+      final channel = MethodChannel('plugins.flutter.io/file_selector');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'getDirectoryPath');
+        return picked.path;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      Future<void> tap(Finder finder) async {
+        await tester.runAsync(() async {
+          await tester.tap(finder);
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pumpAndSettle();
+      }
+
+      final expected = p.join(picked.path, 'Serie');
+      await tap(find.text('Open'));
+      final field = find.byKey(const ValueKey('video-download-path'));
+      String value() => tester.widget<TextBox>(field).controller!.text;
+      expect(value(), p.join(base.path, 'Serie'));
+
+      await tap(find.byKey(const ValueKey('video-download-browse')));
+      expect(value(), expected);
+
+      await tap(find.text('下载'));
+      await settleDownload(tester, manager);
+      expect(manager.started, hasLength(1));
+      expect(manager.started.single['directory'], expected);
+      expect(Directory(expected).existsSync(), isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getString('account.test-user.videoDownload.directory'),
+        picked.path,
       );
     },
   );
@@ -340,6 +484,95 @@ void main() {
       expect(find.text('暂无已下载的视频'), findsOneWidget);
     },
   );
+  testWidgets('danmaku option is a toggle switch above the save location', (
+    tester,
+  ) async {
+    await pump(tester, agreed: true, flyNarwhalServer: true);
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    final toggle = find.byKey(const ValueKey('video-download-danmaku'));
+    expect(toggle, findsOneWidget);
+    expect(tester.widget<ToggleSwitch>(toggle).checked, isFalse);
+    final danmakuLabel = find.text('同时下载弹幕');
+    expect(danmakuLabel, findsOneWidget);
+    final directoryLabel = find.text('保存位置');
+    expect(directoryLabel, findsOneWidget);
+    expect(
+      tester.getTopLeft(toggle).dy,
+      lessThan(tester.getTopLeft(directoryLabel).dy),
+    );
+    expect(
+      (tester.getCenter(toggle).dy - tester.getCenter(danmakuLabel).dy).abs(),
+      lessThan(4),
+    );
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ToggleSwitch>(toggle).checked, isTrue);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+    'hovering the whole completed row shows poster overlay and hides badge',
+    (tester) async {
+      final manager = _Manager(
+        tasks: [_Task('Complete', VideoStatus.completed)],
+      );
+      await pump(tester, manager: manager);
+      await tester.tap(find.byType(DownloadsButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('已下载'));
+      await tester.pumpAndSettle();
+
+      final poster = find.byType(DownloadListPoster);
+      expect(poster, findsOneWidget);
+      final playIcon = find.byWidgetPredicate(
+        (widget) =>
+            widget is SvgPicture &&
+            widget.bytesLoader is SvgAssetLoader &&
+            (widget.bytesLoader as SvgAssetLoader).assetName ==
+                'assets/images/play_circle.svg',
+      );
+      expect(playIcon, findsOneWidget);
+      double playOpacity() => tester
+          .widget<AnimatedOpacity>(
+            find
+                .ancestor(of: playIcon, matching: find.byType(AnimatedOpacity))
+                .first,
+          )
+          .opacity;
+      double badgeOpacity() => tester
+          .widget<AnimatedOpacity>(
+            find
+                .ancestor(
+                  of: find.text('4k'),
+                  matching: find.byType(AnimatedOpacity),
+                )
+                .first,
+          )
+          .opacity;
+      expect(playOpacity(), 0);
+      expect(badgeOpacity(), 1);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      // Hover the task title to prove the overlay follows the whole row, not
+      // just the poster itself.
+      await mouse.moveTo(tester.getCenter(find.text('Complete')));
+      await tester.pumpAndSettle();
+      expect(playOpacity(), 1);
+      expect(badgeOpacity(), 0);
+
+      await mouse.moveTo(const Offset(760, 540));
+      await tester.pumpAndSettle();
+      expect(playOpacity(), 0);
+      expect(badgeOpacity(), 1);
+    },
+  );
+
   testWidgets(
     'badge counts transfers, selection spans tabs and can be cleared',
     (tester) async {

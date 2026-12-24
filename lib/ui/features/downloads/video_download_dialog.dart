@@ -75,13 +75,67 @@ DanmakuRequest buildDanmakuRequestFromItem(ItemResponse item) {
   );
 }
 
-/// Sanitizes [title] into a filesystem-safe folder name.
+const _videoFileExtensions = <String>{
+  'mp4',
+  'mkv',
+  'avi',
+  'mov',
+  'wmv',
+  'flv',
+  'webm',
+  'm4v',
+  'mpg',
+  'mpeg',
+  'ts',
+  'm2ts',
+  'mts',
+  'rmvb',
+  'rm',
+  '3gp',
+  'vob',
+  'ogv',
+  'f4v',
+  'asf',
+  'divx',
+  'm2v',
+  'mxf',
+  'wtv',
+};
+
+/// Sanitizes [title] into a filesystem-safe folder name, dropping a known
+/// video file extension first (e.g. `BigBuckBunny.mp4` -> `BigBuckBunny`).
 String _safeFolderName(String title) {
-  final safe = title
+  var base = title.trim();
+  final dot = base.lastIndexOf('.');
+  if (dot > 0) {
+    final extension = base.substring(dot + 1).toLowerCase();
+    if (_videoFileExtensions.contains(extension)) {
+      base = base.substring(0, dot);
+    }
+  }
+  final safe = base
       .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_')
       .replaceAll(RegExp(r'[. ]+$'), '')
       .trim();
   return safe.isEmpty ? 'video' : String.fromCharCodes(safe.runes.take(80));
+}
+
+/// The base folder to remember when the user accepts [destination]: when the
+/// final path ends with the movie folder, persist its parent so reopening the
+/// dialog does not append the movie folder a second time.
+String _baseDirectoryFor(String destination, String folderName) {
+  final normalized = p.normalize(destination);
+  if (p.basename(normalized) == folderName) {
+    return p.dirname(normalized);
+  }
+  return normalized;
+}
+
+Future<bool> _isValidDownloadDestination(String destination) async {
+  final resolved = _resolveDirectory(destination);
+  if (!p.isAbsolute(resolved)) return false;
+  if (await _isDirectory(resolved)) return true;
+  return _isDirectory(p.dirname(resolved));
 }
 
 String _posterExtension(String url) {
@@ -117,10 +171,7 @@ Future<String?> _downloadPoster(
 
 /// Fetches the danmaku for [request] and serializes the selected list to JSON.
 /// Returns null when the server has no danmaku or the request fails.
-Future<String?> _fetchDanmakuJson(
-  WidgetRef ref,
-  DanmakuRequest request,
-) async {
+Future<String?> _fetchDanmakuJson(WidgetRef ref, DanmakuRequest request) async {
   try {
     final capabilities = await probeFlyNarwhalServerCapabilities(ref);
     final result = await ref
@@ -187,15 +238,18 @@ Future<void> showVideoDownloadDialog(
     }
     final store = ref.read(accountSettingsStoreProvider);
     final manager = ref.read(videoDownloadsProvider);
+    final folderName = _safeFolderName(title);
     final saved = store.readAccount<String>(
       guid: guid,
       setting: _directorySetting,
     );
-    final initial = saved ?? await _systemDownloads();
+    final initialBase = saved ?? await _systemDownloads();
     if (!context.mounted || manager != ref.read(videoDownloadsProvider)) return;
-    var directory = initial;
+    final initialDirectory = p.join(initialBase, folderName);
+    var directory = initialDirectory;
     // The danmaku toggle is only offered while the server can actually answer.
-    final serverAvailable = ref.read(settingsProvider).isFlyNarwhalServerAvailable &&
+    final serverAvailable =
+        ref.read(settingsProvider).isFlyNarwhalServerAvailable &&
         !ref.read(legacyAuthRestrictedProvider) &&
         danmakuRequest != null;
     final selection = await showDialog<_DownloadSelection>(
@@ -203,19 +257,24 @@ Future<void> showVideoDownloadDialog(
       builder: (_) => _DownloadDialog(
         title: title,
         poster: poster,
-        initialDirectory: initial,
+        initialDirectory: initialDirectory,
+        initialBaseDirectory: initialBase,
+        folderName: folderName,
         showDanmakuOption: serverAvailable,
         onDirectoryChanged: (value) => directory = _resolveDirectory(value),
         load: () => manager.qualities(itemGuid, mediaGuid),
       ),
     );
-    // Remember valid edits even when closing without starting a transfer.
-    if (directory != initial &&
-        (selection != null || await _isDirectory(directory))) {
+    final storedBase = _baseDirectoryFor(directory, folderName);
+    // Remember the base folder even when closing without starting a transfer.
+    if (storedBase != initialBase &&
+        (selection != null ||
+            await _isDirectory(storedBase) ||
+            await _isDirectory(directory))) {
       await store.writeAccount(
         guid: guid,
         setting: _directorySetting,
-        value: directory,
+        value: storedBase,
       );
     }
     if (selection == null ||
@@ -224,9 +283,10 @@ Future<void> showVideoDownloadDialog(
       return;
     }
 
-    // The chosen path is the base; the video, cover and danmaku all live in a
-    // per-movie subdirectory so a download never scatters files into the base.
-    final downloadDir = p.join(directory, _safeFolderName(title));
+    // The input is the exact destination directory; the video, cover and
+    // danmaku all live directly inside it.
+    final downloadDir = directory;
+    await Directory(downloadDir).create(recursive: true);
 
     // Download the cover first so offline playback always has one.
     final resolvedPosterUrl = posterUrl;
@@ -235,10 +295,7 @@ Future<void> showVideoDownloadDialog(
         : await _downloadPoster(
             ref,
             resolvedPosterUrl,
-            p.join(
-              downloadDir,
-              'poster${_posterExtension(resolvedPosterUrl)}',
-            ),
+            p.join(downloadDir, 'poster${_posterExtension(resolvedPosterUrl)}'),
           );
 
     // Optionally fetch and persist danmaku into the same directory.
@@ -305,6 +362,8 @@ class _DownloadDialog extends StatefulWidget {
     required this.title,
     required this.poster,
     required this.initialDirectory,
+    required this.initialBaseDirectory,
+    required this.folderName,
     required this.showDanmakuOption,
     required this.onDirectoryChanged,
     required this.load,
@@ -312,6 +371,8 @@ class _DownloadDialog extends StatefulWidget {
   final String title;
   final ImageProvider? poster;
   final String initialDirectory;
+  final String initialBaseDirectory;
+  final String folderName;
   final bool showDanmakuOption;
   final ValueChanged<String> onDirectoryChanged;
   final Future<List<String>> Function() load;
@@ -322,6 +383,7 @@ class _DownloadDialog extends StatefulWidget {
 
 class _DownloadDialogState extends State<_DownloadDialog> {
   late final _path = TextEditingController(text: widget.initialDirectory);
+  late String _baseDirectory = widget.initialBaseDirectory;
   late Future<List<String>> _request = widget.load();
   String? _selected;
   String? _error;
@@ -335,6 +397,10 @@ class _DownloadDialogState extends State<_DownloadDialog> {
   }
 
   void _changed(String value) {
+    final normalized = p.normalize(_resolveDirectory(value));
+    _baseDirectory = p.basename(normalized) == widget.folderName
+        ? p.dirname(normalized)
+        : normalized;
     widget.onDirectoryChanged(value);
     if (_error != null) setState(() => _error = null);
   }
@@ -343,19 +409,23 @@ class _DownloadDialogState extends State<_DownloadDialog> {
     final l10n = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
-      final current = _resolveDirectory(_path.text);
-      final initial = await _isDirectory(current) ? current : null;
+      final initial = await _isDirectory(_baseDirectory)
+          ? _baseDirectory
+          : null;
       if (!mounted) return;
       final result = await getDirectoryPath(
         initialDirectory: initial,
         confirmButtonText: l10n.videoDownloadChooseFolder,
       );
       if (result == null || result.isEmpty || !mounted) return;
+      final base = p.normalize(result);
+      final directory = p.join(base, widget.folderName);
+      _baseDirectory = base;
       _path.value = TextEditingValue(
-        text: result,
-        selection: TextSelection.collapsed(offset: result.length),
+        text: directory,
+        selection: TextSelection.collapsed(offset: directory.length),
       );
-      _changed(result);
+      _changed(directory);
     } on Exception {
       if (mounted) _error = l10n.videoDownloadPickerFailed;
     } finally {
@@ -365,12 +435,11 @@ class _DownloadDialogState extends State<_DownloadDialog> {
 
   Future<void> _submit(String quality) async {
     setState(() => _busy = true);
-    final valid = await _isDirectory(_resolveDirectory(_path.text));
+    final valid = await _isValidDownloadDestination(_path.text);
     if (!mounted) return;
     if (valid) {
-      Navigator.of(context).pop(
-        _DownloadSelection(quality: quality, withDanmaku: _withDanmaku),
-      );
+      Navigator.of(context)
+          .pop(_DownloadSelection(quality: quality, withDanmaku: _withDanmaku));
     } else {
       setState(() {
         _busy = false;
@@ -460,6 +529,26 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                     l10n.videoDownloadLoadFailed,
                     style: theme.typography.caption,
                   ),
+                if (widget.showDanmakuOption) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.videoDownloadDanmaku,
+                          style: theme.typography.bodyStrong,
+                        ),
+                      ),
+                      ToggleSwitch(
+                        key: const ValueKey('video-download-danmaku'),
+                        checked: _withDanmaku,
+                        onChanged: _busy
+                            ? null
+                            : (value) => setState(() => _withDanmaku = value),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Text(
                   l10n.videoDownloadDirectory,
@@ -484,34 +573,6 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                     onPressed: _busy ? null : _browse,
                   ),
                 ),
-                if (widget.showDanmakuOption) ...[
-                  const SizedBox(height: 14),
-                  MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () =>
-                          setState(() => _withDanmaku = !_withDanmaku),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Checkbox(
-                            key: const ValueKey('video-download-danmaku'),
-                            checked: _withDanmaku,
-                            onChanged: (value) => setState(
-                              () => _withDanmaku = value ?? false,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            l10n.videoDownloadDanmaku,
-                            style: theme.typography.body,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
