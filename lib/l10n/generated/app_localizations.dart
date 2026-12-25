@@ -7729,6 +7729,72 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'保存'**
   String get libraryCoverCropSave;
+
+  /// Login page entry that opens the LAN NAS discovery dialog.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索局域网设备'**
+  String get loginLanDiscoveryEntry;
+
+  /// No description provided for @lanDiscoveryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索局域网设备'**
+  String get lanDiscoveryTitle;
+
+  /// No description provided for @lanDiscoveryScanning.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在搜索局域网设备…'**
+  String get lanDiscoveryScanning;
+
+  /// No description provided for @lanDiscoveryScanningHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请确保设备与 NAS 连接在同一局域网'**
+  String get lanDiscoveryScanningHint;
+
+  /// No description provided for @lanDiscoveryEmptyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'未发现局域网设备'**
+  String get lanDiscoveryEmptyTitle;
+
+  /// No description provided for @lanDiscoveryEmptyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请确认 NAS 已开机，且与当前设备处于同一局域网'**
+  String get lanDiscoveryEmptyHint;
+
+  /// No description provided for @lanDiscoveryErrorTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索失败'**
+  String get lanDiscoveryErrorTitle;
+
+  /// No description provided for @lanDiscoveryErrorHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法启动局域网设备搜索，请稍后重试'**
+  String get lanDiscoveryErrorHint;
+
+  /// No description provided for @lanDiscoveryRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新搜索'**
+  String get lanDiscoveryRetry;
+
+  /// No description provided for @lanDiscoveryClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get lanDiscoveryClose;
+
+  /// No description provided for @lanDiscoverySelectHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击设备即可自动填入登录地址'**
+  String get lanDiscoverySelectHint;
 }
 
 class _AppLocalizationsDelegate

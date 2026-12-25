@@ -31,11 +31,13 @@ import '../../../core/network/dio_client.dart';
 import '../../../core/network/ssl/ssl_error_detector.dart';
 import '../../../core/utils/log/app_talker.dart';
 import '../../../data/models/login_history.dart';
+import '../../../domain/discovery/nas_discovery_result.dart';
 import '../../../data/storage/preferences_manager.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/global_refresh.dart';
 import '../../../providers/providers.dart';
 import 'widgets/history_sidebar.dart';
+import 'widgets/lan_device_discovery_dialog.dart';
 import 'widgets/login_glass.dart';
 import '../../shared/g2_corner.dart';
 import '../../shared/window_caption.dart';
@@ -68,6 +70,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _rememberPassword = false;
   bool _isNasLogin = false;
   bool _showHistorySidebar = false;
+  bool _showLanDiscoveryDialog = false;
   bool _passwordVisible = false;
   bool _showFnConnectWebView = false;
   bool _isProbeMode = false;
@@ -179,8 +182,73 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() => _showHistorySidebar = false);
   }
 
+  void _openLanDiscoveryDialog() {
+    if (_showFnConnectWebView) return;
+    setState(() {
+      _showHistorySidebar = false;
+      _showLanDiscoveryDialog = true;
+    });
+  }
+
+  void _closeLanDiscoveryDialog() {
+    if (!mounted) return;
+    if (_showLanDiscoveryDialog) {
+      setState(() => _showLanDiscoveryDialog = false);
+    }
+  }
+
+  /// Fills the login form with the endpoint of a NAS found on the LAN.
+  void _applyDiscoveredDevice(NasDiscoveryResult device) {
+    final host = device.preferredHost;
+    setState(() {
+      _showLanDiscoveryDialog = false;
+      _isNasLogin = false;
+      _isHttps = device.loginUsesHttps;
+      if (host != null && host.isNotEmpty) {
+        _hostController.text = host;
+      }
+      _portController.text = device.loginPort.toString();
+      _autoLoginFromHistory = false;
+    });
+  }
+
+  Widget _buildLanDiscoveryEntry() {
+    final l10n = AppLocalizations.of(context);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GlassButton.custom(
+        key: const ValueKey('login-lan-discovery-entry'),
+        onTap: _openLanDiscoveryDialog,
+        height: 40,
+        width: 176,
+        shape: const LiquidRoundedSuperellipse(borderRadius: 20),
+        useOwnLayer: true,
+        quality: GlassQuality.premium,
+        settings: loginSidebarGlassSettings,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              FluentIcons.wifi,
+              size: 14,
+              color: Color(0xFFE6E8EC),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              l10n.loginLanDiscoveryEntry,
+              style: const TextStyle(color: Color(0xFFE6E8EC), fontSize: 13),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   bool get _canSubmitLogin {
-    if (_isFinalizing || _showFnConnectWebView || _showHistorySidebar) {
+    if (_isFinalizing ||
+        _showFnConnectWebView ||
+        _showHistorySidebar ||
+        _showLanDiscoveryDialog) {
       return false;
     }
     return !ref.read(loginViewModelProvider).isLoading;
@@ -1221,6 +1289,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
               ),
             ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 26,
+              child: Center(child: _buildLanDiscoveryEntry()),
+            ),
             // History sidebar backdrop
             Positioned.fill(
               child: AnimatedOpacity(
@@ -1402,6 +1476,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ],
                   ),
+                ),
+              ),
+            if (_showLanDiscoveryDialog)
+              Positioned.fill(
+                child: LanDeviceDiscoveryDialog(
+                  onSelect: _applyDiscoveredDevice,
+                  onDismiss: _closeLanDiscoveryDialog,
                 ),
               ),
           ],
