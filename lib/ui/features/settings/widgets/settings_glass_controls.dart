@@ -45,10 +45,9 @@ class SettingsGlassSlider extends StatelessWidget {
   static const double trackHeight = 5;
 
   /// Glass optics for the lifted thumb while it is being dragged.
-  static final LiquidGlassSettings pressedSettings = LiquidGlassSettings
-      .ios26Indicator
-      .copyWith(
-        refractiveIndex: 1.24,
+  static LiquidGlassSettings get pressedSettings =>
+      LiquidGlassSettings.ios26Indicator.copyWith(
+        refractiveIndex: 1.07,
         lightIntensity: 0.42,
         rimLight: 1.0,
         rimShade: 0.28,
