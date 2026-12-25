@@ -5,6 +5,7 @@ import 'package:fly_narwhal/data/models/home_models.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fly_narwhal/ui/features/home/widgets/recently_watched.dart';
+import 'package:fly_narwhal/ui/features/movie_detail/detail_components.dart';
 import 'package:fly_narwhal/ui/navigation/poster_transition.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -235,6 +236,124 @@ void main() {
       expect(find.byKey(cover), findsOneWidget);
     },
   );
+
+  testWidgets('detail play button expands and collapses the player', (
+    tester,
+  ) async {
+    PosterOrigin? captured;
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => Stack(
+            children: [
+              Positioned(
+                left: 40,
+                top: 60,
+                child: DetailPlayButton(
+                  text: 'Play',
+                  onPressed: (origin) {
+                    captured = origin;
+                    context.push('/player/1', extra: origin);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        GoRoute(
+          path: '/player/:guid',
+          pageBuilder: (context, state) => playerPage(
+            key: state.pageKey,
+            origin: state.extra as PosterOrigin?,
+            child: const SizedBox(key: ValueKey('video')),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(FluentApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    final buttonRect = tester.getRect(find.byType(DetailPlayButton));
+    await tester.tap(find.byType(DetailPlayButton));
+    await tester.pump();
+    await tester.pump();
+    expect(captured, isNotNull);
+    final clip = find
+        .ancestor(
+          of: find.byKey(const ValueKey('video')),
+          matching: find.byType(ClipRSuperellipse),
+        )
+        .first;
+    expect(tester.getRect(clip), buttonRect);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.getSize(clip).width, greaterThan(buttonRect.width));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(clip), const Size(800, 600));
+    router.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 424));
+    expect(tester.getRect(clip).left, closeTo(buttonRect.left, 2));
+    expect(tester.getRect(clip).top, closeTo(buttonRect.top, 2));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('video')), findsNothing);
+  });
+
+  testWidgets('entry morph follows source that moves while transitioning', (
+    tester,
+  ) async {
+    final key = GlobalKey();
+    final left = ValueNotifier(40.0);
+    addTearDown(left.dispose);
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => ValueListenableBuilder<double>(
+            valueListenable: left,
+            builder: (_, x, child) => Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: EdgeInsets.only(left: x, top: 60),
+                child: SizedBox(key: key, width: 120, height: 56),
+              ),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/player/:guid',
+          pageBuilder: (context, state) => playerPage(
+            key: state.pageKey,
+            origin: state.extra as PosterOrigin?,
+            child: const SizedBox(key: ValueKey('video')),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(FluentApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    final origin = PosterOrigin.captureControl(key);
+    expect(origin, isNotNull);
+    router.push('/player/1', extra: origin);
+    await tester.pump();
+    await tester.pump();
+    final clip = find
+        .ancestor(
+          of: find.byKey(const ValueKey('video')),
+          matching: find.byType(ClipRSuperellipse),
+        )
+        .first;
+    expect(tester.getRect(clip).left, closeTo(40, 1));
+    left.value = 200;
+    // The bounds read during build reflect the previous frame's layout, so
+    // the relocated source is picked up on the following tick.
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.getRect(clip).left, greaterThan(120));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(clip), const Size(800, 600));
+  });
 
   testWidgets('reduced motion skips cover animation', (tester) async {
     final key = GlobalKey();

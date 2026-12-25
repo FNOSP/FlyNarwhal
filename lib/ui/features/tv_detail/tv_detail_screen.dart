@@ -24,6 +24,7 @@ import '../movie_detail/detail_components.dart';
 import '../../shared/glass_menu_flyout.dart';
 import '../../shared/movie_poster.dart';
 import '../../shared/toast.dart';
+import '../../navigation/poster_transition.dart';
 import 'tv_detail_view_model.dart';
 
 String _buildImageUrl(String baseUrl, String path) {
@@ -188,7 +189,7 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
     return result.success;
   }
 
-  Future<void> _playMedia() async {
+  Future<void> _playMedia(PosterOrigin? origin) async {
     final playInfo = widget.state.playInfo;
     if (playInfo == null) return;
 
@@ -196,7 +197,7 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
         playInfo.item.guid.isNotEmpty ? playInfo.item.guid : widget.guid;
     ref.read(navigationStackProvider.notifier).playerSourcePath =
         '/tv/${widget.guid}';
-    context.push('/player/$targetGuid');
+    context.push('/player/$targetGuid', extra: origin);
   }
 
   void _showDescriptionDialog(ItemResponse item) {

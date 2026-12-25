@@ -50,6 +50,7 @@ import '../downloads/video_download_dialog.dart';
 import '../player/widgets/subtitle_search_dialog.dart';
 import '../../shared/cast_scroll_row.dart';
 import '../../shared/toast.dart';
+import '../../navigation/poster_transition.dart';
 
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 import '../../shared/g2_corner.dart';
@@ -1666,7 +1667,7 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
     );
   }
 
-  Future<void> _playMedia() async {
+  Future<void> _playMedia(PosterOrigin? origin) async {
     final isEpisode = widget.state.item?.type == 'Episode';
     // Navigate to player screen
     ref.read(navigationStackProvider.notifier).playerSourcePath = isEpisode
@@ -1677,6 +1678,7 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
       '?media_guid=$_currentMediaGuid'
       '&audio_guid=${_selectedAudioGuid ?? ''}'
       '&subtitle_guid=${_selectedSubtitleGuid ?? ''}',
+      extra: origin,
     );
   }
 }

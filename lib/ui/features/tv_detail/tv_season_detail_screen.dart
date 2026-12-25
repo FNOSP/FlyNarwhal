@@ -760,14 +760,14 @@ class _TvSeasonDetailContentState
       children: [
         DetailPlayButton(
           text: playButtonText,
-          onPressed: () async {
+          onPressed: (origin) async {
             if (playInfo != null) {
               final targetGuid = playInfo.item.guid.isNotEmpty
                   ? playInfo.item.guid
                   : widget.guid;
               ref.read(navigationStackProvider.notifier).playerSourcePath =
                   '/tv/season/${widget.guid}';
-              context.push('/player/$targetGuid');
+              context.push('/player/$targetGuid', extra: origin);
             }
           },
         ),

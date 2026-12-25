@@ -6,7 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../shared/common/fn_cached_image.dart';
 import '../shared/g2_corner.dart';
 
-/// Geometry of the specific cover that launched a player above the shell.
+/// Geometry of the specific source control — a cover or a play button — that
+/// launched a player above the shell.
 class PosterOrigin {
   PosterOrigin._(
     this._returnKey,
@@ -54,6 +55,13 @@ class PosterOrigin {
             fit,
           );
   }
+
+  /// Captures a play button (or any other control) as the morph origin. The
+  /// player expands from the control's rounded bounds and collapses back to
+  /// them; no cover image is composited during the transition. [radius]
+  /// should match the control's corner radius (half its height for a pill).
+  static PosterOrigin? captureControl(GlobalKey key, {double radius = 28}) =>
+      capture(key, null, radius);
 
   static Rect? _bounds(GlobalKey key) {
     final context = key.currentContext;
@@ -103,9 +111,13 @@ Page<void> playerPage({
       final t = reversing
           ? 1 - collapse.transform(1 - value)
           : expand.transform(value);
-      final start = reversing
-          ? PosterOrigin._bounds(origin._returnKey) ?? origin._rect
-          : origin._rect;
+      // Track the source control's live bounds in both directions. Opening the
+      // player restores its own window geometry, which moves/resizes the
+      // source page mid-transition, so a rect captured at tap time would be
+      // stale once the window settles. Reading the key each frame keeps the
+      // morph anchored to the control; fall back to the launch rect when the
+      // source is no longer mounted.
+      final start = PosterOrigin._bounds(origin._returnKey) ?? origin._rect;
       final path = origin._path;
       final localPath = origin._localPath?.trim();
       final localFile =

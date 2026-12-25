@@ -15,6 +15,7 @@ import '../../../data/utils/fn_data_convertor.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 import 'package:fly_narwhal/ui/shared/media_category_icon.dart';
 
+import '../../navigation/poster_transition.dart';
 import '../../shared/g2_corner.dart';
 
 const kAccentColor = Color(0xFF2173DF);
@@ -70,9 +71,14 @@ class FadingBackdrop extends StatelessWidget {
   }
 }
 
-class DetailPlayButton extends StatelessWidget {
+/// Primary play button shown in detail page headers.
+///
+/// Captures its own bounds on tap and hands them to [onPressed] as a
+/// [PosterOrigin], so the player expands from — and collapses back to — this
+/// button, mirroring the cover-launched transition on posters.
+class DetailPlayButton extends StatefulWidget {
   final String text;
-  final VoidCallback onPressed;
+  final ValueChanged<PosterOrigin?> onPressed;
 
   const DetailPlayButton({
     super.key,
@@ -81,47 +87,61 @@ class DetailPlayButton extends StatelessWidget {
   });
 
   @override
+  State<DetailPlayButton> createState() => _DetailPlayButtonState();
+}
+
+class _DetailPlayButtonState extends State<DetailPlayButton> {
+  final GlobalKey _buttonKey = GlobalKey();
+
+  void _handlePressed() {
+    widget.onPressed(PosterOrigin.captureControl(_buttonKey));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final accent = overlayAccentColor(context, fallback: kAccentColor);
     final foreground = foregroundOnAccent(accent);
-    return SizedBox(
-      height: 56,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 160),
-        child: AppFilledButton(
-          onPressed: onPressed,
-          style: ButtonStyle(
-            backgroundColor: WidgetStatePropertyAll(accent),
-            shape: const WidgetStatePropertyAll(StadiumBorder()),
-            padding: const WidgetStatePropertyAll(
-              EdgeInsets.symmetric(horizontal: 24),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SvgPicture.asset(
-                'assets/images/btn_play.svg',
-                width: 28,
-                height: 28,
-                colorFilter: ColorFilter.mode(foreground, BlendMode.srcIn),
+    return KeyedSubtree(
+      key: _buttonKey,
+      child: SizedBox(
+        height: 56,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 160),
+          child: AppFilledButton(
+            onPressed: _handlePressed,
+            style: ButtonStyle(
+              backgroundColor: WidgetStatePropertyAll(accent),
+              shape: const WidgetStatePropertyAll(StadiumBorder()),
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 24),
               ),
-              const SizedBox(width: 8),
-              Transform.translate(
-                offset: const Offset(0, 2),
-                child: Text(
-                  text,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: foreground,
-                    height: 1.0,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SvgPicture.asset(
+                  'assets/images/btn_play.svg',
+                  width: 28,
+                  height: 28,
+                  colorFilter: ColorFilter.mode(foreground, BlendMode.srcIn),
+                ),
+                const SizedBox(width: 8),
+                Transform.translate(
+                  offset: const Offset(0, 2),
+                  child: Text(
+                    widget.text,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: foreground,
+                      height: 1.0,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
