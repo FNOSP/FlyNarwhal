@@ -144,3 +144,11 @@ lib/l10n/untranslated.json
 
 # Downloaded at CI time by the Linux ARM64 release job; never commit the engine binary.
 scripts/linux/patched-engine/linux-arm64-3.50.2/
+
+# Local working scratch files (design drafts, screenshots, captures, review artifacts)
+/work/
+.taste-skill/
+.workbuddy/
+pr150-review-comment.md
+.claude/launch.json
+tooling/thumb_probe/.tmp_*.dart
