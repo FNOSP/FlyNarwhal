@@ -17,7 +17,12 @@ class GlassDropDownButton extends StatefulWidget {
     this.leading,
     this.placement = FlyoutPlacementMode.bottomCenter,
     this.verticalOffset = 6,
+    this.matchTriggerWidth = false,
   }) : assert(items.length > 0, 'You must provide at least one item');
+
+  /// Matches the glass menu to the painted width of the trigger, including
+  /// dialog transforms that do not apply to the overlay.
+  final bool matchTriggerWidth;
 
   /// The menu entries shown in the glass flyout.
   final List<MenuFlyoutItemBase> items;
@@ -49,11 +54,22 @@ class _GlassDropDownButtonState extends State<GlassDropDownButton> {
 
   void _open() {
     if (_controller.isOpen) return;
+    BoxConstraints? constraints;
+    if (widget.matchTriggerWidth) {
+      final box = context.findRenderObject()! as RenderBox;
+      final overlay = Overlay.of(context).context.findRenderObject();
+      final bounds = MatrixUtils.transformRect(
+        box.getTransformTo(overlay),
+        Offset.zero & box.size,
+      );
+      constraints = BoxConstraints.tightFor(width: bounds.width);
+    }
     _controller.showFlyout<void>(
       barrierColor: Colors.transparent,
       placementMode: widget.placement,
       additionalOffset: widget.verticalOffset,
-      builder: (_) => GlassMenuFlyout(items: widget.items),
+      builder: (_) =>
+          GlassMenuFlyout(items: widget.items, constraints: constraints),
     );
   }
 

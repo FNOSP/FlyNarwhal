@@ -749,16 +749,29 @@ class _AccentPickerState extends State<_AccentPicker> {
           if (expanded) ...[
             Row(
               children: [
-                GlassDropDownButton(
-                  key: const ValueKey('settings-accent-mode'),
-                  title: Text(useHsv ? 'HSV' : 'RGB'),
-                  items: [
-                    for (final mode in [false, true])
-                      MenuFlyoutItem(
-                        text: Text(mode ? 'HSV' : 'RGB'),
-                        onPressed: () => setState(() => useHsv = mode),
+                SizedBox(
+                  width: kFlyoutMinConstraints.minWidth,
+                  child: GlassDropDownButton(
+                    key: const ValueKey('settings-accent-mode'),
+                    matchTriggerWidth: true,
+                    placement: FlyoutPlacementMode.bottomLeft,
+                    title: Expanded(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 2),
+                        child: Text(
+                          useHsv ? 'HSV' : 'RGB',
+                          textAlign: TextAlign.start,
+                        ),
                       ),
-                  ],
+                    ),
+                    items: [
+                      for (final mode in [false, true])
+                        MenuFlyoutItem(
+                          text: Text(mode ? 'HSV' : 'RGB'),
+                          onPressed: () => setState(() => useHsv = mode),
+                        ),
+                    ],
+                  ),
                 ),
                 const Spacer(),
                 SizedBox(
@@ -779,7 +792,7 @@ class _AccentPickerState extends State<_AccentPicker> {
                 child: Row(
                   children: [
                     SizedBox(
-                      width: 112,
+                      width: kFlyoutMinConstraints.minWidth,
                       child: _AccentField(
                         key: ValueKey((useHsv, i)),
                         index: i,
@@ -849,6 +862,9 @@ class _AccentFieldState extends State<_AccentField> {
   Widget build(BuildContext context) => Semantics(
     label: widget.label,
     child: SettingsGlassTextBox(
+      padding: widget.index == 3
+          ? kTextBoxPadding
+          : kTextBoxPadding.copyWith(start: 14),
       inputKey: ValueKey('settings-accent-field-${widget.index}'),
       controller: controller,
       focusNode: focus,

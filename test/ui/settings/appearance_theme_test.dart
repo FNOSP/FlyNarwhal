@@ -13,6 +13,7 @@ import 'package:fly_narwhal/ui/features/settings/widgets/settings_form_section.d
 import 'package:fly_narwhal/ui/features/settings/widgets/settings_glass_controls.dart';
 import 'package:fly_narwhal/ui/shared/dialogs/app_dialog.dart';
 import 'package:fly_narwhal/ui/shared/glass_dropdown_button.dart';
+import 'package:fly_narwhal/ui/shared/glass_menu_flyout.dart';
 import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:fly_narwhal/ui/shared/tip_box.dart';
 import 'package:fly_narwhal/ui/shared/painting_glass.dart';
@@ -737,6 +738,39 @@ void main() {
       expect(tester.widget<TextBox>(field(3)).controller!.text, '#FFFF00');
       await tester.tap(mode);
       await tester.pumpAndSettle();
+      final trigger = tester.getRect(mode);
+      final menu = tester.getRect(find.byType(GlassMenuFlyout));
+      expect(menu.left, closeTo(trigger.left, 0.5));
+      expect(menu.right, closeTo(trigger.right, 0.5));
+      final selected = find.descendant(of: mode, matching: find.text('RGB'));
+      double textStart(Finder label) {
+        final paragraph = tester.renderObject<RenderParagraph>(label);
+        final first = paragraph
+            .getBoxesForSelection(
+              const TextSelection(baseOffset: 0, extentOffset: 1),
+            )
+            .first;
+        return paragraph.localToGlobal(Offset(first.left, first.top)).dx;
+      }
+
+      final start = textStart(selected);
+      for (final label in ['RGB', 'HSV']) {
+        final item = find.descendant(
+          of: find.byType(GlassMenuFlyout),
+          matching: find.text(label),
+        );
+        expect(textStart(item), closeTo(start, 0.6));
+      }
+      for (var i = 0; i < 3; i++) {
+        final input = tester.getRect(field(i));
+        final editor = find.descendant(
+          of: field(i),
+          matching: find.byType(EditableText),
+        );
+        expect(tester.getTopLeft(editor).dx, closeTo(start, 0.5));
+        expect(input.left, closeTo(trigger.left, 0.5));
+        expect(input.right, closeTo(trigger.right, 0.5));
+      }
       await tester.tap(find.text('HSV'));
       await tester.pumpAndSettle();
       expect(tester.widget<TextBox>(field(0)).controller!.text, '60');
