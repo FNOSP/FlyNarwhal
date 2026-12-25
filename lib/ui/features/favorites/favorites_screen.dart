@@ -5,6 +5,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../data/models/home_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -462,34 +463,37 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                     horizontal: 24,
                     vertical: 12,
                   ),
-                  child: Row(
-                    children: [
-                      if (_selectedTab != FavoritesTab.person)
-                        FilterButton(
-                          isSelected: _isFilterOpen,
-                          selectedFilters: selectedFilters,
-                          onFilterClear: (title) {
-                            unawaited(favoritesNotifier.clearFilter(title));
+                  // The filter / sort capsules share one Impeller backdrop read.
+                  child: GlassBackdropGroup(
+                    child: Row(
+                      children: [
+                        if (_selectedTab != FavoritesTab.person)
+                          FilterButton(
+                            isSelected: _isFilterOpen,
+                            selectedFilters: selectedFilters,
+                            onFilterClear: (title) {
+                              unawaited(favoritesNotifier.clearFilter(title));
+                            },
+                            onClick: () =>
+                                setState(() => _isFilterOpen = !_isFilterOpen),
+                          ),
+                        const SizedBox(width: 8),
+                        SortFlyout(
+                          onSortTypeSelected: (type) {
+                            unawaited(favoritesNotifier.updateSortColumn(type));
                           },
-                          onClick: () =>
-                              setState(() => _isFilterOpen = !_isFilterOpen),
+                          onSortOrderSelected: (order) {
+                            unawaited(favoritesNotifier.updateSortOrder(order));
+                          },
+                          sortOptions: [
+                            SortItem(l10n.sortAddedDate, 'create_time'),
+                            SortItem(l10n.sortReleaseYear, 'release_date'),
+                            SortItem(l10n.sortTitle, 'sort_title'),
+                            SortItem(l10n.sortScore, 'vote_average'),
+                          ],
                         ),
-                      const SizedBox(width: 8),
-                      SortFlyout(
-                        onSortTypeSelected: (type) {
-                          unawaited(favoritesNotifier.updateSortColumn(type));
-                        },
-                        onSortOrderSelected: (order) {
-                          unawaited(favoritesNotifier.updateSortOrder(order));
-                        },
-                        sortOptions: [
-                          SortItem(l10n.sortAddedDate, 'create_time'),
-                          SortItem(l10n.sortReleaseYear, 'release_date'),
-                          SortItem(l10n.sortTitle, 'sort_title'),
-                          SortItem(l10n.sortScore, 'vote_average'),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 AnimatedSwitcher(

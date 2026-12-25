@@ -1,6 +1,7 @@
 import 'appearance_theme_picker.dart';
 
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -866,7 +867,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   ),
                   child: Scrollbar(
                     controller: _scrollController,
-                    child: ListView(
+                    // Settings glass controls (sliders, switches, buttons) share one
+                    // Impeller backdrop read instead of one per control.
+                    child: GlassBackdropGroup(child: ListView(
                       controller: _scrollController,
                       primary: false,
                       padding: EdgeInsets.zero,
@@ -1818,7 +1821,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                           ),
                         ),
                       ],
-                    ),
+                    )),
                   ),
                 ),
               ),

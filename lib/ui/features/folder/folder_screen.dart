@@ -6,6 +6,7 @@ import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../navigation/poster_transition.dart';
 import '../../../data/models/home_models.dart';
@@ -999,55 +1000,58 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
           _buildHero(libraryData, scaleFactor),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            child: Row(
-              children: [
-                FilterButton(
-                  isSelected: _isFilterOpen,
-                  selectedFilters: _selectedFilters,
-                  onFilterClear: _onClearFilter,
-                  onClick: () =>
-                      setState(() => _isFilterOpen = !_isFilterOpen),
-                ),
-                const SizedBox(width: 8),
-                SortFlyout(
-                  // key 含排序状态：默认标题升序在异步读取偏好后才最终确定。
-                  key: ValueKey('folder-sort-${widget.guid}-$_sortColumn-$_sortOrder'),
-                  sortOptions: [
-                    SortItem(l10n.sortTitle, 'sort_title'),
-                    SortItem(l10n.sortAddedDate, 'create_time'),
-                  ],
-                  initialSortColumn: _sortColumn,
-                  initialSortOrder: _sortOrder,
-                  onSortTypeSelected: (type) {
-                    setState(() => _sortColumn = type);
-                    _saveFolderSettings();
-                  },
-                  onSortOrderSelected: (order) {
-                    setState(() => _sortOrder = order);
-                    _saveFolderSettings();
-                  },
-                ),
-                const SizedBox(width: 8),
-                LayoutFlyout(
-                  key: ValueKey(
-                      'folder-layout-${widget.guid}-${_settings.viewType.value}'),
-                  variant: LayoutMenuVariant.compact,
-                  viewType: _settings.viewType,
-                  onLayoutSelected: (viewType) =>
-                      _saveFolderSettings(viewType: viewType),
-                ),
-                const Spacer(),
-                Text(
-                  l10n.folderItemCount('${libraryData?.total ?? 0}'),
-                  style: FluentTheme.of(context).typography.body?.copyWith(
-                        color: FluentTheme.of(context)
-                            .typography
-                            .body
-                            ?.color
-                            ?.withValues(alpha: 0.6),
-                      ),
-                ),
-              ],
+            // The filter / sort / layout capsules share one Impeller backdrop read.
+            child: GlassBackdropGroup(
+              child: Row(
+                children: [
+                  FilterButton(
+                    isSelected: _isFilterOpen,
+                    selectedFilters: _selectedFilters,
+                    onFilterClear: _onClearFilter,
+                    onClick: () =>
+                        setState(() => _isFilterOpen = !_isFilterOpen),
+                  ),
+                  const SizedBox(width: 8),
+                  SortFlyout(
+                    // key 含排序状态：默认标题升序在异步读取偏好后才最终确定。
+                    key: ValueKey('folder-sort-${widget.guid}-$_sortColumn-$_sortOrder'),
+                    sortOptions: [
+                      SortItem(l10n.sortTitle, 'sort_title'),
+                      SortItem(l10n.sortAddedDate, 'create_time'),
+                    ],
+                    initialSortColumn: _sortColumn,
+                    initialSortOrder: _sortOrder,
+                    onSortTypeSelected: (type) {
+                      setState(() => _sortColumn = type);
+                      _saveFolderSettings();
+                    },
+                    onSortOrderSelected: (order) {
+                      setState(() => _sortOrder = order);
+                      _saveFolderSettings();
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  LayoutFlyout(
+                    key: ValueKey(
+                        'folder-layout-${widget.guid}-${_settings.viewType.value}'),
+                    variant: LayoutMenuVariant.compact,
+                    viewType: _settings.viewType,
+                    onLayoutSelected: (viewType) =>
+                        _saveFolderSettings(viewType: viewType),
+                  ),
+                  const Spacer(),
+                  Text(
+                    l10n.folderItemCount('${libraryData?.total ?? 0}'),
+                    style: FluentTheme.of(context).typography.body?.copyWith(
+                          color: FluentTheme.of(context)
+                              .typography
+                              .body
+                              ?.color
+                              ?.withValues(alpha: 0.6),
+                        ),
+                  ),
+                ],
+              ),
             ),
           ),
           AnimatedSwitcher(

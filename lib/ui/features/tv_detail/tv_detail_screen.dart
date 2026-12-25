@@ -573,69 +573,72 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            DetailPlayButton(
-              key: const ValueKey('tv-detail-play'),
-              text: playButtonText,
-              onPressed: _playMedia,
-            ),
-            const SizedBox(width: 16),
-            CircleIconButton(
-              icon: item.isFavorite == 1
-                  ? FluentIcons.heart_fill
-                  : FluentIcons.heart,
-              iconColor: textColor,
-              iconWidget: SvgPicture.asset(
-                isFavorite
-                    ? 'assets/images/favorite_fill.svg'
-                    : 'assets/images/favorite.svg',
-                width: 22,
-                height: 22,
-                colorFilter: ColorFilter.mode(
-                  isFavorite ? const Color(0xFFFF0420) : resolvedTextColor,
-                  BlendMode.srcIn,
-                ),
+        // The action buttons share one Impeller backdrop read.
+        GlassBackdropGroup(
+          child: Row(
+            children: [
+              DetailPlayButton(
+                key: const ValueKey('tv-detail-play'),
+                text: playButtonText,
+                onPressed: _playMedia,
               ),
-              tooltip: item.isFavorite == 1
-                  ? l10n.actionFavoriteRemove
-                  : l10n.actionFavoriteAdd,
-              onPressed: _handleToggleFavorite,
-            ),
-            const SizedBox(width: 16),
-            CircleIconButton(
-              icon: FluentIcons.check_mark,
-              iconColor: isWatched ? accentColor : textColor,
-              iconWidget: SvgPicture.asset(
-                item.isWatched == 1
-                    ? 'assets/images/watched_fill.svg'
-                    : 'assets/images/watched.svg',
-                width: 22,
-                height: 22,
-                colorFilter: ColorFilter.mode(
-                  isWatched ? accentColor : resolvedTextColor,
-                  BlendMode.srcIn,
+              const SizedBox(width: 16),
+              CircleIconButton(
+                icon: item.isFavorite == 1
+                    ? FluentIcons.heart_fill
+                    : FluentIcons.heart,
+                iconColor: textColor,
+                iconWidget: SvgPicture.asset(
+                  isFavorite
+                      ? 'assets/images/favorite_fill.svg'
+                      : 'assets/images/favorite.svg',
+                  width: 22,
+                  height: 22,
+                  colorFilter: ColorFilter.mode(
+                    isFavorite ? const Color(0xFFFF0420) : resolvedTextColor,
+                    BlendMode.srcIn,
+                  ),
                 ),
+                tooltip: item.isFavorite == 1
+                    ? l10n.actionFavoriteRemove
+                    : l10n.actionFavoriteAdd,
+                onPressed: _handleToggleFavorite,
               ),
-              tooltip: item.isWatched == 1
-                  ? l10n.actionMarkUnwatched
-                  : l10n.actionMarkWatched,
-              onPressed: _handleToggleWatched,
-            ),
-            const SizedBox(width: 16),
-            if (OverlayGlass.of(context))
-              _buildGlassMoreMenu(item, l10n)
-            else
-              FlyoutTarget(
-                controller: _moreController,
-                child: CircleIconButton(
-                  icon: FluentIcons.more,
-                  iconColor: textColor,
-                  tooltip: l10n.actionMore,
-                  onPressed: () => _showMoreFlyout(item),
+              const SizedBox(width: 16),
+              CircleIconButton(
+                icon: FluentIcons.check_mark,
+                iconColor: isWatched ? accentColor : textColor,
+                iconWidget: SvgPicture.asset(
+                  item.isWatched == 1
+                      ? 'assets/images/watched_fill.svg'
+                      : 'assets/images/watched.svg',
+                  width: 22,
+                  height: 22,
+                  colorFilter: ColorFilter.mode(
+                    isWatched ? accentColor : resolvedTextColor,
+                    BlendMode.srcIn,
+                  ),
                 ),
+                tooltip: item.isWatched == 1
+                    ? l10n.actionMarkUnwatched
+                    : l10n.actionMarkWatched,
+                onPressed: _handleToggleWatched,
               ),
-          ],
+              const SizedBox(width: 16),
+              if (OverlayGlass.of(context))
+                _buildGlassMoreMenu(item, l10n)
+              else
+                FlyoutTarget(
+                  controller: _moreController,
+                  child: CircleIconButton(
+                    icon: FluentIcons.more,
+                    iconColor: textColor,
+                    tooltip: l10n.actionMore,
+                    onPressed: () => _showMoreFlyout(item),
+                  ),
+                ),
+            ],
+          ),
         ),
         const SizedBox(width: 96),
         Expanded(

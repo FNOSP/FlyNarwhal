@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../core/network/api_result.dart';
 import '../../../data/models/person_models.dart';
@@ -323,56 +324,59 @@ class _PersonHeaderState extends ConsumerState<_PersonHeader> {
                 _BiographyText(biography: person.biography!),
               ],
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  CircleIconButton(
-                    key: ValueKey('person-favorite-${person.guid}'),
-                    icon: isFavorite
-                        ? FluentIcons.heart_fill
-                        : FluentIcons.heart,
-                    iconColor: textColor,
-                    iconWidget: SvgPicture.asset(
-                      isFavorite
-                          ? 'assets/images/favorite_fill.svg'
-                          : 'assets/images/favorite.svg',
-                      width: 22,
-                      height: 22,
-                      colorFilter: ColorFilter.mode(
+              // The action buttons share one Impeller backdrop read.
+              GlassBackdropGroup(
+                child: Row(
+                  children: [
+                    CircleIconButton(
+                      key: ValueKey('person-favorite-${person.guid}'),
+                      icon: isFavorite
+                          ? FluentIcons.heart_fill
+                          : FluentIcons.heart,
+                      iconColor: textColor,
+                      iconWidget: SvgPicture.asset(
                         isFavorite
-                            ? const Color(0xFFFF0420)
-                            : resolvedTextColor,
-                        BlendMode.srcIn,
+                            ? 'assets/images/favorite_fill.svg'
+                            : 'assets/images/favorite.svg',
+                        width: 22,
+                        height: 22,
+                        colorFilter: ColorFilter.mode(
+                          isFavorite
+                              ? const Color(0xFFFF0420)
+                              : resolvedTextColor,
+                          BlendMode.srcIn,
+                        ),
                       ),
+                      tooltip: isFavorite
+                          ? l10n.actionFavoriteRemove
+                          : l10n.actionFavoriteAdd,
+                      onPressed: _handleToggleFavorite,
                     ),
-                    tooltip: isFavorite
-                        ? l10n.actionFavoriteRemove
-                        : l10n.actionFavoriteAdd,
-                    onPressed: _handleToggleFavorite,
-                  ),
-                  if (isAdmin) ...[
-                    const SizedBox(width: 16),
-                    if (OverlayGlass.of(context))
-                      PaintingGlassMenu(
-                        triggerBuilder: (_, toggle) => CircleIconButton(
-                          key: ValueKey('person-more-${person.guid}'),
-                          icon: FluentIcons.more,
-                          tooltip: l10n.actionMore,
-                          onPressed: toggle,
+                    if (isAdmin) ...[
+                      const SizedBox(width: 16),
+                      if (OverlayGlass.of(context))
+                        PaintingGlassMenu(
+                          triggerBuilder: (_, toggle) => CircleIconButton(
+                            key: ValueKey('person-more-${person.guid}'),
+                            icon: FluentIcons.more,
+                            tooltip: l10n.actionMore,
+                            onPressed: toggle,
+                          ),
+                          items: personMetadataGlassActions(context, person),
+                        )
+                      else
+                        FlyoutTarget(
+                          controller: _moreFlyoutController,
+                          child: CircleIconButton(
+                            key: ValueKey('person-more-${person.guid}'),
+                            icon: FluentIcons.more,
+                            tooltip: l10n.actionMore,
+                            onPressed: _showMoreMenu,
+                          ),
                         ),
-                        items: personMetadataGlassActions(context, person),
-                      )
-                    else
-                      FlyoutTarget(
-                        controller: _moreFlyoutController,
-                        child: CircleIconButton(
-                          key: ValueKey('person-more-${person.guid}'),
-                          icon: FluentIcons.more,
-                          tooltip: l10n.actionMore,
-                          onPressed: _showMoreMenu,
-                        ),
-                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ],
           ),

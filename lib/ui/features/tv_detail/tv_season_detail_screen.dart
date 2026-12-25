@@ -756,56 +756,59 @@ class _TvSeasonDetailContentState
     final playInfo = widget.state.playInfo;
     final playButtonText = _buildPlayButtonText();
 
-    return Row(
-      children: [
-        DetailPlayButton(
-          text: playButtonText,
-          onPressed: (origin) async {
-            if (playInfo != null) {
-              final targetGuid = playInfo.item.guid.isNotEmpty
-                  ? playInfo.item.guid
-                  : widget.guid;
-              ref.read(navigationStackProvider.notifier).playerSourcePath =
-                  '/tv/season/${widget.guid}';
-              context.push('/player/$targetGuid', extra: origin);
-            }
-          },
-        ),
-        const SizedBox(width: 16),
-        CircleIconButton(
-          icon: FluentIcons.check_mark,
-          iconColor: isWatched ? accent : textColor,
-          iconWidget: SvgPicture.asset(
-            item.isWatched == 1
-                ? 'assets/images/watched_fill.svg'
-                : 'assets/images/watched.svg',
-            width: 22,
-            height: 22,
-            colorFilter: ColorFilter.mode(
-              isWatched ? accent : resolvedTextColor,
-              BlendMode.srcIn,
-            ),
+    // The action buttons share one Impeller backdrop read.
+    return GlassBackdropGroup(
+      child: Row(
+        children: [
+          DetailPlayButton(
+            text: playButtonText,
+            onPressed: (origin) async {
+              if (playInfo != null) {
+                final targetGuid = playInfo.item.guid.isNotEmpty
+                    ? playInfo.item.guid
+                    : widget.guid;
+                ref.read(navigationStackProvider.notifier).playerSourcePath =
+                    '/tv/season/${widget.guid}';
+                context.push('/player/$targetGuid', extra: origin);
+              }
+            },
           ),
-          tooltip: item.isWatched == 1
-              ? l10n.actionMarkUnwatched
-              : l10n.actionMarkWatched,
-          onPressed: _handleToggleWatched,
-        ),
-        if (ref.watch(settingsProvider).flyNarwhalServerEnabled) ...[
           const SizedBox(width: 16),
-          if (OverlayGlass.of(context))
-            _buildGlassMoreMenu(item, l10n)
-          else
-            FlyoutTarget(
-              controller: _moreController,
-              child: CircleIconButton(
-                icon: FluentIcons.more,
-                tooltip: l10n.actionMore,
-                onPressed: () => _showMoreFlyout(item),
+          CircleIconButton(
+            icon: FluentIcons.check_mark,
+            iconColor: isWatched ? accent : textColor,
+            iconWidget: SvgPicture.asset(
+              item.isWatched == 1
+                  ? 'assets/images/watched_fill.svg'
+                  : 'assets/images/watched.svg',
+              width: 22,
+              height: 22,
+              colorFilter: ColorFilter.mode(
+                isWatched ? accent : resolvedTextColor,
+                BlendMode.srcIn,
               ),
             ),
+            tooltip: item.isWatched == 1
+                ? l10n.actionMarkUnwatched
+                : l10n.actionMarkWatched,
+            onPressed: _handleToggleWatched,
+          ),
+          if (ref.watch(settingsProvider).flyNarwhalServerEnabled) ...[
+            const SizedBox(width: 16),
+            if (OverlayGlass.of(context))
+              _buildGlassMoreMenu(item, l10n)
+            else
+              FlyoutTarget(
+                controller: _moreController,
+                child: CircleIconButton(
+                  icon: FluentIcons.more,
+                  tooltip: l10n.actionMore,
+                  onPressed: () => _showMoreFlyout(item),
+                ),
+              ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

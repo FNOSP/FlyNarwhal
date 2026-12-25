@@ -6,17 +6,21 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 /// Pre-loads and pre-compiles everything the “播放详细信息” liquid glass panel
 /// needs, so the first expand no longer pays the cold start.
 ///
-/// Two distinct costs are moved off the first expand:
+/// The panel only ever renders at `GlassQuality.standard` (see
+/// `PlaybackDetailsMorph`, which leaves the quality unset and therefore falls
+/// back to the standard tier): it never mounts a `LiquidGlassLayer`, the
+/// premium multi-pass `liquid_glass_geometry_blended.frag` /
+/// `liquid_glass_render.frag` pair. The work moved off the first expand is
+/// therefore limited to the standard single-pass lightweight shader:
 ///
-/// 1. **Program load.** `LiquidGlassWidgets.initialize()` runs once at app
-///    boot, but it deliberately skips the premium multi-pass shaders on
-///    Windows/Linux (`_shouldSkipPremiumPreload`). `AdaptiveLiquidGlassLayer`
-///    still mounts a `LiquidGlassLayer` whose `ShaderBuilder` loads
-///    `liquid_glass_final_render.frag` lazily, and `MultiShaderBuilder` renders
-///    nothing until that asset has been read — so the very first open used to
-///    pay an async shader load plus a structural rebuild. Re-running
-///    `initialize` with [GlassWarmUpMode.always] fills that cache up front; it
-///    is idempotent (every `preWarm` / `precache` guards on its own cache).
+/// 1. **Program load.** `LiquidGlassWidgets.initialize()` already pre-warms
+///    the standard program set at app boot on desktop, and
+///    [LightweightLiquidGlass.preWarm] is idempotent, so this only matters if
+///    the boot preload was skipped (e.g. Android, where `auto` defers it).
+///    It must not re-run `initialize` with [GlassWarmUpMode.always]: that also
+///    forces the premium shader set (the two multi-pass programs plus the lens
+///    warp shader) to load on Windows/Linux, which this panel never uses and
+///    the boot `auto` mode deliberately skips there.
 ///
 /// 2. **Pipeline creation.** Loading a `FragmentProgram` only puts the program
 ///    in RAM — the GPU pipeline (and the offscreen surface the backdrop blur
@@ -31,7 +35,7 @@ class PlaybackDetailsGlassWarmUp {
   PlaybackDetailsGlassWarmUp._();
 
   /// The 2D shader every `GlassContainer` uses at `GlassQuality.standard`,
-  /// which is what the details panel resolves to on Windows.
+  /// which is the only tier the details panel resolves to.
   static const String _lightweightShaderAsset =
       'packages/liquid_glass_widgets/shaders/lightweight_glass.frag';
 
@@ -49,9 +53,9 @@ class PlaybackDetailsGlassWarmUp {
     if (_started) return;
     _started = true;
     try {
-      await LiquidGlassWidgets.initialize(
-        warmUpMode: GlassWarmUpMode.always,
-      );
+      // Only the standard single-pass shader is needed; never force the
+      // premium multi-pass programs through `initialize(always)`.
+      await LightweightLiquidGlass.preWarm();
       await _warmLightweightPipeline();
     } catch (e) {
       debugPrint('[PlaybackDetailsGlassWarmUp] warm-up skipped: $e');

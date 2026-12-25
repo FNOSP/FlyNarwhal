@@ -4,6 +4,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../domain/entities/media_type.dart';
 import '../../../domain/entities/tag_entity.dart';
@@ -1023,87 +1024,90 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                 Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  child: Row(
-                    children: [
-                      FilterButton(
-                        isSelected: _isFilterOpen,
-                        selectedFilters: _selectedFilters,
-                        onFilterClear: _onClearFilter,
-                        onClick: () =>
-                            setState(() => _isFilterOpen = !_isFilterOpen),
-                      ),
-                      const SizedBox(width: 8),
-                      if (_isLiveLibrary) ...[
-                        SortFlyout(
-                          key: ValueKey(
-                              'sort-$_providerGuid-${_liveSettings.sortType}'),
-                          hideSortMenu: true,
-                          initialSortColumn: _liveSettings.sortField,
-                          initialSortOrder: _liveSettings.sortType,
-                          onSortTypeSelected: (_) {},
-                          onSortOrderSelected: _toggleLiveSortOrder,
+                  // The filter / sort / layout capsules share one Impeller backdrop read.
+                  child: GlassBackdropGroup(
+                    child: Row(
+                      children: [
+                        FilterButton(
+                          isSelected: _isFilterOpen,
+                          selectedFilters: _selectedFilters,
+                          onFilterClear: _onClearFilter,
+                          onClick: () =>
+                              setState(() => _isFilterOpen = !_isFilterOpen),
                         ),
                         const SizedBox(width: 8),
-                        LayoutFlyout(
-                          key: ValueKey(
-                              'layout-$_providerGuid-${_liveSettings.viewType.value}'),
-                          viewType: _liveSettings.viewType,
-                          onLayoutSelected: _selectLibraryLayout,
-                        ),
-                      ] else ...[
-                        SortFlyout(
-                          // key 含排序状态：文件夹视图的默认排序（标题升序）
-                          // 在异步读取偏好后才确定，需让胶囊随之重建。
-                          key: ValueKey(
-                              'sort-$_providerGuid-$_sortColumn-$_sortOrder'),
-                          initialSortColumn: _sortColumn,
-                          initialSortOrder: _sortOrder,
-                          onSortTypeSelected: (type) {
-                            setState(() => _sortColumn = type);
-                            if (_supportsLibrarySettings) {
-                              _saveLibrarySettings();
-                            } else {
-                              _refresh();
-                            }
-                          },
-                          onSortOrderSelected: (order) {
-                            setState(() => _sortOrder = order);
-                            if (_supportsLibrarySettings) {
-                              _saveLibrarySettings();
-                            } else {
-                              _refresh();
-                            }
-                          },
-                        ),
-                        // 普通媒体库也复刻 Web 的「布局」按钮（仅 竖幅/横幅 两项）。
-                        if (_supportsLibrarySettings) ...[
+                        if (_isLiveLibrary) ...[
+                          SortFlyout(
+                            key: ValueKey(
+                                'sort-$_providerGuid-${_liveSettings.sortType}'),
+                            hideSortMenu: true,
+                            initialSortColumn: _liveSettings.sortField,
+                            initialSortOrder: _liveSettings.sortType,
+                            onSortTypeSelected: (_) {},
+                            onSortOrderSelected: _toggleLiveSortOrder,
+                          ),
                           const SizedBox(width: 8),
                           LayoutFlyout(
                             key: ValueKey(
                                 'layout-$_providerGuid-${_liveSettings.viewType.value}'),
-                            variant: LayoutMenuVariant.compact,
                             viewType: _liveSettings.viewType,
                             onLayoutSelected: _selectLibraryLayout,
                           ),
+                        ] else ...[
+                          SortFlyout(
+                            // key 含排序状态：文件夹视图的默认排序（标题升序）
+                            // 在异步读取偏好后才确定，需让胶囊随之重建。
+                            key: ValueKey(
+                                'sort-$_providerGuid-$_sortColumn-$_sortOrder'),
+                            initialSortColumn: _sortColumn,
+                            initialSortOrder: _sortOrder,
+                            onSortTypeSelected: (type) {
+                              setState(() => _sortColumn = type);
+                              if (_supportsLibrarySettings) {
+                                _saveLibrarySettings();
+                              } else {
+                                _refresh();
+                              }
+                            },
+                            onSortOrderSelected: (order) {
+                              setState(() => _sortOrder = order);
+                              if (_supportsLibrarySettings) {
+                                _saveLibrarySettings();
+                              } else {
+                                _refresh();
+                              }
+                            },
+                          ),
+                          // 普通媒体库也复刻 Web 的「布局」按钮（仅 竖幅/横幅 两项）。
+                          if (_supportsLibrarySettings) ...[
+                            const SizedBox(width: 8),
+                            LayoutFlyout(
+                              key: ValueKey(
+                                  'layout-$_providerGuid-${_liveSettings.viewType.value}'),
+                              variant: LayoutMenuVariant.compact,
+                              viewType: _liveSettings.viewType,
+                              onLayoutSelected: _selectLibraryLayout,
+                            ),
+                          ],
+                        ],
+                        if (_isFolder) ...[
+                          const Spacer(),
+                          Text(
+                            l10n.folderItemCount('${libraryData?.total ?? 0}'),
+                            style: FluentTheme.of(context)
+                                .typography
+                                .body
+                                ?.copyWith(
+                                  color: FluentTheme.of(context)
+                                      .typography
+                                      .body
+                                      ?.color
+                                      ?.withValues(alpha: 0.6),
+                                ),
+                          ),
                         ],
                       ],
-                      if (_isFolder) ...[
-                        const Spacer(),
-                        Text(
-                          l10n.folderItemCount('${libraryData?.total ?? 0}'),
-                          style: FluentTheme.of(context)
-                              .typography
-                              .body
-                              ?.copyWith(
-                                color: FluentTheme.of(context)
-                                    .typography
-                                    .body
-                                    ?.color
-                                    ?.withValues(alpha: 0.6),
-                              ),
-                        ),
-                      ],
-                    ],
+                    ),
                   ),
                 ),
                 AnimatedSwitcher(
