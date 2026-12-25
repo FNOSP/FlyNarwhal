@@ -4,6 +4,7 @@ import 'package:fly_narwhal/data/storage/fly_narwhal_settings.dart';
 import 'package:fly_narwhal/data/storage/preferences_manager.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/providers/providers.dart';
+import 'package:fly_narwhal/ui/features/layout/animated_painting.dart';
 import 'package:fly_narwhal/ui/features/layout/appearance_background.dart';
 import 'package:fly_narwhal/ui/features/layout/gallery_background.dart';
 import 'package:fly_narwhal/ui/features/settings/appearance_theme_picker.dart';
@@ -320,6 +321,8 @@ void main() {
     testWidgets(
       '${painting.name} moves without shifting content and respects reduced motion',
       (tester) async {
+        // Discard asset-bundle futures left by earlier fake-async tests.
+        rootBundle.clear();
         final boundary = GlobalKey();
         const content = ValueKey('content');
         Widget scene(AppearanceTheme theme, {bool reduced = false}) =>
@@ -352,17 +355,27 @@ void main() {
         });
         await tester.pumpWidget(scene(AppearanceTheme.carbon));
         final original = tester.getRect(find.byKey(content));
+        final paintingCanvas = find.descendant(
+          of: find.byType(AnimatedPainting),
+          matching: find.byType(CustomPaint),
+        );
         await tester.pumpWidget(scene(painting));
-        for (var i = 0; i < 100 && !tester.hasRunningAnimations; i++) {
+        // The load delay and periodic repaint use the test clock, but shader
+        // loading and the animation's Stopwatch require real elapsed time.
+        await tester.pump(const Duration(milliseconds: 300));
+        for (var i = 0; i < 100 && paintingCanvas.evaluate().isEmpty; i++) {
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 20)),
           );
-          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 20));
         }
-        expect(tester.hasRunningAnimations, isTrue);
+        expect(paintingCanvas, findsOneWidget);
         expect(tester.getRect(find.byKey(content)), original);
         final first = (await pixels())!;
-        await tester.pump(const Duration(milliseconds: 850));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 850)),
+        );
+        await tester.pump(const Duration(milliseconds: 40));
         final second = (await pixels())!;
         expect(listEquals(first, second), isFalse);
         if (gallery.contains(painting)) {
@@ -398,8 +411,15 @@ void main() {
         }
         await tester.pumpWidget(scene(painting, reduced: true));
         await tester.pumpAndSettle();
+        expect(paintingCanvas, findsNothing);
         expect(tester.hasRunningAnimations, isFalse);
         expect(tester.getRect(find.byKey(content)), original);
+        final reducedFirst = (await pixels())!;
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(listEquals(reducedFirst, (await pixels())!), isTrue);
       },
     );
   }

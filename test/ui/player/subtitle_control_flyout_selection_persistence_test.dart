@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fly_narwhal/data/models/movie_detail_models.dart';
 import 'package:fly_narwhal/data/models/player_models.dart';
+import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/ui/features/player/widgets/subtitle_control_flyout.dart';
 
 const _iso6391Map = <String, String>{
@@ -29,6 +30,9 @@ void main() {
 
     await tester.pumpWidget(
       FluentApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('zh'),
         home: NavigationView(
           content: Center(
             child: SubtitleControlFlyout(

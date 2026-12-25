@@ -145,8 +145,13 @@ void main() {
         matching: find.byType(GlassContainer),
       ),
     );
-    expect(circle.settings?.blur, PaintingGlass.starryNight.blur);
-    expect(circle.settings?.glassColor, PaintingGlass.starryNight.dialogTint);
+    expect(circle.settings?.blur, 1.2);
+    expect(
+      circle.settings?.glassColor,
+      PaintingGlass.starryNight.dialogTint.withValues(
+        alpha: PaintingGlass.starryNight.dialogTint.a * .28,
+      ),
+    );
     expect(tester.getSize(find.byType(CircleGlassSurface)), const Size(56, 56));
 
     await tester.pumpWidget(app(PaintingGlass.starryNight, hovered: true));

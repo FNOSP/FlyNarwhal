@@ -6,134 +6,115 @@ import 'package:fly_narwhal/ui/features/player/services/play_record_request_buil
 
 void main() {
   group('buildPlayRecordRequest', () {
-    test(
-      'Given direct-link cache, When request is built, Then it uses playRecordLink',
-      () {
-        // Given
-        final cache = _buildPlayingInfoCache(
-          isUseDirectLink: true,
-          playLink: null,
-          playRecordLink: 'direct-record-link',
-        );
+    test('Given direct-link cache, When request is built, Then it uses playRecordLink', () {
+      // Given
+      final cache = _buildPlayingInfoCache(
+        isUseDirectLink: true,
+        playLink: null,
+        playRecordLink: 'direct-record-link',
+      );
 
-        // When
-        final request = buildPlayRecordRequest(
-          positionSeconds: 42,
-          fallbackItemGuid: 'fallback-item-guid',
-          deviceId: 'device-id',
-          deviceName: 'device-name',
-          cache: cache,
-        );
+      // When
+      final request = buildPlayRecordRequest(
+        positionSeconds: 42,
+        fallbackItemGuid: 'fallback-item-guid',
+        instanceId: 'device-id',
+        instanceName: 'device-name',
+        cache: cache,
+      );
 
-        // Then
-        expect(request, isNotNull);
-        expect(request!.itemGuid, equals('item-guid'));
-        expect(request.playLink, equals('direct-record-link'));
-        expect(request.mediaGuid, equals('file-guid'));
-        expect(request.videoGuid, equals('video-guid'));
-        expect(request.audioGuid, equals('audio-guid'));
-        expect(request.subtitleGuid, equals('subtitle-guid'));
-        expect(request.deviceId, equals('device-id'));
-        expect(request.deviceName, equals('device-name'));
-        expect(request.lan, equals('zh-CN'));
-        expect(request.directLinkAudioIndex, equals(-1));
-      },
-    );
+      // Then
+      expect(request, isNotNull);
+      expect(request!.itemGuid, equals('item-guid'));
+      expect(request.playLink, equals('direct-record-link'));
+      expect(request.mediaGuid, equals('file-guid'));
+      expect(request.videoGuid, equals('video-guid'));
+      expect(request.audioGuid, equals('audio-guid'));
+      expect(request.subtitleGuid, equals('subtitle-guid'));
+      expect(request.instanceId, equals('device-id'));
+      expect(request.instanceName, equals('device-name'));
+      expect(request.lan, equals('zh-CN'));
+      expect(request.directLinkAudioIndex, equals(-1));
+    });
 
-    test(
-      'Given HLS cache, When request is built, Then it uses media control playLink',
-      () {
-        // Given
-        final cache = _buildPlayingInfoCache(
-          isUseDirectLink: false,
-          playLink: 'hls-play-link',
-          playRecordLink: 'stale-direct-record-link',
-        );
+    test('Given HLS cache, When request is built, Then it uses media control playLink', () {
+      // Given
+      final cache = _buildPlayingInfoCache(
+        isUseDirectLink: false,
+        playLink: 'hls-play-link',
+        playRecordLink: 'stale-direct-record-link',
+      );
 
-        // When
-        final request = buildPlayRecordRequest(
-          positionSeconds: 42,
-          fallbackItemGuid: 'fallback-item-guid',
-          deviceId: 'device-id',
-          deviceName: 'device-name',
-          cache: cache,
-        );
+      // When
+      final request = buildPlayRecordRequest(
+        positionSeconds: 42,
+        fallbackItemGuid: 'fallback-item-guid',
+        instanceId: 'device-id',
+        instanceName: 'device-name',
+        cache: cache,
+      );
 
-        // Then
-        expect(request, isNotNull);
-        expect(request!.playLink, equals('hls-play-link'));
-      },
-    );
+      // Then
+      expect(request, isNotNull);
+      expect(request!.playLink, equals('hls-play-link'));
+    });
 
-    test(
-      'Given cache without item guid, When request is built, Then it falls back to the current route item guid',
-      () {
-        // Given
-        final cache = _buildPlayingInfoCache(
-          itemGuid: null,
-          isUseDirectLink: true,
-          playLink: null,
-          playRecordLink: 'direct-record-link',
-        );
+    test('Given cache without item guid, When request is built, Then it falls back to the current route item guid', () {
+      // Given
+      final cache = _buildPlayingInfoCache(
+        itemGuid: null,
+        isUseDirectLink: true,
+        playLink: null,
+        playRecordLink: 'direct-record-link',
+      );
 
-        // When
-        final request = buildPlayRecordRequest(
-          positionSeconds: 42,
-          fallbackItemGuid: 'fallback-item-guid',
-          deviceId: 'device-id',
-          deviceName: 'device-name',
-          cache: cache,
-        );
+      // When
+      final request = buildPlayRecordRequest(
+        positionSeconds: 42,
+        fallbackItemGuid: 'fallback-item-guid',
+        instanceId: 'device-id',
+        instanceName: 'device-name',
+        cache: cache,
+      );
 
-        // Then
-        expect(request, isNotNull);
-        expect(request!.itemGuid, equals('fallback-item-guid'));
-      },
-    );
+      // Then
+      expect(request, isNotNull);
+      expect(request!.itemGuid, equals('fallback-item-guid'));
+    });
 
-    test(
-      'Given cache without file stream, When request is built, Then it returns null',
-      () {
-        // Given
-        final cache = _buildPlayingInfoCache(
-          fileStream: null,
-        );
+    test('Given cache without file stream, When request is built, Then it returns null', () {
+      // Given
+      final cache = _buildPlayingInfoCache(fileStream: null);
 
-        // When
-        final request = buildPlayRecordRequest(
-          positionSeconds: 42,
-          fallbackItemGuid: 'fallback-item-guid',
-          deviceId: 'device-id',
-          deviceName: 'device-name',
-          cache: cache,
-        );
+      // When
+      final request = buildPlayRecordRequest(
+        positionSeconds: 42,
+        fallbackItemGuid: 'fallback-item-guid',
+        instanceId: 'device-id',
+        instanceName: 'device-name',
+        cache: cache,
+      );
 
-        // Then
-        expect(request, isNull);
-      },
-    );
+      // Then
+      expect(request, isNull);
+    });
 
-    test(
-      'Given cache without video stream, When request is built, Then it returns null',
-      () {
-        // Given
-        final cache = _buildPlayingInfoCache(
-          videoStream: null,
-        );
+    test('Given cache without video stream, When request is built, Then it returns null', () {
+      // Given
+      final cache = _buildPlayingInfoCache(videoStream: null);
 
-        // When
-        final request = buildPlayRecordRequest(
-          positionSeconds: 42,
-          fallbackItemGuid: 'fallback-item-guid',
-          deviceId: 'device-id',
-          deviceName: 'device-name',
-          cache: cache,
-        );
+      // When
+      final request = buildPlayRecordRequest(
+        positionSeconds: 42,
+        fallbackItemGuid: 'fallback-item-guid',
+        instanceId: 'device-id',
+        instanceName: 'device-name',
+        cache: cache,
+      );
 
-        // Then
-        expect(request, isNull);
-      },
-    );
+      // Then
+      expect(request, isNull);
+    });
   });
 }
 
@@ -157,10 +138,7 @@ PlayingInfoCache _buildPlayingInfoCache({
         : videoStream as VideoStream?,
     currentAudioStream: _buildAudioStream(),
     currentSubtitleStream: _buildSubtitleStream(),
-    currentQuality: QualityResponse(
-      bitrate: 24000000,
-      resolution: '4k',
-    ),
+    currentQuality: QualityResponse(bitrate: 24000000, resolution: '4k'),
     playLink: playLink,
     playRecordLink: playRecordLink,
     isUseDirectLink: isUseDirectLink,

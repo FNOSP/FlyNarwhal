@@ -297,7 +297,20 @@ void main() {
       final browse = find.byKey(const ValueKey('video-download-browse'));
       await tap(browse);
       expect(value(), finalPicked);
+      for (var i = 0; i < 100 && !tester.widget<TextBox>(field).enabled; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      expect(tester.widget<TextBox>(field).enabled, isTrue);
       await tap(browse);
+      await tester.runAsync(() async {
+        for (var i = 0; i < 100 && initialPaths.length < 2; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
+      await tester.pumpAndSettle();
       expect(value(), finalPicked);
       expect(initialPaths, [parent, picked]);
       await tap(find.text('取消'));

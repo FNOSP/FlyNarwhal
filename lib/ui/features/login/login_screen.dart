@@ -234,9 +234,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               color: Color(0xFFE6E8EC),
             ),
             const SizedBox(width: 8),
-            Text(
-              l10n.loginLanDiscoveryEntry,
-              style: const TextStyle(color: Color(0xFFE6E8EC), fontSize: 13),
+            Flexible(
+              child: Text(
+                l10n.loginLanDiscoveryEntry,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFE6E8EC), fontSize: 13),
+              ),
             ),
           ],
         ),

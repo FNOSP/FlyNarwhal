@@ -6,7 +6,6 @@ import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/ui/features/movie_detail/detail_components.dart';
 import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:fly_narwhal/ui/shared/painting_glass.dart';
-import 'package:fly_narwhal/ui/features/player/widgets/subtitle_selection_panel.dart';
 
 SubtitleStream _subtitle(String guid) => SubtitleStream(
   mediaGuid: 'm1',
@@ -64,7 +63,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byType(SubtitleSelectionPanel), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('movie-detail-subtitle-sub-1')),
+        findsOneWidget,
+      );
       expect(
         find.byType(AnimatedRotation, skipOffstage: false).evaluate().length,
         1,
