@@ -7580,6 +7580,18 @@ abstract class AppLocalizations {
   /// **'使用 Liquid Glass 组件'**
   String get settingsCustomGlass;
 
+  /// No description provided for @settingsAccentWheel.
+  ///
+  /// In zh, this message translates to:
+  /// **'色轮'**
+  String get settingsAccentWheel;
+
+  /// No description provided for @settingsAccentSliders.
+  ///
+  /// In zh, this message translates to:
+  /// **'滑块'**
+  String get settingsAccentSliders;
+
   /// No description provided for @settingsCustomAccent.
   ///
   /// In zh, this message translates to:

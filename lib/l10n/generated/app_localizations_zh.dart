@@ -4114,6 +4114,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsCustomGlass => '使用 Liquid Glass 组件';
 
   @override
+  String get settingsAccentWheel => '色轮';
+
+  @override
+  String get settingsAccentSliders => '滑块';
+
+  @override
   String get settingsCustomAccent => '强调色';
 
   @override
@@ -8338,6 +8344,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsCustomGlass => '使用 Liquid Glass 元件';
+
+  @override
+  String get settingsAccentWheel => '色輪';
+
+  @override
+  String get settingsAccentSliders => '滑桿';
 
   @override
   String get settingsCustomAccent => '強調色';

@@ -657,7 +657,7 @@ class _AccentPicker extends StatefulWidget {
 class _AccentPickerState extends State<_AccentPicker> {
   late Color color = widget.initial;
   late HSVColor hsv = HSVColor.fromColor(color);
-  bool expanded = false;
+  bool sliders = false;
   bool useHsv = false;
 
   void _change(Color value, {HSVColor? source}) {
@@ -694,7 +694,8 @@ class _AccentPickerState extends State<_AccentPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final glass = OverlayGlass.of(context);
+    final l10n = AppLocalizations.of(context);
+    final theme = FluentTheme.of(context);
     final strings = FluentLocalizations.of(context);
     final channels = useHsv
         ? [
@@ -714,101 +715,171 @@ class _AccentPickerState extends State<_AccentPicker> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Clickable(
-          child: ColorPicker(
-            color: color,
-            isAlphaEnabled: false,
-            isAlphaSliderVisible: false,
-            isAlphaTextInputVisible: false,
-            isMoreButtonVisible: !glass,
-            isColorChannelTextInputVisible: !glass,
-            isHexInputVisible: !glass,
-            onChanged: _change,
+          child: SegmentedSlider<bool>(
+            key: const ValueKey('settings-accent-tabs'),
+            values: const [false, true],
+            selected: sliders,
+            labelBuilder: (value) =>
+                value ? l10n.settingsAccentSliders : l10n.settingsAccentWheel,
+            onChanged: (value) => setState(() => sliders = value),
           ),
         ),
-        if (glass) ...[
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: AppHyperlinkButton(
-              key: const ValueKey('settings-accent-more'),
-              onPressed: () => setState(() => expanded = !expanded),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(expanded ? strings.lessText : strings.moreText),
-                  const SizedBox(width: 6),
-                  Icon(
-                    expanded
-                        ? FluentIcons.chevron_up
-                        : FluentIcons.chevron_down,
-                    size: 10,
-                  ),
-                ],
+        const SizedBox(height: 16),
+        IndexedStack(
+          index: sliders ? 1 : 0,
+          alignment: Alignment.center,
+          children: [
+            SizedBox(
+              width: 240,
+              child: Clickable(
+                child: ColorPicker(
+                  color: color,
+                  isColorPreviewVisible: false,
+                  isAlphaEnabled: false,
+                  isAlphaSliderVisible: false,
+                  isAlphaTextInputVisible: false,
+                  isMoreButtonVisible: false,
+                  isColorChannelTextInputVisible: false,
+                  isHexInputVisible: false,
+                  onChanged: _change,
+                ),
               ),
             ),
-          ),
-          if (expanded) ...[
-            Row(
+            Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
-                  width: kFlyoutMinConstraints.minWidth,
-                  child: GlassDropDownButton(
-                    key: const ValueKey('settings-accent-mode'),
-                    matchTriggerWidth: true,
-                    placement: FlyoutPlacementMode.bottomLeft,
-                    title: Expanded(
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 2),
-                        child: Text(
-                          useHsv ? 'HSV' : 'RGB',
-                          textAlign: TextAlign.start,
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SizedBox(
+                    width: kFlyoutMinConstraints.minWidth,
+                    child: GlassDropDownButton(
+                      key: const ValueKey('settings-accent-mode'),
+                      matchTriggerWidth: true,
+                      placement: FlyoutPlacementMode.bottomLeft,
+                      title: Expanded(
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 2),
+                          child: Text(
+                            useHsv ? 'HSV' : 'RGB',
+                            textAlign: TextAlign.start,
+                          ),
                         ),
                       ),
+                      items: [
+                        for (final mode in [false, true])
+                          MenuFlyoutItem(
+                            text: Text(mode ? 'HSV' : 'RGB'),
+                            onPressed: () => setState(() => useHsv = mode),
+                          ),
+                      ],
                     ),
-                    items: [
-                      for (final mode in [false, true])
-                        MenuFlyoutItem(
-                          text: Text(mode ? 'HSV' : 'RGB'),
-                          onPressed: () => setState(() => useHsv = mode),
+                  ),
+                ),
+                for (var i = 0; i < 3; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 20),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: kFlyoutMinConstraints.minWidth,
+                          child: _AccentField(
+                            key: ValueKey((useHsv, i)),
+                            index: i,
+                            label: labels[i],
+                            value: '${channels[i]}',
+                            onChanged: _edit,
+                          ),
                         ),
-                    ],
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(labels[i], style: theme.typography.caption),
+                              _ChannelSlider(
+                                index: i,
+                                value: channels[i],
+                                maximum: useHsv ? (i == 0 ? 359 : 100) : 255,
+                                label: labels[i],
+                                onChanged: _edit,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const Spacer(),
-                SizedBox(
-                  width: 132,
-                  child: _AccentField(
-                    index: 3,
-                    label: 'HEX',
-                    value:
-                        '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
-                    onChanged: _edit,
-                  ),
-                ),
               ],
             ),
-            for (var i = 0; i < 3; i++)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: kFlyoutMinConstraints.minWidth,
-                      child: _AccentField(
-                        key: ValueKey((useHsv, i)),
-                        index: i,
-                        label: labels[i],
-                        value: '${channels[i]}',
-                        onChanged: _edit,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(labels[i])),
-                  ],
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                height: 32,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: theme.resources.controlStrokeColorDefault,
+                  ),
                 ),
               ),
+            ),
+            const SizedBox(width: 16),
+            Text('HEX', style: theme.typography.caption),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 124,
+              child: _AccentField(
+                index: 3,
+                label: 'HEX',
+                value:
+                    '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
+                onChanged: _edit,
+              ),
+            ),
           ],
-        ],
+        ),
       ],
+    );
+  }
+}
+
+class _ChannelSlider extends StatelessWidget {
+  const _ChannelSlider({
+    required this.index,
+    required this.label,
+    required this.value,
+    required this.maximum,
+    required this.onChanged,
+  });
+  final int index, value, maximum;
+  final String label;
+  final void Function(int, String) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    void change(double next) => onChanged(index, next.round().toString());
+    return Clickable(
+      key: ValueKey('settings-accent-slider-$index'),
+      child: OverlayGlass.of(context)
+          ? SettingsGlassSlider(
+              semanticLabel: label,
+              value: value.toDouble(),
+              max: maximum.toDouble(),
+              onChanged: change,
+            )
+          : Semantics(
+              label: label,
+              child: Slider(
+                value: value.toDouble(),
+                max: maximum.toDouble(),
+                onChanged: change,
+              ),
+            ),
     );
   }
 }
@@ -859,31 +930,46 @@ class _AccentFieldState extends State<_AccentField> {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: widget.label,
-    child: SettingsGlassTextBox(
-      padding: widget.index == 3
-          ? kTextBoxPadding
-          : kTextBoxPadding.copyWith(start: 14),
-      inputKey: ValueKey('settings-accent-field-${widget.index}'),
-      controller: controller,
-      focusNode: focus,
-      onTapOutside: (_) => focus.unfocus(),
-      onChanged: (text) => widget.onChanged(widget.index, text),
-      inputFormatters: [
-        if (widget.index == 3)
-          TextInputFormatter.withFunction(
-            (old, next) => RegExp(r'^#?[0-9a-fA-F]{0,6}$').hasMatch(next.text)
-                ? next
-                : old,
-          )
-        else ...[
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(3),
-        ],
+  Widget build(BuildContext context) {
+    final key = ValueKey('settings-accent-field-${widget.index}');
+    final padding = widget.index == 3
+        ? kTextBoxPadding
+        : kTextBoxPadding.copyWith(start: 14);
+    final formatters = <TextInputFormatter>[
+      if (widget.index == 3)
+        TextInputFormatter.withFunction(
+          (old, next) =>
+              RegExp(r'^#?[0-9a-fA-F]{0,6}$').hasMatch(next.text) ? next : old,
+        )
+      else ...[
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(3),
       ],
-    ),
-  );
+    ];
+    void change(String text) => widget.onChanged(widget.index, text);
+    return Semantics(
+      label: widget.label,
+      child: OverlayGlass.of(context)
+          ? SettingsGlassTextBox(
+              inputKey: key,
+              padding: padding,
+              controller: controller,
+              focusNode: focus,
+              onTapOutside: (_) => focus.unfocus(),
+              onChanged: change,
+              inputFormatters: formatters,
+            )
+          : TextBox(
+              key: key,
+              padding: padding,
+              controller: controller,
+              focusNode: focus,
+              onTapOutside: (_) => focus.unfocus(),
+              onChanged: change,
+              inputFormatters: formatters,
+            ),
+    );
+  }
 }
 
 class _CustomThemeCard extends StatefulWidget {

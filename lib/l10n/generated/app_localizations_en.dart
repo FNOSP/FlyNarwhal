@@ -4257,6 +4257,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsCustomGlass => 'Use Liquid Glass components';
 
   @override
+  String get settingsAccentWheel => 'Color wheel';
+
+  @override
+  String get settingsAccentSliders => 'Sliders';
+
+  @override
   String get settingsCustomAccent => 'Accent color';
 
   @override

@@ -4247,6 +4247,8 @@
   "settingsThemePantoneMocha": "Mocha warmth",
   "settingsThemePantoneAqua": "Aqua shimmer",
   "settingsCustomGlass": "Use Liquid Glass components",
+  "settingsAccentWheel": "Color wheel",
+  "settingsAccentSliders": "Sliders",
   "settingsCustomAccent": "Accent color",
   "settingsCustomThemes": "Custom themes",
   "settingsCustomThemesCaption": "Choose local images as backgrounds. Images are not uploaded.",

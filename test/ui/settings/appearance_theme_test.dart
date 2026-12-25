@@ -690,9 +690,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<ColorPicker>(find.byType(ColorPicker)).isHexInputVisible,
-        isTrue,
+        isFalse,
       );
       expect(find.byType(SettingsGlassTextBox), findsNothing);
+      final tabs = find.byKey(const ValueKey('settings-accent-tabs'));
+      Future<void> selectTab(double x) async {
+        final rect = tester.getRect(tabs);
+        await tester.tapAt(Offset(rect.left + x * rect.width, rect.center.dy));
+        await tester.pumpAndSettle();
+      }
+
+      await selectTab(.75);
+      expect(find.byType(DropDownButton), findsOneWidget);
+      expect(find.byType(SettingsGlassTextBox), findsNothing);
+      expect(find.byType(Slider), findsNWidgets(3));
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       await tester.ensureVisible(toggle);
@@ -719,10 +730,33 @@ void main() {
         tester.widget<ColorPicker>(find.byType(ColorPicker)).isHexInputVisible,
         isFalse,
       );
-      await tester.tap(
-        find.byKey(const ValueKey('settings-accent-more')).first,
+      final tabBounds = tester.getRect(tabs);
+      final hexBounds = tester.getRect(
+        find.byKey(const ValueKey('settings-accent-field-3')),
+      );
+      expect(find.byType(SettingsGlassTextBox), findsOneWidget);
+      await selectTab(.75);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(tabs), tabBounds);
+      expect(
+        tester.getRect(find.byKey(const ValueKey('settings-accent-field-3'))),
+        hexBounds,
+      );
+      final red = find.byKey(const ValueKey('settings-accent-slider-0'));
+      await tester.dragFrom(
+        tester.getRect(red).centerLeft + const Offset(12, 0),
+        const Offset(80, 0),
       );
       await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextBox>(
+              find.byKey(const ValueKey('settings-accent-field-0')),
+            )
+            .controller!
+            .text,
+        isNot('0'),
+      );
       expect(find.byType(SettingsGlassTextBox), findsNWidgets(4));
       final mode = find.byType(GlassDropDownButton);
       expect(mode, findsOneWidget);
@@ -777,10 +811,11 @@ void main() {
       await tester.enterText(field(0), '120');
       await tester.pumpAndSettle();
       expect(tester.widget<TextBox>(field(3)).controller!.text, '#00FF00');
-      await tester.tap(
-        find.byKey(const ValueKey('settings-accent-more')).first,
+      await selectTab(.25);
+      expect(
+        tester.widget<ColorPicker>(find.byType(ColorPicker)).color.toARGB32(),
+        0xff00ff00,
       );
-      await tester.pumpAndSettle();
       tester
           .widget<ColorPicker>(find.byType(ColorPicker))
           .onChanged(const Color(0xffabcdef));
