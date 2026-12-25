@@ -32,6 +32,7 @@ import '../../shared/g2_corner.dart';
 const _consentKey = 'video_download_disclaimer_accepted_v1';
 
 const _directorySetting = 'videoDownload.directory';
+const _danmakuSetting = 'videoDownload.withDanmaku';
 
 Future<String> _systemDownloads() async {
   try {
@@ -216,6 +217,14 @@ Future<void> showVideoDownloadDialog(
         initialBaseDirectory: initialBase,
         folderName: folderName,
         showDanmakuOption: serverAvailable,
+        initialWithDanmaku:
+            store.readAccount<bool>(guid: guid, setting: _danmakuSetting) ??
+            false,
+        onDanmakuChanged: (value) => store.writeAccount(
+          guid: guid,
+          setting: _danmakuSetting,
+          value: value,
+        ),
         onDirectoryChanged: (value) => directory = _resolveDirectory(value),
         load: () => manager.qualities(itemGuid, mediaGuid),
       ),
@@ -320,6 +329,8 @@ class _DownloadDialog extends StatefulWidget {
     required this.initialBaseDirectory,
     required this.folderName,
     required this.showDanmakuOption,
+    required this.initialWithDanmaku,
+    required this.onDanmakuChanged,
     required this.onDirectoryChanged,
     required this.load,
   });
@@ -329,6 +340,8 @@ class _DownloadDialog extends StatefulWidget {
   final String initialBaseDirectory;
   final String folderName;
   final bool showDanmakuOption;
+  final bool initialWithDanmaku;
+  final ValueChanged<bool> onDanmakuChanged;
   final ValueChanged<String> onDirectoryChanged;
   final Future<List<String>> Function() load;
 
@@ -343,7 +356,7 @@ class _DownloadDialogState extends State<_DownloadDialog> {
   String? _selected;
   String? _error;
   bool _busy = false;
-  bool _withDanmaku = false;
+  late bool _withDanmaku = widget.initialWithDanmaku;
 
   @override
   void dispose() {
@@ -393,8 +406,12 @@ class _DownloadDialogState extends State<_DownloadDialog> {
     final valid = await _isValidDownloadDestination(_path.text);
     if (!mounted) return;
     if (valid) {
-      Navigator.of(context)
-          .pop(_DownloadSelection(quality: quality, withDanmaku: _withDanmaku));
+      Navigator.of(context).pop(
+        _DownloadSelection(
+          quality: quality,
+          withDanmaku: widget.showDanmakuOption && _withDanmaku,
+        ),
+      );
     } else {
       setState(() {
         _busy = false;
@@ -500,7 +517,10 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                         semanticLabel: l10n.videoDownloadDanmaku,
                         onChanged: _busy
                             ? null
-                            : (value) => setState(() => _withDanmaku = value),
+                            : (value) {
+                                setState(() => _withDanmaku = value);
+                                widget.onDanmakuChanged(value);
+                              },
                       ),
                     ],
                   ),

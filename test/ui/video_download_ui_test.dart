@@ -513,6 +513,30 @@ void main() {
     expect(tester.widget<SettingsGlassSwitch>(toggle).value, isTrue);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(
+      prefs.getBool('account.test-user.videoDownload.withDanmaku'),
+      isTrue,
+    );
+    expect(
+      prefs.getBool('account.another-user.videoDownload.withDanmaku'),
+      isNull,
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SettingsGlassSwitch>(toggle).value, isTrue);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(
+      prefs.getBool('account.test-user.videoDownload.withDanmaku'),
+      isFalse,
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SettingsGlassSwitch>(toggle).value, isFalse);
   });
 
   testWidgets(
