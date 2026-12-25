@@ -185,70 +185,6 @@ class _Stripe implements _Layer {
   }
 }
 
-enum _Texture implements _Layer {
-  grain,
-  contours;
-
-  static final _grainTile = _makeGrainTile();
-
-  static ui.Picture _makeGrainTile() {
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final noise = math.Random(9);
-    for (final color in [const Color(0x14ffffff), const Color(0x20000000)]) {
-      canvas.drawPoints(
-        ui.PointMode.points,
-        List.generate(
-          18000,
-          (_) => Offset(noise.nextDouble() * 192, noise.nextDouble() * 192),
-        ),
-        Paint()
-          ..color = color
-          ..strokeWidth = .8,
-      );
-    }
-    return recorder.endRecording();
-  }
-
-  @override
-  void paint(Canvas canvas, Rect rect) {
-    canvas.save();
-    canvas.clipRect(rect);
-    if (this == grain) {
-      for (var y = 0.0; y < rect.height; y += 192) {
-        for (var x = 0.0; x < rect.width; x += 192) {
-          canvas.save();
-          canvas.translate(x, y);
-          canvas.drawPicture(_grainTile);
-          canvas.restore();
-        }
-      }
-    } else {
-      final scale = math.max(rect.width / 540, rect.height / 264);
-      canvas.translate(
-        (rect.width - 540 * scale) / 2,
-        (rect.height - 264 * scale) / 2,
-      );
-      canvas.scale(scale);
-      final paint = Paint()
-        ..color = const Color(0x3dffb38e)
-        ..strokeWidth = .85
-        ..style = PaintingStyle.stroke;
-      for (var y = -24.0; y < 287; y += 11) {
-        canvas.drawPath(
-          Path()
-            ..moveTo(-85, y)
-            ..quadraticBezierTo(70, y - 92, 185, y)
-            ..quadraticBezierTo(300, y + 92, 455, y)
-            ..quadraticBezierTo(610, y - 92, 725, y),
-          paint,
-        );
-      }
-    }
-    canvas.restore();
-  }
-}
-
 const _palettes = <(AppearanceTheme, bool), (List<_Layer>, List<_Layer>)>{
   (AppearanceTheme.frostedGlass, true): (
     [
@@ -339,52 +275,6 @@ const _palettes = <(AppearanceTheme, bool), (List<_Layer>, List<_Layer>)>{
       ),
     ],
   ),
-  (AppearanceTheme.film, true): (
-    [
-      _Linear(160.0, [0xff4e291b, 0xff251c1a, 0xff38201b], [0.0, 0.55, 1.0]),
-      _Glow(0.02, 0.98, 0.46, 0xff87371a),
-    ],
-    [
-      _Solid(0xff241a19),
-      _Glow(1.05, 0.0, 0.47, 0xff79401e),
-      _Glow(1.02, 1.01, 0.53, 0xffb2441e),
-    ],
-  ),
-  (AppearanceTheme.emulsion, true): (
-    [
-      _Solid(0xff19251e),
-      _Stripe(0.0, 0x07d8f9b3, 1.0, 6.0),
-      _Glow(0.01, 0.94, 0.53, 0xff355225),
-    ],
-    [
-      _Solid(0xff15241d),
-      _Glow(0.84, 0.91, 0.62, 0xff394e20),
-      _Stripe(0.0, 0x09d8f9b3, 1.0, 6.0),
-    ],
-  ),
-  (AppearanceTheme.grit, true): (
-    [_Solid(0xff202226), _Glow(0.1, -0.1, 0.62, 0xff454950), _Texture.grain],
-    [
-      _Solid(0xff161719),
-      _Glow(0.92, 0.03, 0.65, 0xff36383c),
-      _Texture.grain,
-      _Linear(180, [0x40181b21, 0x4c181b21], [0.0, 1.0]),
-    ],
-  ),
-  (AppearanceTheme.relief, true): (
-    [
-      _Solid(0xff382029),
-      _Glow(0.13, 0.95, 0.64, 0xff78402f),
-      _Linear(135.0, [0x00000000, 0x99382029], [0.05, 0.74]),
-      _Texture.contours,
-    ],
-    [
-      _Solid(0xff241a23),
-      _Glow(1.0, 0.92, 0.63, 0xff633023),
-      _Texture.contours,
-      _Linear(180, [0x40181b21, 0x4c181b21], [0.0, 1.0]),
-    ],
-  ),
   (AppearanceTheme.foil, true): (
     [
       _Linear(133.0, [0xff504023, 0xff24231e, 0xff463b27], [0.0, 0.42, 1.0]),
@@ -416,21 +306,6 @@ const _palettes = <(AppearanceTheme, bool), (List<_Layer>, List<_Layer>)>{
     [
       _Linear(155.0, [0xff141119, 0xff101014], [0.0, 0.76]),
       _Glow(1.0, 0.0, 0.62, 0xff1b1424),
-    ],
-  ),
-  (AppearanceTheme.damask, true): (
-    [
-      _Solid(0xff28191e),
-      _Glow(0.0, 0.0, 0.74, 0xff67382f),
-      _Stripe(29.0, 0x16ffd4b7, 2.0, 9.0),
-      _Stripe(151.0, 0x1fe18678, 2.0, 7.0),
-    ],
-    [
-      _Solid(0xff3b2428),
-      _Stripe(29.0, 0x16ffd4b7, 2.0, 9.0),
-      _Stripe(151.0, 0x1fe18678, 2.0, 7.0),
-      _Linear(90.0, [0xe020161d, 0x8020161d], [0.0, 1.0]),
-      _Glow(1.08, 0.95, 0.66, 0x886c372b),
     ],
   ),
   (AppearanceTheme.morandiRose, true): (

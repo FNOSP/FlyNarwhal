@@ -27,6 +27,21 @@ import 'package:fly_narwhal/ui/shared/g2_corner.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('removed themes are unavailable and stored selections use carbon', () {
+    const removed = ['film', 'emulsion', 'grit', 'relief', 'damask'];
+    for (final macOS in [false, true]) {
+      final available = AppearanceTheme.available(macOS: macOS)
+          .map((theme) => theme.name);
+      for (final name in removed) {
+        expect(available, isNot(contains(name)));
+        expect(
+          AppearanceTheme.resolve(name, macOS: macOS, legacyGlass: false),
+          AppearanceTheme.carbon,
+        );
+      }
+    }
+  });
+
   testWidgets('settings groups share one surface across rows', (tester) async {
     for (final appearance in [
       AppearanceTheme.rhone,
@@ -386,9 +401,9 @@ void main() {
   }
 
   test('catalog hides macOS-only glass and resolves invalid stored values', () {
-    expect(AppearanceTheme.available(macOS: true), hasLength(50));
+    expect(AppearanceTheme.available(macOS: true), hasLength(45));
     final other = AppearanceTheme.available(macOS: false);
-    expect(other, hasLength(49));
+    expect(other, hasLength(44));
     expect(other, isNot(contains(AppearanceTheme.frostedGlass)));
     final catalog = AppearanceTheme.available(macOS: true).toList();
     expect(catalog.take(8), [

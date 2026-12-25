@@ -106,14 +106,9 @@ enum AppearanceTheme {
   jade,
   velvet,
   prism,
-  film,
-  emulsion,
-  grit,
-  relief,
   foil,
   aurora,
-  amethyst,
-  damask;
+  amethyst;
 
   bool get isMorandi => name.startsWith('morandi');
   bool get isCandy => name.startsWith('candy');

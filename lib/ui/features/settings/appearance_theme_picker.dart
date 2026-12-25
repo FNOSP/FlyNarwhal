@@ -602,8 +602,8 @@ class _ThemeCard extends StatelessWidget {
     final scene = PaintingScene.forTheme(theme);
     // A/B measured on @2x needs ~400 px for a crisp preview; the full-size
     // painting is still used for the active page background.
-    final swatchDecodeWidth =
-        (200 * MediaQuery.devicePixelRatioOf(context)).round();
+    final swatchDecodeWidth = (200 * MediaQuery.devicePixelRatioOf(context))
+        .round();
     final label = switch (theme) {
       AppearanceTheme.custom => l10n.settingsCustomThemes,
       AppearanceTheme.carbon => l10n.settingsThemeDefault,
@@ -649,14 +649,9 @@ class _ThemeCard extends StatelessWidget {
       AppearanceTheme.jade => l10n.settingsThemeJade,
       AppearanceTheme.velvet => l10n.settingsThemeVelvet,
       AppearanceTheme.prism => l10n.settingsThemePrism,
-      AppearanceTheme.film => l10n.settingsThemeFilm,
-      AppearanceTheme.emulsion => l10n.settingsThemeEmulsion,
-      AppearanceTheme.grit => l10n.settingsThemeGrit,
-      AppearanceTheme.relief => l10n.settingsThemeRelief,
       AppearanceTheme.foil => l10n.settingsThemeFoil,
       AppearanceTheme.aurora => l10n.settingsThemeAurora,
       AppearanceTheme.amethyst => l10n.settingsThemeAmethyst,
-      AppearanceTheme.damask => l10n.settingsThemeDamask,
     };
     final badge = switch (theme) {
       _ when scene != null => l10n.settingsThemeDynamic,
