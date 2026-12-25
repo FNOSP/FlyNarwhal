@@ -3,17 +3,27 @@ import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../core/network/api_result.dart';
 import '../../../data/models/person_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/global_refresh.dart';
+import '../../../providers/providers.dart';
 import '../../shared/common/fn_cached_image.dart';
 import '../../shared/common/app_load_error_view.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
+import '../../shared/common/content_area_clip.dart';
 import '../../shared/dialogs/app_dialog.dart';
+import '../../shared/glass_menu_flyout.dart';
+import '../../shared/metadata_dialog.dart';
 import '../../shared/movie_poster.dart';
+import '../../shared/overlay_glass.dart';
+import '../../shared/person_placeholder.dart';
+import '../../shared/toast.dart';
+import '../movie_detail/detail_components.dart';
 import 'person_detail_view_model.dart';
+import '../../shared/g2_corner.dart';
 
 /// Person detail page: avatar, name, biography and works grouped by job.
 /// Built to mirror Compose PersonDetailScreen.
@@ -47,30 +57,32 @@ class PersonDetailScreen extends ConsumerWidget {
 
     return FluentTheme(
       data: theme.copyWith(scaffoldBackgroundColor: scaffoldBackgroundColor),
-      child: ScaffoldPage(
-        padding: EdgeInsets.zero,
-        content: detailState.when(
-          data: (state) => _PersonDetailContent(state: state),
-          loading: () => const Center(child: AppLoadingProgressRing()),
-          error: (error, stack) {
-            // The server has no record for this person (e.g. a credits entry
-            // whose person row was never scraped); the web client shows its
-            // generic empty state instead of an error, so mirror that.
-            if (error is PersonNotFoundException) {
-              return const _PersonNoData();
-            }
-            final message = error is FailureInfo
-                ? (error.displayMessage.isEmpty
-                    ? error.message
-                    : error.displayMessage)
-                : '$error';
-            return AppLoadErrorView(
-              error: FailureInfo.fromMessage(message),
-              onRetry: () => ref
-                  .read(personDetailNotifierProvider(guid).notifier)
-                  .refresh(),
-            );
-          },
+      child: ContentAreaClip(
+        child: ScaffoldPage(
+          padding: EdgeInsets.zero,
+          content: detailState.when(
+            data: (state) => _PersonDetailContent(state: state),
+            loading: () => const Center(child: AppLoadingProgressRing()),
+            error: (error, stack) {
+              // The server has no record for this person (e.g. a credits entry
+              // whose person row was never scraped); the web client shows its
+              // generic empty state instead of an error, so mirror that.
+              if (error is PersonNotFoundException) {
+                return const _PersonNoData();
+              }
+              final message = error is FailureInfo
+                  ? (error.displayMessage.isEmpty
+                      ? error.message
+                      : error.displayMessage)
+                  : '$error';
+              return AppLoadErrorView(
+                error: FailureInfo.fromMessage(message),
+                onRetry: () => ref
+                    .read(personDetailNotifierProvider(guid).notifier)
+                    .refresh(),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -136,6 +148,9 @@ class _PersonDetailContent extends ConsumerWidget {
             if (state.screenplayWorks.isNotEmpty)
               _buildSection(context, ref, l10n.personSectionWriter,
                   state.screenplayWorks),
+            if (state.producerWorks.isNotEmpty)
+              _buildSection(context, ref, l10n.personSectionProducer,
+                  state.producerWorks),
             const SliverToBoxAdapter(child: SizedBox(height: 32)),
           ],
         ),
@@ -150,6 +165,8 @@ class _PersonDetailContent extends ConsumerWidget {
     List<PersonItemList> works,
   ) {
     final theme = FluentTheme.of(context);
+    final posterRequestWidth =
+        (130 * MediaQuery.devicePixelRatioOf(context)).round();
     return SliverToBoxAdapter(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(48, 8, 48, 16),
@@ -178,6 +195,7 @@ class _PersonDetailContent extends ConsumerWidget {
                     guid: work.guid,
                     width: 130,
                     height: 195,
+                    imagePixelWidth: posterRequestWidth,
                   ),
               ],
             ),
@@ -194,42 +212,96 @@ class _PersonDetailContent extends ConsumerWidget {
   }
 }
 
-class _PersonHeader extends StatelessWidget {
+class _PersonHeader extends ConsumerStatefulWidget {
   final PersonResponse person;
 
   const _PersonHeader({required this.person});
 
   @override
+  ConsumerState<_PersonHeader> createState() => _PersonHeaderState();
+}
+
+class _PersonHeaderState extends ConsumerState<_PersonHeader> {
+  final _moreFlyoutController = FlyoutController();
+
+  @override
+  void dispose() {
+    _moreFlyoutController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleToggleFavorite() async {
+    final result = await ref
+        .read(personDetailNotifierProvider(widget.person.guid).notifier)
+        .toggleFavorite();
+    if (!mounted) return;
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
+          result.success
+              ? result.message
+              : AppLocalizations.of(
+                  context,
+                ).toastOperationFailedReason(result.message),
+          type: result.success ? ToastType.success : ToastType.failed,
+          category: 'favorite:${widget.person.guid}',
+        );
+  }
+
+  void _showMoreMenu() {
+    if (_moreFlyoutController.isOpen) {
+      _moreFlyoutController.close();
+      return;
+    }
+    final person = widget.person;
+    _moreFlyoutController.showFlyout<void>(
+      placementMode: FlyoutPlacementMode.bottomLeft,
+      builder: (flyoutContext) => GlassMenuFlyout(
+        items: personMetadataActions(context, flyoutContext, person),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final person = widget.person;
     final theme = FluentTheme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final isAdmin = ref.watch(userInfoProvider).valueOrNull?.isAdmin == 1;
+    final isFavorite = person.isFavorite == 1;
+    final textColor = theme.typography.body?.color;
+    final resolvedTextColor = textColor ?? Colors.white;
     final hasBiography =
         person.biography != null && person.biography!.trim().isNotEmpty;
+    final avatarRequestWidth =
+        (180 * MediaQuery.devicePixelRatioOf(context)).round();
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Avatar, 2:3 ratio
-        ClipRRect(
+        G2ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: Container(
+          child: SizedBox(
             width: 180,
             height: 270,
-            decoration: BoxDecoration(
-              color: theme.resources.subtleFillColorSecondary,
-              borderRadius: BorderRadius.circular(12),
+            child: ColoredBox(
+              color: personPlaceholderBackgroundColor(context),
+              child: person.profile != null && person.profile!.isNotEmpty
+                  ? FnCachedImage(
+                      posterPath: person.profile!,
+                      requestWidth: avatarRequestWidth,
+                      placeholderSize: 28,
+                      placeholder: const PersonPlaceholder(iconSize: 96),
+                      errorWidget: const PersonPlaceholder(iconSize: 96),
+                      imageBuilder: (context, imageProvider) =>
+                          PersonAvatarImage(
+                            imageProvider: imageProvider,
+                            iconSize: 96,
+                          ),
+                    )
+                  : const PersonPlaceholder(iconSize: 96),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: person.profile != null && person.profile!.isNotEmpty
-                ? FnCachedImage(
-                    posterPath: person.profile!,
-                    width: 180,
-                    placeholderSize: 28,
-                  )
-                : Icon(
-                    FluentIcons.contact,
-                    size: 64,
-                    color: theme.resources.textFillColorTertiary,
-                  ),
           ),
         ),
         const SizedBox(width: 32),
@@ -256,6 +328,61 @@ class _PersonHeader extends StatelessWidget {
                 const SizedBox(height: 16),
                 _BiographyText(biography: person.biography!),
               ],
+              const SizedBox(height: 16),
+              // The action buttons share one Impeller backdrop read.
+              GlassBackdropGroup(
+                child: Row(
+                  children: [
+                    CircleIconButton(
+                      key: ValueKey('person-favorite-${person.guid}'),
+                      icon: isFavorite
+                          ? FluentIcons.heart_fill
+                          : FluentIcons.heart,
+                      iconColor: textColor,
+                      iconWidget: SvgPicture.asset(
+                        isFavorite
+                            ? 'assets/images/favorite_fill.svg'
+                            : 'assets/images/favorite.svg',
+                        width: 22,
+                        height: 22,
+                        colorFilter: ColorFilter.mode(
+                          isFavorite
+                              ? const Color(0xFFFF0420)
+                              : resolvedTextColor,
+                          BlendMode.srcIn,
+                        ),
+                      ),
+                      tooltip: isFavorite
+                          ? l10n.actionFavoriteRemove
+                          : l10n.actionFavoriteAdd,
+                      onPressed: _handleToggleFavorite,
+                    ),
+                    if (isAdmin) ...[
+                      const SizedBox(width: 16),
+                      if (OverlayGlass.of(context))
+                        PaintingGlassMenu(
+                          triggerBuilder: (_, toggle) => CircleIconButton(
+                            key: ValueKey('person-more-${person.guid}'),
+                            icon: FluentIcons.more,
+                            tooltip: l10n.actionMore,
+                            onPressed: toggle,
+                          ),
+                          items: personMetadataGlassActions(context, person),
+                        )
+                      else
+                        FlyoutTarget(
+                          controller: _moreFlyoutController,
+                          child: CircleIconButton(
+                            key: ValueKey('person-more-${person.guid}'),
+                            icon: FluentIcons.more,
+                            tooltip: l10n.actionMore,
+                            onPressed: _showMoreMenu,
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -287,8 +414,15 @@ class _BiographyText extends StatefulWidget {
 }
 
 class _BiographyTextState extends State<_BiographyText> {
+  final _dialogScrollController = ScrollController();
   String? _visibleText;
   bool _overflowed = false;
+
+  @override
+  void dispose() {
+    _dialogScrollController.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(_BiographyText oldWidget) {
@@ -410,8 +544,23 @@ class _BiographyTextState extends State<_BiographyText> {
         onClose: () => Navigator.of(dialogContext).pop(),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 640),
-          child: SingleChildScrollView(
-            child: Text(widget.biography, style: _BiographyText._textStyle),
+          // Reserve a right gutter so the scrollbar sits beside the text rather
+          // than over it; macOS' default Cupertino scrollbar is replaced by
+          // fluent_ui's own so the gutter and theming stay consistent.
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(dialogContext)
+                .copyWith(scrollbars: false),
+            child: Scrollbar(
+              controller: _dialogScrollController,
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                controller: _dialogScrollController,
+                primary: false,
+                padding: const EdgeInsets.only(right: 16),
+                child:
+                    Text(widget.biography, style: _BiographyText._textStyle),
+              ),
+            ),
           ),
         ),
       ),

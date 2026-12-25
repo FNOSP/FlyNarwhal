@@ -97,6 +97,7 @@ class GpuDecodeConfigController extends StateNotifier<GpuDecodeConfigState> {
         hwAccelEnabled: config.hwAccelEnabled,
         hwAccelCpuFallback: config.hwAccelCpuFallback,
       );
+      if (!mounted) return false;
       var ok = false;
       String? error;
       result.when(
@@ -117,6 +118,7 @@ class GpuDecodeConfigController extends StateNotifier<GpuDecodeConfigState> {
       );
       return ok;
     } catch (_) {
+      if (!mounted) return false;
       state = state.copyWith(isSaving: false);
       return false;
     }

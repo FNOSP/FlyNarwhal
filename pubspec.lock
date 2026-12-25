@@ -421,11 +421,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "fix/tooltip-interactive"
-      resolved-ref: dd067a408d149e5e0eb77e3a73b08b85d896159c
+      ref: "fix/tooltip-interactive-4.18.1"
+      resolved-ref: "1634b44c7e19e88be2bf4bba42bd271c924f1ea4"
       url: "https://github.com/Jankin-Wu/fluent_ui.git"
     source: git
-    version: "4.16.1"
+    version: "4.18.1"
   flutter:
     dependency: "direct main"
     description: flutter
@@ -772,10 +772,10 @@ packages:
     dependency: "direct main"
     description:
       name: liquid_glass_widgets
-      sha256: "6eb319af884c7269403089873dfe7a2d948cbbf384b856ea3518d4a187aa5314"
+      sha256: fd1affc43ba14e6965fdc801f3a668dc9860eec879ab06449b64b7c1ad26d60c
       url: "https://pub.dev"
     source: hosted
-    version: "0.30.2"
+    version: "1.28.0"
   listen:
     dependency: transitive
     description:
@@ -801,7 +801,7 @@ packages:
     source: hosted
     version: "3.5.1"
   macos_window_utils:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: macos_window_utils
       sha256: cb918e1ff0b31fdaa5cd8631eded7c24bd72e1025cf1f95c819e483f0057c652
@@ -935,6 +935,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.5"
+  multicast_dns:
+    dependency: "direct main"
+    description:
+      name: multicast_dns
+      sha256: "134668a9605c747322d8c3eb0e89a4c0cbdedb29f8d2d5ae29d14daef724987b"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.3+1"
   objective_c:
     dependency: transitive
     description:

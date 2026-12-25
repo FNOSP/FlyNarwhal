@@ -7,6 +7,7 @@ import '../../../../data/models/player_models.dart';
 import '../../../../data/utils/fn_data_convertor.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../tooling/driver_test_mode.dart';
+import '../../../shared/g2_corner.dart';
 
 // Shared dark-flyout palette, identical to the other player control flyouts.
 const Color _flyoutBackgroundColor = Color(0xCC000000);
@@ -422,7 +423,7 @@ class _CloudAccountChipState extends State<CloudAccountChip>
           child: Container(
             height: 36,
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
+            decoration: g2Decoration(
               color: _isButtonHovered ? _hoverBackgroundColor : Colors.transparent,
               borderRadius: BorderRadius.circular(18),
             ),
@@ -527,10 +528,10 @@ class _CloudPlayModeFlyoutContent extends StatelessWidget {
 
     return Container(
       width: 380,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: _flyoutBackgroundColor,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _flyoutBorderColor),
+        side: BorderSide(color: _flyoutBorderColor),
       ),
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -630,10 +631,10 @@ class _PlayModeCardState extends State<_PlayModeCard> {
         child: Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: _isHovered ? const Color(0x14FFFFFF) : const Color(0x0AFFFFFF),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0x4DFFFFFF)),
+            side: BorderSide(color: const Color(0x4DFFFFFF)),
           ),
           child: Row(
             children: [
@@ -658,7 +659,7 @@ class _PlayModeCardState extends State<_PlayModeCard> {
                               horizontal: 6,
                               vertical: 2,
                             ),
-                            decoration: BoxDecoration(
+                            decoration: g2Decoration(
                               color: _selectedTextColor,
                               borderRadius: BorderRadius.circular(4),
                             ),
@@ -865,7 +866,7 @@ class _ErrorPageActionButtonState extends State<_ErrorPageActionButton> {
           constraints: const BoxConstraints(minWidth: 80),
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: background,
             borderRadius: BorderRadius.circular(8),
           ),

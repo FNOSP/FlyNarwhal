@@ -1,3 +1,5 @@
+import 'card_expander_item.dart';
+
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
@@ -6,11 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../data/models/fly_narwhal/index.dart';
 import '../../../../l10n/generated/app_localizations.dart';
-import '../../../../providers/danmu_source_config_controller.dart';
 import '../../../../providers/providers.dart';
 import '../../../shared/app_button.dart';
 import '../../../shared/dialogs/app_dialog.dart';
 import '../../../shared/toast.dart';
+import 'settings_glass_controls.dart';
+import '../../../shared/g2_corner.dart';
 
 /// Configures the two dandanplay channels side by side: the official open
 /// network and a third-party ddp relay. Each can be switched on independently;
@@ -21,7 +24,9 @@ import '../../../shared/toast.dart';
 /// Save button is pressed; Cancel (and the barrier) leave the stored config
 /// untouched.
 class DanmuDandanSourceDialog extends ConsumerStatefulWidget {
-  const DanmuDandanSourceDialog({super.key});
+  const DanmuDandanSourceDialog({super.key, this.inline = false});
+
+  final bool inline;
 
   /// Whether a relay probe response indicates a healthy ddp relay, plus a
   /// failure detail for the toast. dio's default json responseType may have
@@ -52,8 +57,10 @@ class _DanmuDandanSourceDialogState
   final TextEditingController _appSecretController = TextEditingController();
   final TextEditingController _relayUrlController = TextEditingController();
 
-  /// Local copies of the two rows, seeded from the server config once it
-  /// loads. Switches and fields edit these; only Save writes them back.
+  final _appIdFocus = FocusNode();
+  final _appSecretFocus = FocusNode();
+  final _relayUrlFocus = FocusNode();
+  Future<void> _pendingSave = Future<void>.value();
   DandanAccount _draftAccount = const DandanAccount();
   DanmuDandanConfig _draftRelay = const DanmuDandanConfig();
 
@@ -62,12 +69,20 @@ class _DanmuDandanSourceDialogState
   bool _isTestingRelay = false;
   bool _draftSynced = false;
 
-  /// Guards against a second save landing while one is in flight.
-  bool _saveInFlight = false;
-
   @override
   void initState() {
     super.initState();
+    _appIdFocus.addListener(() {
+      if (!_appIdFocus.hasFocus) _save(appId: _appIdController.text.trim());
+    });
+    _appSecretFocus.addListener(() {
+      if (!_appSecretFocus.hasFocus) {
+        _save(appSecret: _appSecretController.text.trim());
+      }
+    });
+    _relayUrlFocus.addListener(() {
+      if (!_relayUrlFocus.hasFocus) _save(url: _relayUrlController.text.trim());
+    });
     // load() flips the provider state on its first line; doing that
     // synchronously in initState throws Riverpod's "modify a provider while
     // the widget tree is building" because the settings screen is already
@@ -85,10 +100,13 @@ class _DanmuDandanSourceDialogState
   /// Surfaces a failed save as a toast. Errors used to be rendered inline
   /// below the cards, which read as a broken row rather than a rejected input.
   void _showActionError() {
-    final message =
-        ref.read(danmuSourceConfigControllerProvider.notifier).actionError;
+    final message = ref
+        .read(danmuSourceConfigControllerProvider.notifier)
+        .actionError;
     if (message == null || message.isEmpty) return;
-    ref.read(toastManagerProvider.notifier).showToast(
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
           message,
           type: ToastType.failed,
           category: 'danmu-source-config',
@@ -97,6 +115,9 @@ class _DanmuDandanSourceDialogState
 
   @override
   void dispose() {
+    _appIdFocus.dispose();
+    _appSecretFocus.dispose();
+    _relayUrlFocus.dispose();
     _appIdController.dispose();
     _appSecretController.dispose();
     _relayUrlController.dispose();
@@ -130,7 +151,8 @@ class _DanmuDandanSourceDialogState
     // A null priority means the server was never told, which reads as
     // "official first" — the pre-0.13.0 behavior.
     final officialPreferred =
-        account.priority == 0 || (account.priority == null && relay.priority != 0);
+        account.priority == 0 ||
+        (account.priority == null && relay.priority != 0);
     // A source that is off cannot be the preferred one, and with both off there
     // is nothing to prefer at all.
     final anyEnabled = account.enabled || relay.enabled;
@@ -141,10 +163,40 @@ class _DanmuDandanSourceDialogState
     // off. The server skips an unusable channel, so the OTHER one is what
     // actually gets searched — show the switch where the search really goes,
     // not where the stale priority points.
-    final officialWins = canPreferOfficial &&
-        (officialPreferred || !canPreferRelay);
+    final officialWins =
+        canPreferOfficial && (officialPreferred || !canPreferRelay);
     final relayWins = canPreferRelay && !officialWins;
 
+    if (widget.inline) {
+      if (state.config.isLoading && config == null) {
+        return const Center(child: ProgressRing());
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (state.loadError case final error?)
+            InfoBar(
+              title: Text(_shortError(error)),
+              severity: InfoBarSeverity.error,
+            ),
+          _officialCard(
+            l10n,
+            account,
+            preferred: officialWins,
+            enabled: account.enabled,
+            canPrefer: canPreferOfficial,
+          ),
+          _relayCard(
+            l10n,
+            relay,
+            preferred: relayWins,
+            enabled: relay.enabled,
+            canPrefer: canPreferRelay,
+          ),
+          const SizedBox(height: 20),
+        ],
+      );
+    }
     return AppDialog(
       title: l10n.danmuDandanDialogTitle,
       constraints: const BoxConstraints(
@@ -188,9 +240,7 @@ class _DanmuDandanSourceDialogState
                 ),
               ),
       ),
-      primaryButtonText: l10n.commonConfirm,
-      onPrimaryPressed: _save,
-      secondaryButtonText: l10n.commonCancel,
+      secondaryButtonText: l10n.updateActionClose,
     );
   }
 
@@ -209,48 +259,45 @@ class _DanmuDandanSourceDialogState
       canPrefer: canPrefer,
       enableKey: const ValueKey('settings-danmu-official-enable'),
       preferredKey: const ValueKey('settings-danmu-official-preferred'),
-      onEnabledChanged: (value) => setState(
-          () => _draftAccount = _draftAccount.copyWith(enabled: value)),
-      onPreferredChanged: (value) =>
-          _setDraftPreferred(officialPreferred: value),
+      onEnabledChanged: (value) => _save(officialEnabled: value),
+      onPreferredChanged: (value) => _save(officialPreferred: value),
       test: AppButton(
         key: const ValueKey('settings-danmu-official-test'),
         onPressed: (_isTestingOfficial || !account.enabled)
             ? null
             : _testOfficial,
-        child: Text(_isTestingOfficial
-            ? l10n.danmuDandanTesting
-            : l10n.danmuDandanTest),
+        child: Text(
+          _isTestingOfficial ? l10n.danmuDandanTesting : l10n.danmuDandanTest,
+        ),
       ),
-      fields: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextBox(
-            key: const ValueKey('settings-danmu-official-appid'),
+      fields: [
+        _sourceField(
+          l10n.danmuDandanOfficialAppIdHint,
+          SettingsGlassTextBox(
+            inputKey: const ValueKey('settings-danmu-official-appid'),
             controller: _appIdController,
+            focusNode: _appIdFocus,
+            onTapOutside: (_) => _appIdFocus.unfocus(),
             placeholder: l10n.danmuDandanOfficialAppIdHint,
-            placeholderStyle: TextStyle(color: Colors.grey[130]),
           ),
-          const SizedBox(height: 8),
-          TextBox(
-            key: const ValueKey('settings-danmu-official-secret'),
+        ),
+        _sourceField(
+          l10n.danmuDandanOfficialAppSecretHint,
+          SettingsGlassTextBox(
+            inputKey: const ValueKey('settings-danmu-official-secret'),
             controller: _appSecretController,
+            focusNode: _appSecretFocus,
+            onTapOutside: (_) => _appSecretFocus.unfocus(),
             placeholder: l10n.danmuDandanOfficialAppSecretHint,
-            placeholderStyle: TextStyle(color: Colors.grey[130]),
             obscureText: !_secretVisible,
             suffix: AppIconButton(
               icon: Icon(_secretVisible ? FluentIcons.hide3 : FluentIcons.view),
-              onPressed: () =>
-                  setState(() => _secretVisible = !_secretVisible),
+              onPressed: () => setState(() => _secretVisible = !_secretVisible),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            l10n.danmuDandanOfficialHint,
-            style: TextStyle(fontSize: 12, color: Colors.grey[130]),
-          ),
-        ],
-      ),
+        ),
+      ],
+      hint: l10n.danmuDandanOfficialHint,
     );
   }
 
@@ -269,24 +316,36 @@ class _DanmuDandanSourceDialogState
       canPrefer: canPrefer,
       enableKey: const ValueKey('settings-danmu-relay-enable'),
       preferredKey: const ValueKey('settings-danmu-relay-preferred'),
-      onEnabledChanged: (value) =>
-          setState(() => _draftRelay = _draftRelay.copyWith(enabled: value)),
-      onPreferredChanged: (value) =>
-          _setDraftPreferred(officialPreferred: !value),
+      onEnabledChanged: (value) => _save(relayEnabled: value),
+      onPreferredChanged: (value) => _save(officialPreferred: !value),
       test: AppButton(
         key: const ValueKey('settings-danmu-relay-test'),
         onPressed: (_isTestingRelay || !relay.enabled) ? null : _testRelay,
         child: Text(
-            _isTestingRelay ? l10n.danmuDandanTesting : l10n.danmuDandanTest),
+          _isTestingRelay ? l10n.danmuDandanTesting : l10n.danmuDandanTest,
+        ),
       ),
-      fields: TextBox(
-        key: const ValueKey('settings-danmu-relay-url'),
-        controller: _relayUrlController,
-        placeholder: l10n.danmuDandanRelayUrlHint,
-        placeholderStyle: TextStyle(color: Colors.grey[130]),
-      ),
+      fields: [
+        _sourceField(
+          'URL',
+          SettingsGlassTextBox(
+            inputKey: const ValueKey('settings-danmu-relay-url'),
+            controller: _relayUrlController,
+            focusNode: _relayUrlFocus,
+            onTapOutside: (_) => _relayUrlFocus.unfocus(),
+            placeholder: l10n.danmuDandanRelayUrlHint,
+          ),
+        ),
+      ],
     );
   }
+
+  Widget _sourceField(String label, Widget input) => widget.inline
+      ? CardExpanderItem(
+          heading: Text(label),
+          trailing: SizedBox(width: 280, child: input),
+        )
+      : input;
 
   /// One source card: heading, caption, the two switches, the fields and the
   /// connectivity test button.
@@ -301,13 +360,61 @@ class _DanmuDandanSourceDialogState
     required ValueChanged<bool> onEnabledChanged,
     required ValueChanged<bool> onPreferredChanged,
     required Widget test,
-    required Widget fields,
+    required List<Widget> fields,
+    String? hint,
   }) {
     final l10n = AppLocalizations.of(context);
+    if (widget.inline) {
+      return GroupedSettingsRows(
+        title: heading,
+        children: [
+          CardExpanderItem(
+            heading: Text(l10n.danmuDandanEnable),
+            caption: Text(caption),
+            trailing: SettingsGlassSwitch(
+              key: enableKey,
+              semanticLabel: l10n.danmuDandanEnable,
+              value: enabled,
+              onChanged: onEnabledChanged,
+            ),
+          ),
+          CardExpanderItem(
+            heading: Text(l10n.danmuDandanPreferred),
+            caption: Text(
+              canPrefer
+                  ? l10n.danmuDandanPreferredTooltip
+                  : l10n.danmuDandanPreferredNeedsEnable,
+            ),
+            trailing: SettingsGlassSwitch(
+              key: preferredKey,
+              semanticLabel: l10n.danmuDandanPreferred,
+              value: preferred,
+              onChanged: canPrefer ? onPreferredChanged : null,
+            ),
+          ),
+          ...fields,
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                hint,
+                style: FluentTheme.of(context).typography.caption,
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: test,
+            ),
+          ),
+        ],
+      );
+    }
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        border: Border.all(color: appDialogDarkSecondaryBorderColor),
+      decoration: g2Decoration(
+        side: BorderSide(color: appDialogDarkSecondaryBorderColor),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -319,8 +426,10 @@ class _DanmuDandanSourceDialogState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(heading,
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Text(
+                      heading,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       caption,
@@ -330,9 +439,10 @@ class _DanmuDandanSourceDialogState
                 ),
               ),
               const SizedBox(width: 12),
-              ToggleSwitch(
+              SettingsGlassSwitch(
                 key: enableKey,
-                checked: enabled,
+                semanticLabel: l10n.danmuDandanEnable,
+                value: enabled,
                 onChanged: (value) => onEnabledChanged(value),
                 content: Text(l10n.danmuDandanEnable),
               ),
@@ -341,17 +451,27 @@ class _DanmuDandanSourceDialogState
                 message: canPrefer
                     ? l10n.danmuDandanPreferredTooltip
                     : l10n.danmuDandanPreferredNeedsEnable,
-                child: ToggleSwitch(
+                child: SettingsGlassSwitch(
                   key: preferredKey,
-                  checked: preferred,
-                  onChanged: canPrefer ? (value) => onPreferredChanged(value) : null,
+                  semanticLabel: l10n.danmuDandanPreferred,
+                  value: preferred,
+                  onChanged: canPrefer
+                      ? (value) => onPreferredChanged(value)
+                      : null,
                   content: Text(l10n.danmuDandanPreferred),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          fields,
+          for (final (index, field) in fields.indexed) ...[
+            if (index > 0) const SizedBox(height: 8),
+            field,
+          ],
+          if (hint != null) ...[
+            const SizedBox(height: 8),
+            Text(hint, style: TextStyle(fontSize: 12, color: Colors.grey[130])),
+          ],
           const SizedBox(height: 12),
           Align(alignment: Alignment.centerLeft, child: test),
         ],
@@ -362,87 +482,73 @@ class _DanmuDandanSourceDialogState
   /// Server errors here arrive as a raw exception (a stack trace when the
   /// server is an older build than the client), which swamps the dialog. Show
   /// the first line only — enough to act on, short enough to read.
-  static String _shortError(String raw) {    final firstLine = raw.split('\n').first.trim();
+  static String _shortError(String raw) {
+    final firstLine = raw.split('\n').first.trim();
     final cleaned = firstLine.replaceFirst(RegExp(r'^Error:\s*'), '');
     return cleaned.length <= 160 ? cleaned : '${cleaned.substring(0, 160)}…';
   }
 
   /// Moves the "preferred" switch in the draft: whichever row the user picks
   /// takes priority 0 and the other 1, mirroring the server-side pair write.
-  void _setDraftPreferred({required bool officialPreferred}) {
-    setState(() {
-      _draftAccount =
-          _draftAccount.copyWith(priority: officialPreferred ? 0 : 1);
-      _draftRelay = _draftRelay.copyWith(priority: officialPreferred ? 1 : 0);
-    });
-  }
-
-  /// Applies the draft to the server: the two rows first (each keeping the
-  /// stored priority), then the preference pair when it moved. On success the
-  /// dialog closes; on failure it stays open with the controller's inline
-  /// [DanmuSourceConfigState.actionError].
-  Future<void> _save() async {
-    if (_saveInFlight || !_draftSynced) return;
-    _saveInFlight = true;
-    try {
-      final l10n = AppLocalizations.of(context);
-      final notifier =
-          ref.read(danmuSourceConfigControllerProvider.notifier);
-      final server =
-          ref.read(danmuSourceConfigControllerProvider).config.valueOrNull;
-      final serverAccount = server?.dandanAccount ?? const DandanAccount();
-      final serverRelay = server?.dandan ?? const DanmuDandanConfig();
-
-      final accountCandidate = _draftAccount.copyWith(
-        appId: _appIdController.text.trim(),
-        appSecret: _appSecretController.text.trim(),
-      );
-      final relayCandidate = _draftRelay.copyWith(
-        url: _relayUrlController.text.trim(),
-      );
-
-      var changed = false;
-      if (accountCandidate.appId != serverAccount.appId ||
-          accountCandidate.appSecret != serverAccount.appSecret ||
-          accountCandidate.enabled != serverAccount.enabled) {
-        if (!await notifier.saveDandanAccount(accountCandidate
-            .copyWith(priority: serverAccount.priority))) {
-          if (mounted) _showActionError();
-          return;
-        }
-        changed = true;
+  void _save({
+    String? appId,
+    String? appSecret,
+    String? url,
+    bool? officialEnabled,
+    bool? relayEnabled,
+    bool? officialPreferred,
+  }) {
+    if (!mounted || !_draftSynced) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final notifier = ref.read(danmuSourceConfigControllerProvider.notifier);
+    _pendingSave = _pendingSave.then((_) async {
+      if (!identical(
+        notifier,
+        container.read(danmuSourceConfigControllerProvider.notifier),
+      )) {
+        return;
       }
-      if (relayCandidate.url != serverRelay.url ||
-          relayCandidate.enabled != serverRelay.enabled) {
-        if (!await notifier
-            .saveDandanRelay(relayCandidate.copyWith(priority: serverRelay.priority))) {
-          if (mounted) _showActionError();
-          return;
-        }
-        changed = true;
+      final state = container.read(danmuSourceConfigControllerProvider);
+      final config = state.config.valueOrNull;
+      if (config == null || state.loadError != null) return;
+      final account = config.dandanAccount;
+      final relay = config.dandan;
+      var ok = true;
+      if (officialPreferred != null) {
+        ok = await notifier.setPreferredDandanSource(
+          officialPreferred: officialPreferred,
+        );
+      } else if ((appId != null && appId != account.appId) ||
+          (appSecret != null && appSecret != account.appSecret) ||
+          (officialEnabled != null && officialEnabled != account.enabled)) {
+        ok = await notifier.saveDandanAccount(
+          account.copyWith(
+            appId: appId,
+            appSecret: appSecret,
+            enabled: officialEnabled,
+          ),
+        );
+      } else if ((url != null && url != relay.url) ||
+          (relayEnabled != null && relayEnabled != relay.enabled)) {
+        ok = await notifier.saveDandanRelay(
+          relay.copyWith(url: url, enabled: relayEnabled),
+        );
       }
-      if (_draftAccount.priority != serverAccount.priority ||
-          _draftRelay.priority != serverRelay.priority) {
-        if (!await notifier.setPreferredDandanSource(
-            officialPreferred: _draftAccount.priority == 0)) {
-          if (mounted) _showActionError();
-          return;
-        }
-        changed = true;
-      }
-
       if (!mounted) return;
-      if (changed) {
-        ref.read(toastManagerProvider.notifier).showToast(
-              l10n.danmuSourceSaved,
-              type: ToastType.success,
-              category: 'danmu-source-config',
-            );
+      if (!ok) {
+        _showActionError();
+        return;
       }
-      Navigator.of(context).pop();
-    } finally {
-      _saveInFlight = false;
-    }
+      final saved = ref
+          .read(danmuSourceConfigControllerProvider)
+          .config
+          .valueOrNull;
+      if (saved == null) return;
+      setState(() {
+        _draftAccount = saved.dandanAccount;
+        _draftRelay = saved.dandan;
+      });
+    });
   }
 
   /// Probes the official open API with the credentials currently typed in —
@@ -458,7 +564,9 @@ class _DanmuDandanSourceDialogState
         enabled: true,
       );
       if (account.appId.isEmpty) {
-        ref.read(toastManagerProvider.notifier).showToast(
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
               l10n.danmuSourceAppIdRequired,
               type: ToastType.warning,
               category: 'danmu-source-config',
@@ -466,7 +574,9 @@ class _DanmuDandanSourceDialogState
         return;
       }
       if (account.appSecret.isEmpty) {
-        ref.read(toastManagerProvider.notifier).showToast(
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
               l10n.danmuSourceAppSecretRequired,
               type: ToastType.warning,
               category: 'danmu-source-config',
@@ -477,7 +587,9 @@ class _DanmuDandanSourceDialogState
           .read(danmuSourceConfigControllerProvider.notifier)
           .testDandanAccount(account);
       if (!mounted) return;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             detail == null
                 ? l10n.danmuDandanOfficialTestOk
                 : '${l10n.danmuDandanOfficialTestFailed} ($detail)',
@@ -496,7 +608,9 @@ class _DanmuDandanSourceDialogState
     final l10n = AppLocalizations.of(context);
     final url = _relayUrlController.text.trim();
     if (url.isEmpty) {
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             l10n.danmuSourceRelayRequired,
             type: ToastType.warning,
             category: 'danmu-source-config',
@@ -508,23 +622,29 @@ class _DanmuDandanSourceDialogState
       var reachable = false;
       String? detail;
       try {
-        final dio = Dio(BaseOptions(
-          connectTimeout: const Duration(seconds: 10),
-          receiveTimeout: const Duration(seconds: 15),
-          validateStatus: (_) => true,
-        ));
+        final dio = Dio(
+          BaseOptions(
+            connectTimeout: const Duration(seconds: 10),
+            receiveTimeout: const Duration(seconds: 15),
+            validateStatus: (_) => true,
+          ),
+        );
         final response = await dio.get(
           '$url${url.contains('?') ? '&' : '?'}path=${Uri.encodeComponent('/v2/search/anime?keyword=test')}',
         );
         final (probeOk, probeDetail) = DanmuDandanSourceDialog.parseRelayProbe(
-            response.data, response.statusCode);
+          response.data,
+          response.statusCode,
+        );
         reachable = probeOk;
         detail = probeDetail;
       } catch (error) {
         detail = error.toString();
       }
       if (!mounted) return;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             reachable
                 ? l10n.danmuDandanRelayTestOk
                 : '${l10n.danmuDandanRelayTestFailed}${detail == null ? '' : ' ($detail)'}',

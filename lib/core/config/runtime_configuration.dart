@@ -1,12 +1,7 @@
 import 'dart:typed_data';
 
 /// Enumerates build-time values recovered by the private runtime bridge.
-enum RuntimeSecret {
-  flyNarwhalApiSecret,
-  flyNarwhalSecret,
-  reportUrl,
-  reportApiSecret,
-}
+enum RuntimeSecret { flyNarwhalApiSecret, flyNarwhalSecret, reportUrl }
 
 /// Provides short-lived byte buffers for build-time configuration values.
 ///
@@ -57,9 +52,9 @@ class NativeRuntimeConfiguration implements RuntimeConfiguration {
 /// selected by a release bootstrap path.
 class MemorySecretBridge implements NativeSecretBridge {
   MemorySecretBridge(Map<RuntimeSecret, List<int>> values)
-      : _values = values.map(
-          (secret, value) => MapEntry(secret, Uint8List.fromList(value)),
-        );
+    : _values = values.map(
+        (secret, value) => MapEntry(secret, Uint8List.fromList(value)),
+      );
 
   final Map<RuntimeSecret, Uint8List> _values;
 

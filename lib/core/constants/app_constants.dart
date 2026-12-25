@@ -55,6 +55,23 @@ class ApiEndpoints {
 
   // Media
   static const String mediaDbList = '/v/api/v1/mediadb/list';
+  /// Library metadata configuration, including the scraper language.
+  static String mediaDbDetails(String guid) => '$apiBase/mdb/$guid';
+
+  /// Remote artwork served by the media server.
+  static const scrapPosterPrefix = '$apiBase/sys/rimg/';
+
+  /// Proxied metadata-search poster, using the opaque path from the response.
+  static String scrapPoster(String path) =>
+      '$scrapPosterPrefix${path.startsWith('/') ? path.substring(1) : path}?w=200';
+  static const String mediaDbGetPoster = '$apiBase/mdb/getPoster';
+  static const String mediaDbSetPoster = '$apiBase/mdb/setPoster';
+  static const String metadataImageSearch = '$apiBase/image/temp/getFromCloud';
+  static const String metadataImageScreenshot =
+      '$apiBase/image/temp/genScreenshot';
+  static String metadataImagePreview(String filename) =>
+      '$apiBase/image/temp/${Uri.encodeComponent(filename)}';
+  static const String imageTempUpload = '$apiBase/image/temp/upload';
   static const String mediaDbSum = '/v/api/v1/mediadb/sum';
   static const String playList = '/v/api/v1/play/list';
   static const String playInfo = '/v/api/v1/play/info';
@@ -67,13 +84,40 @@ class ApiEndpoints {
   static const String itemDetail = '/v/api/v1/item/detail';
   static const String itemPrefix = '/v/api/v1/item';
   // 文件夹页“更多”菜单：刷新元数据 / 重新识别（对齐 Web item/refresh、scrap/rescrap）。
+  /// Editable metadata and field locks for one media item.
+  static const itemEditDetail = '$itemPrefix/getEditDetail';
+  /// Saves metadata and field locks in one request.
+  static const itemSaveDetail = '$itemPrefix/saveEditDetail';
   static const String itemRefresh = '/v/api/v1/item/refresh';
   static const String scrapRescrap = '/v/api/v1/scrap/rescrap';
+  static const String scrapSearch = '$apiBase/scrap/search';
+  static String scrapByGuid(String guid) => '$apiBase/scrap/$guid';
+  static String mediaItemFileByGuid(String guid) => '$apiBase/media/itemfile/$guid';
   static const String stream = '/v/api/v1/stream';
+  /// Quality choices for the selected video.
+  static String downloadResolutions(String guid) => '/v/api/v1/download/resolution/$guid';
+
+  /// Creates a server-side download task.
+  static const downloadTask = '/v/api/v1/download/task';
+
+  /// Polls preparation of a download.
+  static const downloadProgress = '/v/api/v1/download/taskProgress';
+
+  /// Streams a prepared download.
+  static String downloadFile(String id) => '$downloadTask/$id';
+
   static const String streamListPrefix = '/v/api/v1/stream/list';
   static const String personListPrefix = '/v/api/v1/person/list';
   static const String personPrefix = '/v/api/v1/person';
+  /// Person lookup and creation for the credits editor.
+  static const metadataPersonSearch = '$personPrefix/search';
+  static const metadataPersonCreate = '$personPrefix/create';
+  static const customGenresBatch = '$apiBase/tag/custom/genres/batch';
   static const String personItemList = '/v/api/v1/person/item/list';
+  /// Person metadata actions (Web `/person/refresh`, `getEditDetail`, `saveEditDetail`).
+  static const String personRefresh = '$personPrefix/refresh';
+  static const String personEditDetail = '$personPrefix/getEditDetail';
+  static const String personSaveDetail = '$personPrefix/saveEditDetail';
   static const String seasonListPrefix = '/v/api/v1/season/list';
   static const String episodeListPrefix = '/v/api/v1/episode/list';
   static const String configSetByItem = '/v/api/v1/play/setConfigByItem';

@@ -4,6 +4,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../domain/entities/media_type.dart';
 import '../../../domain/entities/tag_entity.dart';
@@ -27,6 +28,7 @@ import '../../shared/sort_flyout.dart';
 import '../../shared/toast.dart';
 import '../home/home_view_model.dart';
 import 'media_library_view_model.dart';
+import '../../shared/g2_corner.dart';
 
 class MediaLibraryScreen extends ConsumerStatefulWidget {
   final String? id;
@@ -52,8 +54,6 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
   Map<String, String>? _iso3166;
 
   late final ScrollController _scrollController = ScrollController();
-  late final FlyoutController _smartAnalysisFlyoutController =
-      FlyoutController();
   final Map<String, Function(bool success)> _pendingFavoriteCallbacks = {};
   final Map<String, Function(bool success)> _pendingWatchedCallbacks = {};
 
@@ -102,7 +102,6 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
   @override
   void dispose() {
     _scrollController.dispose();
-    _smartAnalysisFlyoutController.dispose();
     super.dispose();
   }
 
@@ -386,6 +385,15 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
   }
 
   Future<void> _handleGlobalRefresh(GlobalRefreshRequest request) async {
+    if (request.metadata case final update?) {
+      final notifier = ref.read(mediaLibraryNotifierProvider(_providerGuid).notifier);
+      if (update.fields != null) {
+        notifier.applyMetadata(update);
+      } else {
+        await notifier.refreshWithQuery(_buildBrowseRequest());
+      }
+      return;
+    }
     // Run the shared media-library refresh before updating this page.
     await request.runBaseMediaLibraryRefresh();
     if (!mounted) {
@@ -452,7 +460,7 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
               padding: EdgeInsets.symmetric(vertical: 8 * scaleFactor),
               child: Row(
                 children: [
-                  ClipRRect(
+                  G2ClipRRect(
                     borderRadius: BorderRadius.circular(6),
                     child: SizedBox(
                       width: 56 * scaleFactor,
@@ -479,30 +487,33 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  HoverButton(
-                    onPressed: () => _handleFavoriteToggle(
-                      item.guid,
-                      item.isFavorite == 1,
-                      (_) {},
-                    ),
-                    builder: (context, states) {
-                      final favorite = item.isFavorite == 1;
-                      return SvgPicture.asset(
-                        favorite
-                            ? 'assets/images/favorite_fill.svg'
-                            : 'assets/images/favorite.svg',
-                        width: 18 * scaleFactor,
-                        height: 18 * scaleFactor,
-                        colorFilter: ColorFilter.mode(
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: HoverButton(
+                      onPressed: () => _handleFavoriteToggle(
+                        item.guid,
+                        item.isFavorite == 1,
+                        (_) {},
+                      ),
+                      builder: (context, states) {
+                        final favorite = item.isFavorite == 1;
+                        return SvgPicture.asset(
                           favorite
-                              ? kDangerDefaultColor
-                              : (theme.typography.caption?.color ??
-                                      Colors.white)
-                                  .withValues(alpha: 0.8),
-                          BlendMode.srcIn,
-                        ),
-                      );
-                    },
+                              ? 'assets/images/favorite_fill.svg'
+                              : 'assets/images/favorite.svg',
+                          width: 18 * scaleFactor,
+                          height: 18 * scaleFactor,
+                          colorFilter: ColorFilter.mode(
+                            favorite
+                                ? kDangerDefaultColor
+                                : (theme.typography.caption?.color ??
+                                        Colors.white)
+                                    .withValues(alpha: 0.8),
+                            BlendMode.srcIn,
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),
@@ -537,6 +548,8 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                 posterPath: item.effectivePoster,
                 type: item.type,
                 guid: item.guid,
+                trimId: item.trimId,
+                title: item.title,
                 isFavorite: item.isFavorite == 1,
                 scaleFactor: scaleFactor,
                 contentPadding: 12 * scaleFactor,
@@ -545,7 +558,7 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                     GoRouterState.of(context).uri.toString();
                 context.push('/live/${item.guid}');
               },
-                onPlayTap: () {
+                onPlayTap: (_) {
                   ref.read(navigationStackProvider.notifier).playerSourcePath =
                       GoRouterState.of(context).uri.toString();
                   context.push('/live/${item.guid}');
@@ -606,13 +619,15 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                 score: item.voteAverage,
                 type: item.type,
                 guid: item.guid,
+                trimId: item.trimId,
+                title: item.title,
                 isFavorite: item.isFavorite == 1,
                 isWatched: (item.watched ?? 0) == 1,
                 scaleFactor: scaleFactor,
                 onTap: () => _navigateGeneralLibraryItem(item),
                 onPlayTap: isDirectory
                     ? null
-                    : () {
+                    : (origin) {
                         // Record the source page for the player's back
                         // button (VOD and live).
                         ref
@@ -622,14 +637,17 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                         if (item.type == MediaType.liveChannel.value) {
                           context.push('/live/${item.guid}');
                         } else {
-                          context.push('/player/${item.guid}');
+                          context.push(
+                            '/player/${item.guid}',
+                            extra: origin,
+                          );
                         }
                       },
                 onFavoriteToggle: _handleFavoriteToggle,
                 onWatchedToggle: _handleWatchedToggle,
-                onMoreTap: smartAnalysisEnabled &&
+                extraAction: smartAnalysisEnabled &&
                         (item.type == 'Season' || item.type == 'TV')
-                    ? () => _showSmartAnalysisFlyout(item)
+                    ? (menu) => _smartAnalysisAction(menu, item)
                     : null,
               ),
             ),
@@ -732,12 +750,7 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
     });
   }
 
-  // Show smart analysis flyout for Season/TV items
-  void _showSmartAnalysisFlyout(MediaItem item) {
-    if (_smartAnalysisFlyoutController.isOpen) {
-      _smartAnalysisFlyoutController.close();
-      return;
-    }
+  MenuFlyoutItem _smartAnalysisAction(BuildContext menu, MediaItem item) {
     final isSeason = MediaType.tryParse(item.type) == MediaType.season;
     final isSubmitting = ref.read(smartAnalysisControllerProvider).isSubmitting(
           isSeason
@@ -745,22 +758,13 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
               : SmartAnalysisTargetType.tv,
           item.guid,
         );
-    _smartAnalysisFlyoutController.showFlyout<void>(
-      placementMode: FlyoutPlacementMode.bottomCenter,
-      builder: (context) => MenuFlyout(
-        items: [
-          MenuFlyoutItem(
-            key: ValueKey('smart-analysis-${item.guid}'),
-            text: Text(AppLocalizations.of(context).tvDetailSmartAnalysis),
-            onPressed: isSubmitting
-                ? null
-                : () {
-                    Flyout.of(context).close();
-                    _handleSmartAnalysis(item);
-                  },
-          ),
-        ],
-      ),
+    return MenuFlyoutItem(
+      key: ValueKey('smart-analysis-${item.guid}'),
+      text: Text(AppLocalizations.of(menu).tvDetailSmartAnalysis),
+      onPressed: isSubmitting ? null : () {
+        Flyout.of(menu).close();
+        _handleSmartAnalysis(item);
+      },
     );
   }
 
@@ -1020,87 +1024,90 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                 Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  child: Row(
-                    children: [
-                      FilterButton(
-                        isSelected: _isFilterOpen,
-                        selectedFilters: _selectedFilters,
-                        onFilterClear: _onClearFilter,
-                        onClick: () =>
-                            setState(() => _isFilterOpen = !_isFilterOpen),
-                      ),
-                      const SizedBox(width: 8),
-                      if (_isLiveLibrary) ...[
-                        SortFlyout(
-                          key: ValueKey(
-                              'sort-$_providerGuid-${_liveSettings.sortType}'),
-                          hideSortMenu: true,
-                          initialSortColumn: _liveSettings.sortField,
-                          initialSortOrder: _liveSettings.sortType,
-                          onSortTypeSelected: (_) {},
-                          onSortOrderSelected: _toggleLiveSortOrder,
+                  // The filter / sort / layout capsules share one Impeller backdrop read.
+                  child: GlassBackdropGroup(
+                    child: Row(
+                      children: [
+                        FilterButton(
+                          isSelected: _isFilterOpen,
+                          selectedFilters: _selectedFilters,
+                          onFilterClear: _onClearFilter,
+                          onClick: () =>
+                              setState(() => _isFilterOpen = !_isFilterOpen),
                         ),
                         const SizedBox(width: 8),
-                        LayoutFlyout(
-                          key: ValueKey(
-                              'layout-$_providerGuid-${_liveSettings.viewType.value}'),
-                          viewType: _liveSettings.viewType,
-                          onLayoutSelected: _selectLibraryLayout,
-                        ),
-                      ] else ...[
-                        SortFlyout(
-                          // key 含排序状态：文件夹视图的默认排序（标题升序）
-                          // 在异步读取偏好后才确定，需让胶囊随之重建。
-                          key: ValueKey(
-                              'sort-$_providerGuid-$_sortColumn-$_sortOrder'),
-                          initialSortColumn: _sortColumn,
-                          initialSortOrder: _sortOrder,
-                          onSortTypeSelected: (type) {
-                            setState(() => _sortColumn = type);
-                            if (_supportsLibrarySettings) {
-                              _saveLibrarySettings();
-                            } else {
-                              _refresh();
-                            }
-                          },
-                          onSortOrderSelected: (order) {
-                            setState(() => _sortOrder = order);
-                            if (_supportsLibrarySettings) {
-                              _saveLibrarySettings();
-                            } else {
-                              _refresh();
-                            }
-                          },
-                        ),
-                        // 普通媒体库也复刻 Web 的「布局」按钮（仅 竖幅/横幅 两项）。
-                        if (_supportsLibrarySettings) ...[
+                        if (_isLiveLibrary) ...[
+                          SortFlyout(
+                            key: ValueKey(
+                                'sort-$_providerGuid-${_liveSettings.sortType}'),
+                            hideSortMenu: true,
+                            initialSortColumn: _liveSettings.sortField,
+                            initialSortOrder: _liveSettings.sortType,
+                            onSortTypeSelected: (_) {},
+                            onSortOrderSelected: _toggleLiveSortOrder,
+                          ),
                           const SizedBox(width: 8),
                           LayoutFlyout(
                             key: ValueKey(
                                 'layout-$_providerGuid-${_liveSettings.viewType.value}'),
-                            variant: LayoutMenuVariant.compact,
                             viewType: _liveSettings.viewType,
                             onLayoutSelected: _selectLibraryLayout,
                           ),
+                        ] else ...[
+                          SortFlyout(
+                            // key 含排序状态：文件夹视图的默认排序（标题升序）
+                            // 在异步读取偏好后才确定，需让胶囊随之重建。
+                            key: ValueKey(
+                                'sort-$_providerGuid-$_sortColumn-$_sortOrder'),
+                            initialSortColumn: _sortColumn,
+                            initialSortOrder: _sortOrder,
+                            onSortTypeSelected: (type) {
+                              setState(() => _sortColumn = type);
+                              if (_supportsLibrarySettings) {
+                                _saveLibrarySettings();
+                              } else {
+                                _refresh();
+                              }
+                            },
+                            onSortOrderSelected: (order) {
+                              setState(() => _sortOrder = order);
+                              if (_supportsLibrarySettings) {
+                                _saveLibrarySettings();
+                              } else {
+                                _refresh();
+                              }
+                            },
+                          ),
+                          // 普通媒体库也复刻 Web 的「布局」按钮（仅 竖幅/横幅 两项）。
+                          if (_supportsLibrarySettings) ...[
+                            const SizedBox(width: 8),
+                            LayoutFlyout(
+                              key: ValueKey(
+                                  'layout-$_providerGuid-${_liveSettings.viewType.value}'),
+                              variant: LayoutMenuVariant.compact,
+                              viewType: _liveSettings.viewType,
+                              onLayoutSelected: _selectLibraryLayout,
+                            ),
+                          ],
+                        ],
+                        if (_isFolder) ...[
+                          const Spacer(),
+                          Text(
+                            l10n.folderItemCount('${libraryData?.total ?? 0}'),
+                            style: FluentTheme.of(context)
+                                .typography
+                                .body
+                                ?.copyWith(
+                                  color: FluentTheme.of(context)
+                                      .typography
+                                      .body
+                                      ?.color
+                                      ?.withValues(alpha: 0.6),
+                                ),
+                          ),
                         ],
                       ],
-                      if (_isFolder) ...[
-                        const Spacer(),
-                        Text(
-                          l10n.folderItemCount('${libraryData?.total ?? 0}'),
-                          style: FluentTheme.of(context)
-                              .typography
-                              .body
-                              ?.copyWith(
-                                color: FluentTheme.of(context)
-                                    .typography
-                                    .body
-                                    ?.color
-                                    ?.withValues(alpha: 0.6),
-                              ),
-                        ),
-                      ],
-                    ],
+                    ),
                   ),
                 ),
                 AnimatedSwitcher(
@@ -1202,6 +1209,7 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                                           scaleFactor: scaleFactor,
                                           type: item.type,
                                           guid: item.guid,
+                                          trimId: item.trimId,
                                           onTap: () {
                                             // Push (instead of go) so the
                                             // library page keeps its scroll
@@ -1241,7 +1249,7 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                                           },
                                           onPlayTap: isDirectory
                                               ? null
-                                              : () {
+                                              : (origin) {
                                                   // Record the source page
                                                   // for the player's back
                                                   // button (VOD and live).
@@ -1261,17 +1269,19 @@ class _MediaLibraryScreenState extends ConsumerState<MediaLibraryScreen> {
                                                         '/live/${item.guid}');
                                                   } else {
                                                     context.push(
-                                                        '/player/${item.guid}');
+                                                      '/player/${item.guid}',
+                                                      extra: origin,
+                                                    );
                                                   }
                                                 },
                                           onFavoriteToggle:
                                               _handleFavoriteToggle,
                                           onWatchedToggle: _handleWatchedToggle,
-                                          onMoreTap: smartAnalysisEnabled &&
+                                          extraAction: smartAnalysisEnabled &&
                                                   (item.type == 'Season' ||
                                                       item.type == 'TV')
-                                              ? () =>
-                                                  _showSmartAnalysisFlyout(item)
+                                              ? (menu) =>
+                                                  _smartAnalysisAction(menu, item)
                                               : null,
                                         );
                                         });

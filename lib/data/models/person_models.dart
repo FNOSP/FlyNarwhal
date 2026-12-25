@@ -17,6 +17,10 @@ class PersonResponse {
   final String? biography;
   @JsonKey(name: 'is_favorite')
   final int isFavorite;
+  @JsonKey(name: 'trim_id')
+  final String? trimId;
+  @JsonKey(name: 'is_official')
+  final bool isOfficial;
 
   PersonResponse({
     required this.guid,
@@ -26,7 +30,21 @@ class PersonResponse {
     this.profile,
     this.biography,
     this.isFavorite = 0,
+    this.trimId,
+    this.isOfficial = false,
   });
+
+  PersonResponse copyWith({int? isFavorite}) => PersonResponse(
+    guid: guid,
+    name: name,
+    imdbId: imdbId,
+    originalName: originalName,
+    profile: profile,
+    biography: biography,
+    isFavorite: isFavorite ?? this.isFavorite,
+    trimId: trimId,
+    isOfficial: isOfficial,
+  );
 
   factory PersonResponse.fromJson(Map<String, dynamic> json) =>
       _$PersonResponseFromJson(json);

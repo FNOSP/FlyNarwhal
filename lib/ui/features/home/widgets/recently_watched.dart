@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import '../../../navigation/poster_transition.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -11,7 +12,9 @@ import '../../../../providers/providers.dart';
 import '../../../shared/common/fn_cached_image.dart';
 import '../../../shared/common/media_poster_placeholder.dart';
 import '../../../shared/common/scroll_row.dart';
+import '../../../shared/overlay_glass.dart';
 import 'continue_watching_more_menu.dart';
+import '../../../shared/g2_corner.dart';
 
 // Accent color for watched state
 const Color kAccentColorDefault = Color(0xFF2173DF);
@@ -19,7 +22,7 @@ const Color kAccentColorDefault = Color(0xFF2173DF);
 const Color kDangerDefaultColor = Color(0xFFFF0420);
 const double _hoverOverlayBleed = 1.0;
 
-class RecentlyWatched extends ConsumerWidget {
+class RecentlyWatched extends ConsumerStatefulWidget {
   final String title;
   final List<PlayDetailResponse> items;
   final double itemHeight;
@@ -31,8 +34,11 @@ class RecentlyWatched extends ConsumerWidget {
           String guid, bool currentState, Function(bool success) callback)?
       onWatchedToggle;
   final Function(String guid)? onItemRemoved;
-  final void Function(ContinueWatchAction action, PlayDetailResponse item)?
-      onMoreAction;
+  /// Removes a card from the viewing history.
+  final ValueChanged<PlayDetailResponse>? onRemove;
+
+  /// Requests confirmation before deleting the video.
+  final ValueChanged<PlayDetailResponse>? onDelete;
 
   const RecentlyWatched({
     super.key,
@@ -43,11 +49,73 @@ class RecentlyWatched extends ConsumerWidget {
     this.onFavoriteToggle,
     this.onWatchedToggle,
     this.onItemRemoved,
-    this.onMoreAction,
+    this.onRemove,
+    this.onDelete,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RecentlyWatched> createState() => _RecentlyWatchedState();
+}
+
+class _RecentlyWatchedState extends ConsumerState<RecentlyWatched> {
+  final _controller = ScrollController();
+  final _firstCover = GlobalKey();
+  PlayDetailResponse? _justPlayed;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _play(PlayDetailResponse item, PosterOrigin? origin,
+      {bool restart = false}) async {
+    final guid = item.guid.trim();
+    if (guid.isEmpty) return;
+    ref.read(navigationStackProvider.notifier).playerSourcePath = '/home';
+    if (item.type == MediaType.liveChannel.value) {
+      context.push('/live/$guid');
+      return;
+    }
+    await context.push<void>(
+      '/player/$guid${restart ? '?from_beginning=1' : ''}',
+      extra: origin,
+    );
+    if (!mounted) return;
+    // The push future resolves at pop, before the reverse animation finishes.
+    if (_controller.hasClients) {
+      _controller.jumpTo(_controller.position.minScrollExtent);
+    }
+    setState(() => _justPlayed = item);
+  }
+
+  void _handleAction(
+    ContinueWatchAction action,
+    PlayDetailResponse item,
+    PosterOrigin? origin,
+  ) {
+    switch (action) {
+      case ContinueWatchAction.removeFromContinue:
+        widget.onRemove?.call(item);
+      case ContinueWatchAction.deleteVideo:
+        widget.onDelete?.call(item);
+      case ContinueWatchAction.resume:
+      case ContinueWatchAction.restart:
+        unawaited(_play(
+          item,
+          origin,
+          restart: action == ContinueWatchAction.restart,
+        ));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Only promote the old response while the exit refresh is in flight.
+    // A fresh response owns the order and may omit a completed movie.
+    final items = widget.items.toList();
+    final index = items.indexWhere((item) => identical(item, _justPlayed));
+    if (index > 0) items.insert(0, items.removeAt(index));
     if (items.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -58,11 +126,12 @@ class RecentlyWatched extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.only(left: 32, bottom: 12),
           child:
-              Text(title, style: FluentTheme.of(context).typography.subtitle),
+              Text(widget.title, style: FluentTheme.of(context).typography.subtitle),
         ),
         ScrollRow(
-          height: itemHeight * scaleFactor,
-          padding: padding,
+          controller: _controller,
+          height: widget.itemHeight * scaleFactor,
+          padding: widget.padding,
           itemSpacing: 16 * scaleFactor,
           itemCount: items.length,
           itemBuilder: (context, index) {
@@ -71,10 +140,11 @@ class RecentlyWatched extends ConsumerWidget {
               key: ValueKey('recently-watched-item-$index'),
               item: item,
               itemIndex: index,
-              onFavoriteToggle: onFavoriteToggle,
-              onWatchedToggle: onWatchedToggle,
-              onItemRemoved: onItemRemoved,
-              onMoreAction: onMoreAction,
+              onFavoriteToggle: widget.onFavoriteToggle,
+              onWatchedToggle: widget.onWatchedToggle,
+              onItemRemoved: widget.onItemRemoved,
+              firstCover: _firstCover,
+              onAction: _handleAction,
             );
           },
         ),
@@ -86,6 +156,17 @@ class RecentlyWatched extends ConsumerWidget {
 class RecentlyWatchedItem extends ConsumerStatefulWidget {
   final PlayDetailResponse item;
   final int itemIndex;
+
+  /// Stable destination shared by all cards in this row.
+  final GlobalKey firstCover;
+
+  /// Includes the launch geometry for playback actions only.
+  final void Function(
+    ContinueWatchAction action,
+    PlayDetailResponse item,
+    PosterOrigin? origin,
+  ) onAction;
+
   final Function(
           String guid, bool currentState, Function(bool success) callback)?
       onFavoriteToggle;
@@ -93,17 +174,16 @@ class RecentlyWatchedItem extends ConsumerStatefulWidget {
           String guid, bool currentState, Function(bool success) callback)?
       onWatchedToggle;
   final Function(String guid)? onItemRemoved;
-  final void Function(ContinueWatchAction action, PlayDetailResponse item)?
-      onMoreAction;
 
   const RecentlyWatchedItem({
     super.key,
     required this.item,
     required this.itemIndex,
+    required this.firstCover,
+    required this.onAction,
     this.onFavoriteToggle,
     this.onWatchedToggle,
     this.onItemRemoved,
-    this.onMoreAction,
   });
 
   @override
@@ -113,6 +193,9 @@ class RecentlyWatchedItem extends ConsumerStatefulWidget {
 
 class _RecentlyWatchedItemState extends ConsumerState<RecentlyWatchedItem>
     with SingleTickerProviderStateMixin {
+  final _localCover = GlobalKey();
+  GlobalKey get _coverKey =>
+      widget.itemIndex == 0 ? widget.firstCover : _localCover;
   bool _isPlayButtonHovered = false;
   bool _isFavorite = false;
   bool _isWatched = false;
@@ -188,14 +271,28 @@ class _RecentlyWatchedItemState extends ConsumerState<RecentlyWatchedItem>
     );
   }
 
+  void _onAction(ContinueWatchAction action) {
+    if (!mounted) return;
+    final plays = action == ContinueWatchAction.resume ||
+        action == ContinueWatchAction.restart;
+    final origin = plays
+        ? PosterOrigin.capture(
+            _coverKey,
+            widget.item.poster?.trim(),
+            14 * resolveWindowScaleFactor(context),
+            width: 400,
+            returnKey: widget.firstCover,
+          )
+        : null;
+    widget.onAction(action, widget.item, origin);
+  }
+
   void _showMoreMenu() {
-    final onMoreAction = widget.onMoreAction;
-    if (onMoreAction == null) return;
     showContinueWatchMenu(
       context: context,
       controller: _moreMenuController,
       item: widget.item,
-      onAction: (action) => onMoreAction(action, widget.item),
+      onAction: _onAction,
     );
   }
 
@@ -285,7 +382,8 @@ class _RecentlyWatchedItemState extends ConsumerState<RecentlyWatchedItem>
                     SizedBox(
                       width: posterWidth,
                       height: posterHeight,
-                      child: ClipRRect(
+                      child: G2ClipRRect(
+                        key: _coverKey,
                         borderRadius: BorderRadius.circular(14 * scaleFactor),
                         clipBehavior: Clip.antiAlias,
                         child: DecoratedBox(
@@ -346,7 +444,7 @@ class _RecentlyWatchedItemState extends ConsumerState<RecentlyWatchedItem>
                                   child: SizedBox(
                                     width: double.infinity,
                                     height: 5,
-                                    child: ClipRRect(
+                                    child: G2ClipRRect(
                                       borderRadius: BorderRadius.circular(2.5),
                                       child: Stack(
                                         fit: StackFit.expand,
@@ -359,10 +457,9 @@ class _RecentlyWatchedItemState extends ConsumerState<RecentlyWatchedItem>
                                               widthFactor: progress,
                                               alignment: Alignment.centerLeft,
                                               child: Container(
-                                                decoration: const BoxDecoration(
+                                                decoration: g2Decoration(
                                                   color: Color(0xFF2073DF),
-                                                  borderRadius:
-                                                      BorderRadius.only(
+                                                  borderRadius: BorderRadius.only(
                                                     topRight:
                                                         Radius.circular(2.5),
                                                     bottomRight:
@@ -407,20 +504,9 @@ class _RecentlyWatchedItemState extends ConsumerState<RecentlyWatchedItem>
                                         key: ValueKey(
                                           'recently-watched-play-${widget.itemIndex}',
                                         ),
-                                        onTap: () {
-                                          ref
-                                              .read(navigationStackProvider
-                                                  .notifier)
-                                              .playerSourcePath = '/home';
-                                          if (widget.item.type ==
-                                              MediaType.liveChannel.value) {
-                                            context.push(
-                                                '/live/${widget.item.guid}');
-                                          } else {
-                                            context.push(
-                                                '/player/${widget.item.guid}');
-                                          }
-                                        },
+                                        onTap: () => _onAction(
+                                          ContinueWatchAction.resume,
+                                        ),
                                         child: AnimatedContainer(
                                           duration:
                                               const Duration(milliseconds: 200),
@@ -458,7 +544,10 @@ class _RecentlyWatchedItemState extends ConsumerState<RecentlyWatchedItem>
                                             ? 'assets/images/watched_fill.svg'
                                             : 'assets/images/watched.svg',
                                         isActive: _isWatched,
-                                        activeColor: kAccentColorDefault,
+                                        activeColor: overlayAccentColor(
+                                          context,
+                                          fallback: kAccentColorDefault,
+                                        ),
                                         scaleFactor: scaleFactor,
                                         onPressed: _handleWatchedToggle,
                                       ),

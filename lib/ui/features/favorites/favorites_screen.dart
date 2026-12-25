@@ -1,9 +1,11 @@
+import '../../shared/metadata_dialog.dart';
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../data/models/home_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -13,6 +15,7 @@ import '../../../providers/providers.dart';
 import '../../../providers/smart_analysis_controller.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
 import '../../shared/filter_box.dart';
+import '../../shared/glass_menu_flyout.dart';
 import '../../shared/movie_poster.dart';
 import '../../shared/responsive_poster_grid_delegate.dart';
 import '../../shared/sort_flyout.dart';
@@ -96,6 +99,15 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
   }
 
   Future<void> _handleGlobalRefresh(GlobalRefreshRequest request) async {
+    if (request.metadata case final update?) {
+      final notifier = ref.read(favoritesBrowseNotifierProvider.notifier);
+      if (update.fields != null) {
+        notifier.applyMetadata(update);
+      } else {
+        await notifier.refreshCurrent();
+      }
+      return;
+    }
     await request.runBaseMediaLibraryRefresh();
     if (!mounted) {
       return;
@@ -210,8 +222,9 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
         );
     controller.showFlyout<void>(
       placementMode: FlyoutPlacementMode.bottomCenter,
-      builder: (context) => MenuFlyout(
+      builder: (context) => GlassMenuFlyout(
         items: [
+          ...metadataActions(this.context, context, item.guid, item.type),
           MenuFlyoutItem(
             key: ValueKey('smart-analysis-${item.guid}'),
             text: Text(AppLocalizations.of(context).tvDetailSmartAnalysis),
@@ -450,34 +463,37 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                     horizontal: 24,
                     vertical: 12,
                   ),
-                  child: Row(
-                    children: [
-                      if (_selectedTab != FavoritesTab.person)
-                        FilterButton(
-                          isSelected: _isFilterOpen,
-                          selectedFilters: selectedFilters,
-                          onFilterClear: (title) {
-                            unawaited(favoritesNotifier.clearFilter(title));
+                  // The filter / sort capsules share one Impeller backdrop read.
+                  child: GlassBackdropGroup(
+                    child: Row(
+                      children: [
+                        if (_selectedTab != FavoritesTab.person)
+                          FilterButton(
+                            isSelected: _isFilterOpen,
+                            selectedFilters: selectedFilters,
+                            onFilterClear: (title) {
+                              unawaited(favoritesNotifier.clearFilter(title));
+                            },
+                            onClick: () =>
+                                setState(() => _isFilterOpen = !_isFilterOpen),
+                          ),
+                        const SizedBox(width: 8),
+                        SortFlyout(
+                          onSortTypeSelected: (type) {
+                            unawaited(favoritesNotifier.updateSortColumn(type));
                           },
-                          onClick: () =>
-                              setState(() => _isFilterOpen = !_isFilterOpen),
+                          onSortOrderSelected: (order) {
+                            unawaited(favoritesNotifier.updateSortOrder(order));
+                          },
+                          sortOptions: [
+                            SortItem(l10n.sortAddedDate, 'create_time'),
+                            SortItem(l10n.sortReleaseYear, 'release_date'),
+                            SortItem(l10n.sortTitle, 'sort_title'),
+                            SortItem(l10n.sortScore, 'vote_average'),
+                          ],
                         ),
-                      const SizedBox(width: 8),
-                      SortFlyout(
-                        onSortTypeSelected: (type) {
-                          unawaited(favoritesNotifier.updateSortColumn(type));
-                        },
-                        onSortOrderSelected: (order) {
-                          unawaited(favoritesNotifier.updateSortOrder(order));
-                        },
-                        sortOptions: [
-                          SortItem(l10n.sortAddedDate, 'create_time'),
-                          SortItem(l10n.sortReleaseYear, 'release_date'),
-                          SortItem(l10n.sortTitle, 'sort_title'),
-                          SortItem(l10n.sortScore, 'vote_average'),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 AnimatedSwitcher(
@@ -607,6 +623,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                                     scaleFactor: scaleFactor,
                                     type: item.type,
                                     guid: item.guid,
+                                    trimId: item.trimId,
                                     onTap: () {
                                       // Push (instead of go) so the favorites
                                       // page keeps its scroll position on
@@ -636,7 +653,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                                     onPlayTap:
                                         item.type == 'Directory'
                                             ? null
-                                            : () {
+                                            : (origin) {
                                                 // Record the source page for
                                                 // the player's back button
                                                 // (VOD and live).
@@ -655,7 +672,9 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                                                       .push('/live/${item.guid}');
                                                 } else {
                                                   context.push(
-                                                      '/player/${item.guid}');
+                                                    '/player/${item.guid}',
+                                                    extra: origin,
+                                                  );
                                                 }
                                               },
                                     onFavoriteToggle: _handleFavoriteToggle,

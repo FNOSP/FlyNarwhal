@@ -1,4 +1,10 @@
-import 'dart:io' show Platform;
+import 'dart:ui' as ui;
+
+import '../../../core/config/appearance_theme.dart';
+import 'appearance_background.dart';
+
+import 'dart:io' show File, Platform;
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,31 +13,51 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart'
     hide DragToMoveArea, WindowCaption;
+
 import '../../../l10n/generated/app_localizations.dart';
+import '../downloads/downloads_button.dart';
 import '../home/home_view_model.dart';
 import '../../../providers/providers.dart';
 import '../../../providers/fly_narwhal_client_auth.dart';
 import '../../../providers/global_refresh.dart';
 import '../../../data/storage/shortcut_settings_store.dart';
-import '../../navigation/navigation_display_mode_mapper.dart';
 import '../../settings/ui_font_scale.dart';
 import '../../settings/settings_section.dart';
+import '../../settings/settings_page.dart';
+import '../settings/settings_subpage.dart';
+import '../../shared/app_button.dart';
 import '../../shared/window_caption.dart';
 import '../../shared/media_category_icon.dart';
 import '../../shared/compact_warning_banner.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
+import '../../shared/common/content_area_clip.dart';
 import '../search/widgets/capsule_search_box.dart';
 import '../update/update_badge.dart';
+import 'shell_sidebar.dart';
+import '../../shared/g2_corner.dart';
 
 class MainLayout extends ConsumerStatefulWidget {
   final Widget child;
   final GoRouterState state;
 
-  const MainLayout({
-    super.key,
-    required this.child,
-    required this.state,
-  });
+  const MainLayout({super.key, required this.child, required this.state});
+
+  /// Settings has its own sidebar. Like detail routes, it must preserve the
+  /// main sidebar selection until another main destination is opened.
+  static String? resolveMainNavigationKey(String path, String? previous) {
+    return switch (path) {
+      '/home' => 'nav-home',
+      '/favorites' => 'nav-favorites',
+      _ when path.startsWith('/library/') =>
+        'media-${path.substring('/library/'.length)}',
+      '/category/total' => 'category-total',
+      '/category/tv' => 'category-tv',
+      '/category/movie' => 'category-movie',
+      '/category/live' => 'category-live',
+      '/category/video' => 'category-video',
+      _ => previous,
+    };
+  }
 
   @override
   ConsumerState<MainLayout> createState() => _MainLayoutState();
@@ -39,24 +65,23 @@ class MainLayout extends ConsumerStatefulWidget {
 
 class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
   final FocusNode _searchFocusNode = FocusNode(debugLabel: 'global-search');
-  final FocusNode _shortcutFocusNode =
-      FocusNode(debugLabel: 'global-shortcuts');
+  final FocusNode _shortcutFocusNode = FocusNode(
+    debugLabel: 'global-shortcuts',
+  );
 
   /// Whether the macOS window is in native full screen. The traffic lights
   /// leave the title bar in full screen, so the compact caption buttons can
   /// pull left to fill the gap they leave behind.
   bool _isWindowFullScreen = false;
 
-  /// Direct handle to the [NavigationView] so the title bar's hamburger
-  /// button (which lives outside the [NavigationView]'s subtree) can call
-  /// [NavigationViewState.togglePane] without going through an inherited
-  /// widget lookup.
-  final GlobalKey<NavigationViewState> _navigationViewKey =
-      GlobalKey<NavigationViewState>();
+  bool _sidebarCollapsed = false;
+  bool _requestedSettingsUserInfo = false;
 
   /// macOS standard "open preferences" shortcut (⌘,).
-  static final ShortcutKeyBinding _openSettingsBinding =
-      ShortcutKeyBinding(LogicalKeyboardKey.comma.keyId, meta: true);
+  static final ShortcutKeyBinding _openSettingsBinding = ShortcutKeyBinding(
+    LogicalKeyboardKey.comma.keyId,
+    meta: true,
+  );
 
   @override
   void initState() {
@@ -129,8 +154,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
   /// reporting the shell page while a pushed route is on top, so it must not
   /// be used to detect whether a player page is active.
   String _topRouteLocation() {
-    final configuration =
-        GoRouter.of(context).routerDelegate.currentConfiguration;
+    final configuration = GoRouter.of(context)
+        .routerDelegate
+        .currentConfiguration;
     if (configuration.isEmpty) {
       return '';
     }
@@ -180,8 +206,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
     final currentRoutePath = widget.state.uri.path;
     final legacyAuthNotice = ref.watch(legacyAuthNoticeProvider);
     final globalRefreshManager = ref.read(globalRefreshManagerProvider);
-    final titleBarRefreshVisibility =
-        ref.watch(titleBarRefreshVisibilityProvider);
+    final titleBarRefreshVisibility = ref.watch(
+      titleBarRefreshVisibilityProvider,
+    );
 
     // Dispatch a single window-level refresh event to the active page.
     Future<void> triggerWindowRefresh() async {
@@ -190,10 +217,36 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
 
     // Show the title bar back button only when a previous page exists.
     final navigationStack = ref.watch(navigationStackProvider);
-    final canGoBack = navigationStack.length > 1;
+    final settingsSection = SettingsSection.fromUri(widget.state.uri);
+    final router = GoRouter.of(context);
+    final settingsVisiblePath = settingsSection == null
+        ? null
+        : router
+              .routerDelegate
+              .currentConfiguration
+              .lastOrNull
+              ?.matchedLocation;
+    final nestedSettings = SettingsPage.values
+        .where((page) => page.path == settingsVisiblePath)
+        .firstOrNull;
+    final canGoBack = settingsSection != null || navigationStack.length > 1;
 
     // Pop the navigation stack and route to the previous page.
     void handleBackNavigation() {
+      if (nestedSettings != null) {
+        if (router.canPop()) {
+          router.pop();
+        } else {
+          context.go(nestedSettings.parentPath);
+        }
+        return;
+      }
+      if (settingsSection != null) {
+        context.go(
+          ref.read(navigationStackProvider.notifier).leaveSettings() ?? '/home',
+        );
+        return;
+      }
       final previousPath = ref.read(navigationStackProvider.notifier).pop();
       if (previousPath != null && previousPath.isNotEmpty) {
         context.go(previousPath);
@@ -203,7 +256,15 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       ref.read(navigationStackProvider.notifier).pushPath(currentPath);
+      if (settingsSection == null) {
+        _requestedSettingsUserInfo = false;
+      } else if (!_requestedSettingsUserInfo &&
+          ref.read(currentUserGuidProvider) == null) {
+        _requestedSettingsUserInfo = true;
+        ref.read(userInfoProvider.notifier).loadUserInfo();
+      }
       globalRefreshManager.updateCurrentRoutePath(currentRoutePath);
       // Drop a pending cast-scroll target when the user moves on to an
       // unrelated page instead of returning to the originating detail page.
@@ -333,33 +394,6 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
 
     final mediaDbPaneItems = buildMediaDbItems();
     final categoryPaneItems = buildCategoryItems();
-    String? resolveRouteForItem(NavigationPaneItem item) {
-      if (item is! PaneItem) return null;
-      final key = item.key;
-      if (key is ValueKey<String>) {
-        final value = key.value;
-        if (value == 'nav-home') return '/home';
-        if (value == 'nav-favorites') return '/favorites';
-        if (value == 'nav-settings') return '/settings';
-        if (value.startsWith('media-')) {
-          return '/library/${value.substring('media-'.length)}';
-        }
-        switch (value) {
-          case 'category-total':
-            return '/category/total';
-          case 'category-tv':
-            return '/category/tv';
-          case 'category-movie':
-            return '/category/movie';
-          case 'category-live':
-            return '/category/live';
-          case 'category-video':
-            return '/category/video';
-        }
-      }
-      return null;
-    }
-
     final paneItems = <NavigationPaneItem>[
       PaneItem(
         key: const ValueKey('nav-home'),
@@ -475,93 +509,37 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
       ),
     ];
 
-    String? resolveSelectedKey(String path) {
-      if (path.startsWith('/movie/')) return null;
-      if (path == '/home') return 'nav-home';
-      if (path == '/favorites') return 'nav-favorites';
-      if (path == '/settings' || path.startsWith('/settings/')) {
-        return 'nav-settings';
-      }
-      if (path.startsWith('/library/')) {
-        return 'media-${path.substring('/library/'.length)}';
-      }
-      switch (path) {
-        case '/category/total':
-          return 'category-total';
-        case '/category/tv':
-          return 'category-tv';
-        case '/category/movie':
-          return 'category-movie';
-        case '/category/live':
-          return 'category-live';
-        case '/category/video':
-          return 'category-video';
-      }
-      return null;
-    }
-
-    final pane = NavigationPane(
-      selected: null,
-      onChanged: null,
-      displayMode: NavigationDisplayModeMapper.fromValue(
-        settings.navigationDisplayMode,
-      ),
-      items: paneItems,
-      footerItems: footerPaneItems,
-    );
-
-    final isMovieDetail = widget.state.uri.path.startsWith('/movie/');
     final lastSelectedKey = ref.watch(lastNavigationKeyProvider);
-    final selectedKey = resolveSelectedKey(widget.state.uri.path);
-    if (!isMovieDetail &&
-        selectedKey != null &&
-        selectedKey != lastSelectedKey) {
+    final effectiveSelectedKey = MainLayout.resolveMainNavigationKey(
+      widget.state.uri.path,
+      lastSelectedKey,
+    );
+    if (effectiveSelectedKey != lastSelectedKey) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        ref.read(lastNavigationKeyProvider.notifier).state = selectedKey;
+        if (!mounted) return;
+        ref.read(lastNavigationKeyProvider.notifier).state =
+            effectiveSelectedKey;
       });
     }
-    final effectiveSelectedKey = selectedKey ?? lastSelectedKey;
-    var selectedIndex = pane.effectiveItems.indexWhere((item) {
-      final key = item.key;
-      return key is ValueKey<String> && key.value == effectiveSelectedKey;
-    });
-    if (selectedIndex < 0) {
-      selectedIndex = pane.effectiveItems.indexWhere((item) {
-        final route = resolveRouteForItem(item);
-        return route != null && widget.state.uri.path.startsWith(route);
-      });
-    }
-
     final theme = FluentTheme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final customToneDark = settings.appearanceMode.isDark(
+      MediaQuery.platformBrightnessOf(context),
+    );
 
     final isMacOS = !kIsWeb && Platform.isMacOS;
+    final appearance = settings.appearanceTheme;
+    final frosted = appearance == AppearanceTheme.frostedGlass;
+    final contentBackground = Color(isDark ? 0xff2f2f30 : 0xfff2f5f8);
+    final content = FluentTheme(
+      data: theme.copyWith(
+        micaBackgroundColor: frosted ? contentBackground : Colors.transparent,
+      ),
+      child: widget.child,
+    );
 
-    // The hamburger toggle is only mounted when the effective display mode
-    // is minimal — other layouts (top / expanded / compact) keep their own
-    // built-in affordances. Mirrors fluent_ui's _resolveDisplayMode:
-    // PaneDisplayMode.auto falls back to the window width
-    // (<=640 minimal, >=1008 expanded, else compact).
-    PaneDisplayMode resolveEffectiveDisplayMode() {
-      final configured = NavigationDisplayModeMapper.fromValue(
-        settings.navigationDisplayMode,
-      );
-      if (configured != PaneDisplayMode.auto) return configured;
-      final width = MediaQuery.of(context).size.width;
-      if (width <= 640) return PaneDisplayMode.minimal;
-      if (width >= 1008) return PaneDisplayMode.expanded;
-      return PaneDisplayMode.compact;
-    }
-
-    final effectiveDisplayMode = resolveEffectiveDisplayMode();
-    final isMinimalDisplayMode =
-        effectiveDisplayMode == PaneDisplayMode.minimal;
-    final isCompactDisplayMode =
-        effectiveDisplayMode == PaneDisplayMode.compact;
-
-    void handleNavToggle() {
-      _navigationViewKey.currentState?.togglePane();
-    }
+    void handleNavToggle() =>
+        setState(() => _sidebarCollapsed = !_sidebarCollapsed);
 
     // The focus-search shortcut is handled by _handleFocusSearchKey, a global
     // HardwareKeyboard handler registered in initState — a Focus.onKeyEvent
@@ -579,219 +557,345 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
     const double kCaptionButtonSpacing = 4.0;
     // Nudge the refresh button slightly lower to match the traffic lights.
     const double kRefreshButtonTopPadding = kTrafficLightTopPadding + 6.0;
-    // In macOS full screen the traffic lights leave the window, so the
-    // leading reservation collapses and the caption buttons pull left to
-    // fill the gap. In compact mode the back button then lines up with the
-    // rail's hamburger glyph below (rail width 50, 14px glyph centered ->
-    // left edge at 18; the back button's 14px glyph sits 3px inside its
-    // 20px hit box), and the minimal layout's nav toggle starts from the
-    // same left edge so both layouts agree.
     const double kFullScreenCaptionButtonLeftEdge = 15.0;
     // Slide the caption buttons when the leading reservation changes on
     // entering or leaving full screen instead of jumping.
     const Duration kCaptionShiftDuration = Duration(milliseconds: 250);
 
-    final bool pullCaptionButtonsForFullScreen =
-        (isMinimalDisplayMode || isCompactDisplayMode) &&
-        _isWindowFullScreen;
+    final bool pullCaptionButtonsForFullScreen = _isWindowFullScreen;
     final double captionLeadingWidth = pullCaptionButtonsForFullScreen
         ? kFullScreenCaptionButtonLeftEdge - kCaptionButtonSpacing
         : kTrafficLightLeftPadding +
-            kTrafficLightAreaWidth -
-            kRefreshButtonLeftOffset;
+              kTrafficLightAreaWidth -
+              kRefreshButtonLeftOffset;
+
+    final Widget titleBarSearch = settingsSection == null
+        ? CapsuleSearchBox(
+            focusNode: _searchFocusNode,
+            onDismissed: _shortcutFocusNode.requestFocus,
+          )
+        : CapsuleSearchBox(
+            key: ValueKey('settings-search-${settingsSection.name}'),
+            focusNode: _searchFocusNode,
+            onDismissed: _shortcutFocusNode.requestFocus,
+            placeholder: l10n.settingsSearchPlaceholder,
+            localDestinations: {
+              for (final section in SettingsSection.values)
+                section.path: section.label(l10n),
+              for (final page in SettingsPage.values)
+                if (page != SettingsPage.editServer &&
+                    page != SettingsPage.failures &&
+                    canOpenSettingsPage(ref, page) == true)
+                  page.path: page.label(l10n),
+            },
+          );
 
     final Widget titleBarWidget = isMacOS
-        ? Container(
-              height: kWindowTitleBarHeight,
-              color: theme.resources.solidBackgroundFillColorBase,
-              child: Stack(
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AnimatedContainer(
-                        duration: kCaptionShiftDuration,
-                        curve: Curves.easeOut,
-                        width: captionLeadingWidth,
-                      ),
-                      if (isMinimalDisplayMode)
-                        Padding(
-                          // The nav toggle is a 20px compact button like its
-                          // siblings, so it shares their vertical axis directly.
-                          padding: const EdgeInsets.only(
-                            top: kRefreshButtonTopPadding,
-                            left: kCaptionButtonSpacing,
-                            right: kCaptionButtonSpacing,
-                          ),
-                          child: WindowCaptionNavToggleButton.compact(
-                            key: const ValueKey(
-                                'macos-window-caption-nav-toggle-button'),
-                            brightness:
-                                isDark ? Brightness.dark : Brightness.light,
-                            onPressed: handleNavToggle,
-                          ),
-                        ),
-                      Padding(
-                        padding: const EdgeInsets.only(
-                            top: kRefreshButtonTopPadding,
-                            left: kCaptionButtonSpacing,
-                            right: kCaptionButtonSpacing),
-                        child: WindowCaptionBackButton.compact(
-                          key: const ValueKey(
-                              'macos-window-caption-back-button'),
-                          brightness:
-                              isDark ? Brightness.dark : Brightness.light,
-                          onPressed: canGoBack ? handleBackNavigation : null,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(
-                            top: kRefreshButtonTopPadding,
-                            left: kCaptionButtonSpacing,
-                            right: kCaptionButtonSpacing),
-                        child: WindowCaptionPinButton.compact(
-                          key:
-                              const ValueKey('macos-window-caption-pin-button'),
-                          brightness:
-                              isDark ? Brightness.dark : Brightness.light,
-                        ),
-                      ),
-                      if (titleBarRefreshVisibility.shouldShowRefreshAction)
-                        Padding(
-                          padding: const EdgeInsets.only(
-                              top: kRefreshButtonTopPadding,
-                              left: kCaptionButtonSpacing,
-                              right: kCaptionButtonSpacing),
-                          child: WindowCaptionRefreshButton.compact(
-                            key: const ValueKey(
-                                'macos-window-caption-refresh-button'),
-                            brightness:
-                                isDark ? Brightness.dark : Brightness.light,
-                            onPressed: triggerWindowRefresh,
-                          ),
-                        ),
-                      const Padding(
-                        padding: EdgeInsets.only(
-                            top: kRefreshButtonTopPadding,
-                            left: kCaptionButtonSpacing,
-                            right: kCaptionButtonSpacing),
-                        child: SharedUpdateBadge(
-                          key: ValueKey('macos-titlebar-update-badge'),
-                        ),
-                      ),
-                      Expanded(
-                        child: DragToMoveArea(
-                          child: Container(
-                            height: double.infinity,
-                            alignment: Alignment.centerLeft,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Align(
-                    alignment: Alignment.center,
-                    child: CapsuleSearchBox(
-                      focusNode: _searchFocusNode,
-                      onDismissed: _shortcutFocusNode.requestFocus,
+        ? SizedBox(
+            height: kWindowTitleBarHeight,
+            child: Stack(
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AnimatedContainer(
+                      duration: kCaptionShiftDuration,
+                      curve: Curves.easeOut,
+                      width: captionLeadingWidth,
                     ),
-                  ),
-                ],
-              ),
-            )
+                    Padding(
+                      // The nav toggle is a 20px compact button like its
+                      // siblings, so it shares their vertical axis directly.
+                      padding: const EdgeInsets.only(
+                        top: kRefreshButtonTopPadding,
+                        left: kCaptionButtonSpacing,
+                        right: kCaptionButtonSpacing,
+                      ),
+                      child: WindowCaptionNavToggleButton.compact(
+                        key: const ValueKey(
+                          'macos-window-caption-nav-toggle-button',
+                        ),
+                        brightness: isDark ? Brightness.dark : Brightness.light,
+                        onPressed: handleNavToggle,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        top: kRefreshButtonTopPadding,
+                        left: kCaptionButtonSpacing,
+                        right: kCaptionButtonSpacing,
+                      ),
+                      child: WindowCaptionBackButton.compact(
+                        key: const ValueKey('macos-window-caption-back-button'),
+                        brightness: isDark ? Brightness.dark : Brightness.light,
+                        onPressed: canGoBack ? handleBackNavigation : null,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        top: kRefreshButtonTopPadding,
+                        left: kCaptionButtonSpacing,
+                        right: kCaptionButtonSpacing,
+                      ),
+                      child: WindowCaptionPinButton.compact(
+                        key: const ValueKey('macos-window-caption-pin-button'),
+                        brightness: isDark ? Brightness.dark : Brightness.light,
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.only(
+                        top: kRefreshButtonTopPadding,
+                        left: kCaptionButtonSpacing,
+                        right: kCaptionButtonSpacing,
+                      ),
+                      child: DownloadsButton(compact: true),
+                    ),
+                    if (titleBarRefreshVisibility.shouldShowRefreshAction)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          top: kRefreshButtonTopPadding,
+                          left: kCaptionButtonSpacing,
+                          right: kCaptionButtonSpacing,
+                        ),
+                        child: WindowCaptionRefreshButton.compact(
+                          key: const ValueKey(
+                            'macos-window-caption-refresh-button',
+                          ),
+                          brightness: isDark
+                              ? Brightness.dark
+                              : Brightness.light,
+                          onPressed: triggerWindowRefresh,
+                        ),
+                      ),
+                    const Padding(
+                      padding: EdgeInsets.only(
+                        top: kRefreshButtonTopPadding,
+                        left: kCaptionButtonSpacing,
+                        right: kCaptionButtonSpacing,
+                      ),
+                      child: SharedUpdateBadge(
+                        key: ValueKey('macos-titlebar-update-badge'),
+                      ),
+                    ),
+                    Expanded(
+                      child: DragToMoveArea(
+                        child: Container(
+                          height: double.infinity,
+                          alignment: Alignment.centerLeft,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Align(alignment: Alignment.center, child: titleBarSearch),
+              ],
+            ),
+          )
         : WindowCaption(
-              title: Text(l10n.appTitle),
-              titleTrailing: const SharedUpdateBadge(
-                key: ValueKey('titlebar-update-badge'),
-              ),
-              center: CapsuleSearchBox(
-                focusNode: _searchFocusNode,
-                onDismissed: _shortcutFocusNode.requestFocus,
-              ),
-              brightness: isDark ? Brightness.dark : Brightness.light,
-              backgroundColor: theme.resources.solidBackgroundFillColorBase,
-              showRefreshAction:
-                  titleBarRefreshVisibility.shouldShowRefreshAction,
-              onRefreshPressed: triggerWindowRefresh,
-              showBackButton: true,
-              onBack: canGoBack ? handleBackNavigation : null,
-              showNavToggle: isMinimalDisplayMode,
-              onNavToggle: isMinimalDisplayMode ? handleNavToggle : null,
-              textScaleFactor: UiFontScale.factorFromValue(settings.uiFontScale),
-            );
+            title: Text(l10n.appTitle),
+            titleTrailing: const SharedUpdateBadge(
+              key: ValueKey('titlebar-update-badge'),
+            ),
+            center: titleBarSearch,
+            downloadAction: const DownloadsButton(),
+            brightness: isDark ? Brightness.dark : Brightness.light,
+            backgroundColor: Colors.transparent,
+            showRefreshAction:
+                titleBarRefreshVisibility.shouldShowRefreshAction,
+            onRefreshPressed: triggerWindowRefresh,
+            showBackButton: true,
+            onBack: canGoBack ? handleBackNavigation : null,
+            showNavToggle: true,
+            onNavToggle: handleNavToggle,
+            textScaleFactor: UiFontScale.factorFromValue(settings.uiFontScale),
+          );
 
     return Focus(
       focusNode: _shortcutFocusNode,
       autofocus: true,
-      child: Stack(
-        children: [
-          // In minimal mode fluent_ui reserves a band at the top of the view
-          // for its own title bar, whose square bottom edge used to cover the
-          // drawer's rounded top corners. Pass minimalReservedTopExtent: 0 so
-          // the band is not drawn and the drawer starts right below our title
-          // bar with both right corners rounded.
-          Positioned(
-            top: kWindowTitleBarHeight,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: NavigationView(
-              key: _navigationViewKey,
-              minimalReservedTopExtent: 0,
-              pane: NavigationPane(
-                header: pane.header,
-                selected: selectedIndex >= 0 ? selectedIndex : null,
-                onChanged: pane.onChanged,
-                displayMode: pane.displayMode,
-                items: pane.items,
-                footerItems: pane.footerItems,
-              ),
-              paneBodyBuilder: (item, body) => Column(
+      child: _AppearanceSurface(
+        appearance: appearance,
+        dark: appearance == AppearanceTheme.custom ? customToneDark : isDark,
+        custom: settings.selectedCustom,
+        child: Column(
+          children: [
+            titleBarWidget,
+            Expanded(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Global notice: the legacy-authorization warning shows on
-                  // every page inside the shell — restricted servers get the
-                  // "system updated" copy, still-allowed servers (>= 2.1.0) the
-                  // deprecation-soon copy. The player/live routes are declared
-                  // outside the ShellRoute, so they never render it.
-                  if (legacyAuthNotice != LegacyAuthNotice.none)
-                    CompactWarningBanner(
-                      key: const ValueKey('app-legacy-auth-banner'),
-                      title: legacyAuthNotice == LegacyAuthNotice.restricted
-                          ? l10n.legacyAuthBannerTitle
-                          : l10n.legacyAuthDeprecatingBannerTitle,
-                      message: legacyAuthNotice == LegacyAuthNotice.restricted
-                          ? l10n.legacyAuthBannerBody
-                          : l10n.legacyAuthDeprecatingBannerBody,
-                      // On the settings page the link would lead nowhere new.
-                      action: currentRoutePath == '/settings'
-                          ? null
-                          : HyperlinkButton(
-                              key: const ValueKey(
-                                'app-legacy-auth-go-settings',
+                  ShellSidebar(
+                    frosted: frosted,
+                    useLegacyTint: frosted,
+                    collapsed: _sidebarCollapsed,
+                    selectedKey: settingsSection == null
+                        ? effectiveSelectedKey
+                        : "settings-${settingsSection.name}",
+                    settingsHeadings: settingsSection == null
+                        ? const {}
+                        : {
+                            'settings-general': l10n.settingsGroupClient,
+                            'settings-server':
+                                l10n.settingsGroupServiceSecurity,
+                            'settings-about': l10n.settingsGroupAppInfo,
+                          },
+                    primary: settingsSection == null
+                        ? paneItems.take(2).cast<PaneItem>().toList()
+                        : [
+                            for (final section in SettingsSection.values)
+                              PaneItem(
+                                key: ValueKey('settings-${section.name}'),
+                                icon: Icon(section.icon, size: 16),
+                                title: Text(section.label(l10n)),
+                                body: const SizedBox.shrink(),
+                                onTap: () => context.go(section.path),
                               ),
-                              style: const ButtonStyle(
-                                padding: WidgetStatePropertyAll(
-                                  EdgeInsets.symmetric(horizontal: 4),
-                                ),
+                          ],
+                    groups: settingsSection == null
+                        ? paneItems.whereType<PaneItemExpander>().toList()
+                        : const [],
+                    footer: settingsSection == null
+                        ? footerPaneItems.single as PaneItem
+                        : null,
+                  ),
+                  Expanded(
+                    child: G2ClipRRect(
+                      borderRadius: const BorderRadius.only(
+                        topLeft: kContentAreaTopLeftRadius,
+                      ),
+                      child: _AppearanceSurface(
+                        appearance: appearance,
+                        dark: appearance == AppearanceTheme.custom
+                            ? customToneDark
+                            : isDark,
+                        custom: settings.selectedCustom,
+                        content: true,
+                        glassContentColor: contentBackground,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Global notice: the legacy-authorization warning shows on
+                            // every page inside the shell — restricted servers get the
+                            // "system updated" copy, still-allowed servers (>= 2.1.0) the
+                            // deprecation-soon copy. The player/live routes are declared
+                            // outside the ShellRoute, so they never render it.
+                            if (legacyAuthNotice != LegacyAuthNotice.none)
+                              CompactWarningBanner(
+                                key: const ValueKey('app-legacy-auth-banner'),
+                                title:
+                                    legacyAuthNotice ==
+                                        LegacyAuthNotice.restricted
+                                    ? l10n.legacyAuthBannerTitle
+                                    : l10n.legacyAuthDeprecatingBannerTitle,
+                                message:
+                                    legacyAuthNotice ==
+                                        LegacyAuthNotice.restricted
+                                    ? l10n.legacyAuthBannerBody
+                                    : l10n.legacyAuthDeprecatingBannerBody,
+                                // On the settings page the link would lead nowhere new.
+                                action: settingsSection != null
+                                    ? null
+                                    : AppHyperlinkButton(
+                                        key: const ValueKey(
+                                          'app-legacy-auth-go-settings',
+                                        ),
+                                        style: const ButtonStyle(
+                                          padding: WidgetStatePropertyAll(
+                                            EdgeInsets.symmetric(horizontal: 4),
+                                          ),
+                                        ),
+                                        // Deep-links straight to the server section,
+                                        // where the authorization code is replaced.
+                                        onPressed: () => context.go(
+                                          '/settings?section='
+                                          '${SettingsSection.server.name}',
+                                        ),
+                                        child: Text(
+                                          l10n.legacyAuthPromptGoSettings,
+                                        ),
+                                      ),
                               ),
-                              // Deep-links straight to the server section,
-                              // where the authorization code is replaced.
-                              onPressed: () => context.go(
-                                '/settings?section='
-                                '${SettingsSection.server.name}',
-                              ),
-                              child: Text(l10n.legacyAuthPromptGoSettings),
-                            ),
+                            Expanded(child: content),
+                          ],
+                        ),
+                      ),
                     ),
-                  Expanded(child: widget.child),
+                  ),
                 ],
               ),
             ),
-          ),
-          Positioned(top: 0, left: 0, right: 0, child: titleBarWidget),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _AppearanceSurface extends StatelessWidget {
+  const _AppearanceSurface({
+    required this.appearance,
+    required this.dark,
+    this.content = false,
+    this.glassContentColor,
+    this.custom,
+    required this.child,
+  });
+  final AppearanceTheme appearance;
+  final bool dark, content;
+  final Color? glassContentColor;
+  final CustomAppearance? custom;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (appearance == AppearanceTheme.custom) {
+      if (content) {
+        return ColoredBox(
+          color: (dark ? const Color(0xff333947) : const Color(0xfffafbff))
+              .withValues(alpha: (custom?.opacity ?? 50) / 100),
+          child: child,
+        );
+      }
+      final image = custom;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(
+            color: dark ? const Color(0xff15191f) : const Color(0xfff6f6f7),
+          ),
+          if (image != null)
+            ClipRect(
+              child: ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(
+                  sigmaX: image.blur * .32,
+                  sigmaY: image.blur * .32,
+                  tileMode: TileMode.decal,
+                ),
+                child: Image.file(
+                  File(image.path),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox.expand(),
+                ),
+              ),
+            ),
+          ColoredBox(
+            color: (dark ? const Color(0xff15191f) : const Color(0xfff6f6f7))
+                .withValues(alpha: (custom?.opacity ?? 50) / 100),
+          ),
+          child,
+        ],
+      );
+    }
+    if (appearance == AppearanceTheme.frostedGlass) {
+      return content
+          ? ColoredBox(color: glassContentColor!, child: child)
+          : ShellGlass(dark: dark, frosted: true, child: child);
+    }
+    return AppearanceBackground(
+      theme: appearance,
+      dark: dark,
+      content: content,
+      child: child,
     );
   }
 }

@@ -17,17 +17,17 @@ class DartDefineSecretBridge implements NativeSecretBridge {
   Future<Uint8List> readSecret(RuntimeSecret secret) async {
     final value = switch (secret) {
       RuntimeSecret.flyNarwhalApiSecret => const String.fromEnvironment(
-          'FLY_NARWHAL_API_SECRET',
-          defaultValue: _developmentApiSecret,
-        ),
+        'FLY_NARWHAL_API_SECRET',
+        defaultValue: _developmentApiSecret,
+      ),
       RuntimeSecret.flyNarwhalSecret => const String.fromEnvironment(
-          'FLY_NARWHAL_SECRET',
-          defaultValue: _developmentSecret,
-        ),
-      RuntimeSecret.reportUrl =>
-        const String.fromEnvironment('REPORT_URL', defaultValue: ''),
-      RuntimeSecret.reportApiSecret =>
-        const String.fromEnvironment('REPORT_API_SECRET', defaultValue: ''),
+        'FLY_NARWHAL_SECRET',
+        defaultValue: _developmentSecret,
+      ),
+      RuntimeSecret.reportUrl => const String.fromEnvironment(
+        'REPORT_URL',
+        defaultValue: '',
+      ),
     };
     return Uint8List.fromList(utf8.encode(value));
   }

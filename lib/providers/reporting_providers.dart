@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/config/report_signer_bridge_ffi.dart';
 import '../core/network/dio_client.dart';
 import '../data/datasources/remote/reporting_remote_data_source.dart';
 import '../services/reporting/reporting_service.dart';
@@ -15,8 +16,9 @@ final reportingDioClientProvider = Provider<DioClient>((ref) {
   );
 });
 
-final reportingRemoteDataSourceProvider =
-    Provider<ReportingRemoteDataSource>((ref) {
+final reportingRemoteDataSourceProvider = Provider<ReportingRemoteDataSource>((
+  ref,
+) {
   return ReportingRemoteDataSource(ref.watch(reportingDioClientProvider));
 });
 
@@ -34,5 +36,6 @@ final reportingServiceProvider = Provider<ReportingService>((ref) {
     platformInfo: ref.watch(reportingPlatformInfoProvider),
     readSetting: (key) async => preferences.getString(key),
     writeSetting: preferences.setString,
+    reportSigner: tryLoadReportSigner(),
   );
 });

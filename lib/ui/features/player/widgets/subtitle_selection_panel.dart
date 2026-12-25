@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../data/models/movie_detail_models.dart';
 import '../../../../data/utils/fn_data_convertor.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../shared/g2_corner.dart';
 
 const Color subtitleFlyoutBackgroundColor = Color(0xCC000000);
 const Color subtitleFlyoutBorderColor = Color(0x80808080);
@@ -59,6 +60,10 @@ class SubtitleSelectionPanel extends StatefulWidget {
   final ValueChanged<SubtitleStream>? onRequestDelete;
   final ValueChanged<SubtitleStream>? onPredownloadSimilar;
 
+  /// Optional per-item guard for the delete action. Returning false hides the
+  /// delete button for that subtitle (e.g. local sidecar files).
+  final bool Function(SubtitleStream)? canDeleteSubtitle;
+
   /// 当前播放的是否为剧集（有同系列其他集可下载字幕）；为 false 时
   /// 隐藏"为其他集下载相似字幕"入口。
   final bool isEpisode;
@@ -88,6 +93,7 @@ class SubtitleSelectionPanel extends StatefulWidget {
     this.onOpenAddLocalSubtitle,
     this.onRequestDelete,
     this.onPredownloadSimilar,
+    this.canDeleteSubtitle,
     this.isEpisode = false,
     this.useAcrylicBackground = false,
     this.autoHideScrollbar = false,
@@ -279,6 +285,11 @@ class _SubtitleSelectionPanelState extends State<SubtitleSelectionPanel> {
                                 final subtitle = widget.subtitles[index - 1];
                                 final showPredownload =
                                     _hasPredownloadButton(subtitle);
+                                final canDelete =
+                                    widget.onRequestDelete != null &&
+                                        (widget.canDeleteSubtitle
+                                                ?.call(subtitle) ??
+                                            true);
                                 return KeyedSubtree(
                                   key: key,
                                   child: _SubtitleItem(
@@ -290,10 +301,10 @@ class _SubtitleSelectionPanelState extends State<SubtitleSelectionPanel> {
                                         subtitle.guid,
                                     isExternal: subtitle.isExternal == 1,
                                     showPredownloadSimilar: showPredownload,
-                                    onDelete: widget.onRequestDelete == null
-                                        ? null
-                                        : () => widget.onRequestDelete!
-                                            .call(subtitle),
+                                    onDelete: canDelete
+                                        ? () => widget.onRequestDelete!
+                                            .call(subtitle)
+                                        : null,
                                     onPredownloadSimilar: showPredownload
                                         ? () => widget.onPredownloadSimilar!
                                             .call(subtitle)
@@ -373,7 +384,7 @@ class _SubtitleSelectionPanelState extends State<SubtitleSelectionPanel> {
         tintAlpha: 0.78,
         luminosityAlpha: 0.55,
         blurAmount: 24,
-        shape: RoundedRectangleBorder(
+        shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
             color: subtitleFlyoutBorderColor.withValues(alpha: 0.4),
@@ -390,10 +401,10 @@ class _SubtitleSelectionPanelState extends State<SubtitleSelectionPanel> {
     return Container(
       width: subtitleFlyoutWidth,
       height: subtitleFlyoutPanelHeight,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: subtitleFlyoutBackgroundColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: subtitleFlyoutBorderColor),
+        side: BorderSide(color: subtitleFlyoutBorderColor),
       ),
       child: content,
     );
@@ -461,12 +472,12 @@ class _SubtitleHeaderPillButtonState extends State<SubtitleHeaderPillButton> {
           onTap: widget.enabled ? widget.onPressed : null,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
+            decoration: g2Decoration(
               color: _isHovered
                   ? subtitleHoverBackgroundColor
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: subtitleFlyoutBorderColor),
+              side: BorderSide(color: subtitleFlyoutBorderColor),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -537,7 +548,7 @@ class _SubtitleAddMenu extends StatelessWidget {
         tintAlpha: 0.85,
         luminosityAlpha: 0.5,
         blurAmount: 20,
-        shape: RoundedRectangleBorder(
+        shape: RoundedSuperellipseBorder(
           borderRadius: BorderRadius.circular(10),
           side: BorderSide(
             color: subtitleFlyoutBorderColor.withValues(alpha: 0.4),
@@ -549,10 +560,10 @@ class _SubtitleAddMenu extends StatelessWidget {
 
     return Container(
       width: 210,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: subtitleFlyoutBackgroundColor,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: subtitleFlyoutBorderColor),
+        side: BorderSide(color: subtitleFlyoutBorderColor),
       ),
       child: menu,
     );
@@ -588,9 +599,8 @@ class _SubtitleAddMenuItemState extends State<_SubtitleAddMenuItem> {
         onTap: widget.onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color:
-                _isHovered ? subtitleHoverBackgroundColor : Colors.transparent,
+          decoration: g2Decoration(
+            color: _isHovered ? subtitleHoverBackgroundColor : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Row(
@@ -636,7 +646,7 @@ class _DirectLinkHintBubble extends StatelessWidget {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
+            decoration: g2Decoration(
               color: bubbleColor,
               borderRadius: BorderRadius.circular(8),
             ),
@@ -746,7 +756,7 @@ class _SubtitleItemState extends State<_SubtitleItem> {
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 2),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             borderRadius: BorderRadius.circular(6),
             color: _isHovered || widget.isSelected
                 ? subtitleHoverBackgroundColor
@@ -875,11 +885,10 @@ class _PredownloadSimilarButton extends StatelessWidget {
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: subtitleFlyoutBorderColor),
-            color:
-                isHovered ? subtitleHoverBackgroundColor : Colors.transparent,
+            side: BorderSide(color: subtitleFlyoutBorderColor),
+            color: isHovered ? subtitleHoverBackgroundColor : Colors.transparent,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

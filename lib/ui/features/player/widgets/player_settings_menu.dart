@@ -12,8 +12,10 @@ import '../../../../providers/providers.dart';
 import '../../../../tooling/driver_test_mode.dart';
 import '../../../shared/tip_box.dart';
 import '../models/resolved_skip_segments.dart';
+import '../services/local_playback_track_service.dart';
 import 'player_action_button.dart';
 import 'player_settings_components.dart';
+import '../../../shared/g2_corner.dart';
 
 const Color _flyoutBackgroundColor = Color(0xCC000000);
 const Color _flyoutBorderColor = Color(0x80808080);
@@ -198,7 +200,7 @@ class PlayerSettingsMenu extends StatefulWidget {
   final double popupBottomOffset;
   final void Function(AudioStream) onAudioSelected;
 
-  /// Current window aspect ratio setting ("AUTO", "4:3", "16:9", "21:9").
+  /// Current window aspect ratio setting ("AUTO", "FREE", "4:3", "16:9", "21:9").
   final String windowAspectRatio;
   final void Function(String) onWindowAspectRatioChanged;
 
@@ -252,6 +254,9 @@ class PlayerSettingsMenu extends StatefulWidget {
   final bool isFlyNarwhalServerAvailable;
   // Called when user tries to enable smart skip without full config
   final VoidCallback? onFlyNarwhalConfigMissing;
+  // Local downloaded-file playback: hides server-transcode-only entries
+  // (advanced H.264/SDR forcing) and the next-episode autoplay toggle.
+  final bool localPlaybackMode;
   // Whether this flyout is the currently-active one in the player overlay.
   final bool isActiveControl;
 
@@ -296,6 +301,7 @@ class PlayerSettingsMenu extends StatefulWidget {
     this.availableHwdec = const [],
     this.isFlyNarwhalServerAvailable = false,
     this.onFlyNarwhalConfigMissing,
+    this.localPlaybackMode = false,
     this.isActiveControl = false,
   });
 
@@ -712,6 +718,7 @@ class _PlayerSettingsMenuState extends State<PlayerSettingsMenu>
         availableHwdec: widget.availableHwdec,
         isFlyNarwhalServerAvailable: widget.isFlyNarwhalServerAvailable,
         onFlyNarwhalConfigMissing: widget.onFlyNarwhalConfigMissing,
+        localPlaybackMode: widget.localPlaybackMode,
       ),
     );
   }
@@ -807,6 +814,7 @@ class _SettingsFlyoutContent extends StatelessWidget {
   final bool isFlyNarwhalServerAvailable;
   // Called when user tries to enable smart skip without full config
   final VoidCallback? onFlyNarwhalConfigMissing;
+  final bool localPlaybackMode;
 
   const _SettingsFlyoutContent({
     super.key,
@@ -851,16 +859,17 @@ class _SettingsFlyoutContent extends StatelessWidget {
     required this.isFlyNarwhalServerAvailable,
     required this.onFlyNarwhalConfigMissing,
     required this.isSmartSkipConfigAvailable,
+    this.localPlaybackMode = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: _settingsFlyoutWidth,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: _flyoutBackgroundColor,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _flyoutBorderColor),
+        side: BorderSide(color: _flyoutBorderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.only(left: 8, top: 16, bottom: 16, right: 8),
@@ -984,6 +993,7 @@ class _SettingsFlyoutContent extends StatelessWidget {
             onNavigateToDecodeMode: () => onNavigate('DecodeMode'),
             onNavigateToSkipConfig: () => onNavigate('SkipConfig'),
             onNavigateToAdvanced: () => onNavigate('Advanced'),
+            localPlaybackMode: localPlaybackMode,
           ),
         );
     }
@@ -1008,6 +1018,7 @@ class _MainSettingsScreen extends StatelessWidget {
   final VoidCallback onNavigateToDecodeMode;
   final VoidCallback onNavigateToSkipConfig;
   final VoidCallback onNavigateToAdvanced;
+  final bool localPlaybackMode;
 
   const _MainSettingsScreen({
     required this.playingInfoCache,
@@ -1027,35 +1038,46 @@ class _MainSettingsScreen extends StatelessWidget {
     required this.onNavigateToDecodeMode,
     required this.onNavigateToSkipConfig,
     required this.onNavigateToAdvanced,
+    this.localPlaybackMode = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final currentAudio = playingInfoCache?.currentAudioStream;
-    final audioDisplayTexts = buildPlayerAudioDisplayTexts(
-      currentAudio,
-      iso6391Map,
-      iso6392Map,
-      unknownLabel: l10n.playerUnknown,
-      defaultSuffixTemplate: l10n.playerAudioDefaultSuffix('{language}'),
-    );
+    final audioDisplayTexts = currentAudio?.guid ==
+            LocalPlaybackTrackService.audioAutoGuid
+        ? PlayerAudioDisplayTexts(
+            summaryText: l10n.localPlayerTrackAuto,
+            primaryText: l10n.localPlayerTrackAuto,
+            secondaryLeadingText: '',
+            secondaryTrailingText: '',
+          )
+        : buildPlayerAudioDisplayTexts(
+            currentAudio,
+            iso6391Map,
+            iso6392Map,
+            unknownLabel: l10n.playerUnknown,
+            defaultSuffixTemplate: l10n.playerAudioDefaultSuffix('{language}'),
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         PlayerSettingsHeader(
           title: l10n.settingsTitle,
-          actionLabel: l10n.playerSettingsAdvanced,
-          onAction: onNavigateToAdvanced,
+          actionLabel:
+              localPlaybackMode ? null : l10n.playerSettingsAdvanced,
+          onAction: localPlaybackMode ? null : onNavigateToAdvanced,
         ),
         const SizedBox(height: 8),
-        PlayerSettingsToggleRow(
-          key: const ValueKey('player-settings-autoplay-toggle'),
-          title: l10n.playerSettingsAutoNext,
-          checked: isAutoPlay,
-          onChanged: onAutoPlayChanged,
-        ),
+        if (!localPlaybackMode)
+          PlayerSettingsToggleRow(
+            key: const ValueKey('player-settings-autoplay-toggle'),
+            title: l10n.playerSettingsAutoNext,
+            checked: isAutoPlay,
+            onChanged: onAutoPlayChanged,
+          ),
         // Skip config for episodes
         if (playingInfoCache?.isEpisode == true ||
             MediaType.tryParse(playingInfoCache?.item?.type) ==
@@ -1069,9 +1091,11 @@ class _MainSettingsScreen extends StatelessWidget {
         _SettingsMenuItem(
           key: const ValueKey('player-settings-window-ratio'),
           title: l10n.playerSettingsWindowRatio,
-          value: windowAspectRatio == 'AUTO'
-              ? l10n.playerSettingsWindowAspectRatioFollowVideo
-              : windowAspectRatio,
+          value: switch (windowAspectRatio) {
+            'AUTO' => l10n.playerSettingsWindowAspectRatioFollowVideo,
+            'FREE' => l10n.playerSettingsWindowAspectRatioFree,
+            _ => windowAspectRatio,
+          },
           onClick: onNavigateToWindowAspectRatio,
         ),
         _SettingsMenuItem(
@@ -1219,7 +1243,7 @@ class _SettingsMenuItemState extends State<_SettingsMenuItem> {
         onTap: widget.onClick,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: _isHovered && enabled
                 ? _hoverBackgroundColor
                 : Colors.transparent,
@@ -1421,14 +1445,22 @@ class _AudioSettingsScreenState extends State<_AudioSettingsScreen> {
                   ...audioList.map((audio) {
                     final isSelected =
                         _isSameAudioStream(currentAudioStream, audio);
-                    final audioDisplayTexts = buildPlayerAudioDisplayTexts(
-                      audio,
-                      widget.iso6391Map,
-                      widget.iso6392Map,
-                      unknownLabel: l10n.playerUnknown,
-                      defaultSuffixTemplate:
-                          l10n.playerAudioDefaultSuffix('{language}'),
-                    );
+                    final audioDisplayTexts = audio.guid ==
+                            LocalPlaybackTrackService.audioAutoGuid
+                        ? PlayerAudioDisplayTexts(
+                            summaryText: l10n.localPlayerTrackAuto,
+                            primaryText: l10n.localPlayerTrackAuto,
+                            secondaryLeadingText: '',
+                            secondaryTrailingText: '',
+                          )
+                        : buildPlayerAudioDisplayTexts(
+                            audio,
+                            widget.iso6391Map,
+                            widget.iso6392Map,
+                            unknownLabel: l10n.playerUnknown,
+                            defaultSuffixTemplate:
+                                l10n.playerAudioDefaultSuffix('{language}'),
+                          );
 
                     return KeyedSubtree(
                       key: ValueKey(
@@ -1691,7 +1723,7 @@ class _AudioItemState extends State<_AudioItem> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
           margin: const EdgeInsets.only(bottom: 6),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: _isHovered || widget.isSelected
                 ? _hoverBackgroundColor
                 : Colors.transparent,
@@ -1766,9 +1798,10 @@ class _WindowAspectRatioSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    const options = ['AUTO', '4:3', '16:9', '21:9'];
+    const options = ['AUTO', 'FREE', '4:3', '16:9', '21:9'];
     final optionLabels = {
       'AUTO': l10n.playerSettingsWindowAspectRatioFollowVideo,
+      'FREE': l10n.playerSettingsWindowAspectRatioFree,
       '4:3': '4:3',
       '16:9': '16:9',
       '21:9': '21:9',
@@ -2087,7 +2120,7 @@ class _AspectRatioItemState extends State<_AspectRatioItem> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
           margin: const EdgeInsets.only(bottom: 4),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: _isHovered ? _hoverBackgroundColor : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
@@ -2274,8 +2307,8 @@ class _SkipConfigSettingsScreenState extends State<_SkipConfigSettingsScreen> {
                   height: 28,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    border: Border.all(
+                  decoration: g2Decoration(
+                    side: BorderSide(
                       color: manualEnabled
                           ? _skipInputBorderColor
                           : _skipInputBorderColor.withValues(alpha: 0.5),
@@ -2452,9 +2485,9 @@ class _SkipSlider extends StatelessWidget {
                 width: _skipTimeInputWidth,
                 height: _skipTimeInputHeight,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
+                decoration: g2Decoration(
                   color: _skipInputFillColor,
-                  border: Border.all(color: _skipInputBorderColor),
+                  side: BorderSide(color: _skipInputBorderColor),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -2544,7 +2577,7 @@ class _SetCurrentTimeButtonState extends State<_SetCurrentTimeButton> {
           height: 24,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: _hovered && enabled ? const Color(0x0AFFFFFF) : null,
             borderRadius: BorderRadius.circular(4),
           ),
@@ -2653,10 +2686,12 @@ class _SkipSliderPainter extends CustomPainter {
       size.width,
       trackHeight,
     );
-    final trackRRect =
-        RRect.fromRectAndRadius(trackRect, const Radius.circular(2));
+    final trackRRect = RSuperellipse.fromRectAndRadius(
+      trackRect,
+      const Radius.circular(2),
+    );
 
-    canvas.drawRRect(trackRRect, Paint()..color = _skipTrackColor);
+    canvas.drawRSuperellipse(trackRRect, Paint()..color = _skipTrackColor);
 
     // Active portion, clipped to the rounded track. Mirrored for the ending
     // slider: the bar runs from the thumb boundary to the right edge.
@@ -2667,7 +2702,7 @@ class _SkipSliderPainter extends CustomPainter {
         : Rect.fromLTRB(0, trackRect.top, activeBoundary, trackRect.bottom);
     canvas
       ..save()
-      ..clipRRect(trackRRect)
+      ..clipRSuperellipse(trackRRect)
       ..drawRect(activeRect, Paint()..color = _skipActiveColor)
       ..restore();
 

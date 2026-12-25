@@ -3,13 +3,17 @@ import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart'
     as cache_manager;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import '../../navigation/poster_transition.dart';
 import '../../shared/common/app_load_error_view.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
+import '../../shared/common/content_area_clip.dart';
 import '../../shared/common/episode_view_mode_toggle.dart';
 
 import '../../../data/models/movie_detail_models.dart';
@@ -26,6 +30,7 @@ import '../../../providers/smart_analysis_controller.dart';
 import '../../shared/common/fn_cached_image.dart';
 import '../../shared/common/media_poster_placeholder.dart';
 import '../../shared/cast_scroll_row.dart';
+import '../../shared/glass_menu_flyout.dart';
 import '../../shared/common/poster_resolution_tags.dart';
 import '../../shared/common/scroll_row.dart';
 import '../../shared/toast.dart';
@@ -33,6 +38,7 @@ import '../movie_detail/detail_components.dart';
 import '../../shared/semi_icons.dart';
 import 'tv_season_detail_view_model.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
+import '../../shared/g2_corner.dart';
 
 String _buildImageUrl(String baseUrl, String path) {
   if (baseUrl.isEmpty || path.isEmpty) return '';
@@ -85,22 +91,25 @@ class TvSeasonDetailScreen extends ConsumerWidget {
         : null;
     final cacheManager = ref.watch(imageCacheManagerProvider);
 
-    return ScaffoldPage(
-      padding: EdgeInsets.zero,
-      content: detailState.when(
-        data: (state) => _TvSeasonDetailContent(
-          state: state,
-          baseUrl: baseUrl,
-          guid: guid,
-          httpHeaders: httpHeaders,
-          cacheManager: cacheManager,
-          prefsManager: prefsManager,
-        ),
-        loading: () => const Center(child: AppLoadingProgressRing()),
-        error: (error, stack) => AppLoadErrorView(
-          error: error,
-          onRetry: () =>
-              ref.read(tvSeasonDetailNotifierProvider(guid).notifier).refresh(),
+    return ContentAreaClip(
+      child: ScaffoldPage(
+        padding: EdgeInsets.zero,
+        content: detailState.when(
+          data: (state) => _TvSeasonDetailContent(
+            state: state,
+            baseUrl: baseUrl,
+            guid: guid,
+            httpHeaders: httpHeaders,
+            cacheManager: cacheManager,
+            prefsManager: prefsManager,
+          ),
+          loading: () => const Center(child: AppLoadingProgressRing()),
+          error: (error, stack) => AppLoadErrorView(
+            error: error,
+            onRetry: () => ref
+                .read(tvSeasonDetailNotifierProvider(guid).notifier)
+                .refresh(),
+          ),
         ),
       ),
     );
@@ -222,6 +231,36 @@ class _TvSeasonDetailContentState
         .analyzeSeason(widget.guid, item.tvTitle, item.seasonNumber);
   }
 
+  /// Liquid glass variant of the "more" menu: the trigger button morphs into
+  /// the menu panel expanding down and to the right.
+  Widget _buildGlassMoreMenu(ItemResponse item, AppLocalizations l10n) {
+    return Consumer(
+      builder: (_, ref, _) {
+        final submitting = ref.watch(
+          smartAnalysisControllerProvider.select(
+            (s) => s.isSubmitting(SmartAnalysisTargetType.season, widget.guid),
+          ),
+        );
+        return PaintingGlassMenu(
+          triggerBuilder: (_, toggle) => CircleIconButton(
+            icon: FluentIcons.more,
+            tooltip: l10n.actionMore,
+            onPressed: toggle,
+          ),
+          items: [
+            GlassMenuItem(
+              key: const ValueKey('season-detail-smart-analysis'),
+              title: l10n.tvDetailSmartAnalysis,
+              titleStyle: paintingGlassMenuItemTitleStyle(context),
+              enabled: !submitting,
+              onTap: () => _handleAnalyzeSeason(item),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   void _showMoreFlyout(ItemResponse item) {
     if (_moreController.isOpen) {
       _moreController.close();
@@ -229,7 +268,7 @@ class _TvSeasonDetailContentState
     }
     _moreController.showFlyout<void>(
       placementMode: FlyoutPlacementMode.bottomCenter,
-      builder: (context) => MenuFlyout(
+      builder: (context) => GlassMenuFlyout(
         items: [
           MenuFlyoutItem(
             key: const ValueKey('season-detail-smart-analysis'),
@@ -459,9 +498,9 @@ class _TvSeasonDetailContentState
                         children: [
                           if (posterUrl.isNotEmpty)
                             Container(
-                              decoration: BoxDecoration(
+                              decoration: g2Decoration(
                                 borderRadius: BorderRadius.circular(16),
-                                boxShadow: [
+                                shadows: [
                                   BoxShadow(
                                     color: Colors.black.withValues(alpha: 0.28),
                                     blurRadius: 24,
@@ -469,13 +508,13 @@ class _TvSeasonDetailContentState
                                   ),
                                 ],
                               ),
-                              child: ClipRRect(
+                              child: G2ClipRRect(
                                 borderRadius: BorderRadius.circular(16),
                                 child: Container(
                                   width: 180,
                                   height: 270,
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
+                                  decoration: g2Decoration(
+                                    side: BorderSide(
                                       color:
                                           Colors.white.withValues(alpha: 0.2),
                                     ),
@@ -596,12 +635,15 @@ class _TvSeasonDetailContentState
                   cacheManager: widget.cacheManager,
                   prefsManager: widget.prefsManager,
                   userGuid: ref.watch(currentUserGuidProvider),
-                  onEpisodePlay: (episode) {
+                  onEpisodePlay: (episode, origin) {
                     // Navigate to player screen for this episode
                     ref
                         .read(navigationStackProvider.notifier)
                         .playerSourcePath = '/tv/season/${widget.guid}';
-                    context.push('/player/${episode.guid}');
+                    context.push(
+                      '/player/${episode.guid}',
+                      extra: origin,
+                    );
                   },
                   onEpisodeOpenDetail: (episode) {
                     // 点击海报空白区/标题区进入集详情页（复刻 Web）。
@@ -710,56 +752,63 @@ class _TvSeasonDetailContentState
     Color resolvedTextColor,
   ) {
     final l10n = AppLocalizations.of(context);
+    final accent = overlayAccentColor(context, fallback: kAccentColor);
     final playInfo = widget.state.playInfo;
     final playButtonText = _buildPlayButtonText();
 
-    return Row(
-      children: [
-        DetailPlayButton(
-          text: playButtonText,
-          onPressed: () async {
-            if (playInfo != null) {
-              final targetGuid = playInfo.item.guid.isNotEmpty
-                  ? playInfo.item.guid
-                  : widget.guid;
-              ref.read(navigationStackProvider.notifier).playerSourcePath =
-                  '/tv/season/${widget.guid}';
-              context.push('/player/$targetGuid');
-            }
-          },
-        ),
-        const SizedBox(width: 16),
-        CircleIconButton(
-          icon: FluentIcons.check_mark,
-          iconColor: isWatched ? kAccentColor : textColor,
-          iconWidget: SvgPicture.asset(
-            item.isWatched == 1
-                ? 'assets/images/watched_fill.svg'
-                : 'assets/images/watched.svg',
-            width: 22,
-            height: 22,
-            colorFilter: ColorFilter.mode(
-              isWatched ? kAccentColor : resolvedTextColor,
-              BlendMode.srcIn,
-            ),
+    // The action buttons share one Impeller backdrop read.
+    return GlassBackdropGroup(
+      child: Row(
+        children: [
+          DetailPlayButton(
+            text: playButtonText,
+            onPressed: (origin) async {
+              if (playInfo != null) {
+                final targetGuid = playInfo.item.guid.isNotEmpty
+                    ? playInfo.item.guid
+                    : widget.guid;
+                ref.read(navigationStackProvider.notifier).playerSourcePath =
+                    '/tv/season/${widget.guid}';
+                context.push('/player/$targetGuid', extra: origin);
+              }
+            },
           ),
-          tooltip: item.isWatched == 1
-              ? l10n.actionMarkUnwatched
-              : l10n.actionMarkWatched,
-          onPressed: _handleToggleWatched,
-        ),
-        if (ref.watch(settingsProvider).flyNarwhalServerEnabled) ...[
           const SizedBox(width: 16),
-          FlyoutTarget(
-            controller: _moreController,
-            child: CircleIconButton(
-              icon: FluentIcons.more,
-              tooltip: l10n.actionMore,
-              onPressed: () => _showMoreFlyout(item),
+          CircleIconButton(
+            icon: FluentIcons.check_mark,
+            iconColor: isWatched ? accent : textColor,
+            iconWidget: SvgPicture.asset(
+              item.isWatched == 1
+                  ? 'assets/images/watched_fill.svg'
+                  : 'assets/images/watched.svg',
+              width: 22,
+              height: 22,
+              colorFilter: ColorFilter.mode(
+                isWatched ? accent : resolvedTextColor,
+                BlendMode.srcIn,
+              ),
             ),
+            tooltip: item.isWatched == 1
+                ? l10n.actionMarkUnwatched
+                : l10n.actionMarkWatched,
+            onPressed: _handleToggleWatched,
           ),
+          if (ref.watch(settingsProvider).flyNarwhalServerEnabled) ...[
+            const SizedBox(width: 16),
+            if (OverlayGlass.of(context))
+              _buildGlassMoreMenu(item, l10n)
+            else
+              FlyoutTarget(
+                controller: _moreController,
+                child: CircleIconButton(
+                  icon: FluentIcons.more,
+                  tooltip: l10n.actionMore,
+                  onPressed: () => _showMoreFlyout(item),
+                ),
+              ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -775,7 +824,7 @@ class _EpisodeListSection extends StatefulWidget {
   final cache_manager.CacheManager cacheManager;
   final PreferencesManager prefsManager;
   final String? userGuid;
-  final ValueChanged<EpisodeListResponse> onEpisodePlay;
+  final void Function(EpisodeListResponse, PosterOrigin?) onEpisodePlay;
   final ValueChanged<EpisodeListResponse> onEpisodeOpenDetail;
   final Future<bool> Function(String guid, bool isFavorite) onFavoriteToggle;
   final Future<bool> Function(String guid, bool isWatched) onWatchedToggle;
@@ -940,7 +989,7 @@ class _EpisodeListSectionState extends State<_EpisodeListSection> {
                 httpHeaders: widget.httpHeaders,
                 cacheManager: widget.cacheManager,
                 isCurrent: episode.episodeNumber == currentEpisodeNumber,
-                onPlay: () => widget.onEpisodePlay(episode),
+                onPlay: (origin) => widget.onEpisodePlay(episode, origin),
                 onOpenDetail: () => widget.onEpisodeOpenDetail(episode),
                 onFavoriteToggle: (currentState) =>
                     widget.onFavoriteToggle(episode.guid, currentState),
@@ -969,7 +1018,7 @@ class _EpisodeCard extends StatefulWidget {
   final Map<String, String>? httpHeaders;
   final cache_manager.CacheManager cacheManager;
   final bool isCurrent;
-  final VoidCallback onPlay;
+  final ValueChanged<PosterOrigin?> onPlay;
   final VoidCallback onOpenDetail;
   final Future<bool> Function(bool currentState) onFavoriteToggle;
   final Future<bool> Function(bool currentState) onWatchedToggle;
@@ -992,6 +1041,7 @@ class _EpisodeCard extends StatefulWidget {
 
 class _EpisodeCardState extends State<_EpisodeCard> {
   bool _hovered = false;
+  final _coverKey = GlobalKey();
   bool _isPlayButtonHovered = false;
   bool _isFavorite = false;
   bool _isWatched = false;
@@ -1045,13 +1095,13 @@ class _EpisodeCardState extends State<_EpisodeCard> {
     final l10n = AppLocalizations.of(context);
     _moreController.showFlyout<void>(
       placementMode: FlyoutPlacementMode.bottomCenter,
-      builder: (context) => MenuFlyout(
+      builder: (context) => GlassMenuFlyout(
         items: [
           MenuFlyoutItem(
             text: Text(l10n.tvDetailPlayEpisode),
             onPressed: () {
               Flyout.of(context).close();
-              widget.onPlay();
+              widget.onPlay(null);
             },
           ),
           MenuFlyoutItem(
@@ -1111,8 +1161,8 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                 duration: const Duration(milliseconds: 150),
                 height: _episodePosterHeight,
                 width: _episodePosterWidth,
-                decoration: BoxDecoration(
-                  border: Border.all(
+                decoration: g2Decoration(
+                  side: BorderSide(
                     color: borderColor,
                     width: 1,
                   ),
@@ -1121,7 +1171,8 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                 child: Stack(
                   children: [
                     Positioned.fill(
-                      child: ClipRRect(
+                      child: G2ClipRRect(
+                        key: _coverKey,
                         borderRadius: BorderRadius.circular(7),
                         child: posterUrl.isNotEmpty
                             ? CachedNetworkImage(
@@ -1182,9 +1233,8 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                         duration: const Duration(milliseconds: 200),
                         opacity: _hovered ? 1 : 0,
                         child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color:
-                                const Color(0xFF1C1C1C).withValues(alpha: 0.5),
+                          decoration: g2Decoration(
+                            color: const Color(0xFF1C1C1C).withValues(alpha: 0.5),
                             borderRadius: BorderRadius.circular(7),
                           ),
                         ),
@@ -1228,7 +1278,12 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                             onExit: (_) =>
                                 setState(() => _isPlayButtonHovered = false),
                             child: GestureDetector(
-                              onTap: widget.onPlay,
+                              key: ValueKey('episode-play-${widget.episode.guid}'),
+                              onTap: () => widget.onPlay(PosterOrigin.capture(
+                                _coverKey,
+                                posterUrl,
+                                7,
+                              )),
                               behavior: HitTestBehavior.opaque,
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 200),
@@ -1266,7 +1321,10 @@ class _EpisodeCardState extends State<_EpisodeCard> {
                                     ? 'assets/images/watched_fill.svg'
                                     : 'assets/images/watched.svg',
                                 isActive: _isWatched,
-                                activeColor: const Color(0xFF2173DF),
+                                activeColor: overlayAccentColor(
+                                  context,
+                                  fallback: const Color(0xFF2173DF),
+                                ),
                                 onPressed: _handleWatchedToggle,
                               ),
                               const SizedBox(width: 12),
@@ -1498,14 +1556,18 @@ class _EpisodeNumberButtonState extends State<_EpisodeNumberButton> {
     final theme = FluentTheme.of(context);
     final textColor = theme.typography.body?.color ?? Colors.white;
     final hasNumber = widget.episode.episodeNumber > 0;
+    final accent = overlayAccentColor(
+      context,
+      fallback: const Color(0xFF2173DF),
+    );
 
     final Color background;
     final Color border;
     final Color labelColor;
     if (widget.isCurrent) {
-      background = const Color(0xFF2173DF);
-      border = const Color(0xFF2173DF);
-      labelColor = Colors.white;
+      background = accent;
+      border = accent;
+      labelColor = foregroundOnAccent(accent);
     } else if (_hovered) {
       background = textColor.withValues(alpha: 0.08);
       border = textColor.withValues(alpha: 0.3);
@@ -1527,10 +1589,10 @@ class _EpisodeNumberButtonState extends State<_EpisodeNumberButton> {
           width: 52,
           height: 52,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: background,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: border),
+            side: BorderSide(color: border),
           ),
           child: Text(
             _label,
@@ -1583,10 +1645,10 @@ class _SeasonSelectorButtonState extends State<_SeasonSelectorButton> {
           duration: const Duration(milliseconds: 150),
           height: 40,
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: backgroundColor,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: borderColor),
+            side: BorderSide(color: borderColor),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -1714,7 +1776,7 @@ class _SeasonSelectionDialogState extends State<_SeasonSelectionDialog> {
           ),
         ),
       ),
-    );
+    ).withOverlayGlass();
   }
 }
 
@@ -1768,14 +1830,14 @@ class _SeasonSelectionItemState extends State<_SeasonSelectionItem> {
           duration: const Duration(milliseconds: 150),
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: backgroundColor,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ClipRRect(
+              G2ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: SizedBox(
                   width: 72,

@@ -1,7 +1,93 @@
 import 'package:fluent_ui/fluent_ui.dart';
 
+import '../../../../core/config/appearance_theme.dart';
+import '../../../shared/overlay_glass.dart';
+import '../../../shared/painting_glass.dart';
+import '../../../shared/g2_corner.dart';
+
+/// Scopes the painting backdrop to settings pages, excluding standalone dialogs.
+class SettingsCardTheme extends InheritedWidget {
+  /// Provides the page [appearance] to its cards.
+  const SettingsCardTheme({
+    super.key,
+    required this.appearance,
+    required super.child,
+  });
+
+  /// The active page background.
+  final AppearanceTheme appearance;
+
+  @override
+  bool updateShouldNotify(SettingsCardTheme oldWidget) =>
+      appearance != oldWidget.appearance;
+}
+
+/// A rounded settings surface with a theme-dependent backdrop.
+class SettingsCard extends StatelessWidget {
+  /// Creates a card with a clipped background behind its content.
+  const SettingsCard({
+    super.key,
+    required this.child,
+    this.margin = EdgeInsets.zero,
+    this.padding = EdgeInsets.zero,
+  });
+
+  /// Uses the standard Fluent form padding.
+  const SettingsCard.form({
+    super.key,
+    required this.child,
+    this.margin = EdgeInsets.zero,
+    this.padding = const EdgeInsetsDirectional.all(12),
+  });
+
+  /// Space outside the blurred surface.
+  final EdgeInsetsGeometry margin;
+
+  /// Space inside the blurred surface.
+  final EdgeInsetsGeometry padding;
+
+  /// Content displayed above the backdrop.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.all(Radius.circular(8));
+    final theme = context
+        .dependOnInheritedWidgetOfExactType<SettingsCardTheme>();
+    final palette = switch (theme?.appearance) {
+      null => null,
+      AppearanceTheme.custom => OverlayGlass.paletteOf(context),
+      AppearanceTheme.starryNight ||
+      AppearanceTheme.waterLilies => PaintingGlass.rhone,
+      final appearance => PaintingGlass.forTheme(appearance),
+    };
+    if (palette == null) {
+      return G2Card(
+        margin: margin,
+        padding: padding,
+        borderRadius: radius,
+        child: child,
+      );
+    }
+    return Padding(
+      padding: margin,
+      child: PaintingCardGlass(
+        palette: palette,
+        tint:
+            theme?.appearance == AppearanceTheme.custom ||
+                palette == PaintingGlass.rhone
+            ? palette.tint
+            : Colors.white.withValues(alpha: .05),
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}
+
 class CardExpanderItem extends StatelessWidget {
   final Widget heading;
+  final bool showsChevron;
+  final Key? navigationKey;
 
   final Widget? icon;
 
@@ -11,7 +97,11 @@ class CardExpanderItem extends StatelessWidget {
 
   final Widget? dropdown;
 
+  final Widget? details;
+
   final VoidCallback? onPressed;
+
+  final bool showNavigationChevron;
 
   final double minHeaderHeight;
 
@@ -22,57 +112,103 @@ class CardExpanderItem extends StatelessWidget {
   const CardExpanderItem({
     super.key,
     required this.heading,
+    this.showsChevron = false,
+    this.navigationKey,
     this.icon,
     this.caption,
     this.trailing,
     this.dropdown,
+    this.details,
     this.onPressed,
+    this.showNavigationChevron = false,
     this.minHeaderHeight = 32,
     this.margin = const EdgeInsets.only(bottom: 8),
     this.padding = const EdgeInsetsDirectional.only(end: 2, top: 2, bottom: 2),
   });
 
-  static const EdgeInsetsDirectional _cardPadding =
-      EdgeInsetsDirectional.all(12);
+  static const EdgeInsetsDirectional _cardPadding = EdgeInsetsDirectional.all(
+    12,
+  );
 
   @override
   Widget build(BuildContext context) {
     final isClickable = onPressed != null;
     final cardChild = ConstrainedBox(
       constraints: BoxConstraints(minHeight: minHeaderHeight),
-      child: _buildBody(context),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stacked =
+              constraints.maxWidth < 480 &&
+              (trailing != null || dropdown != null);
+          return _buildBody(context, stacked: stacked);
+        },
+      ),
     );
 
-    return Card(
+    if (_GroupedSettingsRows.of(context)) {
+      final row = details == null
+          ? cardChild
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [cardChild, details!],
+            );
+      return Padding(
+        padding: isClickable ? EdgeInsets.zero : _cardPadding,
+        child: row,
+      );
+    }
+
+    return SettingsCard(
       padding: isClickable ? EdgeInsets.zero : _cardPadding,
       margin: margin,
-      child: cardChild,
+      child: details == null
+          ? cardChild
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [cardChild, details!],
+            ),
     );
   }
 
-  Widget _buildBody(BuildContext context) {
+  Widget _buildBody(BuildContext context, {required bool stacked}) {
     final resolvedPadding = padding.resolve(Directionality.of(context));
     final effectivePadding = onPressed == null
         ? resolvedPadding
         // Merge the card inset into the tile so hover can cover the full card.
-        : resolvedPadding.add(_cardPadding.resolve(Directionality.of(context)));
+        : resolvedPadding + _cardPadding.resolve(Directionality.of(context));
 
     final trailingWidgets = <Widget>[
-      ?trailing,
+      if (trailing case final ToggleSwitch toggle)
+        MouseRegion(
+          cursor: toggle.onChanged == null
+              ? SystemMouseCursors.basic
+              : SystemMouseCursors.click,
+          child: toggle,
+        )
+      else if (trailing case final DropDownButton button)
+        MouseRegion(
+          cursor: button.disabled
+              ? SystemMouseCursors.basic
+              : SystemMouseCursors.click,
+          child: button,
+        )
+      else
+        ?trailing,
+      if (showsChevron) const Icon(FluentIcons.chevron_right, size: 12),
       if (dropdown != null) ...[
-        const SizedBox(width: 6),
+        if (!stacked && trailing != null) const SizedBox(width: 6),
         dropdown!,
       ],
     ];
 
     final trailingWidget = trailingWidgets.isEmpty
         ? null
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            children: trailingWidgets,
-          );
+        : Row(mainAxisSize: MainAxisSize.min, children: trailingWidgets);
 
-    return ListTile(
+    final tile = ListTile(
+      key: navigationKey,
       leading: icon == null
           ? null
           : Transform.translate(
@@ -85,10 +221,81 @@ class CardExpanderItem extends StatelessWidget {
             ),
       title: heading,
       subtitle: caption,
-      trailing: trailingWidget,
+      trailing: showNavigationChevron
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!stacked && trailingWidget != null) trailingWidget,
+                const Icon(FluentIcons.chevron_right, size: 12),
+              ],
+            )
+          : (stacked ? null : trailingWidget),
       contentPadding: effectivePadding,
       margin: EdgeInsets.zero,
       onPressed: onPressed,
+      cursor: onPressed == null ? MouseCursor.defer : SystemMouseCursors.click,
+    );
+    if (!stacked) return tile;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        tile,
+        Padding(
+          padding: EdgeInsets.only(
+            left: effectivePadding.left,
+            right: effectivePadding.right,
+            bottom: 6,
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Wrap(spacing: 6, runSpacing: 6, children: trailingWidgets),
+          ),
+        ),
+      ],
     );
   }
+}
+
+/// Shared settings surface; standalone rows remain cards elsewhere.
+class GroupedSettingsRows extends StatelessWidget {
+  const GroupedSettingsRows({super.key, this.title, required this.children});
+
+  final String? title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title case final label?) ...[
+          Text(label, style: FluentTheme.of(context).typography.caption),
+          const SizedBox(height: 8),
+        ],
+        SettingsCard(
+          child: _GroupedSettingsRows(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, row) in children.indexed) ...[
+                  if (index > 0) const Divider(),
+                  row,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _GroupedSettingsRows extends InheritedWidget {
+  const _GroupedSettingsRows({required super.child});
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_GroupedSettingsRows>() !=
+      null;
+  @override
+  bool updateShouldNotify(_GroupedSettingsRows oldWidget) => false;
 }

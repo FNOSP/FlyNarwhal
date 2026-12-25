@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../data/models/subtitle_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../shared/common/app_load_error_view.dart';
 import '../../../shared/common/app_loading_progress_ring.dart';
+import '../../../shared/g2_corner.dart';
 
 // Translucent card surface; the playing video stays faintly visible behind it.
 const Color _cardBackgroundColor = Color(0xB31C1C1C);
@@ -203,68 +205,68 @@ class _SubtitleSearchDialogState extends State<SubtitleSearchDialog> {
     final cardHeight =
         math.min(_cardHeight * scale, screenSize.height * 0.94);
 
+    final glass = OverlayGlass.of(context);
+    final card = Container(
+      width: cardWidth,
+      height: cardHeight,
+      decoration: glass
+          ? null
+          : g2Decoration(
+            color: _cardBackgroundColor,
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: _cardBorderColor),
+          ),
+      padding: const EdgeInsets.fromLTRB(28, 22, 28, 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _DialogHeader(onClose: () => _close(context)),
+          const SizedBox(height: 16),
+          Container(height: 1, color: _dividerColor),
+          const SizedBox(height: 22),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: _MiddleEllipsisText(
+                  widget.mediaFileName,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              FlyoutTarget(
+                controller: _languageFlyoutController,
+                child: _LanguageSwitchButton(
+                  label: _currentLanguageLabel(l10n),
+                  onPressed: _showLanguageFlyout,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Text(
+            l10n.playerSubtitleSearchSortHint,
+            style: const TextStyle(color: _secondaryTextColor, fontSize: 14),
+          ),
+          const SizedBox(height: 12),
+          Expanded(child: _buildBody()),
+        ],
+      ),
+    );
+    if (glass) return Center(child: DialogGlass(dark: true, child: card));
+
     // The route's modal barrier (see the call site) draws the scrim and closes
     // the dialog on outside taps. The card only needs to absorb hits so taps on
     // its empty areas don't reach the barrier, which is why a hit-test-only
     // [Listener] is used instead of a tap recognizer: it never enters the
     // gesture arena, so the pill buttons inside always win their taps.
     return Center(
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          width: cardWidth,
-          height: cardHeight,
-          decoration: BoxDecoration(
-            color: _cardBackgroundColor,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: _cardBorderColor),
-          ),
-          padding: const EdgeInsets.fromLTRB(28, 22, 28, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _DialogHeader(onClose: () => _close(context)),
-              const SizedBox(height: 16),
-              Container(height: 1, color: _dividerColor),
-              const SizedBox(height: 22),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: _MiddleEllipsisText(
-                      widget.mediaFileName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        height: 1.3,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  FlyoutTarget(
-                    controller: _languageFlyoutController,
-                    child: _LanguageSwitchButton(
-                      label: _currentLanguageLabel(l10n),
-                      onPressed: _showLanguageFlyout,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Text(
-                l10n.playerSubtitleSearchSortHint,
-                style: const TextStyle(
-                  color: _secondaryTextColor,
-                  fontSize: 14,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Expanded(child: _buildBody()),
-            ],
-          ),
-        ),
-      ),
+      child: Listener(behavior: HitTestBehavior.opaque, child: card),
     );
   }
 
@@ -455,11 +457,10 @@ class _LanguageSwitchButtonState extends State<_LanguageSwitchButton> {
         onTap: widget.onPressed,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-          decoration: BoxDecoration(
-            color:
-                _isHovered ? _languageHoverBackgroundColor : Colors.transparent,
+          decoration: g2Decoration(
+            color: _isHovered ? _languageHoverBackgroundColor : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _pillBorderColor),
+            side: BorderSide(color: _pillBorderColor),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -493,10 +494,10 @@ class _LanguageMenu extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Container(
       width: 160,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: _cardBackgroundColor,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _cardBorderColor),
+        side: BorderSide(color: _cardBorderColor),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -543,7 +544,7 @@ class _LanguageMenuItemState extends State<_LanguageMenuItem> {
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: (_isHovered || widget.isSelected)
                 ? _languageHoverBackgroundColor
                 : Colors.transparent,
@@ -714,10 +715,10 @@ class _PillButtonState extends State<_PillButton> {
         onTap: widget.enabled ? widget.onPressed : null,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: highlighted ? _pillHoverBackgroundColor : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: _pillBorderColor),
+            side: BorderSide(color: _pillBorderColor),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart';
 import '../../../../data/models/player_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
+import '../../../shared/g2_corner.dart';
 
 const Color _flyoutBackgroundColor = Color(0xCC000000);
 const Color _flyoutBorderColor = Color(0x80808080);
@@ -364,10 +365,10 @@ class _SpeedFlyoutContent extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 120,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: _flyoutBackgroundColor,
         borderRadius: _flyoutBorderRadius,
-        border: Border.all(color: _flyoutBorderColor),
+        side: BorderSide(color: _flyoutBorderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
@@ -417,7 +418,7 @@ class _SpeedItemState extends State<_SpeedItem> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           margin: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: _isHovered ? _hoverBackgroundColor : Colors.transparent,
             borderRadius: BorderRadius.circular(4),
           ),

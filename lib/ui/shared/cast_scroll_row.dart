@@ -8,6 +8,7 @@ import '../../data/models/movie_detail_models.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../providers/providers.dart';
 import '../shared/common/scroll_row.dart';
+import 'person_placeholder.dart';
 
 class CastScrollRow extends StatelessWidget {
   final String? title;
@@ -134,7 +135,15 @@ class _CastAvatarState extends ConsumerState<_CastAvatar> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final imageUrl = _buildImageUrl(widget.baseUrl, widget.person.profilePath);
+    // The 64 px round avatar never needs the original full-size profile image;
+    // let the server resize it before download/decode.
+    final avatarRequestWidth =
+        (64 * MediaQuery.devicePixelRatioOf(context)).round().clamp(64, 192);
+    final imageUrl = _buildImageUrl(
+      widget.baseUrl,
+      widget.person.profilePath,
+      width: avatarRequestWidth,
+    );
     final nameColor = _hovered
         ? FluentTheme.of(context).accentColor
         : FluentTheme.of(context).typography.body?.color;
@@ -163,7 +172,8 @@ class _CastAvatarState extends ConsumerState<_CastAvatar> {
                   Container(
                     width: 64,
                     height: 64,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
+                      color: personPlaceholderBackgroundColor(context),
                       shape: BoxShape.circle,
                       // border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
                     ),
@@ -175,11 +185,18 @@ class _CastAvatarState extends ConsumerState<_CastAvatar> {
                               cacheManager: widget.cacheManager,
                               fit: BoxFit.cover,
                               placeholder: (context, url) =>
-                                  const _PersonPlaceholder(),
+                                  const PersonPlaceholder(iconSize: 34),
                               errorWidget: (context, url, error) =>
-                                  const _PersonPlaceholder(),
+                                  const PersonPlaceholder(iconSize: 34),
+                              // The server already returns the requested width;
+                              // passing the same provider avoids a second decode.
+                              imageBuilder: (context, imageProvider) =>
+                                  PersonAvatarImage(
+                                    imageProvider: imageProvider,
+                                    iconSize: 34,
+                                  ),
                             )
-                          : const _PersonPlaceholder(),
+                          : const PersonPlaceholder(iconSize: 34),
                     ),
                   ),
                   AnimatedOpacity(
@@ -234,30 +251,11 @@ class _CastAvatarState extends ConsumerState<_CastAvatar> {
   }
 }
 
-/// 无头像时的占位图,与 Web 端一致:深色圆底 + 居中人形剪影(剪影尺寸
-/// 约为圆直径的 53%,对应 Web 端 90px 圆内的 48px 图片)。
-class _PersonPlaceholder extends StatelessWidget {
-  const _PersonPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: const Color(0xCC202021),
-      alignment: Alignment.center,
-      child: Image.asset(
-        'assets/images/person_placeholder.png',
-        width: 34,
-        height: 34,
-        fit: BoxFit.contain,
-      ),
-    );
-  }
-}
-
-String _buildImageUrl(String baseUrl, String path) {
+String _buildImageUrl(String baseUrl, String path, {required int width}) {
   if (baseUrl.isEmpty || path.isEmpty) return '';
   final normalizedBaseUrl = baseUrl.endsWith('/')
       ? baseUrl.substring(0, baseUrl.length - 1)
       : baseUrl;
-  return '$normalizedBaseUrl/v/api/v1/sys/img$path';
+  final separator = path.contains('?') ? '&' : '?';
+  return '$normalizedBaseUrl/v/api/v1/sys/img$path${separator}w=$width';
 }

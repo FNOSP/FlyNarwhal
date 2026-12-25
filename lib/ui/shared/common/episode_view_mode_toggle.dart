@@ -2,6 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
 import '../semi_icons.dart';
+import '../g2_corner.dart';
 
 /// 分集列表视图切换开关（胶囊分段控件）。
 ///
@@ -57,10 +58,10 @@ class _EpisodeViewModeToggleState extends State<EpisodeViewModeToggle> {
             width: 68,
             height: 36,
             padding: const EdgeInsets.all(1),
-            decoration: BoxDecoration(
+            decoration: g2Decoration(
               color: theme.scaffoldBackgroundColor,
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: borderColor),
+              side: BorderSide(color: borderColor),
             ),
             child: Stack(
               alignment: Alignment.center,
@@ -74,7 +75,7 @@ class _EpisodeViewModeToggleState extends State<EpisodeViewModeToggle> {
                   child: Container(
                     width: 32,
                     height: 32,
-                    decoration: BoxDecoration(
+                    decoration: g2Decoration(
                       color: iconColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(5),
                     ),

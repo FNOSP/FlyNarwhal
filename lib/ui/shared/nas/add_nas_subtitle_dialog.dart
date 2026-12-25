@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../data/models/file_models.dart';
@@ -10,6 +11,7 @@ import '../toast.dart';
 import 'nas_breadcrumb_bar.dart';
 import 'nas_file_browser.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
+import '../g2_corner.dart';
 
 const Color _nasBorderColor = Color(0x1AFDFDFD);
 const Color _nasSidebarSelectedColor = Color(0xB3002570);
@@ -175,7 +177,7 @@ class _AddNasSubtitleDialogState extends ConsumerState<AddNasSubtitleDialog> {
           ),
         ),
       ),
-    );
+    ).withOverlayGlass();
   }
 
   Widget _buildFooterActions() {
@@ -223,11 +225,11 @@ class _AddNasSubtitleDialogState extends ConsumerState<AddNasSubtitleDialog> {
   Widget _buildBrowserContainer(List<SidebarItem> sidebarItems) {
     return Container(
       height: 408,
-      decoration: BoxDecoration(
-        border: Border.all(color: _nasBorderColor),
+      decoration: g2Decoration(
+        side: BorderSide(color: _nasBorderColor),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: ClipRRect(
+      child: G2ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: Column(
           children: [
@@ -402,7 +404,7 @@ class _NasSidebarItemState extends State<_NasSidebarItem> {
           width: double.infinity,
           margin: const EdgeInsets.symmetric(vertical: 2),
           padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: widget.isSelected
                 ? _nasSidebarSelectedColor
                 : _isHovered

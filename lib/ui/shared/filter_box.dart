@@ -1,7 +1,10 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../../domain/entities/tag_entity.dart';
 import '../../l10n/generated/app_localizations.dart';
+import 'overlay_glass.dart';
 import 'semi_icons.dart';
+import 'g2_corner.dart';
 
 class FilterItem {
   final String label;
@@ -87,66 +90,76 @@ class _FilterButtonState extends State<FilterButton> {
       ],
     );
 
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              l10n.filterTitle,
+              style: theme.typography.body?.copyWith(
+                fontSize: 16,
+                color: textColor,
+              ),
+            ),
+            const SizedBox(width: 6),
+            AnimatedRotation(
+              turns: widget.isSelected ? 0.5 : 0.0,
+              duration: const Duration(milliseconds: 200),
+              child: SemiIcons.chevronDown(size: 16, color: textColor),
+            ),
+          ],
+        ),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          transitionBuilder: (child, animation) {
+            return SizeTransition(
+              sizeFactor: animation,
+              axis: Axis.horizontal,
+              child: FadeTransition(opacity: animation, child: child),
+            );
+          },
+          child: chipVisible
+              ? Padding(
+                  key: const ValueKey('filter-chips'),
+                  padding: const EdgeInsets.only(left: 8),
+                  child: chipContent,
+                )
+              : const SizedBox(
+                  key: ValueKey('filter-chips-empty'),
+                ),
+        ),
+      ],
+    );
+
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         onTap: widget.onClick,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          height: 36,
-          padding: const EdgeInsets.only(left: 16, right: 12),
-          decoration: BoxDecoration(
-            color: backgroundColor,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: (textColor ?? Colors.white).withValues(alpha: 0.1),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    l10n.filterTitle,
-                    style: theme.typography.body?.copyWith(
-                      fontSize: 16,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  AnimatedRotation(
-                    turns: widget.isSelected ? 0.5 : 0.0,
-                    duration: const Duration(milliseconds: 200),
-                    child: SemiIcons.chevronDown(size: 16, color: textColor),
-                  ),
-                ],
-              ),
-              AnimatedSwitcher(
+        child: OverlayGlass.of(context)
+            ? PaintingGlassCapsule(
+                active: _hovered || widget.isSelected,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 16, right: 12),
+                  child: content,
+                ),
+              )
+            : AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                transitionBuilder: (child, animation) {
-                  return SizeTransition(
-                    sizeFactor: animation,
-                    axis: Axis.horizontal,
-                    child: FadeTransition(opacity: animation, child: child),
-                  );
-                },
-                child: chipVisible
-                    ? Padding(
-                        key: const ValueKey('filter-chips'),
-                        padding: const EdgeInsets.only(left: 8),
-                        child: chipContent,
-                      )
-                    : const SizedBox(
-                        key: ValueKey('filter-chips-empty'),
-                      ),
+                height: 36,
+                padding: const EdgeInsets.only(left: 16, right: 12),
+                decoration: g2Decoration(
+                  color: backgroundColor,
+                  borderRadius: BorderRadius.circular(999),
+                  side: BorderSide(
+                    color: (textColor ?? Colors.white).withValues(alpha: 0.1),
+                  ),
+                ),
+                child: content,
               ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -182,10 +195,10 @@ class _FilterChipState extends State<FilterChip> {
         onTap: widget.onClear,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: theme.resources.controlStrokeColorSecondary,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(
+            side: BorderSide(
               color: Colors.grey[120].withValues(alpha: 0.6),
             ),
           ),
@@ -360,18 +373,29 @@ class _FilterBoxState extends State<FilterBox> {
       ],
     );
 
+    final panel = widget.maxHeight != null
+        ? ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: widget.maxHeight!),
+            child: SingleChildScrollView(child: content),
+          )
+        : content;
+    if (OverlayGlass.of(context)) {
+      return GlassContainer(
+        useOwnLayer: true,
+        quality: GlassQuality.premium,
+        shape: const LiquidRoundedSuperellipse(borderRadius: 8),
+        padding: const EdgeInsets.all(16),
+        settings: paintingPanelSettings(context),
+        child: panel,
+      );
+    }
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: theme.resources.controlStrokeColorDefault,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: widget.maxHeight != null
-          ? ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: widget.maxHeight!),
-              child: SingleChildScrollView(child: content),
-            )
-          : content,
+      child: panel,
     );
   }
 }

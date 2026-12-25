@@ -11,6 +11,7 @@ import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fly_narwhal/providers/update_providers.dart';
 import 'package:fly_narwhal/ui/features/settings/settings_screen.dart';
+import 'package:fly_narwhal/ui/settings/settings_section.dart';
 import 'package:fly_narwhal/ui/shared/toast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -82,7 +83,12 @@ void main() {
           ],
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('zh'),
-          home: const Stack(children: [SettingsScreen(), ToastHost()]),
+          home: const Stack(
+            children: [
+              SettingsScreen(section: SettingsSection.server),
+              ToastHost(),
+            ],
+          ),
         ),
       ),
     );

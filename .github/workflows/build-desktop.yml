@@ -238,7 +238,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Jankin-Wu/fly-narwhal-whitebox
-          ref: efbf3c663d36af2db7341e28110a3cf76718387a
+          ref: a74f99adb50c2462f002ccc101df73259e4be463
           token: ${{ secrets.OBFUSCATOR_REPO_TOKEN }}
           path: .private/whitebox
           persist-credentials: false

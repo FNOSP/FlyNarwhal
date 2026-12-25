@@ -1,7 +1,7 @@
 name: fly_narwhal
 description: "A new Flutter project."
 publish_to: 'none'
-version: 2.5.5
+version: 2.6.0
 
 environment:
   sdk: '>=3.14.0 <4.0.0'
@@ -19,7 +19,8 @@ dependencies:
   material_ui: ^1.12.0
   fluent_ui: ^4.13.0
   flutter_acrylic: ^1.1.4
-  liquid_glass_widgets: ^0.30.1
+  macos_window_utils: ^1.9.1
+  liquid_glass_widgets: ^1.28.0
   cached_network_image: ^3.3.1
   flutter_cache_manager: ^3.4.1
   system_info2: ^4.0.0
@@ -65,6 +66,7 @@ dependencies:
   ffi: ^2.2.0
   package_info_plus: ^10.2.1
   flutter_markdown: ^0.7.7+1
+  multicast_dns: ^0.3.3+1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -88,8 +90,8 @@ dev_dependencies:
 # See third_party/media_kit_libs_macos_video_full/macos/Makefile for the
 # pinned upstream archive (libmpv-xcframeworks_v0.6.0_macos-universal-video-full).
 #
-# Override fluent_ui with a fork carrying three fixes (unfixed upstream as of
-# 4.16.1), all on the fix/tooltip-interactive branch (based on tag v4.16.1):
+# Override fluent_ui with a fork carrying three fixes (still absent from
+# upstream master after 4.18.1), reapplied on fix/tooltip-interactive-4.18.1:
 # 1. Switching the display mode or toggling the compact overlay crashes with
 #    "_RenderLayoutBuilder was mutated" and a "_elements.contains(element)"
 #    assertion; each pane overlay position now gets its own key.
@@ -110,11 +112,18 @@ dependency_overrides:
   fluent_ui:
     git:
       url: https://github.com/Jankin-Wu/fluent_ui.git
-      ref: fix/tooltip-interactive
+      ref: fix/tooltip-interactive-4.18.1
 
 flutter:
   generate: true
   uses-material-design: true
+  shaders:
+    - assets/shaders/very_peri.frag
+    - assets/shaders/rhone.frag
+    - assets/shaders/water_lilies.frag
+    - assets/shaders/almond_blossom.frag
+    - assets/shaders/starry_night.frag
+    - assets/shaders/impression_sunrise.frag
   assets:
     - pubspec.yaml
     - CHANGELOG.md

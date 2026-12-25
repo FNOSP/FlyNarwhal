@@ -18,9 +18,10 @@ import 'package:system_info2/system_info2.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart' as acrylic;
+import 'package:macos_window_utils/macos_window_utils.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
-import 'core/window/player_shutdown.dart';
+import 'core/config/appearance_theme.dart';
 import 'core/config/config_namespace.dart';
 import 'core/config/runtime_configuration.dart';
 import 'core/config/secret_bridge_selector.dart';
@@ -31,6 +32,7 @@ import 'core/security/password_cipher.dart';
 import 'core/window/desktop_display_service.dart';
 import 'core/window/display_change_reconciler.dart';
 import 'core/window/app_shutdown.dart';
+import 'core/window/player_shutdown.dart';
 import 'core/window/window_geometry.dart';
 import 'data/storage/main_window_settings_store.dart';
 import 'core/utils/index.dart';
@@ -53,8 +55,11 @@ import 'ui/navigation/app_router.dart';
 import 'ui/settings/app_language.dart';
 import 'ui/settings/ui_font_scale.dart';
 import 'ui/shared/ssl_trust_dialog_host.dart';
+import 'ui/shared/overlay_glass.dart';
+import 'ui/shared/painting_glass.dart';
 import 'ui/shared/toast.dart';
 import 'ui/shared/celebration_overlay.dart';
+import './ui/shared/g2_corner.dart';
 
 /// Windows clipboard-history (Win+V) paste workaround.
 ///
@@ -166,10 +171,13 @@ Future<void> bootstrapApp() async {
       final freeMemoryBytes = SysInfo.getFreePhysicalMemory();
       if (freeMemoryBytes > 0) {
         PaintingBinding.instance.imageCache.maximumSizeBytes =
-            (freeMemoryBytes * 0.05).round();
+            (freeMemoryBytes * 0.05).round().clamp(1, 192 * 1024 * 1024);
       }
 
       await acrylic.Window.initialize();
+      if (Platform.isMacOS) {
+        await WindowManipulator.setMaterial(NSVisualEffectViewMaterial.sidebar);
+      }
 
       if (Platform.isWindows) {
         await acrylic.Window.hideWindowControls();
@@ -607,39 +615,68 @@ class _UpdateSchedulerHostState extends ConsumerState<_UpdateSchedulerHost>
   }
 }
 
-class MyApp extends ConsumerWidget {
+class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyApp> createState() => _MyAppState();
+}
+
+/// Serializes native appearance updates and suppresses duplicate settings.
+/// Exposed so the asynchronous ordering can be regression-tested without AppKit.
+@visibleForTesting
+class ShellAppearanceSynchronizer {
+  ShellAppearanceSynchronizer(this._apply);
+
+  final Future<void> Function(String mode) _apply;
+  String? _requested;
+  Future<void> _queue = Future<void>.value();
+
+  Future<void> sync(String mode) {
+    if (_requested == mode) return _queue;
+    _requested = mode;
+    _queue = _queue.then((_) async {
+      try {
+        await _apply(mode);
+      } catch (error) {
+        if (_requested == mode) _requested = null;
+        AppTalker.warning(
+          'Window',
+          'Failed to sync native shell appearance: $error',
+        );
+      }
+    });
+    return _queue;
+  }
+}
+
+class _MyAppState extends ConsumerState<MyApp> {
+  late final ShellAppearanceSynchronizer _shellAppearance =
+      ShellAppearanceSynchronizer((mode) async {
+        await _windowChannel.invokeMethod<void>('setShellAppearance', {
+          'mode': mode,
+        });
+      });
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final platformBrightness = MediaQuery.of(context).platformBrightness;
-    final isDark = settings.followSystemTheme
-        ? platformBrightness == Brightness.dark
-        : settings.darkMode;
+    final isDark = settings.appearanceMode.isDark(platformBrightness);
 
     final router = ref.watch(routerProvider);
 
-    // Soften the highlight macOS draws along the top edge of the window: the
-    // native dimmer strip (MainFlutterWindow) blends this caption color over
-    // the hairline at partial alpha, so the edge stays visible but quieter.
-    // The app theme follows app settings rather than the system appearance,
-    // so the color has to be pushed from here.
     if (!kIsWeb && Platform.isMacOS) {
-      final captionBackground =
-          isDark ? const Color(0xFF202020) : const Color(0xFFF3F3F3);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(
-          _windowChannel.invokeMethod('setTopEdgeDimColor', {
-            'a': 128, // ~50%: dims the highlight without hiding it
-            'r': (captionBackground.r * 255).round(),
-            'g': (captionBackground.g * 255).round(),
-            'b': (captionBackground.b * 255).round(),
-          }),
-        );
-      });
+      _shellAppearance.sync(settings.appearanceMode.name);
     }
 
+    final custom = settings.appearanceTheme == AppearanceTheme.custom
+        ? settings.selectedCustom
+        : null;
+    final customAccent = custom?.accent?.toAccentColor() ?? Colors.blue;
+    final glass = custom?.useGlass == true
+        ? PaintingGlass.custom(customAccent.normal)
+        : PaintingGlass.forTheme(settings.appearanceTheme);
     return FluentApp.router(
       title: '飞鲸影视',
       debugShowCheckedModeBanner: false,
@@ -655,7 +692,18 @@ class MyApp extends ConsumerWidget {
       ],
       theme: FluentThemeData(
         brightness: isDark ? Brightness.dark : Brightness.light,
-        accentColor: Colors.blue,
+        accentColor: custom != null
+            ? customAccent
+            : glass?.accent.toAccentColor() ??
+                  switch (settings.appearanceTheme) {
+                    AppearanceTheme.almondBlossom => const Color(
+                      0xff006258,
+                    ).toAccentColor(),
+                    AppearanceTheme.impressionSunrise => const Color(
+                      0xffb03c21,
+                    ).toAccentColor(),
+                    _ => Colors.blue,
+                  },
         fontFamily: AppFonts.primaryFor(settings.language),
       ),
       routeInformationParser: router.routeInformationParser,
@@ -664,32 +712,117 @@ class MyApp extends ConsumerWidget {
       builder: (context, child) {
         // Applied above the Navigator, so the scale reaches every route,
         // dialog and the self-drawn window caption.
-        return MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(
-              UiFontScale.factorFromValue(settings.uiFontScale),
+        final content = OverlayGlass(
+          palette: glass,
+          tint: settings.liquidGlassTint,
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(
+                UiFontScale.factorFromValue(settings.uiFontScale),
+              ),
             ),
-          ),
-          child: _LinuxWindowCornerClip(
-            child: _MouseBackNavigationListener(
-              router: router,
-              navigationStackNotifier:
-                  ref.read(navigationStackProvider.notifier),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ?child,
-                  const ToastHost(),
-                  const SslTrustDialogHost(),
-                  const CelebrationOverlayHost(),
-                ],
+            child: _LinuxWindowCornerClip(
+              child: _MouseBackNavigationListener(
+                router: router,
+                navigationStackNotifier: ref.read(
+                  navigationStackProvider.notifier,
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ?child,
+                    const ToastHost(),
+                    const SslTrustDialogHost(),
+                    const CelebrationOverlayHost(),
+                  ],
+                ),
               ),
             ),
           ),
         );
+        if (kIsWeb || !Platform.isMacOS) return content;
+        return MacosTopEdgeAppearance(
+          router: router,
+          isDark: isDark,
+          applyShade: (shade) => _windowChannel.invokeMethod<void>(
+            'setTopEdgeDimColor',
+            {'a': 128, 'r': shade, 'g': shade, 'b': shade},
+          ),
+          child: content,
+        );
       },
     );
   }
+}
+
+/// Synchronizes the native top edge without rebuilding the Router subtree.
+class MacosTopEdgeAppearance extends StatefulWidget {
+  const MacosTopEdgeAppearance({
+    super.key,
+    required this.router,
+    required this.isDark,
+    required this.applyShade,
+    required this.child,
+  });
+
+  final GoRouter router;
+  final bool isDark;
+  final Future<void> Function(int shade) applyShade;
+  final Widget child;
+
+  @override
+  State<MacosTopEdgeAppearance> createState() => _MacosTopEdgeAppearanceState();
+}
+
+class _MacosTopEdgeAppearanceState extends State<MacosTopEdgeAppearance> {
+  bool _pending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.router.routerDelegate.addListener(_scheduleSync);
+    _scheduleSync();
+  }
+
+  @override
+  void didUpdateWidget(MacosTopEdgeAppearance oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.router != widget.router) {
+      oldWidget.router.routerDelegate.removeListener(_scheduleSync);
+      widget.router.routerDelegate.addListener(_scheduleSync);
+    }
+    if (oldWidget.router != widget.router ||
+        oldWidget.isDark != widget.isDark) {
+      _scheduleSync();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.router.routerDelegate.removeListener(_scheduleSync);
+    super.dispose();
+  }
+
+  void _scheduleSync() {
+    // GoRouter can notify synchronously while its Router is mounting.
+    if (_pending) return;
+    _pending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pending = false;
+      if (!mounted) return;
+      final routes = widget.router.routerDelegate.currentConfiguration;
+      final path = routes.isEmpty ? '' : routes.last.matchedLocation;
+      final darkCaption =
+          widget.isDark ||
+          path.startsWith('/player/') ||
+          path.startsWith('/live/');
+      unawaited(widget.applyShade(darkCaption ? 0x20 : 0xF3));
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// GTK's frameless window (TitleBarStyle.hidden) has square corners on Linux;
@@ -704,7 +837,7 @@ class _LinuxWindowCornerClip extends StatelessWidget {
     if (kIsWeb || !Platform.isLinux) {
       return child;
     }
-    return ClipRRect(
+    return G2ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: child,
     );

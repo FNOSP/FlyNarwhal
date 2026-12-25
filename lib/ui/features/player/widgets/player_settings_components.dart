@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
+import '../../../shared/g2_corner.dart';
 
 // Soft blue for toggle default checked state
 const Color playerSettingsAccentColor = Color(0xFF3D84E0);
@@ -173,7 +174,7 @@ class _PlayerSettingsToggleRowState extends State<PlayerSettingsToggleRow> {
           final knobColor = states.isDisabled
               ? Colors.white.withValues(alpha: 0.6)
               : Colors.white;
-          return BoxDecoration(
+          return g2Decoration(
             color: knobColor,
             borderRadius: BorderRadius.circular(100),
           );
@@ -182,9 +183,9 @@ class _PlayerSettingsToggleRowState extends State<PlayerSettingsToggleRow> {
           // Use dimmed color when disabled
           if (states.isDisabled) {
             final color = playerSettingsAccentColor.withValues(alpha: 0.45);
-            return BoxDecoration(
+            return g2Decoration(
               color: color,
-              border: Border.all(color: color),
+              side: BorderSide(color: color),
               borderRadius: BorderRadius.circular(100),
             );
           }
@@ -192,9 +193,9 @@ class _PlayerSettingsToggleRowState extends State<PlayerSettingsToggleRow> {
           final color = states.isHovered
               ? playerSettingsAccentHoverColor
               : playerSettingsAccentColor;
-          return BoxDecoration(
+          return g2Decoration(
             color: color,
-            border: Border.all(color: color),
+            side: BorderSide(color: color),
             borderRadius: BorderRadius.circular(100),
           );
         }),
@@ -223,7 +224,7 @@ class _PlayerSettingsToggleRowState extends State<PlayerSettingsToggleRow> {
         child: Container(
           padding: widget.padding,
           margin: const EdgeInsets.only(bottom: 4),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: _isHovered && isEnabled
                 ? playerSettingsHoverColor
                 : Colors.transparent,

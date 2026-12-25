@@ -3,6 +3,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import '../../../../data/models/player_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../tooling/driver_test_mode.dart';
+import '../../../shared/g2_corner.dart';
 
 const Color _flyoutBackgroundColor = Color(0xCC000000);
 const Color _flyoutBorderColor = Color(0x80808080);
@@ -497,10 +498,10 @@ class _QualityFlyoutContent extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 320,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: _flyoutBackgroundColor,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _flyoutBorderColor),
+        side: BorderSide(color: _flyoutBorderColor),
       ),
       child: cloudMode
           ? _CloudQualityPage(
@@ -884,7 +885,7 @@ class _CustomQualityItemState extends State<_CustomQualityItem> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: _isHovered || widget.isSelected
                 ? _hoverBackgroundColor
                 : Colors.transparent,
@@ -1039,12 +1040,15 @@ class _CloudQualityPage extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Tooltip(
-                        message: l10n.playerQualityOriginalNoAudioTooltip,
-                        child: const Icon(
-                          FluentIcons.unknown,
-                          size: 13,
-                          color: Color(0x80FFFFFF),
+                      MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: Tooltip(
+                          message: l10n.playerQualityOriginalNoAudioTooltip,
+                          child: const Icon(
+                            FluentIcons.unknown,
+                            size: 13,
+                            color: Color(0x80FFFFFF),
+                          ),
                         ),
                       ),
                     ],
@@ -1115,7 +1119,7 @@ class _CloudQualityItemState extends State<_CloudQualityItem> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: _isHovered ? _hoverBackgroundColor : Colors.transparent,
             borderRadius: BorderRadius.circular(4),
           ),
@@ -1175,7 +1179,7 @@ class _QualityItemState extends State<_QualityItem> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: _isHovered || (widget.isSelected && !widget.showCheck)
                 ? _hoverBackgroundColor
                 : Colors.transparent,

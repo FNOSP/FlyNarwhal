@@ -4,6 +4,7 @@ import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 import 'package:fly_narwhal/ui/shared/common/fn_cached_image.dart';
 import 'package:fly_narwhal/ui/shared/common/media_poster_placeholder.dart';
+import '../../../shared/g2_corner.dart';
 
 const playerPlaybackEndOverlayKey = ValueKey('player-playback-end-overlay');
 const playerPlaybackEndReplayKey = ValueKey('player-playback-end-replay');
@@ -68,14 +69,14 @@ class PlaybackEndOverlay extends StatelessWidget {
                 Container(
                   width: 400 * s,
                   height: 225 * s,
-                  decoration: BoxDecoration(
+                  decoration: g2Decoration(
                     color: const Color(0xCC202021),
                     borderRadius: BorderRadius.circular(8 * s),
-                    border: Border.all(
+                    side: BorderSide(
                       color: Colors.white.withValues(alpha: 0.15),
                     ),
                   ),
-                  child: ClipRRect(
+                  child: G2ClipRRect(
                     borderRadius: BorderRadius.circular(8 * s),
                     child: Stack(
                       fit: StackFit.expand,
@@ -99,7 +100,7 @@ class PlaybackEndOverlay extends StatelessWidget {
                               constraints: BoxConstraints(minWidth: 46 * s),
                               padding: EdgeInsets.symmetric(horizontal: 8 * s),
                               alignment: Alignment.center,
-                              decoration: BoxDecoration(
+                              decoration: g2Decoration(
                                 color: Colors.black.withValues(alpha: 0.85),
                                 borderRadius: BorderRadius.circular(4 * s),
                               ),
@@ -221,7 +222,7 @@ class _EndActionButton extends StatelessWidget {
             WidgetStatePropertyAll(Colors.white.withValues(alpha: 0.8)),
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
+          RoundedSuperellipseBorder(
             borderRadius: BorderRadius.circular(8 * scaleFactor),
           ),
         ),

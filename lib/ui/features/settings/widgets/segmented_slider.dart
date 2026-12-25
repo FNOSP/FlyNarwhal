@@ -1,201 +1,163 @@
 import 'dart:math' as math;
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
-/// 分段式选择器：圆角矩形凹槽内一枚滑块随选中项平移，滑块可悬停高亮。
-///
-/// 用于把离散档位的 Slider 换成更直观的按钮组，交互上等价于单值选择。
-/// 圆角与 Fluent 按钮保持一致（4px），使它与设置页其他按钮同族。
+import 'settings_glass_controls.dart';
+
+/// A glass segmented control for an ordered set of localized setting values.
 class SegmentedSlider<T> extends StatefulWidget {
+  /// Creates a control with two to six segments.
   const SegmentedSlider({
     super.key,
     required this.values,
     required this.selected,
     required this.labelBuilder,
     required this.onChanged,
-    this.maxItemWidth = 120,
-    this.padding = 16,
-    this.height = 24,
-    this.spacing = 2,
-    this.cornerRadius = 4,
   });
 
-  /// 档位顺序，决定滑块从左到右的位置。
+  /// Values in display order.
   final List<T> values;
 
-  /// 当前选中档位，不在 [values] 中时按第一项显示。
+  /// Current value; an unrecognized value displays the first segment.
   final T selected;
 
-  /// 档位文案。
+  /// Builds the visible label for a segment.
   final String Function(T value) labelBuilder;
 
-  final ValueChanged<T> onChanged;
-
-  /// 单项宽度上限；超过它的文案会被省略号截断，防止超长翻译撑破布局。
-  final double maxItemWidth;
-
-  /// 单项左右内边距，决定文字与凹槽边缘的最小留白。
-  final double padding;
-
-  final double height;
-
-  /// 项与项之间（以及凹槽内边距）的间隙。
-  final double spacing;
-
-  /// 凹槽与滑块的圆角，默认与 Fluent 按钮一致。
-  final double cornerRadius;
+  /// Receives a different value, or null to disable selection.
+  final ValueChanged<T>? onChanged;
 
   @override
   State<SegmentedSlider<T>> createState() => _SegmentedSliderState<T>();
 }
 
 class _SegmentedSliderState<T> extends State<SegmentedSlider<T>> {
-  int _hoveredIndex = -1;
+  ScrollPosition? _position;
+  Key _controlKey = UniqueKey();
+  bool _checkPending = false;
+  bool _trackpadPanZoomActive = false;
 
-  int get _selectedIndex {
-    final index = widget.values.indexOf(widget.selected);
-    return index < 0 ? 0 : index;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final position = Scrollable.maybeOf(context)?.position;
+    if (_position != null && position != _position) _watchScroll(position);
+  }
+
+  @override
+  void didUpdateWidget(SegmentedSlider<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) {
+      _watchScroll(Scrollable.maybeOf(context)?.position);
+      _scheduleCheck();
+    }
+  }
+
+  void _watchScroll(ScrollPosition? position) {
+    _position?.removeListener(_scheduleCheck);
+    _position = position;
+    position?.addListener(_scheduleCheck);
+  }
+
+  void _scheduleCheck() {
+    if (_checkPending || _position == null) return;
+    _checkPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkPending = false;
+      if (!mounted || _position == null) return;
+      final box = context.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) return;
+      final viewport = RenderAbstractViewport.maybeOf(box);
+      if (viewport == null) return;
+      final bounds = MatrixUtils.transformRect(
+        box.getTransformTo(viewport),
+        Offset.zero & box.size,
+      );
+      if (viewport.paintBounds.overlaps(bounds)) return;
+
+      // The settings list keeps the whole section mounted. Discard the glass
+      // control's transient spring state only once it is fully out of view.
+      _watchScroll(null);
+      setState(() => _controlKey = UniqueKey());
+    });
+  }
+
+  /// liquid_glass_widgets only clears its pressed state from `onDragCancel`
+  /// when the horizontal drag was accepted. A trackpad two-finger pan-zoom
+  /// that the enclosing scrollable claims cancels the drag while it is still
+  /// pending, leaving the glass lens lifted indefinitely. Recreating the
+  /// control once the gesture ends drops that stale pressed state.
+  void _resetAfterTrackpadGesture() {
+    _trackpadPanZoomActive = false;
+    if (!mounted) return;
+    setState(() => _controlKey = UniqueKey());
+  }
+
+  @override
+  void dispose() {
+    _watchScroll(null);
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final SegmentedSlider(:values, :selected, :labelBuilder, :onChanged) =
+        widget;
     final theme = FluentTheme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final count = widget.values.length;
-    final gap = widget.spacing;
-    final radius = BorderRadius.circular(widget.cornerRadius);
-    final trackColor = isDark
-        ? const Color(0xFF2B2B2B)
-        : const Color(0xFFEDEDED);
-    final thumbColor = isDark
-        ? const Color(0xFF3F3F3F)
-        : const Color(0xFFFFFFFF);
-    final selectedTextColor = theme.typography.body?.color ??
-        (isDark ? Colors.white : Colors.black);
-    final idleTextColor =
-        isDark ? const Color(0xFF9A9A9A) : const Color(0xFF6B6B6B);
-
-    // 档位文案随语言变化，实测最长文案的固有宽度后反推单项宽度：
-    // 各项等宽（文案切换档时不跳动），凹槽与滑块的外围尺寸都由它推出。
-    final textScaler = MediaQuery.textScalerOf(context);
-    final labelStyle = const TextStyle(fontSize: 13);
-    var widest = 0.0;
-    for (final value in widget.values) {
-      final painter = TextPainter(
-        text: TextSpan(text: widget.labelBuilder(value), style: labelStyle),
-        textDirection: Directionality.of(context),
-        textScaler: textScaler,
-        maxLines: 1,
-      )..layout();
-      widest = math.max(widest, painter.width);
-      painter.dispose();
-    }
-    final itemWidth =
-        math.min(widest + widget.padding * 2, widget.maxItemWidth);
-
-    // 整体宽度由项数与项宽推出，选中下标直接换算成滑块左偏移。
-    final trackWidth = itemWidth * count + gap * (count - 1);
-    final thumbLeft = _selectedIndex * (itemWidth + gap);
-
-    return SizedBox(
-      width: trackWidth + gap * 2,
-      height: widget.height + gap * 2,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: trackColor,
-          borderRadius: BorderRadius.circular(
-            widget.cornerRadius + gap,
-          ),
-        ),
-        child: Padding(
-          padding: EdgeInsets.all(gap),
-          child: Stack(
-            children: [
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                left: thumbLeft,
-                top: 0,
-                width: itemWidth,
-                height: widget.height,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: thumbColor,
-                    borderRadius: radius,
-                    border: Border.all(
-                      color: isDark
-                          ? const Color(0xFF5A5A5A)
-                          : const Color(0xFFD6D6D6),
-                    ),
-                  ),
-                ),
-              ),
-              Row(
-                children: [
-                  for (var i = 0; i < count; i++) ...[
-                    if (i > 0) SizedBox(width: gap),
-                    _buildItem(
-                      index: i,
-                      width: itemWidth,
-                      isSelected: i == _selectedIndex,
-                      selectedTextColor: selectedTextColor,
-                      idleTextColor: idleTextColor,
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    final labelStyle =
+        theme.typography.body ?? DefaultTextStyle.of(context).style;
+    final selectedStyle = labelStyle.copyWith(fontWeight: FontWeight.w600);
+    final scaler = MediaQuery.textScalerOf(context);
+    final segments = [
+      for (final value in values)
+        GlassSegment(id: value, label: labelBuilder(value)),
+    ];
+    final selectedIndex = math.max(0, values.indexOf(selected));
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: 1,
     );
-  }
+    // Reserve the same width for each label in either selection state.
+    var widestLabel = 0.0;
+    for (final segment in segments) {
+      painter.text = TextSpan(text: segment.label, style: selectedStyle);
+      painter.layout();
+      widestLabel = math.max(widestLabel, painter.width);
+    }
+    painter.dispose();
 
-  Widget _buildItem({
-    required int index,
-    required double width,
-    required bool isSelected,
-    required Color selectedTextColor,
-    required Color idleTextColor,
-  }) {
-    final value = widget.values[index];
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hoveredIndex = index),
-      onExit: (_) => setState(() => _hoveredIndex = -1),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          if (value != widget.selected) {
-            widget.onChanged(value);
-          }
+    final segmentWidth = (widestLabel.ceilToDouble() + 20).clamp(44.0, 120.0);
+    return SettingsGlassTheme(
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerPanZoomStart: (_) => _trackpadPanZoomActive = true,
+        onPointerPanZoomEnd: (_) {
+          if (_trackpadPanZoomActive) _resetAfterTrackpadGesture();
         },
         child: SizedBox(
-          width: width,
-          height: widget.height,
-          child: Center(
-            child: AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              style: TextStyle(
-                fontSize: 13,
-                color: isSelected
-                    ? selectedTextColor
-                    : (_hoveredIndex == index
-                        ? selectedTextColor
-                        : idleTextColor),
-              ),
-              // 宽度已按最长文案留足内边距，单行 + 省略号只兜底超长翻译。
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: widget.spacing),
-                child: Text(
-                  widget.labelBuilder(value),
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                ),
-              ),
+          width: segmentWidth * segments.length + 4,
+          child: GlassSegmentedControl(
+            key: _controlKey,
+            segments: segments,
+            selectedIndex: selectedIndex,
+            enabled: onChanged != null,
+            onSegmentSelected: (index) {
+              if (index != selectedIndex) onChanged?.call(values[index]);
+            },
+            height: math.max(28, scaler.scale(labelStyle.fontSize ?? 14) + 12),
+            selectedTextStyle: selectedStyle,
+            unselectedTextStyle: labelStyle,
+            useOwnLayer: true,
+            quality: GlassQuality.premium,
+            indicatorPinchStrength: 0.72,
+            indicatorSettings: const LiquidGlassSettings(
+              blur: 0,
+              refractiveIndex: 1.32,
+              lightIntensity: 2.0,
+              ambientRim: 0.13,
             ),
           ),
         ),

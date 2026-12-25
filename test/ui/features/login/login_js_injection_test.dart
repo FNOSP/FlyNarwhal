@@ -10,6 +10,7 @@ void main() {
         autoLoginUsernameLiteral: jsonEncode('admin'),
         autoLoginPasswordLiteral: jsonEncode('secret123'),
         allowAutoLogin: true,
+        rememberPasswordLabel: jsonEncode('Remember password'),
         usernameHistoryJsonLiteral: jsonEncode(['admin', 'user2']),
       );
 
@@ -28,6 +29,7 @@ void main() {
         autoLoginUsernameLiteral: jsonEncode('admin'),
         autoLoginPasswordLiteral: jsonEncode(''),
         allowAutoLogin: false,
+        rememberPasswordLabel: jsonEncode('Remember password'),
         usernameHistoryJsonLiteral: jsonEncode(<String>[]),
       );
 
@@ -42,6 +44,7 @@ void main() {
         autoLoginUsernameLiteral: jsonEncode('user@nas.local'),
         autoLoginPasswordLiteral: jsonEncode('p@ss"w0rd\\'),
         allowAutoLogin: true,
+        rememberPasswordLabel: jsonEncode('Remember password'),
         usernameHistoryJsonLiteral: jsonEncode(['user@nas.local']),
       );
 
@@ -57,6 +60,7 @@ void main() {
         autoLoginUsernameLiteral: jsonEncode('admin'),
         autoLoginPasswordLiteral: jsonEncode('pass'),
         allowAutoLogin: true,
+        rememberPasswordLabel: jsonEncode('Remember password'),
         usernameHistoryJsonLiteral: jsonEncode(['admin']),
       );
 

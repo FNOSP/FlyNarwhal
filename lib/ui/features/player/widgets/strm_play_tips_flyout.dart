@@ -5,6 +5,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../tooling/driver_test_mode.dart';
 import 'player_action_button.dart';
+import '../../../shared/g2_corner.dart';
 
 // Shared dark-flyout palette, identical to the other player control flyouts.
 const Color _flyoutBackgroundColor = Color(0xCC000000);
@@ -295,9 +296,9 @@ class _StrmPlayTipsFlyoutState extends State<StrmPlayTipsFlyout>
         width: _tipsFlyoutWidth,
         height: _tipsFlyoutHeight,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
+        decoration: g2Decoration(
           color: _flyoutBackgroundColor,
-          border: Border.all(color: _flyoutBorderColor),
+          side: BorderSide(color: _flyoutBorderColor),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(

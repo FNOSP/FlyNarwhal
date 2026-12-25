@@ -12,6 +12,9 @@ class MediaDbListResponse {
   final String title;
   final List<String> posters;
   final String category;
+  final String? poster;
+  @JsonKey(name: 'poster_type')
+  final int posterType;
   @JsonKey(name: 'view_type')
   final int viewType;
 
@@ -21,6 +24,8 @@ class MediaDbListResponse {
     this.posters = const [],
     required this.category,
     this.viewType = 0,
+    this.poster,
+    this.posterType = 0,
   });
 
   factory MediaDbListResponse.fromJson(Map<String, dynamic> json) =>
@@ -30,10 +35,11 @@ class MediaDbListResponse {
 
 @JsonSerializable()
 class MediaStream {
+  @JsonKey(fromJson: parseStringList)
   final List<String>? resolutions;
-  @JsonKey(name: 'audio_type')
+  @JsonKey(name: 'audio_type', fromJson: parseStringOrFirstItem)
   final String? audioType;
-  @JsonKey(name: 'color_range_type')
+  @JsonKey(name: 'color_range_type', fromJson: parseStringOrFirstItem)
   final String? colorRangeType;
 
   MediaStream({this.resolutions, this.audioType, this.colorRangeType});
@@ -43,18 +49,33 @@ class MediaStream {
   Map<String, dynamic> toJson() => _$MediaStreamToJson(this);
 }
 
-// color_range_type 在不同接口下可能是字符串或数组（文件夹浏览返回
-// ["SDR"]）；统一归一为首项字符串，避免解析期类型转换异常。
-String? parseColorRangeType(dynamic value) {
+String? parseStringOrFirstItem(dynamic value) {
+  if (value is String) return value;
   if (value is List) {
     return value.isEmpty ? null : value.first?.toString();
   }
-  return value as String?;
+  return null;
+}
+
+List<String>? parseStringList(dynamic value) {
+  if (value is String) return [value];
+  if (value is List) return value.map((item) => item.toString()).toList();
+  return null;
+}
+
+MediaStream? parseMediaStream(dynamic value) {
+  if (value is Map<String, dynamic>) return MediaStream.fromJson(value);
+  if (value is Map) {
+    return MediaStream.fromJson(Map<String, dynamic>.from(value));
+  }
+  return null;
 }
 
 @JsonSerializable()
 class MediaItem {
   final String guid;
+  @JsonKey(name: 'trim_id')
+  final String? trimId;
   final String? lan;
   @JsonKey(name: 'douban_id')
   final int? doubanId;
@@ -75,7 +96,7 @@ class MediaItem {
   final int? watched;
   @JsonKey(name: 'vote_average')
   final String? voteAverage;
-  @JsonKey(name: 'media_stream')
+  @JsonKey(name: 'media_stream', fromJson: parseMediaStream)
   final MediaStream? mediaStream;
   @JsonKey(name: 'release_date')
   final String? releaseDate;
@@ -113,6 +134,7 @@ class MediaItem {
 
   MediaItem({
     required this.guid,
+    this.trimId,
     this.lan,
     this.doubanId,
     this.imdbId,
@@ -159,6 +181,44 @@ class MediaItem {
       return posterList!.first;
     }
     return null;
+  }
+}
+
+/// Metadata changes applied to already loaded list pages without resetting filters.
+class ItemMetadataUpdate {
+  /// A null [fields] means a background refresh was requested rather than an edit.
+  const ItemMetadataUpdate(this.guid, this.fields);
+
+  /// Identifier shared by detail and list responses.
+  final String guid;
+
+  /// Confirmed values only, never a mutable in-progress form.
+  final Map<String, dynamic>? fields;
+
+  /// Returns the original list if this page does not contain the edited item.
+  List<MediaItem> apply(List<MediaItem> items) {
+    final data = fields;
+    if (data == null || !items.any((item) => item.guid == guid)) return items;
+    return [
+      for (final item in items)
+        if (item.guid != guid)
+          item
+        else
+          MediaItem.fromJson({
+            ...item.toJson(),
+            'media_stream': item.mediaStream?.toJson(),
+            'poster': data['posters'],
+            'poster_list': data['poster_list'],
+            if (item.type != 'Directory') ...{
+              'title': data['title'],
+              'overview': data['overview'],
+              'vote_average': data['rating']?.toString(),
+              'release_date': data['air_date'],
+              'first_air_date': data['first_air_date'],
+              'last_air_date': data['last_air_date'],
+            },
+          }),
+    ];
   }
 }
 
@@ -210,7 +270,9 @@ String _buildAirDateYear(String? firstAirDate, String? lastAirDate) {
   final firstYear = _takeYear(firstAirDate);
   if (firstYear == null) return '';
   final lastYear = _takeYear(lastAirDate);
-  if (lastYear != null && lastAirDate != firstAirDate && lastYear != firstYear) {
+  if (lastYear != null &&
+      lastAirDate != firstAirDate &&
+      lastYear != firstYear) {
     return '$firstYear-$lastYear';
   }
   return firstYear;
@@ -276,7 +338,7 @@ class PlayDetailResponse {
   @JsonKey(name: 'is_favorite')
   final int isFavorite;
   final int watched;
-  @JsonKey(name: 'media_stream')
+  @JsonKey(name: 'media_stream', fromJson: parseMediaStream)
   final MediaStream? mediaStream;
   @JsonKey(name: 'vote_average')
   final String? voteAverage;
@@ -324,7 +386,10 @@ String buildPlayDetailTitle(PlayDetailResponse item) {
   return item.title;
 }
 
-String? buildPlayDetailSubtitle(PlayDetailResponse item, AppLocalizations l10n) {
+String? buildPlayDetailSubtitle(
+  PlayDetailResponse item,
+  AppLocalizations l10n,
+) {
   switch (MediaType.tryParse(item.type)) {
     case MediaType.episode:
       return l10n.mediaEpisodeDetail(

@@ -7,7 +7,9 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import 'overlay_glass.dart';
 import 'window_caption.dart';
+import 'g2_corner.dart';
 
 const Duration _defaultToastDuration = Duration(seconds: 2);
 const Duration _toastAnimationDuration = Duration(milliseconds: 300);
@@ -403,7 +405,8 @@ class _ToastItemState extends State<_ToastItem>
     final presentation = widget.toast.type.presentation;
     final l10n = AppLocalizations.of(context);
 
-    final Widget body = widget.toast.style == ToastStyle.liquidGlass
+    final Widget body =
+        widget.toast.style == ToastStyle.liquidGlass || OverlayGlass.of(context)
         ? _buildLiquidGlassBody(presentation)
         : _buildFluentBody(presentation);
 
@@ -433,11 +436,11 @@ class _ToastItemState extends State<_ToastItem>
     return Container(
       constraints: const BoxConstraints(minHeight: 16),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: borderColor),
-        boxShadow: const [
+        side: BorderSide(color: borderColor),
+        shadows: const [
           BoxShadow(
             color: Color(0x2E000000),
             blurRadius: 14,
@@ -453,6 +456,12 @@ class _ToastItemState extends State<_ToastItem>
     final isDarkTheme = FluentTheme.of(context).brightness == Brightness.dark;
     final textColor = isDarkTheme ? Colors.white : Colors.black;
 
+    if (OverlayGlass.of(context)) {
+      return ToastGlass(
+        child: _buildToastContent(presentation, textColor, compactGlass: true),
+      );
+    }
+
     return GlassContainer(
       useOwnLayer: true,
       settings: _liquidGlassToastSettings,
@@ -463,7 +472,11 @@ class _ToastItemState extends State<_ToastItem>
     );
   }
 
-  Widget _buildToastContent(ToastPresentation presentation, Color textColor) {
+  Widget _buildToastContent(
+    ToastPresentation presentation,
+    Color textColor, {
+    bool compactGlass = false,
+  }) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -471,8 +484,8 @@ class _ToastItemState extends State<_ToastItem>
         ExcludeSemantics(
           child: SvgPicture.asset(
             presentation.assetPath,
-            width: 16,
-            height: 16,
+            width: compactGlass ? 18 : 16,
+            height: compactGlass ? 18 : 16,
             colorFilter: ColorFilter.mode(
               presentation.iconColor,
               BlendMode.srcIn,
@@ -487,7 +500,7 @@ class _ToastItemState extends State<_ToastItem>
               color: textColor,
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              height: 1,
+              height: compactGlass ? 20 / 14 : 1,
             ),
           ),
         ),

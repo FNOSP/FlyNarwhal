@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/models/home_models.dart';
 import '../ui/features/player/controllers/player_manager.dart';
 import '../ui/features/home/home_view_model.dart';
 
@@ -7,10 +8,14 @@ typedef BaseMediaLibraryRefreshCallback = Future<void> Function();
 
 class GlobalRefreshRequest {
   final int id;
+
+  /// Present for item-level changes that should preserve browse state.
+  final ItemMetadataUpdate? metadata;
   final BaseMediaLibraryRefreshCallback onBaseMediaLibraryRefresh;
 
   const GlobalRefreshRequest({
     required this.id,
+    this.metadata,
     required this.onBaseMediaLibraryRefresh,
   });
 
@@ -71,10 +76,11 @@ class GlobalRefreshManager {
     }
   }
 
-  Future<GlobalRefreshRequest> requestRefresh() async {
+  Future<GlobalRefreshRequest> requestRefresh({ItemMetadataUpdate? metadata}) async {
     final request = GlobalRefreshRequest(
       id: DateTime.now().microsecondsSinceEpoch,
-      onBaseMediaLibraryRefresh: _runBaseMediaLibraryRefresh,
+      metadata: metadata,
+      onBaseMediaLibraryRefresh: metadata == null ? _runBaseMediaLibraryRefresh : () async {},
     );
     _ref.read(currentGlobalRefreshRequestProvider.notifier).state = request;
     return request;

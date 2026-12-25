@@ -41,14 +41,19 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('only STRM suppresses secondary decoder opens', () {
-    StreamResponse stream(int type) => StreamResponse(
-      cloudStorageInfo: CloudStorageInfo(cloudStorageType: type),
-    );
-    expect(allowsDecoderProbe(stream(9001)), isFalse);
-    expect(allowsDecoderProbe(stream(4)), isTrue);
-    expect(allowsDecoderProbe(StreamResponse()), isTrue);
-  });
+  test(
+    'secondary decoder opens require multiple candidates and non-STRM media',
+    () {
+      StreamResponse stream(int type) => StreamResponse(
+        cloudStorageInfo: CloudStorageInfo(cloudStorageType: type),
+      );
+      expect(allowsDecoderProbe(stream(4), candidateCount: 0), isFalse);
+      expect(allowsDecoderProbe(stream(4), candidateCount: 1), isFalse);
+      expect(allowsDecoderProbe(stream(9001), candidateCount: 2), isFalse);
+      expect(allowsDecoderProbe(stream(4), candidateCount: 2), isTrue);
+      expect(allowsDecoderProbe(StreamResponse(), candidateCount: 2), isTrue);
+    },
+  );
 
   test(
     'provider arrays preserve header semantics and case-insensitive keys',

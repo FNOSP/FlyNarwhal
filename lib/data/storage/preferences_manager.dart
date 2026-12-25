@@ -3,6 +3,7 @@ import 'dart:ui' show Locale, PlatformDispatcher;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/config/appearance_theme.dart';
 import '../../ui/settings/app_language.dart';
 import '../models/login_history.dart';
 
@@ -43,10 +44,12 @@ class PreferencesManager {
   static const String _keyDonationSupportLastPromptSeconds =
       'donation_support_last_prompt_seconds';
 
+  static const String _keyShellFrostedGlass = 'shell_frosted_glass';
+
   final SharedPreferences _prefs;
 
   PreferencesManager(this._prefs, {String Function()? languageFallback})
-      : _languageFallback = languageFallback ?? detectSystemLanguage;
+    : _languageFallback = languageFallback ?? detectSystemLanguage;
 
   /// 首次运行（该作用域下从未存过语言）时用于推断界面语言。
   /// 测试可注入返回值，生产环境默认读系统语言。
@@ -66,7 +69,8 @@ class PreferencesManager {
   /// 非 zh 一律英文；zh 带 Hant 或台港澳地区为繁体；其余 zh 为简体。
   static String systemLanguageFromLocale(Locale locale) {
     if (locale.languageCode != 'zh') return AppLanguage.en;
-    final isTraditional = locale.scriptCode == 'Hant' ||
+    final isTraditional =
+        locale.scriptCode == 'Hant' ||
         const {'TW', 'HK', 'MO'}.contains(locale.countryCode);
     return isTraditional ? AppLanguage.zhHant : AppLanguage.zhHans;
   }
@@ -156,12 +160,70 @@ class PreferencesManager {
     return _writeBoolScoped(_keyPlayerDetailsLiquidGlass, userGuid, value);
   }
 
-  String getUiFontScale({String? userGuid}) {
-    return _readStringScoped(
-      _keyUiFontScale,
-      userGuid,
-      defaultValue: 'medium',
+  bool getShellFrostedGlass({String? userGuid}) {
+    if (normalizeGuid(userGuid) == null) return true;
+    return _readBoolScoped(_keyShellFrostedGlass, userGuid, defaultValue: true);
+  }
+
+  Future<void> saveShellFrostedGlass(
+    bool value, {
+    required String userGuid,
+  }) async {
+    if (normalizeGuid(userGuid) == null) return;
+    await _writeBoolScoped(_keyShellFrostedGlass, userGuid, value);
+  }
+
+  String? getCustomThemes(String? guid) =>
+      _readAppearanceValue('custom_themes', guid);
+  Future<void> saveCustomThemes(String value, String guid) =>
+      _writeStringScoped('custom_themes', guid, value);
+  String? getSelectedCustomTheme(String? guid) =>
+      _readAppearanceValue('custom_theme_selected', guid);
+  Future<void> saveSelectedCustomTheme(String? value, String guid) =>
+      value == null
+      ? _prefs.remove('${normalizeGuid(guid)}::custom_theme_selected')
+      : _writeStringScoped('custom_theme_selected', guid, value);
+
+  String? getAppearanceTheme(String? guid) =>
+      _readAppearanceValue('appearance_theme', guid);
+
+  bool hadFrostedGlassEnabled(String? guid) {
+    final scope = normalizeGuid(guid);
+    return scope != null &&
+        _prefs.getBool('$scope::$_keyShellFrostedGlass') == true;
+  }
+
+  String? getAppearanceMode(String theme, String? guid) =>
+      _readAppearanceValue('appearance_mode_$theme', guid);
+
+  String? _readAppearanceValue(String key, String? guid) {
+    final scope = normalizeGuid(guid);
+    return scope == null ? null : _prefs.getString('$scope::$key');
+  }
+
+  Future<void> saveAppearanceTheme(String value, String guid) =>
+      _writeStringScoped('appearance_theme', guid, value);
+
+  Future<void> saveAppearanceMode(String theme, String value, String guid) =>
+      _writeStringScoped('appearance_mode_$theme', guid, value);
+
+  /// Global tint strength for the painting themes' liquid glass.
+  double getLiquidGlassTint(String? guid) {
+    final stored = double.tryParse(
+      _readAppearanceValue('liquid_glass_tint', guid) ?? '',
     );
+    return LiquidGlassTint.clamp(stored ?? LiquidGlassTint.standard);
+  }
+
+  Future<void> saveLiquidGlassTint(double value, String guid) =>
+      _writeStringScoped(
+        'liquid_glass_tint',
+        guid,
+        LiquidGlassTint.clamp(value).toString(),
+      );
+
+  String getUiFontScale({String? userGuid}) {
+    return _readStringScoped(_keyUiFontScale, userGuid, defaultValue: 'medium');
   }
 
   Future<void> saveUiFontScale(String value, {String? userGuid}) {
@@ -224,10 +286,7 @@ class PreferencesManager {
   ) async {
     final normalizedUserGuid = userGuid.trim();
     if (normalizedUserGuid.isEmpty) return;
-    await _prefs.setBool(
-      '$normalizedUserGuid::$_keySmartSkipEnabled',
-      enabled,
-    );
+    await _prefs.setBool('$normalizedUserGuid::$_keySmartSkipEnabled', enabled);
   }
 
   bool? getLegacySmartSkipEnabled() {
@@ -278,34 +337,37 @@ class PreferencesManager {
       _writeBoolScoped(_keySkipCommercial, userGuid, value);
 
   // 「支持作者」弹框是否已自动弹出过（观看时长满阈值后的那次自动弹窗）。
-  bool isDonationSupportPrompted({String? userGuid}) =>
-      _readBoolScoped(_keyDonationSupportPrompted, userGuid,
-          defaultValue: false);
+  bool isDonationSupportPrompted({String? userGuid}) => _readBoolScoped(
+    _keyDonationSupportPrompted,
+    userGuid,
+    defaultValue: false,
+  );
 
   Future<void> markDonationSupportPrompted({String? userGuid}) =>
       _writeBoolScoped(_keyDonationSupportPrompted, userGuid, true);
 
   // 用户最近一次回应是否为「我已赞赏」：为真则自动弹框间隔为 20 小时观看时长，
   // 为假（含「稍后再说」）则为 10 小时。
-  bool isDonationSupportDonated({String? userGuid}) =>
-      _readBoolScoped(_keyDonationSupportDonated, userGuid,
-          defaultValue: false);
+  bool isDonationSupportDonated({String? userGuid}) => _readBoolScoped(
+    _keyDonationSupportDonated,
+    userGuid,
+    defaultValue: false,
+  );
 
   Future<void> setDonationSupportDonated(bool value, {String? userGuid}) =>
       _writeBoolScoped(_keyDonationSupportDonated, userGuid, value);
 
   // 上次自动弹出「支持作者」弹框时的累计观看秒数（未弹过为 0）。
   int getDonationSupportLastPromptSeconds({String? userGuid}) => _readIntScoped(
-        _keyDonationSupportLastPromptSeconds,
-        userGuid,
-        defaultValue: 0,
-      );
+    _keyDonationSupportLastPromptSeconds,
+    userGuid,
+    defaultValue: 0,
+  );
 
   Future<void> setDonationSupportLastPromptSeconds(
     int value, {
     String? userGuid,
-  }) =>
-      _writeIntScoped(_keyDonationSupportLastPromptSeconds, userGuid, value);
+  }) => _writeIntScoped(_keyDonationSupportLastPromptSeconds, userGuid, value);
 
   // 作用域读取：未登录读全局键；登录态只读 <guid>::<key>，无命中返回默认值。
   // 不再做"懒迁移"复制：迁移由 UserSettingsMigrator 统一处理并删除全局值。

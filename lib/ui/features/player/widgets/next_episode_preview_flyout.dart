@@ -10,6 +10,7 @@ import '../../../../domain/entities/media_type.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../shared/common/media_poster_placeholder.dart';
 import 'player_action_button.dart';
+import '../../../shared/g2_corner.dart';
 
 const Color _flyoutBackgroundColor = Color(0xCC000000);
 const Color _flyoutBorderColor = Color(0x80808080);
@@ -350,10 +351,10 @@ class _NextEpisodeFlyoutContent extends StatelessWidget {
     final imageUrl = _buildImageUrl();
     return Container(
       width: _flyoutWidth,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: _flyoutBackgroundColor,
         borderRadius: _flyoutBorderRadius,
-        border: Border.all(color: _flyoutBorderColor),
+        side: BorderSide(color: _flyoutBorderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -361,7 +362,7 @@ class _NextEpisodeFlyoutContent extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ClipRRect(
+            G2ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: AspectRatio(
                 aspectRatio: 16 / 9,

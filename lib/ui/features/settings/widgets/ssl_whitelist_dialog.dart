@@ -1,6 +1,9 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
+
+import 'settings_form_section.dart';
 
 import '../../../../core/network/ssl/ssl_trust_manager.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -13,7 +16,9 @@ import '../../../shared/dialogs/app_dialog.dart';
 /// removal inside the dialog is reflected immediately without the caller having
 /// to rebuild.
 class SslWhitelistDialog extends ConsumerWidget {
-  const SslWhitelistDialog({super.key});
+  const SslWhitelistDialog({super.key, this.inline = false});
+
+  final bool inline;
 
   /// How far the scrollbar is pushed to the right of the scrollable area,
   /// mirroring the shortcut settings dialog so both dialogs look the same.
@@ -23,9 +28,45 @@ class SslWhitelistDialog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final entries = ref.watch(settingsProvider).sslWhitelist;
-    final secondaryTextColor =
-        FluentTheme.of(context).typography.body?.color?.withValues(alpha: 0.7);
+    final secondaryTextColor = FluentTheme.of(
+      context,
+    ).resources.textFillColorSecondary;
 
+    if (inline) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (entries.isEmpty)
+            SettingsFormSection(
+              children: [
+                Text(
+                  l10n.sslTrustedEmpty,
+                  key: const ValueKey('settings-ssl-whitelist-empty'),
+                ),
+              ],
+            ),
+          for (final group in _groupByHost(entries))
+            SettingsFormSection(
+              key: ValueKey('settings-ssl-whitelist-host-${group.host}'),
+              children: [
+                _HostGroup(
+                  group: group,
+                  secondaryTextColor: secondaryTextColor,
+                  onRemove: (entry) => _confirmRemove(context, ref, entry),
+                ),
+              ],
+            ),
+          if (entries.isNotEmpty)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: _ClearAllButton(
+                label: l10n.sslTrustedRemoveAll,
+                onPressed: () => _confirmClear(context, ref),
+              ),
+            ),
+        ],
+      );
+    }
     return AppDialog<bool>(
       title: l10n.sslTrustedTitle,
       constraints: const BoxConstraints(
@@ -168,7 +209,7 @@ class _HostGroup extends StatelessWidget {
         Text(
           group.host,
           key: ValueKey('settings-ssl-whitelist-host-label-${group.host}'),
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          style: FluentTheme.of(context).typography.bodyStrong,
         ),
         const SizedBox(height: 2),
         for (final entry in group.entries) _row(context, entry),
@@ -178,6 +219,9 @@ class _HostGroup extends StatelessWidget {
 
   Widget _row(BuildContext context, SslTrustEntry entry) {
     final l10n = AppLocalizations.of(context);
+    final captionStyle = FluentTheme.of(
+      context,
+    ).typography.caption?.copyWith(color: secondaryTextColor);
     return Padding(
       key: ValueKey(
         'settings-ssl-whitelist-item-${entry.host}-${entry.fingerprintSha256}',
@@ -194,32 +238,29 @@ class _HostGroup extends StatelessWidget {
                   width: _fingerprintColumnWidth,
                   child: Text(
                     shortFingerprint(entry.fingerprintSha256),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: secondaryTextColor,
-                    ),
+                    style: captionStyle,
                   ),
                 ),
                 if (entry.addedAt != null) ...[
                   const SizedBox(width: 12),
                   Text(
                     l10n.sslTrustedAddedAt(_formatAddedAt(entry.addedAt!)),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: secondaryTextColor,
-                    ),
+                    style: captionStyle,
                   ),
                 ],
               ],
             ),
           ),
-          AppButton(
-            key: ValueKey(
-              'settings-ssl-whitelist-remove-'
-              '${entry.host}-${entry.fingerprintSha256}',
+          Tooltip(
+            message: l10n.sslTrustedRemove,
+            child: AppIconButton(
+              key: ValueKey(
+                'settings-ssl-whitelist-remove-'
+                '${entry.host}-${entry.fingerprintSha256}',
+              ),
+              icon: const Icon(FluentIcons.delete, size: 14),
+              onPressed: () => onRemove(entry),
             ),
-            onPressed: () => onRemove(entry),
-            child: Text(l10n.sslTrustedRemove),
           ),
         ],
       ),
@@ -229,6 +270,55 @@ class _HostGroup extends StatelessWidget {
 
 /// Horizontal offset of a certificate row from its host header.
 const double _certificateIndent = 16;
+
+/// The clear-all action, rendered as a liquid glass capsule under painting
+/// themes and as the Fluent button otherwise.
+class _ClearAllButton extends StatefulWidget {
+  const _ClearAllButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  State<_ClearAllButton> createState() => _ClearAllButtonState();
+}
+
+class _ClearAllButtonState extends State<_ClearAllButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text(widget.label);
+    if (!OverlayGlass.of(context)) {
+      return AppButton(onPressed: widget.onPressed, child: label);
+    }
+    return Semantics(
+      button: true,
+      label: widget.label,
+      excludeSemantics: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onPressed,
+          child: PaintingGlassCapsule(
+            active: _hovered,
+            height: _clearAllHeight,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Center(widthFactor: 1, child: label),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Height of the glass clear-all capsule, matching the toolbar pills.
+const double _clearAllHeight = 36;
 
 /// Width reserved for the 8-character short fingerprint, so every row's
 /// timestamp starts at the same x.

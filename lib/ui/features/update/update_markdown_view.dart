@@ -3,6 +3,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../l10n/generated/app_localizations.dart';
+import '../../shared/g2_corner.dart';
 
 const int _maximumReleaseNotesLength = 256 * 1024;
 
@@ -100,11 +101,11 @@ class UpdateMarkdownView extends StatelessWidget {
         backgroundColor: theme.resources.cardBackgroundFillColorSecondary,
       ),
       blockquote: bodyStyle,
-      blockquoteDecoration: BoxDecoration(
+      blockquoteDecoration: g2Decoration(
         color: quoteSurface,
         borderRadius: BorderRadius.circular(4),
       ),
-      codeblockDecoration: BoxDecoration(
+      codeblockDecoration: g2Decoration(
         color: quoteSurface,
         borderRadius: BorderRadius.circular(4),
       ),

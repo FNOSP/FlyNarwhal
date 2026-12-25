@@ -10,10 +10,277 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get videoDownloadPaused => '已暂停';
+
+  @override
+  String get videoDownloadResume => '继续下载';
+
+  @override
+  String get videoDownloadSelect => '多选';
+
+  @override
+  String get videoDownloadSelectAll => '全选';
+
+  @override
+  String get videoDownloadUnselect => '取消全选';
+
+  @override
+  String get videoDownloadConfirm => '确认删除';
+
+  @override
+  String get videoDownloadRemoveHint => '未完成的下载将停止，已保存的文件会保留。';
+
+  @override
+  String get videoDownloadAction => '下载';
+
+  @override
+  String get videoDownloadDisclaimer => '免责声明';
+
+  @override
+  String get videoDownloadTerms =>
+      '请注意，如果由于下载、分享或传播内容违反相关的版权法律和规定，您需自行承担全部责任。飞牛和飞鲸影视不对因使用本应用程序或下载的内容所引发的任何后果承担责任。\n请理解并同意此声明后，再继续下载内容。';
+
+  @override
+  String get videoDownloadAgree => '同意并继续';
+
+  @override
+  String get videoDownloadTitle => '下载视频';
+
+  @override
+  String get videoDownloadQuality => '下载分辨率';
+
+  @override
+  String get videoDownloadDirectory => '保存位置';
+
+  @override
+  String get videoDownloadInvalidDirectory => '请选择或输入有效的绝对目录路径。';
+
+  @override
+  String get videoDownloadPickerFailed => '无法打开目录选择器，请手动输入路径。';
+
+  @override
+  String get videoDownloadChooseFolder => '选择保存位置';
+
+  @override
+  String get videoDownloadChooseShort => '选择…';
+
+  @override
+  String get videoDownloadLoadFailed => '无法获取下载画质';
+
+  @override
+  String get videoDownloadError => '无法创建下载任务，请重试';
+
+  @override
+  String get videoDownloadAdded => '已添加下载，可在标题栏查看进度';
+
+  @override
+  String get videoDownloadDuplicate => '该画质已在下载中';
+
+  @override
+  String get videoDownloadTasks => '下载任务';
+
+  @override
+  String get videoDownloadActive => '下载中';
+
+  @override
+  String get videoDownloadCompleted => '已下载';
+
+  @override
+  String get videoDownloadEmpty => '暂无下载任务';
+
+  @override
+  String get videoDownloadEmptyCompleted => '暂无已下载的视频';
+
+  @override
+  String get videoDownloadPreparing => '准备中';
+
+  @override
+  String get videoDownloadFailed => '下载失败';
+
+  @override
+  String get videoDownloadCancelled => '已取消';
+
+  @override
+  String get videoDownloadRemove => '删除任务';
+
+  @override
+  String get videoDownloadDeleteTitle => '删除下载任务';
+
+  @override
+  String videoDownloadDeleteBody(String title) {
+    return '确定要删除下载任务「$title」吗？';
+  }
+
+  @override
+  String get videoDownloadDeleteFiles => '是否同时删除已下载的文件';
+
+  @override
+  String get videoDownloadDeleteFilesHint => '包含未下载完的临时文件和已下载完成的视频文件，删除后无法恢复。';
+
+  @override
+  String get videoDownloadDanmaku => '同时下载弹幕';
+
+  @override
+  String get videoDownloadDanmakuFailed => '弹幕下载失败，已仅下载视频';
+
+  @override
+  String get localPlayerAudio => '音频';
+
+  @override
+  String get localPlayerSubtitle => '字幕';
+
+  @override
+  String get localPlayerTrackOff => '关闭';
+
+  @override
+  String get localPlayerTrackAuto => '自动';
+
+  @override
+  String get localPlayerDanmakuUnavailable => '无可用弹幕';
+
+  @override
+  String get posterRematched => '已重新匹配';
+
+  @override
+  String get posterRefreshToView => '请刷新后再查看';
+
+  @override
+  String get manualMatchMovie => '手动匹配影片';
+
+  @override
+  String get manualMatchSearchHint => '请输入影片名称';
+
+  @override
+  String get manualMatchCollapse => '收起';
+
+  @override
+  String get manualMatchSearchTitle => '搜索要匹配的影片';
+
+  @override
+  String get manualMatchFailed => '匹配失败，请重试';
+
+  @override
+  String get manualMatchOptional => '选填';
+
+  @override
+  String get manualMatchSpecials => '（特别篇请填入“0”）';
+
+  @override
+  String get manageVersionsTitle => '管理版本';
+
+  @override
+  String manageVersionsCount(int count) {
+    return '共 $count 个版本';
+  }
+
+  @override
+  String get manageVersionsLoading => '正在加载版本';
+
+  @override
+  String get manageVersionsEmpty => '暂无版本';
+
+  @override
+  String get manageVersionsFailed => '加载版本失败';
+
+  @override
+  String get manageVersionsUnmatch => '解除与当前影片的匹配';
+
+  @override
+  String get manageVersionsMatch => '匹配为其他影片';
+
+  @override
+  String manageVersionsDeleteTitle(String title, int count) {
+    return '删除 《$title》 的 $count 个版本';
+  }
+
+  @override
+  String get manageVersionsDeleteDescription =>
+      '从媒体库移除后，所选视频文件将不再被扫描添加到当前媒体库中。请确认是否同时删除关联的视频文件。';
+
+  @override
+  String get manageVersionsRemoveAndDelete => '移除并删除文件';
+
+  @override
+  String get manageVersionsRemoveOnly => '仅移除';
+
+  @override
+  String get manageVersionsUnmatchTitle => '解除影片匹配';
+
+  @override
+  String get manageVersionsUnmatchDescription =>
+      '解除后视频将以文件形式展示，并出现在“其他”分类中。该视频将不再自动匹配影片，可手动重新匹配。';
+
+  @override
+  String get manageVersionsConfirmUnmatch => '确认解除';
+
+  @override
+  String get manageVersionsManualMatch => '手动匹配';
+
+  @override
+  String get manageVersionsLocation => '文件位置';
+
+  @override
+  String manageVersionsFileCount(int count) {
+    return '共 $count 个';
+  }
+
+  @override
+  String get manageVersionsViewAll => '查看全部';
+
+  @override
+  String get manageVersionsMatchInfo => '匹配影片信息';
+
+  @override
+  String get manageVersionsType => '类型';
+
+  @override
+  String get manageVersionsMovie => '电影';
+
+  @override
+  String get manageVersionsTv => '电视节目';
+
+  @override
+  String get manageVersionsName => '影片名称';
+
+  @override
+  String get manageVersionsNoResults => '暂无搜索结果';
+
+  @override
+  String get manageVersionsSeason => '季';
+
+  @override
+  String get manageVersionsEpisode => '集';
+
+  @override
+  String get manageVersionsSeasonHint => '请输入季数';
+
+  @override
+  String get manageVersionsEpisodeHint => '请输入集数';
+
+  @override
+  String get manageVersionsInvalidEpisode => '集数不能为 0';
+
+  @override
+  String manageVersionsAddedAt(String date) {
+    return '添加于 $date';
+  }
+
+  @override
   String get appTitle => '飞鲸影视';
 
   @override
   String get settingsTitle => '设置';
+
+  @override
+  String get settingsScanDirectoriesSearch => '搜索扫描目录';
+
+  @override
+  String settingsScanDirectoriesCount(int count) {
+    return '已选 $count 个目录';
+  }
+
+  @override
+  String get settingsSearchPlaceholder => '查找设置';
 
   @override
   String get settingsSectionAccount => '账号';
@@ -61,7 +328,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAppearanceThemeMode => '主题模式';
 
   @override
-  String get settingsAppearanceThemeModeCaption => '是否跟随系统主题';
+  String get settingsAppearanceThemeModeCaption => '切换浅色、深色，或跟随系统外观';
 
   @override
   String get settingsAppearanceFollowSystem => '跟随系统';
@@ -86,6 +353,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsAppearanceNavStyleCaption => '请选择导航视图布局';
+
+  @override
+  String get settingsAppearanceShellFrostedGlass => '磨砂玻璃效果';
+
+  @override
+  String get settingsAppearanceShellFrostedGlassCaption => '让标题栏和侧边栏使用半透明磨砂背景';
 
   @override
   String get settingsAppearanceDetailsLiquidGlass => '播放详细信息面板启用液态玻璃效果';
@@ -287,6 +560,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsPrivacyManage => '管理';
+
+  @override
+  String get settingsPrivacyDescription => '管理证书信任，了解设备信息的使用方式。';
+
+  @override
+  String get settingsPrivacyStatementCaption => '查看应用收集和使用硬件信息的说明';
 
   @override
   String get settingsPrivacyStatement => '隐私声明';
@@ -1552,6 +1831,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get personSectionWriter => '作为编剧';
 
   @override
+  String get personSectionProducer => '作为制片人';
+
+  @override
   String get personMore => '更多';
 
   @override
@@ -1700,6 +1982,107 @@ class AppLocalizationsZh extends AppLocalizations {
   String folderRescrapFailedWithError(String error) {
     return '重新识别失败：$error';
   }
+
+  @override
+  String get metadataRequired => '请输入标题';
+
+  @override
+  String get metadataDecimal => '评分只能保留 1 位小数';
+
+  @override
+  String get metadataRange => '评分必须在 0.1 到 10 之间';
+
+  @override
+  String get metadataCreateGenre => '新增类型：';
+
+  @override
+  String get metadataClear => '清除';
+
+  @override
+  String get metadataFutureDate => '日期不能晚于今天';
+
+  @override
+  String get metadataEdit => '编辑元数据';
+
+  @override
+  String get metadataLock => '锁定全部数据';
+
+  @override
+  String get metadataTitle => '标题';
+
+  @override
+  String get metadataOverview => '简介';
+
+  @override
+  String get metadataRating => '评分';
+
+  @override
+  String get metadataAir => '上映日期';
+
+  @override
+  String get metadataFirst => '首次播出日期';
+
+  @override
+  String get metadataLast => '最后播出日期';
+
+  @override
+  String get metadataCountry => '国家/地区';
+
+  @override
+  String get metadataClassification => '分级';
+
+  @override
+  String get metadataCast => '演职人员';
+
+  @override
+  String get metadataSaved => '保存成功';
+
+  @override
+  String get metadataInvalid => '请输入标题，评分留空或填写 0.1 至 10，最多一位小数。';
+
+  @override
+  String get metadataInvalidDate => '请检查日期格式和先后顺序。';
+
+  @override
+  String get metadataRefresh => '确认刷新';
+
+  @override
+  String get metadataMethod => '请选择刷新方式：';
+
+  @override
+  String get metadataReplace => '替换所有元数据';
+
+  @override
+  String get metadataMissing => '仅补充缺失的元数据';
+
+  @override
+  String get metadataStarted => '刷新元数据中，请稍后刷新页面';
+
+  @override
+  String get metadataDescription =>
+      '此操作将更新所选影片的元数据，包括：媒体元数据信息、海报等图像、字幕。同项内容在 10 分钟内仅会执行一次刷新。';
+
+  @override
+  String get personMetadataDescription =>
+      '此操作将更新所选人物的元数据，包括：人物信息、海报等图像。同项内容在 10 分钟内仅会执行一次刷新。';
+
+  @override
+  String get metadataProfile => '头像';
+
+  @override
+  String get metadataPersonName => '姓名';
+
+  @override
+  String get metadataPersonNameRequired => '不能为空';
+
+  @override
+  String get metadataPersonNamePlaceholder => '请输入姓名';
+
+  @override
+  String get personFavoriteToastAdded => '收藏';
+
+  @override
+  String get personFavoriteToastRemoved => '取消收藏';
 
   @override
   String get folderRefreshMetadata => '刷新元数据';
@@ -2373,6 +2756,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get playerSettingsWindowAspectRatioFollowVideo => '跟随视频比例';
+
+  @override
+  String get playerSettingsWindowAspectRatioFree => '自由';
 
   @override
   String get playerSettingsAspectRatioDefault => '默认';
@@ -3158,6 +3544,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get thumbnailScanDialogStatusQueued => '已加入扫描队列';
 
   @override
+  String get thumbnailScanDialogStatusTitle => '扫描状态';
+
+  @override
   String get thumbnailScanDialogStatusNever => '尚未执行过扫描';
 
   @override
@@ -3473,12 +3862,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String settingsThumbnailScanPermHint(String script) {
-    return '需要在飞牛 -> 系统设置 -> 应用 -> 飞鲸影视中添加所要扫描的目录的访问权限，否则无法获取视频预览图。如已配置目录访问权限仍然出现无法访问的情况，请连接 NAS SSH，切换到 root 用户下，执行此$script进行修复';
-  }
-
-  @override
-  String get thumbnailScanScriptLinkLabel => '脚本';
+  String get settingsThumbnailScanPermHint =>
+      '需要在飞牛 -> 系统设置 -> 应用 -> 飞鲸影视中添加所要扫描的目录的访问权限，否则无法获取视频预览图。';
 
   @override
   String thumbnailScanScriptSavedToast(String path) {
@@ -3489,6 +3874,368 @@ class AppLocalizationsZh extends AppLocalizations {
   String thumbnailScanScriptSaveFailedToast(String error) {
     return '保存修复脚本失败：$error';
   }
+
+  @override
+  String get settingsGroupClient => '客户端';
+
+  @override
+  String get settingsGroupServiceSecurity => '服务与安全';
+
+  @override
+  String get settingsGroupAppInfo => '应用信息';
+
+  @override
+  String get settingsGroupUpdatePreferences => '更新偏好';
+
+  @override
+  String get settingsGroupDownloadProxy => '下载代理';
+
+  @override
+  String get settingsGroupProjectSupport => '项目与支持';
+
+  @override
+  String get settingsGroupConnection => '连接与授权';
+
+  @override
+  String get settingsGroupAnalysis => '智能分析';
+
+  @override
+  String get settingsGroupDanmaku => '弹幕';
+
+  @override
+  String get settingsGroupPreview => '预览图';
+
+  @override
+  String get settingsGroupDecode => '硬件加速';
+
+  @override
+  String get settingsGroupTheme => '主题';
+
+  @override
+  String get settingsGroupPlayer => '播放器';
+
+  @override
+  String get cronGeneratorOptionIncrement => '按间隔重复';
+
+  @override
+  String get cronGeneratorOptionNthWeekday => '第 N 个星期';
+
+  @override
+  String get cronGeneratorOptionLastWeekday => '最后一个星期';
+
+  @override
+  String get settingsGroupScanSchedule => '扫描计划';
+
+  @override
+  String get settingsGroupManageScanDirectories => '管理扫描目录';
+
+  @override
+  String get settingsScanPermissionRepairHint =>
+      '如已配置目录访问权限仍然出现无法访问的情况，请连接 NAS SSH，切换到 root 用户下，执行此脚本进行修复。';
+
+  @override
+  String get settingsScanPermissionRepair => '目录权限修复';
+
+  @override
+  String get settingsScanExportRepairScript => '导出修复脚本';
+
+  @override
+  String get settingsThemeDefault => '默认';
+
+  @override
+  String get settingsThemeGlass => '磨砂玻璃';
+
+  @override
+  String get settingsThemeAmber => '琥珀光晕';
+
+  @override
+  String get settingsThemeIce => '冰蓝雾面';
+
+  @override
+  String get settingsThemeJade => '松林暗场';
+
+  @override
+  String get settingsThemeVelvet => '红幕绒影';
+
+  @override
+  String get settingsThemePrism => '棱镜折光';
+
+  @override
+  String get settingsThemeFilm => '胶片漏光';
+
+  @override
+  String get settingsThemeEmulsion => '磷光暗房';
+
+  @override
+  String get settingsThemeGrit => '炭砂银幕';
+
+  @override
+  String get settingsThemeRelief => '赤砂等高线';
+
+  @override
+  String get settingsThemeFoil => '斜纹金属';
+
+  @override
+  String get settingsThemeAurora => '极光流绸';
+
+  @override
+  String get settingsThemeAmethyst => '紫晶夜幕';
+
+  @override
+  String get settingsThemeDamask => '赤绢织纹';
+
+  @override
+  String get settingsThemeDarkOnly => '仅深色';
+
+  @override
+  String get settingsThemeFlexible => '深浅可切换';
+
+  @override
+  String get settingsThemeMacOnly => '仅 macOS';
+
+  @override
+  String get settingsThemeVeryPeri => '长春花蓝';
+
+  @override
+  String get settingsThemeRhone => '罗讷星夜';
+
+  @override
+  String get settingsThemeWaterLilies => '睡莲·云朵';
+
+  @override
+  String get settingsThemeAlmondBlossom => '杏花';
+
+  @override
+  String get settingsThemeStarryNight => '星月夜';
+
+  @override
+  String get settingsThemeImpressionSunrise => '日出·印象';
+
+  @override
+  String get settingsThemeDynamic => '动态';
+
+  @override
+  String get settingsThemeMorandiRose => '玫瑰灰雾';
+
+  @override
+  String get settingsThemeMorandiBlue => '雾海灰蓝';
+
+  @override
+  String get settingsThemeMorandiSage => '鼠尾草绿';
+
+  @override
+  String get settingsThemeMorandiMauve => '暮色灰紫';
+
+  @override
+  String get settingsThemeMorandiCream => '奶油黄昏';
+
+  @override
+  String get settingsThemeMorandiClay => '陶土余温';
+
+  @override
+  String get settingsThemeMorandiTeal => '静谧灰青';
+
+  @override
+  String get settingsThemeMorandiTaupe => '浅咖薄暮';
+
+  @override
+  String get settingsThemeOrientalTianqing => '汝窑天青';
+
+  @override
+  String get settingsThemeOrientalRouge => '胭脂水红';
+
+  @override
+  String get settingsThemeOrientalBamboo => '竹青烟雨';
+
+  @override
+  String get settingsThemeOrientalApricot => '缃色杏黄';
+
+  @override
+  String get settingsThemeOrientalIndigo => '黛蓝远山';
+
+  @override
+  String get settingsThemeOrientalLotus => '藕荷暮云';
+
+  @override
+  String get settingsThemeCandySolidMint => '青绿 · 单色';
+
+  @override
+  String get settingsThemeCandySolidLime => '黄绿 · 单色';
+
+  @override
+  String get settingsThemeCandySolidCream => '奶油黄 · 单色';
+
+  @override
+  String get settingsThemeCandySolidCoral => '珊瑚粉 · 单色';
+
+  @override
+  String get settingsThemeCandySolidTaro => '香芋紫 · 单色';
+
+  @override
+  String get settingsThemeCandyGradMint => '青绿黄绿 · 渐变';
+
+  @override
+  String get settingsThemeCandyGradLime => '奶油黄绿 · 渐变';
+
+  @override
+  String get settingsThemeCandyGradCream => '珊瑚奶黄 · 渐变';
+
+  @override
+  String get settingsThemeCandyGradCoral => '香芋珊瑚 · 渐变';
+
+  @override
+  String get settingsThemeCandyGradTaro => '香芋青绿 · 渐变';
+
+  @override
+  String get settingsThemeFixed => '固定配色';
+
+  @override
+  String get settingsThemePagePrevious => '上一页';
+
+  @override
+  String get settingsThemePageNext => '下一页';
+
+  @override
+  String get settingsThemePantoneRoseSerenity => '粉蓝织梦';
+
+  @override
+  String get settingsThemePantonePeach => '桃绒晨光';
+
+  @override
+  String get settingsThemePantonePeri => '长春花幻蓝';
+
+  @override
+  String get settingsThemePantoneMocha => '慕斯暖棕';
+
+  @override
+  String get settingsThemePantoneAqua => '晴海水光';
+
+  @override
+  String get settingsCustomGlass => '使用 Liquid Glass 组件';
+
+  @override
+  String get settingsAccentWheel => '色轮';
+
+  @override
+  String get settingsAccentSliders => '滑块';
+
+  @override
+  String get settingsCustomAccent => '强调色';
+
+  @override
+  String get settingsCustomThemes => '自定义主题';
+
+  @override
+  String get settingsCustomThemesCaption => '选择本机图片作为背景，图片不会上传。';
+
+  @override
+  String get settingsCustomAdd => '选择本机图片';
+
+  @override
+  String get settingsCustomImportError => '图片读取失败，请选择有效图片。';
+
+  @override
+  String get settingsCustomBlur => '背景模糊';
+
+  @override
+  String get settingsCustomBlurCaption => '只调整背景图片，不影响文字。';
+
+  @override
+  String get settingsCustomOpacity => '前景色透明度';
+
+  @override
+  String get settingsCustomOpacityCaption => '调整覆盖在图片上的主题色强度。';
+
+  @override
+  String get settingsAppearanceLiquidGlass => '液态玻璃';
+
+  @override
+  String get settingsAppearanceLiquidGlassTint => '色调';
+
+  @override
+  String get settingsAppearanceLiquidGlassTintCaption => '统一调节四个绘画主题的液态玻璃着色程度。';
+
+  @override
+  String get settingsAppearanceLiquidGlassClear => '清澈';
+
+  @override
+  String get settingsAppearanceLiquidGlassTinted => '浓郁';
+
+  @override
+  String get libraryCoverEdit => '编辑封面';
+
+  @override
+  String get libraryCoverTitleBelow => '在封面下方显示媒体库名称';
+
+  @override
+  String get libraryCoverTitle => '编辑媒体库封面';
+
+  @override
+  String get libraryCoverDefault => '默认';
+
+  @override
+  String get libraryCoverCustom => '自定义';
+
+  @override
+  String get libraryCoverUpload => '上传图片';
+
+  @override
+  String get libraryCoverUploadHint => '支持 JPG、JPEG、PNG、WEBP 格式，大小 ≤ 5MB';
+
+  @override
+  String get libraryCoverLoadFailed => '无法加载媒体库封面。';
+
+  @override
+  String get libraryCoverRetry => '重试';
+
+  @override
+  String get libraryCoverInvalidImage =>
+      '请选择不超过 5 MB 的 JPG、JPEG、PNG 或 WEBP 图片。';
+
+  @override
+  String get libraryCoverSaveFailed => '无法保存媒体库封面，请重试。';
+
+  @override
+  String get libraryCoverCropTitle => '裁剪图片';
+
+  @override
+  String get libraryCoverCropHint => '16:9 · 拖动调整裁剪位置';
+
+  @override
+  String get libraryCoverCropSave => '保存';
+
+  @override
+  String get loginLanDiscoveryEntry => '发现局域网内服务器';
+
+  @override
+  String get lanDiscoveryTitle => '局域网内服务器';
+
+  @override
+  String get lanDiscoveryScanning => '正在搜索局域网内服务器…';
+
+  @override
+  String get lanDiscoveryScanningHint => '请确保设备与 NAS 连接在同一局域网';
+
+  @override
+  String get lanDiscoveryEmptyTitle => '未发现局域网内服务器';
+
+  @override
+  String get lanDiscoveryEmptyHint => '请确认 NAS 已开机，且与当前设备处于同一局域网';
+
+  @override
+  String get lanDiscoveryErrorTitle => '搜索失败';
+
+  @override
+  String get lanDiscoveryErrorHint => '无法启动局域网设备搜索，请稍后重试';
+
+  @override
+  String get lanDiscoveryRetry => '重新搜索';
+
+  @override
+  String get lanDiscoveryClose => '关闭';
+
+  @override
+  String get lanDiscoverySelectHint => '点击设备即可自动填入登录地址';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3496,10 +4243,277 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
 
   @override
+  String get videoDownloadPaused => '已暫停';
+
+  @override
+  String get videoDownloadResume => '繼續下載';
+
+  @override
+  String get videoDownloadSelect => '多選';
+
+  @override
+  String get videoDownloadSelectAll => '全選';
+
+  @override
+  String get videoDownloadUnselect => '取消全選';
+
+  @override
+  String get videoDownloadConfirm => '確認刪除';
+
+  @override
+  String get videoDownloadRemoveHint => '未完成的下載將停止，已儲存的檔案會保留。';
+
+  @override
+  String get videoDownloadAction => '下載';
+
+  @override
+  String get videoDownloadDisclaimer => '免責聲明';
+
+  @override
+  String get videoDownloadTerms =>
+      '請注意，如果由於下載、分享或傳播內容違反相關的版權法律和規定，您需自行承擔全部責任。飛牛和飛鯨影視不對因使用本應用程式或下載的內容所引發的任何後果承擔責任。\n請理解並同意此聲明後，再繼續下載內容。';
+
+  @override
+  String get videoDownloadAgree => '同意並繼續';
+
+  @override
+  String get videoDownloadTitle => '下載影片';
+
+  @override
+  String get videoDownloadQuality => '下載解析度';
+
+  @override
+  String get videoDownloadDirectory => '儲存位置';
+
+  @override
+  String get videoDownloadInvalidDirectory => '請選擇或輸入有效的絕對目錄路徑。';
+
+  @override
+  String get videoDownloadPickerFailed => '無法開啟目錄選擇器，請手動輸入路徑。';
+
+  @override
+  String get videoDownloadChooseFolder => '選擇儲存位置';
+
+  @override
+  String get videoDownloadChooseShort => '選擇…';
+
+  @override
+  String get videoDownloadLoadFailed => '無法取得下載畫質';
+
+  @override
+  String get videoDownloadError => '無法建立下載任務，請重試';
+
+  @override
+  String get videoDownloadAdded => '已新增下載，可在標題列查看進度';
+
+  @override
+  String get videoDownloadDuplicate => '此畫質已在下載中';
+
+  @override
+  String get videoDownloadTasks => '下載任務';
+
+  @override
+  String get videoDownloadActive => '下載中';
+
+  @override
+  String get videoDownloadCompleted => '已下載';
+
+  @override
+  String get videoDownloadEmpty => '暫無下載任務';
+
+  @override
+  String get videoDownloadEmptyCompleted => '暫無已下載的影片';
+
+  @override
+  String get videoDownloadPreparing => '準備中';
+
+  @override
+  String get videoDownloadFailed => '下載失敗';
+
+  @override
+  String get videoDownloadCancelled => '已取消';
+
+  @override
+  String get videoDownloadRemove => '刪除任務';
+
+  @override
+  String get videoDownloadDeleteTitle => '刪除下載任務';
+
+  @override
+  String videoDownloadDeleteBody(String title) {
+    return '確定要刪除下載任務「$title」嗎？';
+  }
+
+  @override
+  String get videoDownloadDeleteFiles => '是否同時刪除已下載的檔案';
+
+  @override
+  String get videoDownloadDeleteFilesHint => '包含未下載完的暫存檔案和已下載完成的影片檔案，刪除後無法復原。';
+
+  @override
+  String get videoDownloadDanmaku => '同時下載彈幕';
+
+  @override
+  String get videoDownloadDanmakuFailed => '彈幕下載失敗，已僅下載影片';
+
+  @override
+  String get localPlayerAudio => '音訊';
+
+  @override
+  String get localPlayerSubtitle => '字幕';
+
+  @override
+  String get localPlayerTrackOff => '關閉';
+
+  @override
+  String get localPlayerTrackAuto => '自動';
+
+  @override
+  String get localPlayerDanmakuUnavailable => '無可用彈幕';
+
+  @override
+  String get posterRematched => '已重新匹配';
+
+  @override
+  String get posterRefreshToView => '請重新整理後再查看';
+
+  @override
+  String get manualMatchMovie => '手動匹配影片';
+
+  @override
+  String get manualMatchSearchHint => '請輸入影片名稱';
+
+  @override
+  String get manualMatchCollapse => '收起';
+
+  @override
+  String get manualMatchSearchTitle => '搜尋要匹配的影片';
+
+  @override
+  String get manualMatchFailed => '匹配失敗，請重試';
+
+  @override
+  String get manualMatchOptional => '選填';
+
+  @override
+  String get manualMatchSpecials => '（特別篇請填入「0」）';
+
+  @override
+  String get manageVersionsTitle => '管理版本';
+
+  @override
+  String manageVersionsCount(int count) {
+    return '共 $count 個版本';
+  }
+
+  @override
+  String get manageVersionsLoading => '正在載入版本';
+
+  @override
+  String get manageVersionsEmpty => '暫無版本';
+
+  @override
+  String get manageVersionsFailed => '載入版本失敗';
+
+  @override
+  String get manageVersionsUnmatch => '解除與目前影片的匹配';
+
+  @override
+  String get manageVersionsMatch => '匹配為其他影片';
+
+  @override
+  String manageVersionsDeleteTitle(String title, int count) {
+    return '刪除 《$title》 的 $count 個版本';
+  }
+
+  @override
+  String get manageVersionsDeleteDescription =>
+      '從媒體庫移除後，所選影片檔案將不再被掃描加入目前媒體庫。請確認是否同時刪除關聯的影片檔案。';
+
+  @override
+  String get manageVersionsRemoveAndDelete => '移除並刪除檔案';
+
+  @override
+  String get manageVersionsRemoveOnly => '僅移除';
+
+  @override
+  String get manageVersionsUnmatchTitle => '解除影片匹配';
+
+  @override
+  String get manageVersionsUnmatchDescription =>
+      '解除後影片將以檔案形式展示，並出現在「其他」分類中。該影片將不再自動匹配，可手動重新匹配。';
+
+  @override
+  String get manageVersionsConfirmUnmatch => '確認解除';
+
+  @override
+  String get manageVersionsManualMatch => '手動匹配';
+
+  @override
+  String get manageVersionsLocation => '檔案位置';
+
+  @override
+  String manageVersionsFileCount(int count) {
+    return '共 $count 個';
+  }
+
+  @override
+  String get manageVersionsViewAll => '查看全部';
+
+  @override
+  String get manageVersionsMatchInfo => '匹配影片資訊';
+
+  @override
+  String get manageVersionsType => '類型';
+
+  @override
+  String get manageVersionsMovie => '電影';
+
+  @override
+  String get manageVersionsTv => '電視節目';
+
+  @override
+  String get manageVersionsName => '影片名稱';
+
+  @override
+  String get manageVersionsNoResults => '暫無搜尋結果';
+
+  @override
+  String get manageVersionsSeason => '季';
+
+  @override
+  String get manageVersionsEpisode => '集';
+
+  @override
+  String get manageVersionsSeasonHint => '請輸入季數';
+
+  @override
+  String get manageVersionsEpisodeHint => '請輸入集數';
+
+  @override
+  String get manageVersionsInvalidEpisode => '集數不能為 0';
+
+  @override
+  String manageVersionsAddedAt(String date) {
+    return '新增於 $date';
+  }
+
+  @override
   String get appTitle => '飛鯨影視';
 
   @override
   String get settingsTitle => '設定';
+
+  @override
+  String get settingsScanDirectoriesSearch => '搜尋掃描目錄';
+
+  @override
+  String settingsScanDirectoriesCount(int count) {
+    return '已選 $count 個目錄';
+  }
+
+  @override
+  String get settingsSearchPlaceholder => '尋找設定';
 
   @override
   String get settingsSectionAccount => '帳號';
@@ -3547,7 +4561,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsAppearanceThemeMode => '佈景模式';
 
   @override
-  String get settingsAppearanceThemeModeCaption => '是否跟隨系統佈景';
+  String get settingsAppearanceThemeModeCaption => '切換淺色、深色，或跟隨系統外觀';
 
   @override
   String get settingsAppearanceFollowSystem => '跟隨系統';
@@ -3572,6 +4586,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsAppearanceNavStyleCaption => '請選擇導覽檢視版面';
+
+  @override
+  String get settingsAppearanceShellFrostedGlass => '磨砂玻璃效果';
+
+  @override
+  String get settingsAppearanceShellFrostedGlassCaption => '讓標題列和側邊欄使用半透明磨砂背景';
 
   @override
   String get settingsAppearanceDetailsLiquidGlass => '播放詳細資訊面板啟用液態玻璃效果';
@@ -3773,6 +4793,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsPrivacyManage => '管理';
+
+  @override
+  String get settingsPrivacyDescription => '管理憑證信任，瞭解裝置資訊的使用方式。';
+
+  @override
+  String get settingsPrivacyStatementCaption => '查看應用程式收集和使用硬體資訊的說明';
 
   @override
   String get settingsPrivacyStatement => '隱私聲明';
@@ -5038,6 +6064,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get personSectionWriter => '作為編劇';
 
   @override
+  String get personSectionProducer => '作為製片人';
+
+  @override
   String get personMore => '更多';
 
   @override
@@ -5186,6 +6215,107 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String folderRescrapFailedWithError(String error) {
     return '重新識別失敗：$error';
   }
+
+  @override
+  String get metadataRequired => '請輸入標題';
+
+  @override
+  String get metadataDecimal => '評分只能保留 1 位小數';
+
+  @override
+  String get metadataRange => '評分必須在 0.1 到 10 之間';
+
+  @override
+  String get metadataCreateGenre => '新增類型：';
+
+  @override
+  String get metadataClear => '清除';
+
+  @override
+  String get metadataFutureDate => '日期不能晚於今天';
+
+  @override
+  String get metadataEdit => '編輯中繼資料';
+
+  @override
+  String get metadataLock => '鎖定全部資料';
+
+  @override
+  String get metadataTitle => '標題';
+
+  @override
+  String get metadataOverview => '簡介';
+
+  @override
+  String get metadataRating => '評分';
+
+  @override
+  String get metadataAir => '上映日期';
+
+  @override
+  String get metadataFirst => '首次播出日期';
+
+  @override
+  String get metadataLast => '最後播出日期';
+
+  @override
+  String get metadataCountry => '國家/地區';
+
+  @override
+  String get metadataClassification => '分級';
+
+  @override
+  String get metadataCast => '演職人員';
+
+  @override
+  String get metadataSaved => '儲存成功';
+
+  @override
+  String get metadataInvalid => '請輸入標題，評分留空或填寫 0.1 至 10，最多一位小數。';
+
+  @override
+  String get metadataInvalidDate => '請檢查日期格式和先後順序。';
+
+  @override
+  String get metadataRefresh => '確認重新整理';
+
+  @override
+  String get metadataMethod => '請選擇重新整理方式：';
+
+  @override
+  String get metadataReplace => '取代所有中繼資料';
+
+  @override
+  String get metadataMissing => '僅補充缺少的中繼資料';
+
+  @override
+  String get metadataStarted => '正在重新整理中繼資料，請稍後重新整理頁面';
+
+  @override
+  String get metadataDescription =>
+      '此操作將更新所選影片的中繼資料，包括媒體資訊、海報等圖像、字幕。同一項內容在 10 分鐘內只會重新整理一次。';
+
+  @override
+  String get personMetadataDescription =>
+      '此操作將更新所選人物的中繼資料，包括人物資訊、海報等圖像。同一項內容在 10 分鐘內只會重新整理一次。';
+
+  @override
+  String get metadataProfile => '頭像';
+
+  @override
+  String get metadataPersonName => '姓名';
+
+  @override
+  String get metadataPersonNameRequired => '不能為空';
+
+  @override
+  String get metadataPersonNamePlaceholder => '請輸入姓名';
+
+  @override
+  String get personFavoriteToastAdded => '收藏';
+
+  @override
+  String get personFavoriteToastRemoved => '取消收藏';
 
   @override
   String get folderRefreshMetadata => '重新整理中繼資料';
@@ -5859,6 +6989,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get playerSettingsWindowAspectRatioFollowVideo => '跟隨影片比例';
+
+  @override
+  String get playerSettingsWindowAspectRatioFree => '自由';
 
   @override
   String get playerSettingsAspectRatioDefault => '預設';
@@ -6644,6 +7777,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get thumbnailScanDialogStatusQueued => '已加入掃描佇列';
 
   @override
+  String get thumbnailScanDialogStatusTitle => '掃描狀態';
+
+  @override
   String get thumbnailScanDialogStatusNever => '尚未執行過掃描';
 
   @override
@@ -6958,12 +8094,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String settingsThumbnailScanPermHint(String script) {
-    return '需要在飛牛 -> 系統設置 -> 應用 -> 飛鯨影視中添加所要掃描的目錄的訪問權限，否則無法獲取視頻預覽圖。如已配置目錄訪問權限仍然出現無法訪問的情況，請連接 NAS SSH，切換到 root 用戶下，執行此$script進行修復';
-  }
-
-  @override
-  String get thumbnailScanScriptLinkLabel => '腳本';
+  String get settingsThumbnailScanPermHint =>
+      '需要在飛牛 -> 系統設置 -> 應用 -> 飛鯨影視中添加所要掃描的目錄的訪問權限，否則無法獲取視頻預覽圖。';
 
   @override
   String thumbnailScanScriptSavedToast(String path) {
@@ -6974,4 +8106,366 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String thumbnailScanScriptSaveFailedToast(String error) {
     return '保存修復腳本失敗：$error';
   }
+
+  @override
+  String get settingsGroupClient => '用戶端';
+
+  @override
+  String get settingsGroupServiceSecurity => '服務與安全';
+
+  @override
+  String get settingsGroupAppInfo => '應用程式資訊';
+
+  @override
+  String get settingsGroupUpdatePreferences => '更新偏好';
+
+  @override
+  String get settingsGroupDownloadProxy => '下載代理';
+
+  @override
+  String get settingsGroupProjectSupport => '專案與支援';
+
+  @override
+  String get settingsGroupConnection => '連線與授權';
+
+  @override
+  String get settingsGroupAnalysis => '智慧分析';
+
+  @override
+  String get settingsGroupDanmaku => '彈幕';
+
+  @override
+  String get settingsGroupPreview => '預覽圖';
+
+  @override
+  String get settingsGroupDecode => '硬體加速';
+
+  @override
+  String get settingsGroupTheme => '主題';
+
+  @override
+  String get settingsGroupPlayer => '播放器';
+
+  @override
+  String get cronGeneratorOptionIncrement => '按間隔重複';
+
+  @override
+  String get cronGeneratorOptionNthWeekday => '第 N 個星期';
+
+  @override
+  String get cronGeneratorOptionLastWeekday => '最後一個星期';
+
+  @override
+  String get settingsGroupScanSchedule => '掃描排程';
+
+  @override
+  String get settingsGroupManageScanDirectories => '管理掃描目錄';
+
+  @override
+  String get settingsScanPermissionRepairHint =>
+      '如已配置目錄訪問權限仍然出現無法訪問的情況，請連接 NAS SSH，切換到 root 用戶下，執行此腳本進行修復。';
+
+  @override
+  String get settingsScanPermissionRepair => '目錄權限修復';
+
+  @override
+  String get settingsScanExportRepairScript => '匯出修復指令碼';
+
+  @override
+  String get settingsThemeDefault => '預設';
+
+  @override
+  String get settingsThemeGlass => '霧面玻璃';
+
+  @override
+  String get settingsThemeAmber => '琥珀光暈';
+
+  @override
+  String get settingsThemeIce => '冰藍霧面';
+
+  @override
+  String get settingsThemeJade => '松林暗場';
+
+  @override
+  String get settingsThemeVelvet => '紅幕絨影';
+
+  @override
+  String get settingsThemePrism => '稜鏡折光';
+
+  @override
+  String get settingsThemeFilm => '底片漏光';
+
+  @override
+  String get settingsThemeEmulsion => '磷光暗房';
+
+  @override
+  String get settingsThemeGrit => '炭砂銀幕';
+
+  @override
+  String get settingsThemeRelief => '赤砂等高線';
+
+  @override
+  String get settingsThemeFoil => '斜紋金屬';
+
+  @override
+  String get settingsThemeAurora => '極光流綢';
+
+  @override
+  String get settingsThemeAmethyst => '紫晶夜幕';
+
+  @override
+  String get settingsThemeDamask => '赤絹織紋';
+
+  @override
+  String get settingsThemeDarkOnly => '僅深色';
+
+  @override
+  String get settingsThemeFlexible => '深淺可切換';
+
+  @override
+  String get settingsThemeMacOnly => '僅 macOS';
+
+  @override
+  String get settingsThemeVeryPeri => '長春花藍';
+
+  @override
+  String get settingsThemeRhone => '羅訥星夜';
+
+  @override
+  String get settingsThemeWaterLilies => '睡蓮·雲朵';
+
+  @override
+  String get settingsThemeAlmondBlossom => '杏花';
+
+  @override
+  String get settingsThemeStarryNight => '星月夜';
+
+  @override
+  String get settingsThemeImpressionSunrise => '日出·印象';
+
+  @override
+  String get settingsThemeDynamic => '動態';
+
+  @override
+  String get settingsThemeMorandiRose => '玫瑰灰霧';
+
+  @override
+  String get settingsThemeMorandiBlue => '霧海灰藍';
+
+  @override
+  String get settingsThemeMorandiSage => '鼠尾草綠';
+
+  @override
+  String get settingsThemeMorandiMauve => '暮色灰紫';
+
+  @override
+  String get settingsThemeMorandiCream => '奶油黃昏';
+
+  @override
+  String get settingsThemeMorandiClay => '陶土餘溫';
+
+  @override
+  String get settingsThemeMorandiTeal => '靜謐灰青';
+
+  @override
+  String get settingsThemeMorandiTaupe => '淺咖薄暮';
+
+  @override
+  String get settingsThemeOrientalTianqing => '汝窯天青';
+
+  @override
+  String get settingsThemeOrientalRouge => '胭脂水紅';
+
+  @override
+  String get settingsThemeOrientalBamboo => '竹青煙雨';
+
+  @override
+  String get settingsThemeOrientalApricot => '緗色杏黃';
+
+  @override
+  String get settingsThemeOrientalIndigo => '黛藍遠山';
+
+  @override
+  String get settingsThemeOrientalLotus => '藕荷暮雲';
+
+  @override
+  String get settingsThemeCandySolidMint => '青綠 · 單色';
+
+  @override
+  String get settingsThemeCandySolidLime => '黃綠 · 單色';
+
+  @override
+  String get settingsThemeCandySolidCream => '奶油黃 · 單色';
+
+  @override
+  String get settingsThemeCandySolidCoral => '珊瑚粉 · 單色';
+
+  @override
+  String get settingsThemeCandySolidTaro => '香芋紫 · 單色';
+
+  @override
+  String get settingsThemeCandyGradMint => '青綠黃綠 · 漸層';
+
+  @override
+  String get settingsThemeCandyGradLime => '奶油黃綠 · 漸層';
+
+  @override
+  String get settingsThemeCandyGradCream => '珊瑚奶黃 · 漸層';
+
+  @override
+  String get settingsThemeCandyGradCoral => '香芋珊瑚 · 漸層';
+
+  @override
+  String get settingsThemeCandyGradTaro => '香芋青綠 · 漸層';
+
+  @override
+  String get settingsThemeFixed => '固定配色';
+
+  @override
+  String get settingsThemePagePrevious => '上一頁';
+
+  @override
+  String get settingsThemePageNext => '下一頁';
+
+  @override
+  String get settingsThemePantoneRoseSerenity => '粉藍織夢';
+
+  @override
+  String get settingsThemePantonePeach => '桃絨晨光';
+
+  @override
+  String get settingsThemePantonePeri => '長春花幻藍';
+
+  @override
+  String get settingsThemePantoneMocha => '慕斯暖棕';
+
+  @override
+  String get settingsThemePantoneAqua => '晴海水光';
+
+  @override
+  String get settingsCustomGlass => '使用 Liquid Glass 元件';
+
+  @override
+  String get settingsAccentWheel => '色輪';
+
+  @override
+  String get settingsAccentSliders => '滑桿';
+
+  @override
+  String get settingsCustomAccent => '強調色';
+
+  @override
+  String get settingsCustomThemes => '自訂主題';
+
+  @override
+  String get settingsCustomThemesCaption => '選擇本機圖片作為背景，圖片不會上傳。';
+
+  @override
+  String get settingsCustomAdd => '選擇本機圖片';
+
+  @override
+  String get settingsCustomImportError => '圖片讀取失敗，請選擇有效圖片。';
+
+  @override
+  String get settingsCustomBlur => '背景模糊';
+
+  @override
+  String get settingsCustomBlurCaption => '只調整背景圖片，不影響文字。';
+
+  @override
+  String get settingsCustomOpacity => '前景色透明度';
+
+  @override
+  String get settingsCustomOpacityCaption => '調整覆蓋在圖片上的主題色強度。';
+
+  @override
+  String get settingsAppearanceLiquidGlass => '液態玻璃';
+
+  @override
+  String get settingsAppearanceLiquidGlassTint => '色調';
+
+  @override
+  String get settingsAppearanceLiquidGlassTintCaption => '統一調節四個繪畫主題的液態玻璃著色程度。';
+
+  @override
+  String get settingsAppearanceLiquidGlassClear => '清澈';
+
+  @override
+  String get settingsAppearanceLiquidGlassTinted => '濃郁';
+
+  @override
+  String get libraryCoverEdit => '編輯封面';
+
+  @override
+  String get libraryCoverTitleBelow => '在封面下方顯示媒體庫名稱';
+
+  @override
+  String get libraryCoverTitle => '編輯媒體庫封面';
+
+  @override
+  String get libraryCoverDefault => '預設';
+
+  @override
+  String get libraryCoverCustom => '自訂';
+
+  @override
+  String get libraryCoverUpload => '上傳圖片';
+
+  @override
+  String get libraryCoverUploadHint => '支援 JPG、JPEG、PNG、WEBP 格式，大小 ≤ 5MB';
+
+  @override
+  String get libraryCoverLoadFailed => '無法載入媒體庫封面。';
+
+  @override
+  String get libraryCoverRetry => '重試';
+
+  @override
+  String get libraryCoverInvalidImage =>
+      '請選擇不超過 5 MB 的 JPG、JPEG、PNG 或 WEBP 圖片。';
+
+  @override
+  String get libraryCoverSaveFailed => '無法儲存媒體庫封面，請重試。';
+
+  @override
+  String get libraryCoverCropTitle => '裁剪圖片';
+
+  @override
+  String get libraryCoverCropHint => '16:9 · 拖曳調整裁剪位置';
+
+  @override
+  String get libraryCoverCropSave => '儲存';
+
+  @override
+  String get loginLanDiscoveryEntry => '發現區域網路內伺服器';
+
+  @override
+  String get lanDiscoveryTitle => '區域網路內伺服器';
+
+  @override
+  String get lanDiscoveryScanning => '正在搜尋區域網路內伺服器…';
+
+  @override
+  String get lanDiscoveryScanningHint => '請確保裝置與 NAS 連線在同一區域網路';
+
+  @override
+  String get lanDiscoveryEmptyTitle => '未發現區域網路內伺服器';
+
+  @override
+  String get lanDiscoveryEmptyHint => '請確認 NAS 已開機，且與目前裝置處於同一區域網路';
+
+  @override
+  String get lanDiscoveryErrorTitle => '搜尋失敗';
+
+  @override
+  String get lanDiscoveryErrorHint => '無法啟動區域網路裝置搜尋，請稍後重試';
+
+  @override
+  String get lanDiscoveryRetry => '重新搜尋';
+
+  @override
+  String get lanDiscoveryClose => '關閉';
+
+  @override
+  String get lanDiscoverySelectHint => '點擊裝置即可自動填入登入位址';
 }

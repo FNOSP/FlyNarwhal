@@ -6,10 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
-import '../core/window/player_shutdown.dart';
 import '../core/constants/app_constants.dart';
 import '../core/utils/log/app_talker.dart';
 import '../core/window/app_shutdown.dart';
+import '../core/window/player_shutdown.dart';
 import '../data/datasources/remote/fly_narwhal_server_release_data_source.dart';
 import '../data/datasources/remote/github_release_data_source.dart';
 import '../data/repositories/update_repository_impl.dart';

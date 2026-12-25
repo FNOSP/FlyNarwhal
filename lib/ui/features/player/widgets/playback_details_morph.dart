@@ -1,8 +1,13 @@
 import 'dart:ui' show lerpDouble;
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+
+// Windows uses a single standard glass surface; other platforms retain blending.
+bool get useBlendedPlaybackDetailsGlass =>
+    kIsWeb || defaultTargetPlatform != TargetPlatform.windows;
 
 /// A top-right anchored liquid glass panel that morphs open and closed the
 /// same way `GlassMenu` morphs from its trigger button.
@@ -61,9 +66,24 @@ class PlaybackDetailsMorph extends StatefulWidget {
 class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
     with TickerProviderStateMixin {
   late final GlassMorphController _morph;
+  late final AnimationController _windowsAnimation;
   bool _notifiedSettled = false;
   bool _hasOpened = false;
+  bool _windowsClosing = false;
   Size? _naturalSize;
+
+  // Mirrors the downloads popover transition: 300ms open, 160ms close.
+  static const Duration _windowsOpenDuration = Duration(milliseconds: 300);
+  static const Duration _windowsCloseDuration = Duration(milliseconds: 160);
+  static const Cubic _windowsScaleCurve = Cubic(.22, .85, .35, 1.22);
+  static final Tween<double> _windowsScaleTween = Tween<double>(
+    begin: .8,
+    end: 1,
+  );
+
+  // Freeze the last visible scale while closing, matching the downloads
+  // popover: the panel fades out at its settled scale instead of shrinking.
+  double _windowsLastScale = .8;
 
   // Matches the liquid glass toasts: no tint, no whitening veil and a low
   // blur, while a higher thickness plus refraction keeps the video backdrop
@@ -108,23 +128,63 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
     widget.controller._attach(this);
     _morph = GlassMorphController(vsync: this);
     _morph.addListener(_onMorphFrame);
+    _windowsAnimation = AnimationController(
+      vsync: this,
+      duration: _windowsOpenDuration,
+      reverseDuration: _windowsCloseDuration,
+    )
+      ..addListener(_onWindowsAnimationFrame)
+      ..addStatusListener(_onWindowsAnimationStatus);
   }
 
   @override
   void dispose() {
     widget.controller._detach(this);
+    _windowsAnimation.dispose();
     _morph.dispose();
     super.dispose();
   }
 
   void _open() {
     _notifiedSettled = false;
-    _morph.open();
+    if (useBlendedPlaybackDetailsGlass) {
+      _morph.open();
+      return;
+    }
+    _windowsClosing = false;
+    _windowsAnimation.forward(from: 0);
   }
 
   void _close() {
     _notifiedSettled = false;
-    _morph.close();
+    if (useBlendedPlaybackDetailsGlass) {
+      _morph.close();
+      return;
+    }
+    _windowsClosing = true;
+    _windowsAnimation.reverse();
+  }
+
+  void _onWindowsAnimationFrame() {
+    if (!mounted) return;
+    final status = _windowsAnimation.status;
+    if (status != AnimationStatus.reverse &&
+        status != AnimationStatus.dismissed) {
+      _windowsLastScale = _windowsScaleTween.transform(
+        _windowsScaleCurve.transform(_windowsAnimation.value),
+      );
+    }
+    setState(() {});
+  }
+
+  void _onWindowsAnimationStatus(AnimationStatus status) {
+    if (!mounted || _notifiedSettled) return;
+    final settled = status == AnimationStatus.completed ||
+        (status == AnimationStatus.dismissed && _windowsClosing);
+    if (settled) {
+      _notifiedSettled = true;
+      widget.onSettled();
+    }
   }
 
   void _onContentSizeMeasured(Size size) {
@@ -137,7 +197,7 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
     // starts only after the first measurement.
     if (!_hasOpened && firstMeasurement) {
       _hasOpened = true;
-      _morph.open();
+      _open();
     }
   }
 
@@ -187,6 +247,10 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
       );
     }
 
+    if (!useBlendedPlaybackDetailsGlass) {
+      return _windowsPanel(MediaQuery.disableAnimationsOf(context));
+    }
+
     final clampedValue = _morph.value.clamp(0.0, 1.0);
     final current = _currentSize();
     final currentWidth = current.width;
@@ -223,7 +287,7 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
               child: GlassContainer(
                 width: widget.spawnRect.width,
                 height: widget.spawnRect.height,
-                shape: LiquidRoundedRectangle(
+                shape: LiquidRoundedSuperellipse(
                   borderRadius: widget.spawnRect.shortestSide / 2.0,
                 ),
               ),
@@ -246,6 +310,71 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
           ),
         ],
       ),
+    );
+  }
+
+  // The standard shader multiplies rim opacity by the refractive index.
+  // The blended preset would saturate the whole perimeter on Windows.
+  static const _windowsGlass = LiquidGlassSettings(
+    glassColor: Color(0x42090D12),
+    thickness: 14,
+    blur: 4,
+    saturation: 1.12,
+    refractiveIndex: 1.12,
+    lightAngle: 2.32,
+    lightIntensity: 0.38,
+    ambientStrength: 0.14,
+    fresnelStrength: 0.28,
+    edgeAbsorption: 0,
+  );
+
+  Widget _windowsPanel(bool reduceMotion) {
+    final size = _targetSize;
+    if (size.isEmpty) return const SizedBox.shrink();
+    final value = _windowsAnimation.value;
+    if (!reduceMotion && value <= 0) return const SizedBox.shrink();
+    if (reduceMotion && _windowsClosing) return const SizedBox.shrink();
+    final opacity = reduceMotion ? 1.0 : Curves.ease.transform(value);
+    final scale = reduceMotion ? 1.0 : _windowsLastScale;
+    const radius = 19.0;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: widget.anchor.dx - size.width,
+          top: widget.anchor.dy,
+          width: size.width,
+          height: size.height,
+          child: IgnorePointer(
+            ignoring: !reduceMotion && value < 0.8,
+            child: Opacity(
+              key: const ValueKey('playback-details-opacity'),
+              opacity: opacity,
+              child: Transform.scale(
+                key: const ValueKey('playback-details-scale'),
+                alignment: Alignment.topRight,
+                scale: scale,
+                child: CustomPaint(
+                  foregroundPainter: const _GlassRim(radius),
+                  child: GlassContainer(
+                    width: size.width,
+                    height: size.height,
+                    quality: GlassQuality.standard,
+                    settings: _windowsGlass,
+                    useOwnLayer: true,
+                    allowElevation: false,
+                    clipBehavior: Clip.antiAlias,
+                    shape: LiquidRoundedSuperellipse(borderRadius: radius),
+                    child: RepaintBoundary(
+                      child: _panelContents(size.width, size.height),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -272,6 +401,28 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
     );
   }
 
+  Widget _panelContents(double boxWidth, double boxHeight) => Stack(
+        children: [
+          Align(
+            alignment: Alignment.topRight,
+            child: SizedBox(
+              width: boxWidth,
+              height: boxHeight,
+              child: _buildMeasurementHost(
+                boxWidth: boxWidth,
+                boxHeight: boxHeight,
+              ),
+            ),
+          ),
+          if (widget.header != null)
+            Positioned(
+              top: _contentPadding,
+              right: _contentPadding,
+              child: widget.header!,
+            ),
+        ],
+      );
+
   Widget _buildPanelBody(
     LiquidMorphState state,
     double width,
@@ -295,7 +446,7 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
     return GlassContainer(
       width: width,
       height: height,
-      shape: LiquidRoundedRectangle(borderRadius: radius),
+      shape: LiquidRoundedSuperellipse(borderRadius: radius),
       clipBehavior: Clip.antiAlias,
       allowElevation: false,
       child: Transform.scale(
@@ -311,31 +462,44 @@ class _PlaybackDetailsMorphState extends State<PlaybackDetailsMorph>
           //
           // The header is layered above the scroll view via a Stack so it
           // stays fixed while the body scrolls.
-          child: Stack(
-            children: [
-              Align(
-                alignment: Alignment.topRight,
-                child: SizedBox(
-                  width: boxWidth,
-                  height: boxHeight,
-                  child: _buildMeasurementHost(
-                    boxWidth: boxWidth,
-                    boxHeight: boxHeight,
-                  ),
-                ),
-              ),
-              if (widget.header != null)
-                Positioned(
-                  top: _contentPadding,
-                  right: _contentPadding,
-                  child: widget.header!,
-                ),
-            ],
-          ),
+          child: _panelContents(boxWidth, boxHeight),
         ),
       ),
     );
   }
+}
+
+class _GlassRim extends CustomPainter {
+  const _GlassRim(this.radius);
+  final double radius;
+
+  static const _reflection = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Color(0xB8FFFFFF), Color(0x32DEF3FF), Color(0x00DEF3FF),
+      Color(0x00DEF3FF), Color(0x22C8E7FF), Color(0x80EAF7FF),
+    ],
+    stops: [0, 0.13, 0.35, 0.68, 0.87, 1],
+  );
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRSuperellipse(
+      RSuperellipse.fromRectAndRadius(
+        rect,
+        Radius.circular(radius),
+      ).deflate(0.45),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.9
+        ..shader = _reflection.createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GlassRim oldDelegate) => radius != oldDelegate.radius;
 }
 
 /// Lays its child out at its intrinsic (natural) size and reports it via

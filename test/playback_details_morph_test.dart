@@ -30,6 +30,54 @@ Finder _panelBodyFinder(double minWidth) {
 }
 
 void main() {
+  testWidgets('Windows scales the glass panel like the downloads popover',
+      (tester) async {
+    var settledCount = 0;
+    final controller = PlaybackDetailsMorphController();
+    await tester.pumpWidget(_wrap(PlaybackDetailsMorph(
+      controller: controller,
+      maxSize: const Size(560, 530),
+      anchor: const Offset(780, 56),
+      spawnRect: const Rect.fromLTWH(746, 22, 34, 34),
+      onSettled: () => settledCount++,
+      header: const Text('Close'),
+      child: const SizedBox(width: 300, height: 700),
+    )));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final glass = find.byType(GlassContainer);
+    expect(glass, findsOneWidget);
+    expect(tester.widget<GlassContainer>(glass).quality, GlassQuality.standard);
+    final size = tester.getSize(glass);
+    final rect = tester.getRect(glass);
+    expect(rect.width, lessThan(size.width));
+    expect(rect.width, greaterThan(size.width * .8));
+    expect(rect.topRight, const Offset(780, 56));
+    final opacity = tester.widget<Opacity>(
+      find.byKey(const ValueKey('playback-details-opacity')),
+    );
+    expect(opacity.opacity, inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(settledCount, 1);
+    expect(tester.getSize(glass), size);
+    expect(tester.getTopRight(glass), const Offset(780, 56));
+    expect(find.text('Close').hitTestable(), findsOneWidget);
+
+    // Closing fades the panel out at its settled scale instead of shrinking.
+    controller.close();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(glass, findsOneWidget);
+    expect(tester.getSize(glass), size);
+    final closingOpacity = tester.widget<Opacity>(
+      find.byKey(const ValueKey('playback-details-opacity')),
+    );
+    expect(closingOpacity.opacity, inExclusiveRange(0, 1));
+    await tester.pumpAndSettle();
+    expect(settledCount, 2);
+    expect(glass, findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets('keeps the pre-measure frame offstage', (
     WidgetTester tester,
   ) async {

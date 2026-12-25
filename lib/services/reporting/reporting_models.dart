@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
-
 final class ReportingLaunchRequest {
   const ReportingLaunchRequest({
     required this.deviceId,
@@ -26,26 +24,34 @@ final class ReportingLaunchRequest {
   final int timestamp;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'deviceId': deviceId,
-        'deviceIdType': deviceIdType,
-        'osName': osName,
-        'osArch': osArch,
-        'cpuModel': cpuModel,
-        'gpuModel': gpuModel,
-        'gpuType': gpuType,
-        'version': version,
-        'timestamp': timestamp,
-      };
+    'deviceId': deviceId,
+    'deviceIdType': deviceIdType,
+    'osName': osName,
+    'osArch': osArch,
+    'cpuModel': cpuModel,
+    'gpuModel': gpuModel,
+    'gpuType': gpuType,
+    'version': version,
+    'timestamp': timestamp,
+  };
 
-  Map<String, dynamic> toSignedJson(String apiSecret) {
+  /// The sorted, whitespace-free JSON that the report server signs.
+  String toCanonicalJson() {
+    final compactJson = jsonEncode(_sortedJson()).replaceAll(RegExp(r'\s'), '');
+    return compactJson;
+  }
+
+  /// The request body with [signature] appended after the sorted fields.
+  Map<String, dynamic> withSignature(String signature) {
+    return <String, dynamic>{..._sortedJson(), 'signature': signature};
+  }
+
+  Map<String, dynamic> _sortedJson() {
     final sortedBody = <String, dynamic>{};
     final body = toJson();
     for (final key in body.keys.toList()..sort()) {
       sortedBody[key] = body[key];
     }
-    final compactJson = jsonEncode(sortedBody).replaceAll(RegExp(r'\s'), '');
-    final signature =
-        md5.convert(utf8.encode(compactJson + apiSecret)).toString();
-    return <String, dynamic>{...sortedBody, 'signature': signature};
+    return sortedBody;
   }
 }

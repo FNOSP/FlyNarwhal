@@ -11,6 +11,7 @@ import '../../../../domain/entities/media_type.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../shared/common/episode_view_mode_toggle.dart';
 import '../../../shared/common/media_poster_placeholder.dart';
+import '../../../shared/g2_corner.dart';
 
 const Color _episodeFlyoutBackgroundColor = Color(0xCC000000);
 const Color _episodeFlyoutBorderColor = Color(0x33FFFFFF);
@@ -475,10 +476,10 @@ class _EpisodeFlyoutContentState extends State<_EpisodeFlyoutContent> {
     return Container(
       width: _episodeFlyoutWidth,
       height: widget.height,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: _episodeFlyoutBackgroundColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _episodeFlyoutBorderColor),
+        side: BorderSide(color: _episodeFlyoutBorderColor),
       ),
       child: Column(
         children: [
@@ -608,7 +609,7 @@ class _EpisodeListRowState extends State<_EpisodeListRow> {
           height: _episodeListRowHeight,
           margin: const EdgeInsets.only(bottom: 6),
           padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             borderRadius: BorderRadius.circular(8),
             color: _isHovered || widget.isSelected
                 ? _episodeHoverBackgroundColor
@@ -616,7 +617,7 @@ class _EpisodeListRowState extends State<_EpisodeListRow> {
           ),
           child: Row(
             children: [
-              ClipRRect(
+              G2ClipRRect(
                 borderRadius: BorderRadius.circular(6),
                 child: SizedBox(
                   width: 112,
@@ -784,11 +785,10 @@ class _EpisodeNumberCellState extends State<_EpisodeNumberCell> {
           width: 64,
           height: 46,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color:
-                _isHovered ? _episodeHoverBackgroundColor : Colors.transparent,
+          decoration: g2Decoration(
+            color: _isHovered ? _episodeHoverBackgroundColor : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: borderColor),
+            side: BorderSide(color: borderColor),
           ),
           child: Text(
             widget.episode.episodeNumber.toString(),

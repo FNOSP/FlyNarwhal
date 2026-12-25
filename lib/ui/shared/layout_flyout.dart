@@ -2,7 +2,10 @@ import 'package:fluent_ui/fluent_ui.dart';
 
 import '../../domain/entities/live_library_settings.dart';
 import '../../l10n/generated/app_localizations.dart';
+import 'glass_menu_flyout.dart';
+import 'overlay_glass.dart';
 import 'semi_icons.dart';
+import 'g2_corner.dart';
 
 /// 布局菜单形态：
 /// [live]    直播库：海报墙/列表 + 竖幅/横幅（仅海报墙下可用），镜像 Web 直播库。
@@ -145,7 +148,7 @@ class _LayoutFlyoutState extends State<LayoutFlyout> {
           final theme = FluentTheme.of(context);
           final l10n = AppLocalizations.of(context);
           final checkColor = theme.typography.body?.color ?? Colors.white;
-          return MenuFlyout(
+          return GlassMenuFlyout(
             items: widget.variant == LayoutMenuVariant.compact
                 ? _buildCompactItems(context, checkColor, l10n)
                 : _buildLiveItems(context, checkColor, l10n),
@@ -166,6 +169,48 @@ class _LayoutFlyoutState extends State<LayoutFlyout> {
     final textColor = theme.typography.body?.color ?? Colors.white;
     final active = _hovered || _isFlyoutOpen;
 
+    final content = GestureDetector(
+      key: const ValueKey('layout-menu-open'),
+      behavior: HitTestBehavior.opaque,
+      onTap: _showMenu,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            l10n.layoutTitle,
+            style: theme.typography.body?.copyWith(
+              fontSize: 16,
+              color: textColor,
+            ),
+          ),
+          const SizedBox(width: 6),
+          AnimatedRotation(
+            turns: _isFlyoutOpen ? 0.5 : 0.0,
+            duration: const Duration(milliseconds: 200),
+            child: SemiIcons.chevronDown(size: 16, color: textColor),
+          ),
+        ],
+      ),
+    );
+
+    if (OverlayGlass.of(context)) {
+      return FlyoutTarget(
+        controller: _controller,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          cursor: SystemMouseCursors.click,
+          child: PaintingGlassCapsule(
+            active: active,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 16, right: 12),
+              child: content,
+            ),
+          ),
+        ),
+      );
+    }
+
     return FlyoutTarget(
       controller: _controller,
       child: MouseRegion(
@@ -176,37 +221,14 @@ class _LayoutFlyoutState extends State<LayoutFlyout> {
           duration: const Duration(milliseconds: 200),
           height: 36,
           padding: const EdgeInsets.only(left: 16, right: 12),
-          decoration: BoxDecoration(
-            color:
-                active ? textColor.withValues(alpha: 0.06) : Colors.transparent,
+          decoration: g2Decoration(
+            color: active ? textColor.withValues(alpha: 0.06) : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(
+            side: BorderSide(
               color: textColor.withValues(alpha: active ? 0.2 : 0.1),
             ),
           ),
-          child: GestureDetector(
-            key: const ValueKey('layout-menu-open'),
-            behavior: HitTestBehavior.opaque,
-            onTap: _showMenu,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  l10n.layoutTitle,
-                  style: theme.typography.body?.copyWith(
-                    fontSize: 16,
-                    color: textColor,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                AnimatedRotation(
-                  turns: _isFlyoutOpen ? 0.5 : 0.0,
-                  duration: const Duration(milliseconds: 200),
-                  child: SemiIcons.chevronDown(size: 16, color: textColor),
-                ),
-              ],
-            ),
-          ),
+          child: content,
         ),
       ),
     );
@@ -225,8 +247,8 @@ class _PosterShapeIcon extends StatelessWidget {
     return Container(
       width: vertical ? 10 : 16,
       height: vertical ? 14 : 10,
-      decoration: BoxDecoration(
-        border: Border.all(color: color ?? Colors.white, width: 1.5),
+      decoration: g2Decoration(
+        side: BorderSide(color: color ?? Colors.white, width: 1.5),
         borderRadius: BorderRadius.circular(2),
       ),
     );

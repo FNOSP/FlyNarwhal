@@ -1,10 +1,14 @@
+import '../../shared/metadata_dialog.dart';
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../../navigation/poster_transition.dart';
 import '../../../data/models/home_models.dart';
 import '../../../data/models/media_request_models.dart';
 import '../../../data/models/movie_detail_models.dart';
@@ -16,7 +20,9 @@ import '../../../providers/global_refresh.dart';
 import '../../../providers/providers.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../../shared/app_button.dart';
 import '../../shared/filter_box.dart';
+import '../../shared/glass_menu_flyout.dart';
 import '../../shared/layout_flyout.dart';
 import '../../shared/movie_poster.dart';
 import '../../shared/responsive_poster_grid_delegate.dart';
@@ -306,6 +312,16 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
   }
 
   Future<void> _handleGlobalRefresh(GlobalRefreshRequest request) async {
+    if (request.metadata case final update?) {
+      if (update.guid == widget.guid) await _loadFolderInfo();
+      if (!mounted) return;
+      if (update.fields != null) {
+        ref.read(mediaLibraryNotifierProvider(widget.guid).notifier).applyMetadata(update);
+      } else {
+        await _refreshBrowse();
+      }
+      return;
+    }
     await request.runBaseMediaLibraryRefresh();
     if (!mounted) return;
     // _loadFolderInfo reads through the data source's detail cache, which
@@ -418,7 +434,7 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
         2;
     _moreFlyoutController.showFlyout<void>(
       placementMode: FlyoutPlacementMode.bottomRight,
-      builder: (flyoutContext) => MenuFlyout(
+      builder: (flyoutContext) => GlassMenuFlyout(
         items: [
           MenuFlyoutItem(
             key: ValueKey('folder-rescrap-${widget.guid}'),
@@ -431,17 +447,7 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
                     _rescrap();
                   },
           ),
-          MenuFlyoutItem(
-            key: ValueKey('folder-refresh-${widget.guid}'),
-            leading: const Icon(FluentIcons.sync, size: 16),
-            text: Text(l10n.folderRefreshMetadata),
-            onPressed: _moreActionLoading
-                ? null
-                : () {
-                    Flyout.of(flyoutContext).close();
-                    _refreshMetadata();
-                  },
-          ),
+          ...metadataActions(context, flyoutContext, widget.guid, 'Directory'),
           if (!isLibraryRoot) ...[
             const MenuFlyoutSeparator(),
             MenuFlyoutItem(
@@ -487,31 +493,6 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
     }
   }
 
-  Future<void> _refreshMetadata() async {
-    final l10n = AppLocalizations.of(context);
-    setState(() => _moreActionLoading = true);
-    final dataSource = ref.read(mediaRemoteDataSourceProvider);
-    try {
-      final result = await dataSource.refreshItemMetadata(widget.guid);
-      final ok = result.isSuccess && result.dataOrNull == true;
-      ref.read(toastManagerProvider.notifier).showToast(
-            ok
-                ? l10n.folderRefreshMetadataStarted
-                : l10n.folderRefreshMetadataFailed,
-            type: ok ? ToastType.success : ToastType.failed,
-            category: 'folder-refresh:${widget.guid}',
-          );
-    } catch (e) {
-      ref.read(toastManagerProvider.notifier).showToast(
-            l10n.folderRefreshMetadataFailedWithError('$e'),
-            type: ToastType.failed,
-            category: 'folder-refresh:${widget.guid}',
-          );
-    } finally {
-      if (mounted) setState(() => _moreActionLoading = false);
-    }
-  }
-
   Future<void> _confirmDelete() async {
     final l10n = AppLocalizations.of(context);
     final title = ref
@@ -529,11 +510,11 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
         content:
             Text(l10n.folderDeleteConfirmBody(title)),
         actions: [
-          Button(
+          AppButton(
             child: Text(l10n.commonCancel),
             onPressed: () => Navigator.of(dialogContext).pop(false),
           ),
-          FilledButton(
+          AppFilledButton(
             style: const ButtonStyle(
               backgroundColor:
                   WidgetStatePropertyAll(kDangerDefaultColor),
@@ -542,7 +523,7 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
             onPressed: () => Navigator.of(dialogContext).pop(true),
           ),
         ],
-      ),
+      ).withOverlayGlass(),
     );
     if (confirmed != true) return;
     setState(() => _moreActionLoading = true);
@@ -718,7 +699,7 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
           Row(
             children: [
               if (resumeEntry != null && canPlay) ...[
-                Button(
+                AppButton(
                   key: ValueKey('folder-continue-play-${resumeEntry.guid}'),
                   onPressed: () {
                     ref.read(navigationStackProvider.notifier)
@@ -737,7 +718,7 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
                     foregroundColor:
                         const WidgetStatePropertyAll(Colors.white),
                     shape: WidgetStatePropertyAll(
-                      RoundedRectangleBorder(
+                      RoundedSuperellipseBorder(
                         borderRadius:
                             BorderRadius.circular(27 * scaleFactor),
                       ),
@@ -868,14 +849,17 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
     }
   }
 
-  void _playItem(MediaItem item) {
+  void _playItem(MediaItem item, PosterOrigin? origin) {
     // Record the source page for the player's back button (VOD and live).
     ref.read(navigationStackProvider.notifier).playerSourcePath =
         GoRouterState.of(context).uri.toString();
     if (item.type == MediaType.liveChannel.value) {
       context.push('/live/${item.guid}');
     } else {
-      context.push('/player/${item.guid}');
+      context.push(
+        '/player/${item.guid}',
+        extra: origin,
+      );
     }
   }
 
@@ -909,8 +893,9 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
             scaleFactor: scaleFactor,
             type: item.type,
             guid: item.guid,
+            trimId: item.trimId,
             onTap: () => _navigateItem(item),
-            onPlayTap: isDirectory ? null : () => _playItem(item),
+            onPlayTap: isDirectory ? null : (origin) => _playItem(item, origin),
             onFavoriteToggle: _handleFavoriteToggle,
             onWatchedToggle: _handleWatchedToggle,
           );
@@ -945,11 +930,13 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
                 score: item.voteAverage,
                 type: item.type,
                 guid: item.guid,
+                trimId: item.trimId,
+                title: item.title,
                 isFavorite: item.isFavorite == 1,
                 isWatched: (item.watched ?? 0) == 1,
                 scaleFactor: scaleFactor,
                 onTap: () => _navigateItem(item),
-                onPlayTap: isDirectory ? null : () => _playItem(item),
+                onPlayTap: isDirectory ? null : (origin) => _playItem(item, origin),
                 onFavoriteToggle: _handleFavoriteToggle,
                 onWatchedToggle: _handleWatchedToggle,
               ),
@@ -1013,55 +1000,58 @@ class _FolderScreenState extends ConsumerState<FolderScreen> {
           _buildHero(libraryData, scaleFactor),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            child: Row(
-              children: [
-                FilterButton(
-                  isSelected: _isFilterOpen,
-                  selectedFilters: _selectedFilters,
-                  onFilterClear: _onClearFilter,
-                  onClick: () =>
-                      setState(() => _isFilterOpen = !_isFilterOpen),
-                ),
-                const SizedBox(width: 8),
-                SortFlyout(
-                  // key 含排序状态：默认标题升序在异步读取偏好后才最终确定。
-                  key: ValueKey('folder-sort-${widget.guid}-$_sortColumn-$_sortOrder'),
-                  sortOptions: [
-                    SortItem(l10n.sortTitle, 'sort_title'),
-                    SortItem(l10n.sortAddedDate, 'create_time'),
-                  ],
-                  initialSortColumn: _sortColumn,
-                  initialSortOrder: _sortOrder,
-                  onSortTypeSelected: (type) {
-                    setState(() => _sortColumn = type);
-                    _saveFolderSettings();
-                  },
-                  onSortOrderSelected: (order) {
-                    setState(() => _sortOrder = order);
-                    _saveFolderSettings();
-                  },
-                ),
-                const SizedBox(width: 8),
-                LayoutFlyout(
-                  key: ValueKey(
-                      'folder-layout-${widget.guid}-${_settings.viewType.value}'),
-                  variant: LayoutMenuVariant.compact,
-                  viewType: _settings.viewType,
-                  onLayoutSelected: (viewType) =>
-                      _saveFolderSettings(viewType: viewType),
-                ),
-                const Spacer(),
-                Text(
-                  l10n.folderItemCount('${libraryData?.total ?? 0}'),
-                  style: FluentTheme.of(context).typography.body?.copyWith(
-                        color: FluentTheme.of(context)
-                            .typography
-                            .body
-                            ?.color
-                            ?.withValues(alpha: 0.6),
-                      ),
-                ),
-              ],
+            // The filter / sort / layout capsules share one Impeller backdrop read.
+            child: GlassBackdropGroup(
+              child: Row(
+                children: [
+                  FilterButton(
+                    isSelected: _isFilterOpen,
+                    selectedFilters: _selectedFilters,
+                    onFilterClear: _onClearFilter,
+                    onClick: () =>
+                        setState(() => _isFilterOpen = !_isFilterOpen),
+                  ),
+                  const SizedBox(width: 8),
+                  SortFlyout(
+                    // key 含排序状态：默认标题升序在异步读取偏好后才最终确定。
+                    key: ValueKey('folder-sort-${widget.guid}-$_sortColumn-$_sortOrder'),
+                    sortOptions: [
+                      SortItem(l10n.sortTitle, 'sort_title'),
+                      SortItem(l10n.sortAddedDate, 'create_time'),
+                    ],
+                    initialSortColumn: _sortColumn,
+                    initialSortOrder: _sortOrder,
+                    onSortTypeSelected: (type) {
+                      setState(() => _sortColumn = type);
+                      _saveFolderSettings();
+                    },
+                    onSortOrderSelected: (order) {
+                      setState(() => _sortOrder = order);
+                      _saveFolderSettings();
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  LayoutFlyout(
+                    key: ValueKey(
+                        'folder-layout-${widget.guid}-${_settings.viewType.value}'),
+                    variant: LayoutMenuVariant.compact,
+                    viewType: _settings.viewType,
+                    onLayoutSelected: (viewType) =>
+                        _saveFolderSettings(viewType: viewType),
+                  ),
+                  const Spacer(),
+                  Text(
+                    l10n.folderItemCount('${libraryData?.total ?? 0}'),
+                    style: FluentTheme.of(context).typography.body?.copyWith(
+                          color: FluentTheme.of(context)
+                              .typography
+                              .body
+                              ?.color
+                              ?.withValues(alpha: 0.6),
+                        ),
+                  ),
+                ],
+              ),
             ),
           ),
           AnimatedSwitcher(

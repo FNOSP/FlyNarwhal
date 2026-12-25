@@ -3,8 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'dart:async';
+import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:file_selector/file_selector.dart';
+import 'package:uuid/uuid.dart';
+
 import 'dart:io';
+
+import '../core/config/appearance_theme.dart';
 import '../core/config/runtime_configuration.dart';
 import '../core/config/secret_bridge_selector.dart';
 import '../core/constants/app_constants.dart';
@@ -18,6 +27,7 @@ import '../core/utils/log/app_talker.dart';
 import '../core/utils/log/error_log_exporter.dart';
 import '../data/datasources/remote/fly_narwhal_remote_data_source.dart';
 import '../data/datasources/remote/media_remote_data_source.dart';
+import '../data/datasources/remote/video_download_remote_data_source.dart';
 import '../data/datasources/remote/file_remote_data_source.dart';
 import '../data/datasources/remote/subtitle_remote_data_source.dart';
 import '../data/datasources/remote/tag_remote_data_source.dart';
@@ -25,6 +35,7 @@ import '../data/datasources/remote/user_remote_data_source.dart';
 import '../data/models/user_info.dart';
 import '../data/repositories/tag_repository_impl.dart';
 import '../data/storage/account_settings_store.dart';
+import '../data/storage/danmaku_cache_store.dart';
 import '../data/storage/fly_narwhal_settings.dart';
 import '../data/storage/thumbnail_sprite_cache.dart';
 import '../data/models/fly_narwhal/index.dart';
@@ -116,9 +127,9 @@ final passwordCipherProvider = Provider<PasswordCipher>((ref) {
 
 final loginHistoryPasswordServiceProvider =
     Provider<LoginHistoryPasswordService>((ref) {
-  final passwordCipher = ref.watch(passwordCipherProvider);
-  return LoginHistoryPasswordService(passwordCipher);
-});
+      final passwordCipher = ref.watch(passwordCipherProvider);
+      return LoginHistoryPasswordService(passwordCipher);
+    });
 
 final authRefreshProvider = StateProvider<int>((ref) => 0);
 
@@ -143,8 +154,8 @@ final sessionStateControllerProvider = Provider<SessionStateController>((ref) {
 final lastNavigationKeyProvider = StateProvider<String?>((ref) => null);
 final navigationStackProvider =
     StateNotifierProvider<NavigationStackNotifier, List<String>>(
-  (ref) => NavigationStackNotifier(),
-);
+      (ref) => NavigationStackNotifier(),
+    );
 
 class NavigationStackNotifier extends StateNotifier<List<String>> {
   NavigationStackNotifier() : super(const []);
@@ -163,6 +174,17 @@ class NavigationStackNotifier extends StateNotifier<List<String>> {
       updated.removeAt(0);
     }
     state = updated;
+  }
+
+  String? leaveSettings() {
+    final updated = [...state];
+    while (updated.isNotEmpty) {
+      final segments = Uri.parse(updated.last).pathSegments;
+      if (segments.isEmpty || segments.first != 'settings') break;
+      updated.removeLast();
+    }
+    state = updated;
+    return updated.isEmpty ? null : updated.last;
   }
 
   String? pop() {
@@ -190,8 +212,9 @@ class CastScrollReturnTarget {
   final String personGuid;
 }
 
-final castScrollReturnTargetProvider =
-    StateProvider<CastScrollReturnTarget?>((ref) => null);
+final castScrollReturnTargetProvider = StateProvider<CastScrollReturnTarget?>(
+  (ref) => null,
+);
 
 final dioClientProvider = Provider<DioClient>((ref) {
   final prefsManager = ref.watch(preferencesManagerProvider);
@@ -225,6 +248,12 @@ final iTagRepositoryProvider = Provider<ITagRepository>((ref) {
   return TagRepositoryImpl(remoteDataSource, language: language);
 });
 
+/// Download tasks share the authenticated media client.
+final videoDownloadRemoteDataSourceProvider =
+    Provider<VideoDownloadRemoteDataSource>((ref) {
+      return VideoDownloadRemoteDataSource(ref.watch(dioClientProvider));
+    });
+
 final mediaRemoteDataSourceProvider = Provider<MediaRemoteDataSource>((ref) {
   final dioClient = ref.watch(dioClientProvider);
   return MediaRemoteDataSource(dioClient);
@@ -243,8 +272,9 @@ final fileRemoteDataSourceProvider = Provider<FileRemoteDataSource>((ref) {
 });
 
 // Subtitle search / download remote data source provider
-final subtitleRemoteDataSourceProvider =
-    Provider<SubtitleRemoteDataSource>((ref) {
+final subtitleRemoteDataSourceProvider = Provider<SubtitleRemoteDataSource>((
+  ref,
+) {
   final dioClient = ref.watch(dioClientProvider);
   return SubtitleRemoteDataSource(dioClient);
 });
@@ -255,8 +285,10 @@ final flyNarwhalSettingsProvider = Provider<FlyNarwhalSettings>((ref) {
   return FlyNarwhalSettings(prefs, userGuid: userGuid);
 });
 
-final Provider<FlyNarwhalRemoteDataSource> flyNarwhalRemoteDataSourceProvider =
-    Provider<FlyNarwhalRemoteDataSource>((ref) {
+final Provider<FlyNarwhalRemoteDataSource>
+flyNarwhalRemoteDataSourceProvider = Provider<FlyNarwhalRemoteDataSource>((
+  ref,
+) {
   final prefsManager = ref.watch(preferencesManagerProvider);
   // Watched so the data source is rebuilt when the connection settings (or the
   // user scope they come from) change; the callbacks below read them live, so
@@ -286,7 +318,9 @@ final Provider<FlyNarwhalRemoteDataSource> flyNarwhalRemoteDataSourceProvider =
         return;
       }
       lastClientVersionToastAt = now;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             message,
             type: ToastType.failed,
             category: 'fly-narwhal-client-version',
@@ -313,7 +347,9 @@ final Provider<FlyNarwhalRemoteDataSource> flyNarwhalRemoteDataSourceProvider =
         ResponseCodes.authCodeLegacyDisabled => l10n.authCodeLegacyDisabled,
         _ => message,
       };
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             localized,
             type: ToastType.failed,
             category: 'fly-narwhal-auth-code',
@@ -355,188 +391,218 @@ String _ensureInstanceId(PreferencesManager prefsManager) {
 }
 
 final smartSkipConfigControllerProvider =
-    StateNotifierProvider<SmartSkipConfigController, SmartSkipConfigState>(
-        (ref) {
-  return SmartSkipConfigController(
-    ref.watch(flyNarwhalRemoteDataSourceProvider),
-    getL10n: () => lookupAppLocalizations(
-      AppLanguage.localeFromValue(ref.read(settingsProvider).language),
-    ),
-  );
-});
+    StateNotifierProvider<SmartSkipConfigController, SmartSkipConfigState>((
+      ref,
+    ) {
+      return SmartSkipConfigController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+        getL10n: () => lookupAppLocalizations(
+          AppLanguage.localeFromValue(ref.read(settingsProvider).language),
+        ),
+      );
+    });
 
 final gpuDecodeConfigControllerProvider =
-    StateNotifierProvider<GpuDecodeConfigController, GpuDecodeConfigState>(
-        (ref) {
-  return GpuDecodeConfigController(ref.watch(flyNarwhalRemoteDataSourceProvider));
-});
+    StateNotifierProvider<GpuDecodeConfigController, GpuDecodeConfigState>((
+      ref,
+    ) {
+      return GpuDecodeConfigController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+      );
+    });
 
 final danmuSourceConfigControllerProvider =
-    StateNotifierProvider<DanmuSourceConfigController, DanmuSourceConfigState>(
-        (ref) {
-  return DanmuSourceConfigController(
-    ref.watch(flyNarwhalRemoteDataSourceProvider),
-    getL10n: () => lookupAppLocalizations(
-      AppLanguage.localeFromValue(ref.read(settingsProvider).language),
-    ),
-  );
-});
+    StateNotifierProvider<DanmuSourceConfigController, DanmuSourceConfigState>((
+      ref,
+    ) {
+      return DanmuSourceConfigController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+        getL10n: () => lookupAppLocalizations(
+          AppLanguage.localeFromValue(ref.read(settingsProvider).language),
+        ),
+      );
+    });
 
 class _ClientVersionCache {
   String value = '';
 }
 
 // 版本头注入是同步的，这里提前把 APP_FULL_VERSION/pubspec 解析结果缓存成字符串。
-final _flyNarwhalClientVersionCacheProvider =
-    Provider<_ClientVersionCache>((ref) {
+final _flyNarwhalClientVersionCacheProvider = Provider<_ClientVersionCache>((
+  ref,
+) {
   final cache = _ClientVersionCache();
-  ref.read(currentAppVersionProvider.future).then((version) {
-    cache.value = version;
-  }).catchError((_) {});
+  ref
+      .read(currentAppVersionProvider.future)
+      .then((version) {
+        cache.value = version;
+      })
+      .catchError((_) {});
   return cache;
 });
 
-final flyNarwhalConnectionTestProvider = StateNotifierProvider<
-    FlyNarwhalConnectionTestNotifier, AsyncValue<String?>>((ref) {
-  final dataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
-  return FlyNarwhalConnectionTestNotifier(
-    dataSource,
-    () => lookupAppLocalizations(
-      AppLanguage.localeFromValue(ref.read(settingsProvider).language),
-    ),
-  );
-});
+final flyNarwhalConnectionTestProvider =
+    StateNotifierProvider<
+      FlyNarwhalConnectionTestNotifier,
+      AsyncValue<String?>
+    >((ref) {
+      final dataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
+      return FlyNarwhalConnectionTestNotifier(
+        dataSource,
+        () => lookupAppLocalizations(
+          AppLanguage.localeFromValue(ref.read(settingsProvider).language),
+        ),
+      );
+    });
 
-final smartAnalysisControllerProvider = StateNotifierProvider<
-    SmartAnalysisController, SmartAnalysisSubmissionState>((ref) {
-  final flyNarwhalDataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
-  final mediaDataSource = ref.watch(mediaRemoteDataSourceProvider);
-  return SmartAnalysisController(
-    flyNarwhalDataSource,
-    mediaDataSource,
-    getL10n: () => lookupAppLocalizations(
-      AppLanguage.localeFromValue(ref.read(settingsProvider).language),
-    ),
-    // These run outside the season page's lifetime (a submission can finish
-    // long after the user navigated away), so they must not resurrect a season
-    // whose page is gone.
-    startSeasonPolling: (seasonGuid) {
-      ref
-          .read(seasonAnalysisStatusControllerProvider.notifier)
-          .startForcedBackgroundPolling(seasonGuid);
-    },
-    // Draw the "准备中" status immediately after PREPARING is accepted,
-    // before the slow episode collection and analyze submission.
-    startSeasonPreparedPolling: (seasonGuid) {
-      ref
-          .read(seasonAnalysisStatusControllerProvider.notifier)
-          .startBackgroundPolling(seasonGuid);
-    },
-    resolveUserGuid: () => ref.read(currentUserGuidProvider),
-    // media/stream probe identifies the client like the player does (md5 of
-    // the login token) when detecting netdisk/STRM media.
-    resolveToken: () => ref.read(preferencesManagerProvider).getToken(),
-    isLegacyLimited: () => ref.read(legacyAuthRestrictedProvider),
-  );
-});
+final smartAnalysisControllerProvider =
+    StateNotifierProvider<
+      SmartAnalysisController,
+      SmartAnalysisSubmissionState
+    >((ref) {
+      final flyNarwhalDataSource = ref.watch(
+        flyNarwhalRemoteDataSourceProvider,
+      );
+      final mediaDataSource = ref.watch(mediaRemoteDataSourceProvider);
+      return SmartAnalysisController(
+        flyNarwhalDataSource,
+        mediaDataSource,
+        getL10n: () => lookupAppLocalizations(
+          AppLanguage.localeFromValue(ref.read(settingsProvider).language),
+        ),
+        // These run outside the season page's lifetime (a submission can finish
+        // long after the user navigated away), so they must not resurrect a season
+        // whose page is gone.
+        startSeasonPolling: (seasonGuid) {
+          ref
+              .read(seasonAnalysisStatusControllerProvider.notifier)
+              .startForcedBackgroundPolling(seasonGuid);
+        },
+        // Draw the "准备中" status immediately after PREPARING is accepted,
+        // before the slow episode collection and analyze submission.
+        startSeasonPreparedPolling: (seasonGuid) {
+          ref
+              .read(seasonAnalysisStatusControllerProvider.notifier)
+              .startBackgroundPolling(seasonGuid);
+        },
+        resolveUserGuid: () => ref.read(currentUserGuidProvider),
+        // media/stream probe identifies the client like the player does (md5 of
+        // the login token) when detecting netdisk/STRM media.
+        resolveToken: () => ref.read(preferencesManagerProvider).getToken(),
+        isLegacyLimited: () => ref.read(legacyAuthRestrictedProvider),
+      );
+    });
 
-final smartAnalysisStatusControllerProvider = StateNotifierProvider<
-    SmartAnalysisStatusController, SmartAnalysisStatusState>((ref) {
-  final dataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
-  final settings = ref.watch(flyNarwhalSettingsProvider);
-  return SmartAnalysisStatusController(dataSource, settings);
-});
+final smartAnalysisStatusControllerProvider =
+    StateNotifierProvider<
+      SmartAnalysisStatusController,
+      SmartAnalysisStatusState
+    >((ref) {
+      final dataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
+      final settings = ref.watch(flyNarwhalSettingsProvider);
+      return SmartAnalysisStatusController(dataSource, settings);
+    });
 
 final smartSkipSettingsControllerProvider =
-    StateNotifierProvider<SmartSkipSettingsController, SmartSkipSettingsState>(
-        (ref) {
-  final controller = SmartSkipSettingsController(
-    ref.watch(preferencesManagerProvider),
-  );
-  ref.listen<AsyncValue<UserInfo?>>(userInfoProvider, (previous, next) {
-    controller.updateUserInfo(next.valueOrNull);
-  }, fireImmediately: true);
-  return controller;
-});
+    StateNotifierProvider<SmartSkipSettingsController, SmartSkipSettingsState>((
+      ref,
+    ) {
+      final controller = SmartSkipSettingsController(
+        ref.watch(preferencesManagerProvider),
+      );
+      ref.listen<AsyncValue<UserInfo?>>(userInfoProvider, (previous, next) {
+        controller.updateUserInfo(next.valueOrNull);
+      }, fireImmediately: true);
+      return controller;
+    });
 
 final skipSwitchesControllerProvider =
     StateNotifierProvider<SkipSwitchesController, SkipSwitchesState>((ref) {
-  final controller = SkipSwitchesController(
-    ref.watch(preferencesManagerProvider),
-  );
-  ref.listen<AsyncValue<UserInfo?>>(userInfoProvider, (previous, next) {
-    controller.updateUserInfo(next.valueOrNull);
-  }, fireImmediately: true);
-  return controller;
-});
+      final controller = SkipSwitchesController(
+        ref.watch(preferencesManagerProvider),
+      );
+      ref.listen<AsyncValue<UserInfo?>>(userInfoProvider, (previous, next) {
+        controller.updateUserInfo(next.valueOrNull);
+      }, fireImmediately: true);
+      return controller;
+    });
 
-final seasonAnalysisStatusControllerProvider = StateNotifierProvider<
-    SeasonAnalysisStatusController,
-    Map<String, SeasonAnalysisStatusEntry>>((ref) {
-  return SeasonAnalysisStatusController(
-    ref.watch(flyNarwhalRemoteDataSourceProvider),
-  );
-});
+final seasonAnalysisStatusControllerProvider =
+    StateNotifierProvider<
+      SeasonAnalysisStatusController,
+      Map<String, SeasonAnalysisStatusEntry>
+    >((ref) {
+      return SeasonAnalysisStatusController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+      );
+    });
 
 final episodeAnalysisControllerProvider =
-    StateNotifierProvider<EpisodeAnalysisController, EpisodeAnalysisState>(
-        (ref) {
-  return EpisodeAnalysisController(
-    ref.watch(flyNarwhalRemoteDataSourceProvider),
-  );
-});
+    StateNotifierProvider<EpisodeAnalysisController, EpisodeAnalysisState>((
+      ref,
+    ) {
+      return EpisodeAnalysisController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+      );
+    });
 
 final thumbnailSpriteCacheProvider = Provider<ThumbnailSpriteCache>((ref) {
   return ThumbnailSpriteCache();
 });
 
-final thumbnailDecodedSheetCacheProvider =
-    Provider<ThumbnailDecodedSheetCache>((ref) {
-  return ThumbnailDecodedSheetCache();
-});
+final thumbnailMenuControllerProvider =
+    StateNotifierProvider.family<
+      ThumbnailMenuController,
+      ThumbnailMenuState,
+      String
+    >((ref, guid) {
+      return ThumbnailMenuController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+        ref.watch(flyNarwhalSettingsProvider),
+        guid,
+        isLegacyLimited: () => ref.read(legacyAuthRestrictedProvider),
+      );
+    });
 
-final thumbnailMenuControllerProvider = StateNotifierProvider.family<
-    ThumbnailMenuController, ThumbnailMenuState, String>((ref, guid) {
-  return ThumbnailMenuController(
-    ref.watch(flyNarwhalRemoteDataSourceProvider),
-    ref.watch(flyNarwhalSettingsProvider),
-    guid,
-    isLegacyLimited: () => ref.read(legacyAuthRestrictedProvider),
-  );
-});
+/// Identifies the movie and its optional server-side thumbnail lookup path.
+typedef PlayerThumbnailSource = ({String guid, String? filePath});
 
-final playerThumbnailControllerProvider = StateNotifierProvider.family<
-    PlayerThumbnailController, ThumbnailMetadata?, String>((ref, mediaGuid) {
-  return PlayerThumbnailController(
-    ref.watch(flyNarwhalRemoteDataSourceProvider),
-    ref.watch(flyNarwhalSettingsProvider),
-    ref.watch(thumbnailSpriteCacheProvider),
-    ref.watch(thumbnailDecodedSheetCacheProvider),
-    mediaGuid,
-  );
-});
+/// The last player leaving a movie releases its decoded sheets, not its files.
+final playerThumbnailControllerProvider = StateNotifierProvider.autoDispose
+    .family<PlayerThumbnailController, ThumbnailMetadata?, PlayerThumbnailSource>(
+      (ref, source) {
+        final controller = PlayerThumbnailController(
+          ref.watch(flyNarwhalRemoteDataSourceProvider),
+          ref.watch(flyNarwhalSettingsProvider),
+          ref.watch(thumbnailSpriteCacheProvider),
+          ThumbnailDecodedSheetCache(),
+          source.guid,
+        );
+        unawaited(controller.init(filePath: source.filePath));
+        return controller;
+      },
+    );
 
-final thumbnailScanConfigControllerProvider = StateNotifierProvider<
-    ThumbnailScanConfigController, ThumbnailScanConfigState>((ref) {
-  return ThumbnailScanConfigController(
-    ref.watch(flyNarwhalRemoteDataSourceProvider),
-    getL10n: () => lookupAppLocalizations(
-      AppLanguage.localeFromValue(ref.read(settingsProvider).language),
-    ),
-  );
-});
+final thumbnailScanConfigControllerProvider =
+    StateNotifierProvider<
+      ThumbnailScanConfigController,
+      ThumbnailScanConfigState
+    >((ref) {
+      return ThumbnailScanConfigController(
+        ref.watch(flyNarwhalRemoteDataSourceProvider),
+        getL10n: () => lookupAppLocalizations(
+          AppLanguage.localeFromValue(ref.read(settingsProvider).language),
+        ),
+      );
+    });
 
 /// Drops the decoded sprite sheets of every live player controller.
-///
-/// The controllers own the decoded images, so a reset has to go through them:
-/// the per-media caches cannot be enumerated, and disposing an image the
-/// progress bar is still painting throws inside `drawImageRect`.
 void dropAllDecodedSpriteSheets(ProviderContainer container) {
   for (final element in container.getAllProviderElements()) {
     final provider = element.origin;
     final argument = provider.argument;
     if (provider.from != playerThumbnailControllerProvider ||
-        argument is! String) {
+        argument is! PlayerThumbnailSource) {
       continue;
     }
     container
@@ -545,34 +611,119 @@ void dropAllDecodedSpriteSheets(ProviderContainer container) {
   }
 }
 
+final danmakuCacheStoreProvider = Provider<DanmakuCacheStore>((ref) {
+  return DanmakuCacheStore();
+});
+
 final danmakuControllerProvider =
     StateNotifierProvider<DanmakuController, DanmakuState>((ref) {
-  final dataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
-  final settingsManager = ref.watch(playerSettingsManagerProvider);
-  final controller = DanmakuController(
-    dataSource,
-    settingsManager,
-    () {
-      final settings = ref.read(settingsProvider);
-      return settings.flyNarwhalServerEnabled &&
-          settings.flyNarwhalServerBaseUrl.isNotEmpty &&
-          settings.hasFlyNarwhalAuthCode;
-    },
-  );
-  ref.listen<SettingsState>(settingsProvider, (previous, next) {
-    final wasAvailable = previous != null &&
-        previous.flyNarwhalServerEnabled &&
-        previous.flyNarwhalServerBaseUrl.isNotEmpty &&
-        previous.hasFlyNarwhalAuthCode;
-    final isAvailable = next.flyNarwhalServerEnabled &&
-        next.flyNarwhalServerBaseUrl.isNotEmpty &&
-        next.hasFlyNarwhalAuthCode;
-    if (wasAvailable && !isAvailable) {
-      controller.clear();
-    }
+      final dataSource = ref.watch(flyNarwhalRemoteDataSourceProvider);
+      final settingsManager = ref.watch(playerSettingsManagerProvider);
+      final controller = DanmakuController(
+        dataSource,
+        settingsManager,
+        () {
+          final settings = ref.read(settingsProvider);
+          return settings.flyNarwhalServerEnabled &&
+              settings.flyNarwhalServerBaseUrl.isNotEmpty &&
+              settings.hasFlyNarwhalAuthCode;
+        },
+        ref.watch(danmakuCacheStoreProvider),
+      );
+      ref.listen<SettingsState>(settingsProvider, (previous, next) {
+        final wasAvailable =
+            previous != null &&
+            previous.flyNarwhalServerEnabled &&
+            previous.flyNarwhalServerBaseUrl.isNotEmpty &&
+            previous.hasFlyNarwhalAuthCode;
+        final isAvailable =
+            next.flyNarwhalServerEnabled &&
+            next.flyNarwhalServerBaseUrl.isNotEmpty &&
+            next.hasFlyNarwhalAuthCode;
+        if (wasAvailable && !isAvailable) {
+          controller.clear();
+        }
+      });
+      return controller;
+    });
+
+class CustomAppearance {
+  const CustomAppearance({
+    required this.id,
+    required this.path,
+    required this.name,
+    this.blur = 50,
+    this.opacity = 50,
+    this.useGlass = false,
+    this.accent,
+    this.mode = AppearanceMode.system,
   });
-  return controller;
-});
+  final String id, path, name;
+  final double blur, opacity;
+  final AppearanceMode mode;
+
+  /// Enables glass surfaces for this background only.
+  final bool useGlass;
+
+  /// Null preserves the original Fluent blue swatch.
+  final ui.Color? accent;
+
+  CustomAppearance copyWith({
+    bool? useGlass,
+    ui.Color? accent,
+    double? blur,
+    double? opacity,
+    AppearanceMode? mode,
+  }) => CustomAppearance(
+    useGlass: useGlass ?? this.useGlass,
+    accent: accent ?? this.accent,
+    id: id,
+    path: path,
+    name: name,
+    blur: blur ?? this.blur,
+    opacity: opacity ?? this.opacity,
+    mode: mode ?? this.mode,
+  );
+  Map<String, Object> toJson() => {
+    'id': id,
+    'path': path,
+    'name': name,
+    'useGlass': useGlass,
+    if (accent != null) 'accent': accent!.toARGB32(),
+    'blur': blur,
+    'opacity': opacity,
+    'mode': mode.name,
+  };
+  static List<CustomAppearance> decode(String? input) {
+    if (input == null) return [];
+    try {
+      return (jsonDecode(input) as List)
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (x) => CustomAppearance(
+              id: x['id'] as String,
+              useGlass: x['useGlass'] == true,
+              accent: switch (x['accent']) {
+                int value when value >= 0xff000000 && value <= 0xffffffff =>
+                  ui.Color(value),
+                _ => null,
+              },
+              path: x['path'] as String,
+              name: x['name'] as String,
+              blur: ((x['blur'] as num?)?.toDouble() ?? 50).clamp(0, 100),
+              opacity: ((x['opacity'] as num?)?.toDouble() ?? 50).clamp(0, 100),
+              mode: AppearanceMode.fromStored(
+                x['mode'] as String?,
+                AppearanceMode.system,
+              ),
+            ),
+          )
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+}
 
 class SettingsState {
   final bool followSystemTheme;
@@ -584,6 +735,36 @@ class SettingsState {
   final String flyNarwhalServerBaseUrl;
   final bool hasFlyNarwhalAuthCode;
   final bool playerDetailsLiquidGlass;
+  final bool shellFrostedGlass;
+  final AppearanceTheme appearanceTheme;
+  final List<CustomAppearance> customThemes;
+  final String? selectedCustomId;
+  CustomAppearance? get selectedCustom =>
+      customThemes.where((x) => x.id == selectedCustomId).firstOrNull;
+  final AppearanceMode? carbonMode;
+  final AppearanceMode? frostedMode;
+  final Map<AppearanceTheme, AppearanceMode> themeModes;
+  final double liquidGlassTint;
+
+  AppearanceMode modeFor(AppearanceTheme theme) {
+    if (theme == AppearanceTheme.custom) {
+      return selectedCustom?.mode ?? AppearanceMode.system;
+    }
+    if (!theme.supportsMode) {
+      return theme.isFixedLight ? AppearanceMode.light : AppearanceMode.dark;
+    }
+    if (theme.isMorandi) return themeModes[theme] ?? AppearanceMode.system;
+    final legacyMode = followSystemTheme
+        ? AppearanceMode.system
+        : darkMode
+        ? AppearanceMode.dark
+        : AppearanceMode.light;
+    return (theme == AppearanceTheme.frostedGlass ? frostedMode : carbonMode) ??
+        legacyMode;
+  }
+
+  AppearanceMode get appearanceMode => modeFor(appearanceTheme);
+
   final List<SslTrustEntry> sslWhitelist;
 
   const SettingsState({
@@ -596,6 +777,14 @@ class SettingsState {
     required this.flyNarwhalServerBaseUrl,
     required this.hasFlyNarwhalAuthCode,
     this.playerDetailsLiquidGlass = true,
+    this.shellFrostedGlass = true,
+    this.appearanceTheme = AppearanceTheme.carbon,
+    this.customThemes = const [],
+    this.selectedCustomId,
+    this.carbonMode,
+    this.frostedMode,
+    this.themeModes = const {},
+    this.liquidGlassTint = LiquidGlassTint.standard,
     this.sslWhitelist = const <SslTrustEntry>[],
   });
 
@@ -616,6 +805,15 @@ class SettingsState {
     String? flyNarwhalServerBaseUrl,
     bool? hasFlyNarwhalAuthCode,
     bool? playerDetailsLiquidGlass,
+    bool? shellFrostedGlass,
+    AppearanceTheme? appearanceTheme,
+    List<CustomAppearance>? customThemes,
+    String? selectedCustomId,
+    bool clearSelectedCustom = false,
+    AppearanceMode? carbonMode,
+    AppearanceMode? frostedMode,
+    Map<AppearanceTheme, AppearanceMode>? themeModes,
+    double? liquidGlassTint,
     List<SslTrustEntry>? sslWhitelist,
   }) {
     return SettingsState(
@@ -633,6 +831,16 @@ class SettingsState {
           hasFlyNarwhalAuthCode ?? this.hasFlyNarwhalAuthCode,
       playerDetailsLiquidGlass:
           playerDetailsLiquidGlass ?? this.playerDetailsLiquidGlass,
+      shellFrostedGlass: shellFrostedGlass ?? this.shellFrostedGlass,
+      appearanceTheme: appearanceTheme ?? this.appearanceTheme,
+      customThemes: customThemes ?? this.customThemes,
+      selectedCustomId: clearSelectedCustom
+          ? null
+          : selectedCustomId ?? this.selectedCustomId,
+      carbonMode: carbonMode ?? this.carbonMode,
+      frostedMode: frostedMode ?? this.frostedMode,
+      themeModes: themeModes ?? this.themeModes,
+      liquidGlassTint: liquidGlassTint ?? this.liquidGlassTint,
       sslWhitelist: sslWhitelist ?? this.sslWhitelist,
     );
   }
@@ -640,22 +848,49 @@ class SettingsState {
 
 class SettingsNotifier extends StateNotifier<SettingsState> {
   SettingsNotifier(this._prefs, this._flyNarwhalSettings, {String? userGuid})
-      : _userGuid = PreferencesManager.normalizeGuid(userGuid),
-        super(SettingsState(
+    : _userGuid = PreferencesManager.normalizeGuid(userGuid),
+      super(
+        SettingsState(
           followSystemTheme: _prefs.getFollowSystemTheme(userGuid: userGuid),
           darkMode: _prefs.getDarkMode(userGuid: userGuid),
-          navigationDisplayMode:
-              _prefs.getNavigationDisplayMode(userGuid: userGuid),
+          navigationDisplayMode: _prefs.getNavigationDisplayMode(
+            userGuid: userGuid,
+          ),
           uiFontScale: _prefs.getUiFontScale(userGuid: userGuid),
           language: _prefs.getLanguage(userGuid: userGuid),
           flyNarwhalServerEnabled: _flyNarwhalSettings.enabled,
           flyNarwhalServerBaseUrl: _flyNarwhalSettings.baseUrl?.trim() ?? '',
           hasFlyNarwhalAuthCode:
               _flyNarwhalSettings.authCode?.trim().isNotEmpty ?? false,
-          playerDetailsLiquidGlass:
-              _prefs.getPlayerDetailsLiquidGlass(userGuid: userGuid),
+          playerDetailsLiquidGlass: _prefs.getPlayerDetailsLiquidGlass(
+            userGuid: userGuid,
+          ),
+          shellFrostedGlass: _prefs.getShellFrostedGlass(userGuid: userGuid),
+          appearanceTheme: _initialAppearance(_prefs, userGuid),
+          customThemes: CustomAppearance.decode(
+            _prefs.getCustomThemes(userGuid),
+          ),
+          selectedCustomId: _prefs.getSelectedCustomTheme(userGuid),
+          carbonMode: _loadAppearanceMode(
+            _prefs,
+            AppearanceTheme.carbon,
+            userGuid,
+          ),
+          frostedMode: _loadAppearanceMode(
+            _prefs,
+            AppearanceTheme.frostedGlass,
+            userGuid,
+          ),
+          themeModes: {
+            for (final theme in AppearanceTheme.values.where(
+              (t) => t.isMorandi,
+            ))
+              theme: ?_loadAppearanceMode(_prefs, theme, userGuid),
+          },
+          liquidGlassTint: _prefs.getLiquidGlassTint(userGuid),
           sslWhitelist: SslTrustManager.instance.persistedEntries.toList(),
-        )) {
+        ),
+      ) {
     // 首次运行（该作用域无语言记录）时固化系统语言推断结果，
     // 使后续系统语言变化不再影响已确定的界面语言。
     if (!_prefs.hasStoredLanguage(userGuid: _userGuid)) {
@@ -666,6 +901,202 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   final PreferencesManager _prefs;
   final FlyNarwhalSettings _flyNarwhalSettings;
   final String? _userGuid;
+
+  static AppearanceTheme _initialAppearance(
+    PreferencesManager prefs,
+    String? guid,
+  ) {
+    final theme = AppearanceTheme.resolve(
+      prefs.getAppearanceTheme(guid),
+      macOS: supportsFrostedGlass,
+      legacyGlass: prefs.hadFrostedGlassEnabled(guid),
+    );
+    if (theme == AppearanceTheme.custom) {
+      final selected = prefs.getSelectedCustomTheme(guid);
+      if (!CustomAppearance.decode(prefs.getCustomThemes(guid))
+          .any((x) => x.id == selected)) {
+        return AppearanceTheme.carbon;
+      }
+    }
+    return theme;
+  }
+
+  Future<void> _customWrites = Future.value();
+  Future<void> _saveCustomThemes(String guid, List<CustomAppearance> themes) {
+    final encoded = jsonEncode(themes.map((x) => x.toJson()).toList());
+    _customWrites = _customWrites
+        .catchError((_) {})
+        .then((_) => _prefs.saveCustomThemes(encoded, guid));
+    return _customWrites;
+  }
+
+  static AppearanceMode? _loadAppearanceMode(
+    PreferencesManager prefs,
+    AppearanceTheme theme,
+    String? guid,
+  ) {
+    final stored = prefs.getAppearanceMode(theme.name, guid);
+    return AppearanceMode.values
+        .where((mode) => mode.name == stored)
+        .firstOrNull;
+  }
+
+  Future<void> _appearanceWrites = Future.value();
+
+  Future<void> setAppearanceTheme(AppearanceTheme theme) async {
+    final guid = _userGuid;
+    if (guid == null ||
+        !AppearanceTheme.available(macOS: supportsFrostedGlass)
+            .contains(theme)) {
+      return;
+    }
+    state = state.copyWith(appearanceTheme: theme);
+    _appearanceWrites = _appearanceWrites
+        .catchError((_) {})
+        .then((_) => _prefs.saveAppearanceTheme(theme.name, guid));
+    await _appearanceWrites;
+  }
+
+  Future<void> setAppearanceMode(AppearanceMode mode) async {
+    final guid = _userGuid;
+    final theme = state.appearanceTheme;
+    if (guid == null || !theme.supportsMode) return;
+    if (theme == AppearanceTheme.custom) {
+      final current = state.selectedCustom;
+      if (current == null) return;
+      await _updateCustom(current.copyWith(mode: mode));
+      return;
+    }
+    state = theme.isMorandi
+        ? state.copyWith(themeModes: {...state.themeModes, theme: mode})
+        : theme == AppearanceTheme.frostedGlass
+        ? state.copyWith(frostedMode: mode)
+        : state.copyWith(carbonMode: mode);
+    await _prefs.saveAppearanceMode(theme.name, mode.name, guid);
+  }
+
+  Future<void> setLiquidGlassTint(double value) async {
+    final userGuid = _userGuid;
+    if (userGuid == null) return;
+    final tint = LiquidGlassTint.clamp(value);
+    state = state.copyWith(liquidGlassTint: tint);
+    await _prefs.saveLiquidGlassTint(tint, userGuid);
+  }
+
+  Future<void> _updateCustom(CustomAppearance value) async {
+    final guid = _userGuid;
+    if (guid == null) return;
+    final themes = [
+      for (final x in state.customThemes)
+        if (x.id == value.id) value else x,
+    ];
+    state = state.copyWith(customThemes: themes);
+    await _saveCustomThemes(guid, themes);
+  }
+
+  /// Changes glass surfaces for the selected background.
+  Future<void> setCustomGlass(bool enabled) async {
+    final theme = state.selectedCustom;
+    if (theme != null) await _updateCustom(theme.copyWith(useGlass: enabled));
+  }
+
+  /// Saves an opaque accent for the selected background.
+  Future<void> setCustomAccent(ui.Color color) async {
+    final theme = state.selectedCustom;
+    if (theme != null)
+      await _updateCustom(theme.copyWith(accent: color.withAlpha(255)));
+  }
+
+  Future<void> setCustomBlur(double value) async {
+    final theme = state.selectedCustom;
+    if (theme != null) {
+      await _updateCustom(theme.copyWith(blur: value.clamp(0, 100)));
+    }
+  }
+
+  Future<void> setCustomOpacity(double value) async {
+    final theme = state.selectedCustom;
+    if (theme != null) {
+      await _updateCustom(theme.copyWith(opacity: value.clamp(0, 100)));
+    }
+  }
+
+  Future<void> selectCustomTheme(String id) async {
+    final guid = _userGuid;
+    if (guid == null || !state.customThemes.any((x) => x.id == id)) return;
+    state = state.copyWith(
+      appearanceTheme: AppearanceTheme.custom,
+      selectedCustomId: id,
+    );
+    _appearanceWrites = _appearanceWrites.catchError((_) {}).then((_) async {
+      await _prefs.saveSelectedCustomTheme(id, guid);
+      await _prefs.saveAppearanceTheme(AppearanceTheme.custom.name, guid);
+    });
+    await _appearanceWrites;
+  }
+
+  /// Removes an imported background without touching the original image.
+  Future<void> deleteCustomTheme(String id) async {
+    final guid = _userGuid;
+    final image = state.customThemes.where((x) => x.id == id).firstOrNull;
+    if (guid == null || image == null) return;
+    final selected = state.selectedCustomId == id;
+    final active = selected && state.appearanceTheme == AppearanceTheme.custom;
+    final themes = state.customThemes.where((x) => x.id != id).toList();
+    state = state.copyWith(
+      customThemes: themes,
+      clearSelectedCustom: selected,
+      appearanceTheme: active ? AppearanceTheme.carbon : state.appearanceTheme,
+    );
+    if (selected) {
+      _appearanceWrites = _appearanceWrites.catchError((_) {}).then((_) async {
+        if (active)
+          await _prefs.saveAppearanceTheme(AppearanceTheme.carbon.name, guid);
+        await _prefs.saveSelectedCustomTheme(null, guid);
+      });
+    }
+    await Future.wait([_appearanceWrites, _saveCustomThemes(guid, themes)]);
+    if (p.basename(image.path) != id ||
+        p.basename(p.dirname(image.path)) != 'appearance_images' ||
+        id == '.' ||
+        id == '..')
+      return;
+    try {
+      final dir = await getApplicationSupportDirectory();
+      if (image.path == p.join(dir.path, 'appearance_images', id)) {
+        await File(image.path).delete();
+      }
+    } on FileSystemException {
+      // The imported copy may already have been removed outside the app.
+    }
+  }
+
+  Future<void> addCustomImages(List<XFile> files) async {
+    final guid = _userGuid;
+    if (guid == null) return;
+    final dir = Directory(
+      p.join(
+        (await getApplicationSupportDirectory()).path,
+        'appearance_images',
+      ),
+    );
+    await dir.create(recursive: true);
+    for (final file in files) {
+      final bytes = await file.readAsBytes();
+      final codec = await ui.instantiateImageCodec(bytes);
+      codec.dispose();
+      final id = const Uuid().v4();
+      final path = p.join(dir.path, id);
+      await File(path).writeAsBytes(bytes, flush: true);
+      if (!mounted) return;
+      final theme = CustomAppearance(id: id, path: path, name: file.name);
+      final themes = [...state.customThemes, theme];
+      state = state.copyWith(customThemes: themes);
+      await _saveCustomThemes(guid, themes);
+      if (!mounted) return;
+      await selectCustomTheme(id);
+    }
+  }
 
   Future<void> setFollowSystemTheme(bool value) async {
     await _prefs.saveFollowSystemTheme(value, userGuid: _userGuid);
@@ -685,6 +1116,13 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   Future<void> setPlayerDetailsLiquidGlass(bool value) async {
     await _prefs.savePlayerDetailsLiquidGlass(value, userGuid: _userGuid);
     state = state.copyWith(playerDetailsLiquidGlass: value);
+  }
+
+  Future<void> setShellFrostedGlass(bool value) async {
+    final userGuid = _userGuid;
+    if (userGuid == null) return;
+    await _prefs.saveShellFrostedGlass(value, userGuid: userGuid);
+    if (mounted) state = state.copyWith(shellFrostedGlass: value);
   }
 
   Future<void> setUiFontScale(String value) async {
@@ -745,17 +1183,18 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   }
 }
 
-final settingsProvider =
-    StateNotifierProvider<SettingsNotifier, SettingsState>((ref) {
-  final prefs = ref.watch(preferencesManagerProvider);
-  final flyNarwhalSettings = ref.watch(flyNarwhalSettingsProvider);
-  final userGuid = ref.watch(currentUserGuidProvider);
-  return SettingsNotifier(prefs, flyNarwhalSettings, userGuid: userGuid);
-});
+final settingsProvider = StateNotifierProvider<SettingsNotifier, SettingsState>(
+  (ref) {
+    final prefs = ref.watch(preferencesManagerProvider);
+    final flyNarwhalSettings = ref.watch(flyNarwhalSettingsProvider);
+    final userGuid = ref.watch(currentUserGuidProvider);
+    return SettingsNotifier(prefs, flyNarwhalSettings, userGuid: userGuid);
+  },
+);
 
 class UserInfoNotifier extends StateNotifier<AsyncValue<UserInfo?>> {
   UserInfoNotifier(this._prefs, this._dataSource, this._invalidateSession)
-      : super(const AsyncValue.data(null));
+    : super(const AsyncValue.data(null));
 
   final PreferencesManager _prefs;
   final UserRemoteDataSource _dataSource;
@@ -765,7 +1204,8 @@ class UserInfoNotifier extends StateNotifier<AsyncValue<UserInfo?>> {
   Future<void> loadUserInfo({bool force = false}) async {
     final token = _prefs.getToken();
     final baseUrl = _prefs.getBaseUrl();
-    final isLoggedIn = token != null &&
+    final isLoggedIn =
+        token != null &&
         token.isNotEmpty &&
         baseUrl != null &&
         baseUrl.isNotEmpty;
@@ -803,14 +1243,14 @@ class UserInfoNotifier extends StateNotifier<AsyncValue<UserInfo?>> {
 
 final userInfoProvider =
     StateNotifierProvider<UserInfoNotifier, AsyncValue<UserInfo?>>((ref) {
-  final prefs = ref.watch(preferencesManagerProvider);
-  final dataSource = ref.watch(userRemoteDataSourceProvider);
-  return UserInfoNotifier(
-    prefs,
-    dataSource,
-    ref.read(sessionStateControllerProvider).invalidateSession,
-  );
-});
+      final prefs = ref.watch(preferencesManagerProvider);
+      final dataSource = ref.watch(userRemoteDataSourceProvider);
+      return UserInfoNotifier(
+        prefs,
+        dataSource,
+        ref.read(sessionStateControllerProvider).invalidateSession,
+      );
+    });
 
 const _imageCacheKey = 'fly_narwhal_memory_cache';
 

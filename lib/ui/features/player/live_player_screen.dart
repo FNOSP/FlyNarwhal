@@ -35,6 +35,7 @@ import 'widgets/fullscreen_control.dart';
 import 'widgets/player_action_button.dart';
 import 'widgets/volume_control.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
+import '../../shared/g2_corner.dart';
 
 /// IPTV live-channel player, mirroring the web live player: top bar with
 /// back button, title and a "直播中" badge; bottom bar with play/pause on the
@@ -670,7 +671,7 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
                     horizontal: 24,
                     vertical: 16,
                   ),
-                  decoration: BoxDecoration(
+                  decoration: g2Decoration(
                     color: const Color(0xCC000000),
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -847,7 +848,7 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
                       horizontal: 6,
                       vertical: 2,
                     ),
-                    decoration: BoxDecoration(
+                    decoration: g2Decoration(
                       color: const Color(0xFF3B82F6),
                       borderRadius: BorderRadius.circular(4),
                     ),

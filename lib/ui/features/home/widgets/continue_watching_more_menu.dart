@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 
+import '../../../shared/overlay_glass.dart';
 import '../../../shared/semi_icons.dart';
 import '../../../../data/models/home_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -100,6 +101,35 @@ class _ContinueWatchMenuPanelState extends State<_ContinueWatchMenuPanel> {
     ];
 
     final theme = FluentTheme.of(context);
+    final panel = SizedBox(
+      width: _kMenuWidth,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < entries.length; i++) ...[
+              if (entries[i].action == ContinueWatchAction.deleteVideo)
+                _buildDivider(theme),
+              _ContinueWatchMenuItem(
+                key: ValueKey('continue-watch-menu-${entries[i].action.name}'),
+                label: entries[i].label,
+                iconBuilder: entries[i].icon,
+                isHovered: _hoveredIndex == i,
+                onHoverChanged: (hovered) {
+                  setState(() => _hoveredIndex = hovered ? i : null);
+                },
+                onPressed: () => widget.onSelected(entries[i].action),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (OverlayGlass.of(context)) {
+      return PopoverGlass(radius: _kPanelRadius, child: panel);
+    }
     // A translucent panel reads as glass over the poster artwork behind it.
     return Acrylic(
       tint: theme.resources.solidBackgroundFillColorBase,
@@ -107,39 +137,14 @@ class _ContinueWatchMenuPanelState extends State<_ContinueWatchMenuPanel> {
       blurAmount: 30,
       elevation: 8,
       shadowColor: Colors.black,
-      shape: RoundedRectangleBorder(
+      shape: RoundedSuperellipseBorder(
         borderRadius: BorderRadius.circular(_kPanelRadius),
         side: BorderSide(
           color: theme.resources.surfaceStrokeColorDefault,
           width: 1,
         ),
       ),
-      child: SizedBox(
-        width: _kMenuWidth,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var i = 0; i < entries.length; i++) ...[
-                if (entries[i].action == ContinueWatchAction.deleteVideo)
-                  _buildDivider(theme),
-                _ContinueWatchMenuItem(
-                  key: ValueKey('continue-watch-menu-${entries[i].action.name}'),
-                  label: entries[i].label,
-                  iconBuilder: entries[i].icon,
-                  isHovered: _hoveredIndex == i,
-                  onHoverChanged: (hovered) {
-                    setState(() => _hoveredIndex = hovered ? i : null);
-                  },
-                  onPressed: () => widget.onSelected(entries[i].action),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+      child: panel,
     );
   }
 

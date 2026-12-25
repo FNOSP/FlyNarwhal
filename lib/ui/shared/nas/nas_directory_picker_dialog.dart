@@ -11,6 +11,7 @@ import '../toast.dart';
 import 'add_nas_subtitle_dialog.dart' show SidebarItem;
 import 'nas_breadcrumb_bar.dart';
 import 'nas_file_browser.dart';
+import '../g2_corner.dart';
 
 const Color _nasBorderColor = Color(0x1AFDFDFD);
 const Color _nasSidebarSelectedColor = Color(0xB3002570);
@@ -120,11 +121,11 @@ class _NasDirectoryPickerDialogState
   Widget _buildBrowserContainer(List<SidebarItem> sidebarItems) {
     return Container(
       height: 380,
-      decoration: BoxDecoration(
-        border: Border.all(color: _nasBorderColor),
+      decoration: g2Decoration(
+        side: BorderSide(color: _nasBorderColor),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: ClipRRect(
+      child: G2ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: Column(
           children: [
@@ -312,7 +313,7 @@ class _PickerSidebarItemState extends State<_PickerSidebarItem> {
           width: double.infinity,
           margin: const EdgeInsets.symmetric(vertical: 2),
           padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: widget.isSelected
                 ? _nasSidebarSelectedColor
                 : _isHovered

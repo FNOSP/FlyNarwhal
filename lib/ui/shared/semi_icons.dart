@@ -38,6 +38,27 @@ class SemiIcons {
   static SvgPicture deleteVideo({double size = 16, Color? color}) =>
       _icon('delete_video', size, color);
 
+  static SvgPicture manageVersions({double size = 16, Color? color}) =>
+      _icon('manage_versions', size, color);
+
+  static SvgPicture refreshMetadata({double size = 16, Color? color}) =>
+      _icon('refresh_metadata', size, color);
+
+  /// Original web manual-matching pencil glyph.
+  static SvgPicture manualMatch({double size = 16, Color? color}) =>
+      _icon('manual_match', size, color);
+
+  /// Original web search-field clear glyph.
+  static SvgPicture matchClear({double size = 18, Color? color}) =>
+      _icon('match_clear', size, color);
+
+  /// Original web radio selection dot.
+  static SvgPicture matchRadio({double size = 16, Color? color}) =>
+      _icon('match_radio', size, color);
+
+  static SvgPicture editMetadata({double size = 16, Color? color}) =>
+      _icon('edit_metadata', size, color);
+
   static SvgPicture thumbnails({double size = 16, Color? color}) =>
       _icon('thumbnails', size, color);
 
@@ -46,8 +67,9 @@ class SemiIcons {
       '$_assetDir/$name.svg',
       width: size,
       height: size,
-      colorFilter:
-          color == null ? null : ColorFilter.mode(color, BlendMode.srcIn),
+      colorFilter: color == null
+          ? null
+          : ColorFilter.mode(color, BlendMode.srcIn),
     );
   }
 }

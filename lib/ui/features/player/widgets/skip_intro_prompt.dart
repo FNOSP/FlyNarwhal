@@ -1,6 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
+import '../../../shared/g2_corner.dart';
 
 const playerSkipIntroPromptKey = ValueKey('player-skip-intro-prompt');
 const playerSkipIntroUndoKey = ValueKey('player-skip-intro-undo');
@@ -72,7 +73,7 @@ class PlayerSkipPromptContainer extends StatelessWidget {
               ? const BoxConstraints(maxWidth: 360)
               : const BoxConstraints(),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: const Color(0xFF2B2B2B).withValues(alpha: 0.9),
             borderRadius: BorderRadius.circular(8),
           ),

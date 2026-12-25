@@ -90,31 +90,32 @@ void main() {
     expect(container.read(authRefreshProvider), 1);
   });
 
-  test('preserves local session when /user/info fails with non-auth error', () async {
-    SharedPreferences.setMockInitialValues({
-      StorageKeys.authToken: 'token',
-      StorageKeys.baseUrl: 'https://example.com',
-      StorageKeys.cookieState: 'Trim-MC-token=token',
-    });
-    final prefs = await SharedPreferences.getInstance();
-    final container = createContainer(prefs);
+  test(
+    'clears local session when /user/info fails with non-auth error',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        StorageKeys.authToken: 'token',
+        StorageKeys.baseUrl: 'https://example.com',
+        StorageKeys.cookieState: 'Trim-MC-token=token',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final container = createContainer(prefs);
 
-    when(() => mockDataSource.getUserInfo()).thenAnswer(
-      (_) async => const ResultFailure(
-        FailureInfo(
-          message: 'network down',
-          displayMessage: 'network down',
+      when(() => mockDataSource.getUserInfo()).thenAnswer(
+        (_) async => const ResultFailure(
+          FailureInfo(message: 'network down', displayMessage: 'network down'),
         ),
-      ),
-    );
+      );
 
-    await container.read(userInfoProvider.notifier).loadUserInfo();
+      await container.read(userInfoProvider.notifier).loadUserInfo();
 
-    final state = container.read(userInfoProvider);
-    final preferences = container.read(preferencesManagerProvider);
-    expect(state.hasError, isTrue);
-    expect(preferences.getToken(), 'token');
-    expect(preferences.getBaseUrl(), 'https://example.com');
-    expect(container.read(authRefreshProvider), 0);
-  });
+      final state = container.read(userInfoProvider);
+      final preferences = container.read(preferencesManagerProvider);
+      expect(state.valueOrNull, isNull);
+      expect(preferences.getToken(), isNull);
+      expect(preferences.getBaseUrl(), isNull);
+      expect(preferences.getCookie(), isNull);
+      expect(container.read(authRefreshProvider), 1);
+    },
+  );
 }

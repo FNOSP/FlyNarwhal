@@ -58,6 +58,7 @@ class PlayerSettingsStore {
   static const String _keyDanmakuSyncPlaybackSpeed =
       'danmaku_sync_playback_speed';
   static const String _keyDanmakuDebug = 'danmaku_debug';
+  static const String _keyDanmakuVisible = 'danmaku_visible';
 
   static double getVolume() {
     return SharedPreferences.getInstance().then((prefs) {
@@ -304,6 +305,11 @@ class PlayerSettingsManager {
       _readBoolScoped(PlayerSettingsStore._keyDanmakuDebug, false);
   Future<void> setDanmakuDebugEnabled(bool debugEnabled) =>
       _writeBoolScoped(PlayerSettingsStore._keyDanmakuDebug, debugEnabled);
+
+  bool getDanmakuVisible() =>
+      _readBoolScoped(PlayerSettingsStore._keyDanmakuVisible, true);
+  Future<void> setDanmakuVisible(bool visible) =>
+      _writeBoolScoped(PlayerSettingsStore._keyDanmakuVisible, visible);
 
   bool getAutoPlay() => _readBoolScoped(PlayerSettingsStore._keyAutoPlay, true);
   Future<void> setAutoPlay(bool autoPlay) =>

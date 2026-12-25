@@ -5,11 +5,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
+import '../navigation/poster_transition.dart';
+import 'glass_menu_flyout.dart';
+import 'metadata_dialog.dart';
+import 'overlay_glass.dart';
+import 'manage_versions_dialog.dart';
+import 'semi_icons.dart';
+import 'rematched_poster.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../../domain/entities/media_type.dart';
 import '../../providers/providers.dart';
 import '../shared/common/fn_cached_image.dart';
 import '../shared/common/media_poster_placeholder.dart';
 import '../shared/common/poster_resolution_tags.dart';
+import 'g2_corner.dart';
 
 // Accent color for watched state
 const Color kAccentColorDefault = Color(0xFF2173DF);
@@ -34,24 +43,39 @@ class MoviePoster extends ConsumerStatefulWidget {
   final bool isFavorite;
   final bool isWatched;
   final VoidCallback? onTap;
-  final VoidCallback? onPlayTap;
+  final ValueChanged<PosterOrigin?>? onPlayTap;
   final VoidCallback? onFavoriteTap;
   final VoidCallback? onWatchedTap;
   final VoidCallback? onMoreTap;
+
+  /// Additional per-item menu actions, anchored to this poster.
+  final MenuFlyoutItem Function(BuildContext)? extraAction;
+
   /// 「更多」按钮的 flyout 锚点。调用方若用 FlyoutController 弹菜单，必须把该
   /// controller 传进来，否则 showFlyout 的 isAttached 断言会失败；每张海报须各
   /// 自持有一个 controller（flyout 一次只能 attach 一个 target）。
   final FlyoutController? moreFlyoutController;
+
+  /// Optional server resize width in physical pixels. When null, keeps the
+  /// existing 400 px request used by shared poster grids.
+  final int? imagePixelWidth;
   final String? type;
   final String? guid;
+  final String? trimId;
   final String? mediaTitle;
   final int? seasonNumber;
   final Function(
-          String guid, bool currentState, Function(bool success) callback)?
-      onFavoriteToggle;
+    String guid,
+    bool currentState,
+    Function(bool success) callback,
+  )?
+  onFavoriteToggle;
   final Function(
-          String guid, bool currentState, Function(bool success) callback)?
-      onWatchedToggle;
+    String guid,
+    bool currentState,
+    Function(bool success) callback,
+  )?
+  onWatchedToggle;
 
   const MoviePoster({
     super.key,
@@ -70,11 +94,14 @@ class MoviePoster extends ConsumerStatefulWidget {
     this.onFavoriteTap,
     this.onWatchedTap,
     this.onMoreTap,
+    this.extraAction,
     this.moreFlyoutController,
     this.type,
     this.guid,
+    this.trimId,
     this.mediaTitle,
     this.seasonNumber,
+    this.imagePixelWidth,
     this.onFavoriteToggle,
     this.onWatchedToggle,
   });
@@ -85,6 +112,7 @@ class MoviePoster extends ConsumerStatefulWidget {
 
 class _MoviePosterState extends ConsumerState<MoviePoster>
     with SingleTickerProviderStateMixin {
+  final _coverKey = GlobalKey();
   bool _isPlayButtonHovered = false;
   bool _isFavorite = false;
   bool _isWatched = false;
@@ -112,7 +140,8 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
     final prefs = ref.watch(preferencesManagerProvider);
     final baseUrl = prefs.getBaseUrl();
     final resolvedPosterPath = widget.posterPath?.trim();
-    final hasValidPath = resolvedPosterPath != null &&
+    final hasValidPath =
+        resolvedPosterPath != null &&
         resolvedPosterPath.isNotEmpty &&
         baseUrl != null;
     final theme = FluentTheme.of(context);
@@ -129,7 +158,8 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
     final mediaType = MediaType.tryParse(widget.type);
     final showFavoriteButton = mediaType != MediaType.season;
     // 目录不可播放：无论调用方是否误传 onPlayTap，均不渲染播放按钮。
-    final showPlayButton = mediaType != MediaType.directory &&
+    final showPlayButton =
+        mediaType != MediaType.directory &&
         (mediaType == MediaType.movie ||
             mediaType == MediaType.video ||
             widget.onPlayTap != null);
@@ -141,167 +171,198 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
     // Play button sizes (matching Kotlin implementation)
     final normalPlayButtonSize = 48.0 * scaleFactor;
     final hoveredPlayButtonSize = 56.0 * scaleFactor;
-    final playButtonSize =
-        _isPlayButtonHovered ? hoveredPlayButtonSize : normalPlayButtonSize;
+    final playButtonSize = _isPlayButtonHovered
+        ? hoveredPlayButtonSize
+        : normalPlayButtonSize;
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: HoverButton(
-        onPressed: widget.onTap ?? () => _handleNavigation(context, ref),
-        builder: (context, states) {
-          final isHovered = states.isHovered;
-          return SizedBox(
-            width: scaledWidth,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                SizedBox(
-                  height: scaledHeight,
-                  width: scaledWidth,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(14 * scaleFactor),
-                    clipBehavior: Clip.antiAlias,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: Colors.grey[160].withValues(alpha: 0.6),
+    return RematchedPoster(
+      guid: widget.guid,
+      coverHeight: scaledHeight,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: HoverButton(
+          onPressed: widget.onTap ?? () => _handleNavigation(context, ref),
+          builder: (context, states) {
+            final isHovered = states.isHovered;
+            return SizedBox(
+              width: scaledWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    height: scaledHeight,
+                    width: scaledWidth,
+                    child: G2ClipRRect(
+                      key: _coverKey,
+                      borderRadius: BorderRadius.circular(14 * scaleFactor),
+                      clipBehavior: Clip.antiAlias,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: Colors.grey[160].withValues(alpha: 0.6),
+                          ),
+                          color: Colors.grey[160],
                         ),
-                        color: Colors.grey[160],
-                      ),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (hasValidPath)
-                            FnCachedImage(
-                              posterPath: resolvedPosterPath,
-                              fit: BoxFit.fitWidth,
-                              width: 400,
-                              errorWidget: MediaPosterPlaceholder(
-                                type: mediaType,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (hasValidPath)
+                              FnCachedImage(
+                                posterPath: resolvedPosterPath,
+                                fit: BoxFit.fitWidth,
+                                width: widget.imagePixelWidth == null
+                                    ? 400
+                                    : null,
+                                requestWidth: widget.imagePixelWidth,
+                                errorWidget: MediaPosterPlaceholder(
+                                  type: mediaType,
+                                ),
+                              )
+                            else
+                              Center(
+                                child: MediaPosterPlaceholder(type: mediaType),
                               ),
-                            )
-                          else
-                            Center(
-                              child: MediaPosterPlaceholder(type: mediaType),
-                            ),
-                          // 目录封面左上角文件夹角标，镜像 Web 文件夹视图。
-                          if (mediaType == MediaType.directory && hasValidPath)
-                            Positioned(
-                              top: 8 * scaleFactor,
-                              left: 8 * scaleFactor,
-                              child: Container(
-                                width: 28 * scaleFactor,
-                                height: 28 * scaleFactor,
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.55),
-                                  borderRadius:
-                                      BorderRadius.circular(6 * scaleFactor),
-                                ),
-                                child: Icon(
-                                  FluentIcons.folder_open,
-                                  size: 16 * scaleFactor,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          if (showScore)
-                            Positioned(
-                              top: 4,
-                              left: 4,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 4, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.5),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  formattedScore,
-                                  style: const TextStyle(
-                                    color: Color(0xFFFBBF24),
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 12,
+                            // 目录封面左上角文件夹角标，镜像 Web 文件夹视图。
+                            if (mediaType == MediaType.directory &&
+                                hasValidPath)
+                              Positioned(
+                                top: 8 * scaleFactor,
+                                left: 8 * scaleFactor,
+                                child: Container(
+                                  width: 28 * scaleFactor,
+                                  height: 28 * scaleFactor,
+                                  decoration: g2Decoration(
+                                    color: Colors.black.withValues(alpha: 0.55),
+                                    borderRadius: BorderRadius.circular(
+                                      6 * scaleFactor,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    FluentIcons.folder_open,
+                                    size: 16 * scaleFactor,
+                                    color: Colors.white,
                                   ),
                                 ),
                               ),
-                            ),
-                          Align(
-                            alignment: Alignment.bottomCenter,
-                            child: AnimatedOpacity(
-                              duration: const Duration(milliseconds: 200),
-                              opacity: isHovered ? 0 : 1,
-                              child: Container(
-                                height: scaledHeight / 2,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.bottomCenter,
-                                    end: Alignment.topCenter,
-                                    colors: [
-                                      const Color(0xFF1C1C1C)
-                                          .withValues(alpha: 0.8),
-                                      Colors.transparent,
-                                    ],
+                            if (showScore)
+                              Positioned(
+                                top: 4,
+                                left: 4,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 2,
+                                  ),
+                                  decoration: g2Decoration(
+                                    color: Colors.black.withValues(alpha: 0.5),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    formattedScore,
+                                    style: const TextStyle(
+                                      color: Color(0xFFFBBF24),
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                          Positioned(
-                            right: 6,
-                            bottom: 6,
-                            child: AnimatedOpacity(
-                              duration: const Duration(milliseconds: 200),
-                              opacity: isHovered ? 0 : 1,
-                              child: PosterResolutionTags(
-                                resolutions: widget.resolutions,
-                                scaleFactor: scaleFactor,
-                              ),
-                            ),
-                          ),
-                          Positioned.fill(
-                            left: -_hoverOverlayBleed,
-                            top: -_hoverOverlayBleed,
-                            right: -_hoverOverlayBleed,
-                            bottom: -_hoverOverlayBleed,
-                            child: AnimatedOpacity(
-                              duration: const Duration(milliseconds: 200),
-                              opacity: isHovered ? 1 : 0,
-                              child: ColoredBox(
-                                color: const Color(0xFF1C1C1C)
-                                    .withValues(alpha: 0.5),
-                              ),
-                            ),
-                          ),
-                          // Show play button for playable types only
-                          if (showPlayButton)
                             Align(
-                              alignment: Alignment.center,
-                              child: Transform.translate(
-                                offset: Offset(0, playButtonOffset),
-                                child: AnimatedOpacity(
-                                  duration: const Duration(milliseconds: 200),
-                                  opacity: isHovered ? 1 : 0,
-                                  child: MouseRegion(
-                                    cursor: SystemMouseCursors.click,
-                                    onEnter: (_) => setState(
-                                        () => _isPlayButtonHovered = true),
-                                    onExit: (_) => setState(
-                                        () => _isPlayButtonHovered = false),
-                                    child: GestureDetector(
-                                      onTap: widget.onPlayTap ??
-                                          () => _handlePlay(context),
-                                      child: AnimatedContainer(
-                                        duration:
-                                            const Duration(milliseconds: 200),
-                                        width: playButtonSize,
-                                        height: playButtonSize,
-                                        child: SvgPicture.asset(
-                                          'assets/images/play_circle.svg',
+                              alignment: Alignment.bottomCenter,
+                              child: AnimatedOpacity(
+                                duration: const Duration(milliseconds: 200),
+                                opacity: isHovered ? 0 : 1,
+                                child: Container(
+                                  height: scaledHeight / 2,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.bottomCenter,
+                                      end: Alignment.topCenter,
+                                      colors: [
+                                        const Color(0xFF1C1C1C)
+                                            .withValues(alpha: 0.8),
+                                        Colors.transparent,
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              right: 6,
+                              bottom: 6,
+                              child: AnimatedOpacity(
+                                duration: const Duration(milliseconds: 200),
+                                opacity: isHovered ? 0 : 1,
+                                child: PosterResolutionTags(
+                                  resolutions: widget.resolutions,
+                                  scaleFactor: scaleFactor,
+                                ),
+                              ),
+                            ),
+                            Positioned.fill(
+                              left: -_hoverOverlayBleed,
+                              top: -_hoverOverlayBleed,
+                              right: -_hoverOverlayBleed,
+                              bottom: -_hoverOverlayBleed,
+                              child: AnimatedOpacity(
+                                duration: const Duration(milliseconds: 200),
+                                opacity: isHovered ? 1 : 0,
+                                child: ColoredBox(
+                                  color: const Color(0xFF1C1C1C)
+                                      .withValues(alpha: 0.5),
+                                ),
+                              ),
+                            ),
+                            // Show play button for playable types only
+                            if (showPlayButton)
+                              Align(
+                                alignment: Alignment.center,
+                                child: Transform.translate(
+                                  offset: Offset(0, playButtonOffset),
+                                  child: AnimatedOpacity(
+                                    duration: const Duration(milliseconds: 200),
+                                    opacity: isHovered ? 1 : 0,
+                                    child: MouseRegion(
+                                      cursor: SystemMouseCursors.click,
+                                      onEnter: (_) => setState(
+                                        () => _isPlayButtonHovered = true,
+                                      ),
+                                      onExit: (_) => setState(
+                                        () => _isPlayButtonHovered = false,
+                                      ),
+                                      child: GestureDetector(
+                                        key: ValueKey(
+                                          'poster-play-${widget.guid}',
+                                        ),
+                                        onTap: () {
+                                          final origin = PosterOrigin.capture(
+                                            _coverKey,
+                                            resolvedPosterPath,
+                                            14 * scaleFactor,
+                                            width: 400,
+                                          );
+                                          final play = widget.onPlayTap;
+                                          if (play != null) {
+                                            play(origin);
+                                          } else {
+                                            _handlePlay(context, origin);
+                                          }
+                                        },
+                                        child: AnimatedContainer(
+                                          duration: const Duration(
+                                            milliseconds: 200,
+                                          ),
                                           width: playButtonSize,
                                           height: playButtonSize,
-                                          colorFilter: const ColorFilter.mode(
-                                            Colors.white,
-                                            BlendMode.srcIn,
+                                          child: SvgPicture.asset(
+                                            'assets/images/play_circle.svg',
+                                            width: playButtonSize,
+                                            height: playButtonSize,
+                                            colorFilter: const ColorFilter.mode(
+                                              Colors.white,
+                                              BlendMode.srcIn,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -309,110 +370,107 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                                   ),
                                 ),
                               ),
-                            ),
-                          // 遮罩底部居中：已观看 / 收藏 / 更多（与 Web 的
-                          // absolute bottom-2 居中图标行一致）。
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: actionInset,
-                            child: AnimatedOpacity(
-                              duration: const Duration(milliseconds: 200),
-                              opacity: isHovered ? 1 : 0,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  PosterIconButton(
-                                    svgAssetPath: _isWatched
-                                        ? 'assets/images/watched_fill.svg'
-                                        : 'assets/images/watched.svg',
-                                    isActive: _isWatched,
-                                    activeColor: kAccentColorDefault,
-                                    scaleFactor: scaleFactor,
-                                    onPressed: _handleWatchedToggle,
-                                  ),
-                                  if (showFavoriteButton) ...[
-                                    SizedBox(width: 12 * scaleFactor),
-                                    PosterIconButton(
-                                      svgAssetPath: _isFavorite
-                                          ? 'assets/images/favorite_fill.svg'
-                                          : 'assets/images/favorite.svg',
-                                      isActive: _isFavorite,
-                                      activeColor: kDangerDefaultColor,
-                                      scaleFactor: scaleFactor,
-                                      onPressed: _handleFavoriteToggle,
-                                    ),
-                                  ],
-                                  // 更多按钮始终显示（与 Web 一致）：无
-                                  // onMoreTap 时按钮不可点但仍在位。
-                                  SizedBox(width: 12 * scaleFactor),
-                                  if (widget.moreFlyoutController != null)
-                                    FlyoutTarget(
-                                      controller: widget.moreFlyoutController!,
-                                      child: PosterIconButton(
-                                        icon: FluentIcons.more,
-                                        isActive: false,
-                                        activeColor: Colors.white,
+                            // 遮罩底部居中：已观看 / 收藏 / 更多（与 Web 的
+                            // absolute bottom-2 居中图标行一致）。
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: actionInset,
+                              child: AnimatedOpacity(
+                                duration: const Duration(milliseconds: 200),
+                                opacity: isHovered ? 1 : 0,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      PosterIconButton(
+                                        svgAssetPath: _isWatched
+                                            ? 'assets/images/watched_fill.svg'
+                                            : 'assets/images/watched.svg',
+                                        isActive: _isWatched,
+                                        activeColor: overlayAccentColor(
+                                          context,
+                                          fallback: kAccentColorDefault,
+                                        ),
                                         scaleFactor: scaleFactor,
-                                        onPressed: widget.onMoreTap,
+                                        onPressed: _handleWatchedToggle,
                                       ),
-                                    )
-                                  else
-                                    PosterIconButton(
-                                      icon: FluentIcons.more,
-                                      isActive: false,
-                                      activeColor: Colors.white,
-                                      scaleFactor: scaleFactor,
-                                      onPressed: widget.onMoreTap,
-                                    ),
-                                ],
+                                      if (showFavoriteButton) ...[
+                                        SizedBox(width: 12 * scaleFactor),
+                                        PosterIconButton(
+                                          svgAssetPath: _isFavorite
+                                              ? 'assets/images/favorite_fill.svg'
+                                              : 'assets/images/favorite.svg',
+                                          isActive: _isFavorite,
+                                          activeColor: kDangerDefaultColor,
+                                          scaleFactor: scaleFactor,
+                                          onPressed: _handleFavoriteToggle,
+                                        ),
+                                      ],
+                                      SizedBox(width: 12 * scaleFactor),
+                                      _PosterMenu(
+                                        posterGuid: widget.guid,
+                                        trimId: widget.trimId,
+                                        title: widget.title,
+                                        type: widget.type,
+                                        scale: scaleFactor,
+                                        controller: widget.moreFlyoutController,
+                                        onTap: widget.onMoreTap,
+                                        extra: widget.extraAction,
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                SizedBox(height: 8 * scaleFactor),
-                SizedBox(
-                  width: scaledWidth,
-                  child: Text(
-                    widget.title,
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.caption?.copyWith(
-                      fontWeight: FontWeight.normal,
-                      fontSize: 12 * scaleFactor,
-                      color: isHovered
-                          ? const Color(0xFF2073DF)
-                          : theme.typography.body?.color,
-                    ),
-                  ),
-                ),
-                if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
-                  SizedBox(height: 4 * scaleFactor),
+                  SizedBox(height: 8 * scaleFactor),
                   SizedBox(
                     width: scaledWidth,
                     child: Text(
-                      widget.subtitle!,
-                      maxLines: 2,
+                      widget.title,
+                      maxLines: 1,
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
                       style: theme.typography.caption?.copyWith(
                         fontWeight: FontWeight.normal,
-                        fontSize: 11 * scaleFactor,
-                        color: theme.typography.caption?.color
-                            ?.withValues(alpha: 0.7),
+                        fontSize: 12 * scaleFactor,
+                        color: isHovered
+                            ? const Color(0xFF2073DF)
+                            : theme.typography.body?.color,
                       ),
                     ),
                   ),
+                  if (widget.subtitle != null &&
+                      widget.subtitle!.isNotEmpty) ...[
+                    SizedBox(height: 4 * scaleFactor),
+                    SizedBox(
+                      width: scaledWidth,
+                      child: Text(
+                        widget.subtitle!,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption?.copyWith(
+                          fontWeight: FontWeight.normal,
+                          fontSize: 11 * scaleFactor,
+                          color: theme.typography.caption?.color?.withValues(
+                            alpha: 0.7,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          );
-        },
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -429,9 +487,9 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
     }
 
     // 预取详情数据到缓存，使进入详情页时近乎秒开。
-    unawaited(ref
-        .read(mediaRemoteDataSourceProvider)
-        .prefetchItemDetail(widget.guid!));
+    unawaited(
+      ref.read(mediaRemoteDataSourceProvider).prefetchItemDetail(widget.guid!),
+    );
 
     final mediaType = MediaType.tryParse(widget.type);
     // Push (instead of go) so the source page stays mounted underneath the
@@ -450,8 +508,10 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
         context.push('/tv/season/${widget.guid}');
         break;
       case MediaType.liveChannel:
-        ref.read(navigationStackProvider.notifier).playerSourcePath =
-            GoRouterState.of(context).uri.toString();
+        ref
+            .read(navigationStackProvider.notifier)
+            .playerSourcePath = GoRouterState.of(context).uri
+            .toString();
         // Push (instead of go) so the source page stays mounted under the
         // fullscreen player and keeps its scroll position on return.
         context.push('/live/${widget.guid}');
@@ -465,7 +525,7 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
     }
   }
 
-  void _handlePlay(BuildContext context) {
+  void _handlePlay(BuildContext context, PosterOrigin? origin) {
     if (widget.guid == null || widget.guid!.isEmpty) return;
 
     final mediaType = MediaType.tryParse(widget.type);
@@ -474,39 +534,31 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
           ref.read(navigationStackProvider).lastOrNull ?? '/home';
       // Push (instead of go) so the source page stays mounted under the
       // fullscreen player and keeps its scroll position on return.
-      context.push('/player/${widget.guid}');
+      context.push('/player/${widget.guid}', extra: origin);
     }
   }
 
   void _handleFavoriteToggle() {
     if (widget.guid == null) return;
-    widget.onFavoriteToggle?.call(
-      widget.guid!,
-      _isFavorite,
-      (success) {
-        if (success) {
-          setState(() {
-            _isFavorite = !_isFavorite;
-          });
-        }
-      },
-    );
+    widget.onFavoriteToggle?.call(widget.guid!, _isFavorite, (success) {
+      if (success) {
+        setState(() {
+          _isFavorite = !_isFavorite;
+        });
+      }
+    });
     widget.onFavoriteTap?.call();
   }
 
   void _handleWatchedToggle() {
     if (widget.guid == null) return;
-    widget.onWatchedToggle?.call(
-      widget.guid!,
-      _isWatched,
-      (success) {
-        if (success) {
-          setState(() {
-            _isWatched = !_isWatched;
-          });
-        }
-      },
-    );
+    widget.onWatchedToggle?.call(widget.guid!, _isWatched, (success) {
+      if (success) {
+        setState(() {
+          _isWatched = !_isWatched;
+        });
+      }
+    });
     widget.onWatchedTap?.call();
   }
 }
@@ -521,21 +573,32 @@ class BannerPoster extends StatefulWidget {
   final String? score;
   final String? type;
   final String? guid;
+  final String? trimId;
+  final String? title;
   final bool isFavorite;
   final bool isWatched;
   final double scaleFactor;
   // 封面图四周内边距：直播库台标传 12*scaleFactor 让方形 logo 不贴边，普通库传 0。
   final double contentPadding;
   final VoidCallback? onTap;
-  final VoidCallback? onPlayTap;
+  final ValueChanged<PosterOrigin?>? onPlayTap;
   final VoidCallback? onMoreTap;
+
+  /// Additional per-item menu actions, anchored to this poster.
+  final MenuFlyoutItem Function(BuildContext)? extraAction;
   final Function(
-          String guid, bool currentState, Function(bool success) callback)?
-      onFavoriteToggle;
+    String guid,
+    bool currentState,
+    Function(bool success) callback,
+  )?
+  onFavoriteToggle;
   // 直播台没有“已观看”概念，直播库不传 → 不渲染已观看按钮。
   final Function(
-          String guid, bool currentState, Function(bool success) callback)?
-      onWatchedToggle;
+    String guid,
+    bool currentState,
+    Function(bool success) callback,
+  )?
+  onWatchedToggle;
 
   const BannerPoster({
     super.key,
@@ -543,6 +606,8 @@ class BannerPoster extends StatefulWidget {
     this.score,
     this.type,
     this.guid,
+    this.trimId,
+    this.title,
     this.isFavorite = false,
     this.isWatched = false,
     this.scaleFactor = 1,
@@ -550,6 +615,7 @@ class BannerPoster extends StatefulWidget {
     this.onTap,
     this.onPlayTap,
     this.onMoreTap,
+    this.extraAction,
     this.onFavoriteToggle,
     this.onWatchedToggle,
   });
@@ -559,6 +625,7 @@ class BannerPoster extends StatefulWidget {
 }
 
 class _BannerPosterState extends State<BannerPoster> {
+  final _coverKey = GlobalKey();
   bool _isPlayButtonHovered = false;
   bool _isFavorite = false;
   bool _isWatched = false;
@@ -609,119 +676,139 @@ class _BannerPosterState extends State<BannerPoster> {
     final showScore = formattedScore != '0.0';
     final showFavoriteButton = mediaType != MediaType.season;
     final showWatchedButton = widget.onWatchedToggle != null;
-    final showMoreButton = widget.onMoreTap != null;
+    final showMoreButton =
+        widget.onMoreTap != null ||
+        widget.extraAction != null ||
+        (mediaType != MediaType.liveChannel && widget.guid != null);
     final actionInset = 8.0 * scaleFactor;
     // Web's banner card lifts the play button 12px above the card's vertical
     // center (play-mask__btn--with-offset), clearing the icon row below it.
     final playButtonOffset = -12.0 * scaleFactor;
-    final playButtonSize =
-        _isPlayButtonHovered ? 56.0 * scaleFactor : 48.0 * scaleFactor;
+    final playButtonSize = _isPlayButtonHovered
+        ? 56.0 * scaleFactor
+        : 48.0 * scaleFactor;
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: HoverButton(
-        onPressed: widget.onTap,
-        builder: (context, states) {
-          final isHovered = states.isHovered;
-          return DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8 * scaleFactor),
-              border: Border.all(
-                color: Colors.grey[160].withValues(alpha: 0.6),
+    return RematchedPoster(
+      guid: widget.guid,
+      coverHeight: null,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: HoverButton(
+          onPressed: widget.onTap,
+          builder: (context, states) {
+            final isHovered = states.isHovered;
+            return DecoratedBox(
+              decoration: g2Decoration(
+                borderRadius: BorderRadius.circular(8 * scaleFactor),
+                side: BorderSide(
+                  color: Colors.grey[160].withValues(alpha: 0.6),
+                ),
               ),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(7 * scaleFactor),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // 占位底 + 封面图：封面保持原比例居中（contain），
-                  // 与 Web 端 object-contain 一致，不裁剪、不变形。
-                  Container(
-                    color: theme.resources.controlStrokeColorSecondary,
-                    child: hasPoster
-                        ? (widget.contentPadding > 0
-                            ? Padding(
-                                padding: EdgeInsets.all(widget.contentPadding),
-                                child: FnCachedImage(
-                                  posterPath: widget.posterPath!,
-                                  fit: BoxFit.contain,
-                                  errorWidget:
-                                      MediaPosterPlaceholder(type: mediaType),
+              child: G2ClipRRect(
+                key: _coverKey,
+                borderRadius: BorderRadius.circular(7 * scaleFactor),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // 占位底 + 封面图：封面保持原比例居中（contain），
+                    // 与 Web 端 object-contain 一致，不裁剪、不变形。
+                    Container(
+                      color: theme.resources.controlStrokeColorSecondary,
+                      child: hasPoster
+                          ? (widget.contentPadding > 0
+                                ? Padding(
+                                    padding: EdgeInsets.all(
+                                      widget.contentPadding,
+                                    ),
+                                    child: FnCachedImage(
+                                      posterPath: widget.posterPath!,
+                                      fit: BoxFit.contain,
+                                      errorWidget: MediaPosterPlaceholder(
+                                        type: mediaType,
+                                      ),
+                                    ),
+                                  )
+                                : FnCachedImage(
+                                    posterPath: widget.posterPath!,
+                                    fit: BoxFit.contain,
+                                    errorWidget: MediaPosterPlaceholder(
+                                      type: mediaType,
+                                    ),
+                                  ))
+                          : Center(
+                              child: MediaPosterPlaceholder(type: mediaType),
+                            ),
+                    ),
+                    if (showScore)
+                      Positioned(
+                        top: 6,
+                        left: 6,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 2,
+                          ),
+                          decoration: g2Decoration(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            formattedScore,
+                            style: const TextStyle(
+                              color: Color(0xFFFBBF24),
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ),
+                    // 悬停半透明遮罩。
+                    Positioned.fill(
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 200),
+                        opacity: isHovered ? 1 : 0,
+                        child: ColoredBox(
+                          color: const Color(0xFF1C1C1C).withValues(alpha: 0.5),
+                        ),
+                      ),
+                    ),
+                    // 播放按钮：悬停时放大，垂直位置比卡片中心高 12px（与 Web
+                    // play-mask__btn--with-offset 一致），避免与底部图标行贴太近。
+                    if (widget.onPlayTap != null)
+                      Align(
+                        alignment: Alignment.center,
+                        child: Transform.translate(
+                          offset: Offset(0, playButtonOffset),
+                          child: AnimatedOpacity(
+                            duration: const Duration(milliseconds: 200),
+                            opacity: isHovered ? 1 : 0,
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              onEnter: (_) =>
+                                  setState(() => _isPlayButtonHovered = true),
+                              onExit: (_) =>
+                                  setState(() => _isPlayButtonHovered = false),
+                              child: GestureDetector(
+                                key: ValueKey('poster-play-${widget.guid}'),
+                                onTap: () => widget.onPlayTap?.call(
+                                  PosterOrigin.capture(
+                                    _coverKey,
+                                    widget.posterPath,
+                                    7 * scaleFactor,
+                                  ),
                                 ),
-                              )
-                            : FnCachedImage(
-                                posterPath: widget.posterPath!,
-                                fit: BoxFit.contain,
-                                errorWidget:
-                                    MediaPosterPlaceholder(type: mediaType),
-                              ))
-                        : Center(
-                            child: MediaPosterPlaceholder(type: mediaType),
-                          ),
-                  ),
-                  if (showScore)
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.55),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          formattedScore,
-                          style: const TextStyle(
-                            color: Color(0xFFFBBF24),
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ),
-                  // 悬停半透明遮罩。
-                  Positioned.fill(
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 200),
-                      opacity: isHovered ? 1 : 0,
-                      child: ColoredBox(
-                        color: const Color(0xFF1C1C1C).withValues(alpha: 0.5),
-                      ),
-                    ),
-                  ),
-                  // 播放按钮：悬停时放大，垂直位置比卡片中心高 12px（与 Web
-                  // play-mask__btn--with-offset 一致），避免与底部图标行贴太近。
-                  if (widget.onPlayTap != null)
-                    Align(
-                      alignment: Alignment.center,
-                      child: Transform.translate(
-                        offset: Offset(0, playButtonOffset),
-                        child: AnimatedOpacity(
-                          duration: const Duration(milliseconds: 200),
-                          opacity: isHovered ? 1 : 0,
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            onEnter: (_) =>
-                                setState(() => _isPlayButtonHovered = true),
-                            onExit: (_) =>
-                                setState(() => _isPlayButtonHovered = false),
-                            child: GestureDetector(
-                              onTap: widget.onPlayTap,
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                width: playButtonSize,
-                                height: playButtonSize,
-                                child: SvgPicture.asset(
-                                  'assets/images/play_circle.svg',
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
                                   width: playButtonSize,
                                   height: playButtonSize,
-                                  colorFilter: const ColorFilter.mode(
-                                    Colors.white,
-                                    BlendMode.srcIn,
+                                  child: SvgPicture.asset(
+                                    'assets/images/play_circle.svg',
+                                    width: playButtonSize,
+                                    height: playButtonSize,
+                                    colorFilter: const ColorFilter.mode(
+                                      Colors.white,
+                                      BlendMode.srcIn,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -729,60 +816,65 @@ class _BannerPosterState extends State<BannerPoster> {
                           ),
                         ),
                       ),
-                    ),
-                  // 遮罩底部居中：已观看 / 收藏 / 更多（与 Web 的
-                  // absolute bottom-2 居中图标行一致）。
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: actionInset,
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 200),
-                      opacity: isHovered ? 1 : 0,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (showWatchedButton)
-                            PosterIconButton(
-                              svgAssetPath: _isWatched
-                                  ? 'assets/images/watched_fill.svg'
-                                  : 'assets/images/watched.svg',
-                              isActive: _isWatched,
-                              activeColor: kAccentColorDefault,
-                              scaleFactor: scaleFactor,
-                              onPressed: _handleWatchedToggle,
-                            ),
-                          if (showFavoriteButton) ...[
-                            SizedBox(width: 12 * scaleFactor),
-                            PosterIconButton(
-                              svgAssetPath: _isFavorite
-                                  ? 'assets/images/favorite_fill.svg'
-                                  : 'assets/images/favorite.svg',
-                              isActive: _isFavorite,
-                              activeColor: kDangerDefaultColor,
-                              scaleFactor: scaleFactor,
-                              onPressed: _handleFavoriteToggle,
-                            ),
+                    // 遮罩底部居中：已观看 / 收藏 / 更多（与 Web 的
+                    // absolute bottom-2 居中图标行一致）。
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: actionInset,
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 200),
+                        opacity: isHovered ? 1 : 0,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (showWatchedButton)
+                              PosterIconButton(
+                                svgAssetPath: _isWatched
+                                    ? 'assets/images/watched_fill.svg'
+                                    : 'assets/images/watched.svg',
+                                isActive: _isWatched,
+                                activeColor: overlayAccentColor(
+                                  context,
+                                  fallback: kAccentColorDefault,
+                                ),
+                                scaleFactor: scaleFactor,
+                                onPressed: _handleWatchedToggle,
+                              ),
+                            if (showFavoriteButton) ...[
+                              SizedBox(width: 12 * scaleFactor),
+                              PosterIconButton(
+                                svgAssetPath: _isFavorite
+                                    ? 'assets/images/favorite_fill.svg'
+                                    : 'assets/images/favorite.svg',
+                                isActive: _isFavorite,
+                                activeColor: kDangerDefaultColor,
+                                scaleFactor: scaleFactor,
+                                onPressed: _handleFavoriteToggle,
+                              ),
+                            ],
+                            if (showMoreButton) ...[
+                              SizedBox(width: 12 * scaleFactor),
+                              _PosterMenu(
+                                posterGuid: widget.guid,
+                                trimId: widget.trimId,
+                                title: widget.title,
+                                type: widget.type,
+                                scale: scaleFactor,
+                                onTap: widget.onMoreTap,
+                                extra: widget.extraAction,
+                              ),
+                            ],
                           ],
-                          if (showMoreButton) ...[
-                            SizedBox(width: 12 * scaleFactor),
-                            PosterIconButton(
-                              icon: FluentIcons.more,
-                              isActive: false,
-                              activeColor: Colors.white,
-                              scaleFactor: scaleFactor,
-                              onPressed: widget.onMoreTap,
-                            ),
-                          ],
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -892,4 +984,98 @@ double resolveWindowScaleFactor(BuildContext context) {
   }
   final scaled = 1 + (windowScaleFactor - 1) * 0.3;
   return scaled.clamp(1.0, 1.1);
+}
+
+class _PosterMenu extends ConsumerStatefulWidget {
+  const _PosterMenu({
+    required this.posterGuid,
+    required this.trimId,
+    required this.title,
+    required this.type,
+    required this.scale,
+    this.controller,
+    this.onTap,
+    this.extra,
+  });
+  final String? posterGuid;
+  final String? trimId;
+  final String? title;
+  final String? type;
+  final double scale;
+  final FlyoutController? controller;
+  final VoidCallback? onTap;
+  final MenuFlyoutItem Function(BuildContext)? extra;
+  @override
+  ConsumerState<_PosterMenu> createState() => _PosterMenuState();
+}
+
+class _PosterMenuState extends ConsumerState<_PosterMenu> {
+  final controller = FlyoutController();
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final guid = widget.posterGuid ?? '';
+    final anchor = widget.controller ?? controller;
+    void open() {
+      if (anchor.isOpen) {
+        anchor.close();
+        return;
+      }
+      if (widget.extra == null &&
+          (guid.isEmpty ||
+              MediaType.tryParse(widget.type) == null ||
+              widget.type == 'LiveChannel' ||
+              ref.read(userInfoProvider).valueOrNull?.isAdmin != 1)) {
+        return;
+      }
+      anchor.showFlyout<void>(
+        placementMode: FlyoutPlacementMode.bottomRight,
+        builder: (menu) => GlassMenuFlyout(
+          items: [
+            if ((widget.type == 'Movie' || widget.type == 'Episode') &&
+                widget.trimId?.isNotEmpty == true &&
+                ref.read(userInfoProvider).valueOrNull?.isAdmin == 1)
+              MenuFlyoutItem(
+                key: ValueKey('manage-versions-$guid'),
+                leading: SemiIcons.manageVersions(
+                  color: FluentTheme.of(context).typography.body?.color,
+                ),
+                text: Text(AppLocalizations.of(context).manageVersionsTitle),
+                onPressed: () {
+                  Flyout.of(menu).close();
+                  openManageVersions(context, guid, widget.title ?? '');
+                },
+              ),
+            ...metadataActions(
+              context,
+              menu,
+              guid,
+              widget.type,
+              onMatched: () {
+                ref.read(rematchedPosterProvider(guid).notifier).state = true;
+              },
+            ),
+            if (widget.extra case final extra?) extra(menu),
+          ],
+        ),
+      );
+    }
+
+    return FlyoutTarget(
+      controller: anchor,
+      child: PosterIconButton(
+        key: ValueKey('poster-more-$guid'),
+        icon: FluentIcons.more,
+        isActive: false,
+        activeColor: Colors.white,
+        scaleFactor: widget.scale,
+        onPressed: widget.onTap ?? open,
+      ),
+    );
+  }
 }

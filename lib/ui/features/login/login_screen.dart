@@ -31,11 +31,15 @@ import '../../../core/network/dio_client.dart';
 import '../../../core/network/ssl/ssl_error_detector.dart';
 import '../../../core/utils/log/app_talker.dart';
 import '../../../data/models/login_history.dart';
+import '../../../domain/discovery/nas_discovery_result.dart';
 import '../../../data/storage/preferences_manager.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/global_refresh.dart';
 import '../../../providers/providers.dart';
 import 'widgets/history_sidebar.dart';
+import 'widgets/lan_device_discovery_dialog.dart';
+import 'widgets/login_glass.dart';
+import '../../shared/g2_corner.dart';
 import '../../shared/window_caption.dart';
 import 'login_js_injection.dart';
 import 'login_view_model.dart';
@@ -66,6 +70,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _rememberPassword = false;
   bool _isNasLogin = false;
   bool _showHistorySidebar = false;
+  bool _showLanDiscoveryDialog = false;
   bool _passwordVisible = false;
   bool _showFnConnectWebView = false;
   bool _isProbeMode = false;
@@ -177,8 +182,77 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() => _showHistorySidebar = false);
   }
 
+  void _openLanDiscoveryDialog() {
+    if (_showFnConnectWebView) return;
+    setState(() {
+      _showHistorySidebar = false;
+      _showLanDiscoveryDialog = true;
+    });
+  }
+
+  void _closeLanDiscoveryDialog() {
+    if (!mounted) return;
+    if (_showLanDiscoveryDialog) {
+      setState(() => _showLanDiscoveryDialog = false);
+    }
+  }
+
+  /// Fills the login form with the endpoint of a NAS found on the LAN.
+  void _applyDiscoveredDevice(NasDiscoveryResult device) {
+    final host = device.preferredHost;
+    setState(() {
+      _showLanDiscoveryDialog = false;
+      _isNasLogin = false;
+      _isHttps = device.loginUsesHttps;
+      if (host != null && host.isNotEmpty) {
+        _hostController.text = host;
+      }
+      _portController.text = device.loginPort.toString();
+      _autoLoginFromHistory = false;
+    });
+  }
+
+  Widget _buildLanDiscoveryEntry() {
+    final l10n = AppLocalizations.of(context);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GlassButton.custom(
+        key: const ValueKey('login-lan-discovery-entry'),
+        onTap: _openLanDiscoveryDialog,
+        height: 40,
+        width: 176,
+        shape: const LiquidRoundedSuperellipse(borderRadius: 20),
+        useOwnLayer: true,
+        quality: GlassQuality.premium,
+        settings: loginSidebarGlassSettings,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              FluentIcons.wifi,
+              size: 14,
+              color: Color(0xFFE6E8EC),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                l10n.loginLanDiscoveryEntry,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFE6E8EC), fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   bool get _canSubmitLogin {
-    if (_isFinalizing || _showFnConnectWebView || _showHistorySidebar) {
+    if (_isFinalizing ||
+        _showFnConnectWebView ||
+        _showHistorySidebar ||
+        _showLanDiscoveryDialog) {
       return false;
     }
     return !ref.read(loginViewModelProvider).isLoading;
@@ -510,9 +584,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _withClickCursor(Widget child) {
+  Widget _withClickCursor(Widget child, {bool enabled = true}) {
     // Show a pointer cursor for clickable controls on desktop/web platforms.
-    return MouseRegion(cursor: SystemMouseCursors.click, child: child);
+    return MouseRegion(
+      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      child: child,
+    );
   }
 
   Widget _buildGlassField({
@@ -535,12 +612,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       keyboardType: keyboardType,
       onChanged: onChanged,
       onSubmitted: onSubmitted,
-      suffixIcon: suffixIcon,
+      suffixIcon: suffixIcon == null || onSuffixTap == null
+          ? suffixIcon
+          : MouseRegion(cursor: SystemMouseCursors.click, child: suffixIcon),
       onSuffixTap: onSuffixTap,
       inputFormatters: inputFormatters,
       textStyle: const TextStyle(color: _textColor, fontSize: 16),
       placeholderStyle: const TextStyle(color: _hintColor, fontSize: 13),
       shape: const LiquidRoundedSuperellipse(borderRadius: 10),
+      useOwnLayer: true,
+      quality: GlassQuality.premium,
+      settings: loginFieldGlassSettings,
     );
   }
 
@@ -885,428 +967,530 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final showWindowCaption = isWindows || isLinux;
     const double kMacOSTrafficLightInset = 80.0;
 
-    return ScaffoldPage(
-      padding: EdgeInsets.zero,
-      content: Stack(
-        children: [
-          Positioned.fill(
-            child: Image.asset(
-              'assets/images/login_background.jpg',
-              fit: BoxFit.cover,
+    return LoginGlassTheme(
+      child: ScaffoldPage(
+        padding: EdgeInsets.zero,
+        content: Stack(
+          children: [
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/login_background.jpg',
+                fit: BoxFit.cover,
+              ),
             ),
-          ),
-          if (showWindowCaption)
+            if (showWindowCaption)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: WindowCaption(
+                  brightness: Brightness.dark,
+                  backgroundColor: Colors.transparent,
+                  showRefreshAction:
+                      titleBarRefreshVisibility.shouldShowRefreshAction,
+                  onRefreshPressed: () => globalRefreshManager.requestRefresh(),
+                ),
+              ),
+            Positioned.fill(
+              top: showWindowCaption ? kWindowTitleBarHeight : 0,
+              child: Center(
+                child: AdaptiveLiquidGlassLayer(
+                  settings: loginCardGlassSettings,
+                  quality: GlassQuality.premium,
+                  child: Stack(
+                    children: [
+                      GlassContainer(
+                        width: 420,
+                        padding: EdgeInsets.zero,
+                        shape: const LiquidRoundedSuperellipse(
+                          borderRadius: 18,
+                        ),
+                        child: DecoratedBox(
+                          decoration: g2Decoration(
+                            radius: 18,
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              stops: const [0, 0.42, 1],
+                              colors: [
+                                Colors.white.withValues(alpha: 0.1),
+                                Colors.white.withValues(alpha: 0.012),
+                                Colors.white.withValues(alpha: 0.05),
+                              ],
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 36,
+                              vertical: 40,
+                            ),
+                            child: material.Theme(
+                              data: _buildMaterialTheme(),
+                              child: material.Material(
+                                type: material.MaterialType.transparency,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Center(
+                                      child: SvgPicture.asset(
+                                        'assets/images/fnarwhal_login.svg',
+                                        width: 174,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    const Center(
+                                      child: Text(
+                                        'Fly Narwhal',
+                                        style: TextStyle(
+                                          color: _hintColor,
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 28),
+                                    if (_isNasLogin)
+                                      KeyedSubtree(
+                                        key: const ValueKey(
+                                          'login-history-button',
+                                        ),
+                                        child: _buildGlassField(
+                                          controller: _fnIdController,
+                                          placeholder: AppLocalizations.of(
+                                            context,
+                                          ).loginHostOrFnIdPlaceholder,
+                                          onChanged: (_) =>
+                                              _autoLoginFromHistory = false,
+                                          onSubmitted: _submitFromField,
+                                          suffixIcon: const Icon(
+                                            material.Icons.history,
+                                            color: _hintColor,
+                                            size: 20,
+                                          ),
+                                          onSuffixTap: _toggleHistorySidebar,
+                                        ),
+                                      )
+                                    else
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            flex: 2,
+                                            child: _buildGlassField(
+                                              controller: _hostController,
+                                              placeholder: AppLocalizations.of(
+                                                context,
+                                              ).loginHostPlaceholder,
+                                              onChanged: (_) =>
+                                                  _autoLoginFromHistory = false,
+                                              onSubmitted: _submitFromField,
+                                              suffixIcon: const Icon(
+                                                material.Icons.history,
+                                                color: _hintColor,
+                                                size: 20,
+                                              ),
+                                              onSuffixTap:
+                                                  _toggleHistorySidebar,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            flex: 1,
+                                            child: _buildGlassField(
+                                              controller: _portController,
+                                              placeholder: AppLocalizations.of(
+                                                context,
+                                              ).loginPortPlaceholder,
+                                              keyboardType:
+                                                  TextInputType.number,
+                                              inputFormatters: [
+                                                FilteringTextInputFormatter
+                                                    .digitsOnly,
+                                              ],
+                                              onChanged: (_) =>
+                                                  _autoLoginFromHistory = false,
+                                              onSubmitted: _submitFromField,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    if (!_isNasLogin) ...[
+                                      const SizedBox(height: 16),
+                                      _buildGlassField(
+                                        controller: _usernameController,
+                                        placeholder: AppLocalizations.of(
+                                          context,
+                                        ).loginUsernameLabel,
+                                        onChanged: (_) =>
+                                            _autoLoginFromHistory = false,
+                                        onSubmitted: _submitFromField,
+                                      ),
+                                      const SizedBox(height: 16),
+                                      _buildGlassField(
+                                        controller: _passwordController,
+                                        placeholder: AppLocalizations.of(
+                                          context,
+                                        ).loginPasswordLabel,
+                                        focusNode: _passwordFocusNode,
+                                        obscureText: !_passwordVisible,
+                                        onChanged: (_) =>
+                                            _autoLoginFromHistory = false,
+                                        onSubmitted: _submitFromField,
+                                        suffixIcon: Icon(
+                                          _passwordVisible
+                                              ? material.Icons.visibility
+                                              : material.Icons.visibility_off,
+                                          color: _hintColor,
+                                          size: 20,
+                                        ),
+                                        onSuffixTap: () => setState(
+                                          () => _passwordVisible =
+                                              !_passwordVisible,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Row(
+                                        children: [
+                                          _withClickCursor(
+                                            material.Checkbox(
+                                              value: _rememberPassword,
+                                              onChanged: (v) => setState(() {
+                                                _rememberPassword = v ?? false;
+                                                _autoLoginFromHistory = false;
+                                              }),
+                                              activeColor: _primaryBlue,
+                                            ),
+                                          ),
+                                          Expanded(
+                                            child: Text(
+                                              AppLocalizations.of(context)
+                                                  .loginRememberPassword,
+                                              style: const TextStyle(
+                                                color: _textColor,
+                                              ),
+                                            ),
+                                          ),
+                                          _withClickCursor(
+                                            material.TextButton(
+                                              onPressed:
+                                                  _showForgotPasswordDialog,
+                                              style:
+                                                  material.TextButton.styleFrom(
+                                                    enabledMouseCursor:
+                                                        SystemMouseCursors
+                                                            .click,
+                                                  ),
+                                              child: Text(
+                                                AppLocalizations.of(context)
+                                                    .forgotPasswordTitle,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            AppLocalizations.of(context)
+                                                .loginUseNasLogin,
+                                            style: const TextStyle(
+                                              color: _hintColor,
+                                            ),
+                                          ),
+                                        ),
+                                        _withClickCursor(
+                                          GlassSwitch(
+                                            value: _isNasLogin,
+                                            onChanged: (v) => setState(() {
+                                              _isNasLogin = v;
+                                              _autoLoginFromHistory = false;
+                                            }),
+                                            activeColor: _primaryBlue,
+                                            useOwnLayer: true,
+                                            quality: GlassQuality.premium,
+                                            settings: loginSwitchGlassSettings,
+                                            enableHaptics: false,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            AppLocalizations.of(context)
+                                                .loginHttpsSecureAccess,
+                                            style: const TextStyle(
+                                              color: _hintColor,
+                                            ),
+                                          ),
+                                        ),
+                                        _withClickCursor(
+                                          GlassSwitch(
+                                            value: _isHttps,
+                                            onChanged: (v) =>
+                                                setState(() => _isHttps = v),
+                                            activeColor: _primaryBlue,
+                                            useOwnLayer: true,
+                                            quality: GlassQuality.premium,
+                                            settings: loginSwitchGlassSettings,
+                                            enableHaptics: false,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 24),
+                                    _withClickCursor(
+                                      enabled: !loginState.isLoading,
+                                      GlassButton.custom(
+                                        key: const ValueKey('login-submit'),
+                                        onTap: _onLogin,
+                                        height: 48,
+                                        enabled: !loginState.isLoading,
+                                        shape: const LiquidRoundedSuperellipse(
+                                          borderRadius: 12,
+                                        ),
+                                        useOwnLayer: true,
+                                        quality: GlassQuality.premium,
+                                        settings: loginButtonGlassSettings,
+                                        child: loginState.isLoading
+                                            ? const SizedBox(
+                                                width: 22,
+                                                height: 22,
+                                                child: AppLoadingProgressRing(
+                                                  size: 22,
+                                                  strokeWidth: 2,
+                                                ),
+                                              )
+                                            : Text(
+                                                _isNasLogin
+                                                    ? AppLocalizations.of(
+                                                        context,
+                                                      ).loginNext
+                                                    : AppLocalizations.of(
+                                                        context,
+                                                      ).loginSignIn,
+                                                style: const TextStyle(
+                                                  fontSize: 16,
+                                                ),
+                                              ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned.fill(child: LoginGlassRim.card(radius: 18)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
             Positioned(
-              top: 0,
               left: 0,
               right: 0,
-              child: WindowCaption(
-                brightness: Brightness.dark,
-                backgroundColor: Colors.transparent,
-                showRefreshAction:
-                    titleBarRefreshVisibility.shouldShowRefreshAction,
-                onRefreshPressed: () => globalRefreshManager.requestRefresh(),
-              ),
+              bottom: 26,
+              child: Center(child: _buildLanDiscoveryEntry()),
             ),
-          Positioned.fill(
-            top: showWindowCaption ? kWindowTitleBarHeight : 0,
-            child: Center(
-              child: AdaptiveLiquidGlassLayer(
-                settings: const LiquidGlassSettings(
-                  thickness: 28.0,
-                  blur: 8.0,
-                  refractiveIndex: 1.8,
-                ),
-                // Keep grouped login controls on the cross-platform shader path.
-                quality: GlassQuality.standard,
-                child: GlassContainer(
-                  width: 420,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 36, vertical: 40),
-                  shape: const LiquidRoundedSuperellipse(borderRadius: 16),
-                  child: material.Theme(
-                    data: _buildMaterialTheme(),
-                    child: material.Material(
-                      type: material.MaterialType.transparency,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Center(
-                            child: SvgPicture.asset(
-                              'assets/images/fnarwhal_login.svg',
-                              width: 174,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Center(
-                            child: Text('Fly Narwhal',
-                                style:
-                                    TextStyle(color: _hintColor, fontSize: 16)),
-                          ),
-                          const SizedBox(height: 28),
-                          if (_isNasLogin)
-                            KeyedSubtree(
-                              key: const ValueKey('login-history-button'),
-                              child: _buildGlassField(
-                                controller: _fnIdController,
-                                placeholder: AppLocalizations.of(context)
-                                    .loginHostOrFnIdPlaceholder,
-                                onChanged: (_) => _autoLoginFromHistory = false,
-                                onSubmitted: _submitFromField,
-                                suffixIcon: const Icon(
-                                  material.Icons.history,
-                                  color: _hintColor,
-                                  size: 20,
-                                ),
-                                onSuffixTap: _toggleHistorySidebar,
-                              ),
-                            )
-                          else
-                            Row(
-                              children: [
-                                Expanded(
-                                  flex: 2,
-                                  child: _buildGlassField(
-                                    controller: _hostController,
-                                    placeholder: AppLocalizations.of(context)
-                                        .loginHostPlaceholder,
-                                    onChanged: (_) =>
-                                        _autoLoginFromHistory = false,
-                                    onSubmitted: _submitFromField,
-                                    suffixIcon: const Icon(
-                                        material.Icons.history,
-                                        color: _hintColor,
-                                        size: 20),
-                                    onSuffixTap: _toggleHistorySidebar,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  flex: 1,
-                                  child: _buildGlassField(
-                                    controller: _portController,
-                                    placeholder: AppLocalizations.of(context)
-                                        .loginPortPlaceholder,
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                    onChanged: (_) =>
-                                        _autoLoginFromHistory = false,
-                                    onSubmitted: _submitFromField,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          if (!_isNasLogin) ...[
-                            const SizedBox(height: 16),
-                            _buildGlassField(
-                              controller: _usernameController,
-                              placeholder: AppLocalizations.of(context)
-                                  .loginUsernameLabel,
-                              onChanged: (_) => _autoLoginFromHistory = false,
-                              onSubmitted: _submitFromField,
-                            ),
-                            const SizedBox(height: 16),
-                            _buildGlassField(
-                              controller: _passwordController,
-                              placeholder: AppLocalizations.of(context)
-                                  .loginPasswordLabel,
-                              focusNode: _passwordFocusNode,
-                              obscureText: !_passwordVisible,
-                              onChanged: (_) => _autoLoginFromHistory = false,
-                              onSubmitted: _submitFromField,
-                              suffixIcon: Icon(
-                                _passwordVisible
-                                    ? material.Icons.visibility
-                                    : material.Icons.visibility_off,
-                                color: _hintColor,
-                                size: 20,
-                              ),
-                              onSuffixTap: () => setState(
-                                  () => _passwordVisible = !_passwordVisible),
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                _withClickCursor(
-                                  material.Checkbox(
-                                    value: _rememberPassword,
-                                    onChanged: (v) => setState(() {
-                                      _rememberPassword = v ?? false;
-                                      _autoLoginFromHistory = false;
-                                    }),
-                                    activeColor: _primaryBlue,
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                      AppLocalizations.of(context)
-                                          .loginRememberPassword,
-                                      style: const TextStyle(color: _textColor)),
-                                ),
-                                _withClickCursor(
-                                  material.TextButton(
-                                    onPressed: _showForgotPasswordDialog,
-                                    style: material.TextButton.styleFrom(
-                                      enabledMouseCursor:
-                                          SystemMouseCursors.click,
-                                    ),
-                                    child: Text(AppLocalizations.of(context)
-                                        .forgotPasswordTitle),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                    AppLocalizations.of(context)
-                                        .loginUseNasLogin,
-                                    style: const TextStyle(color: _hintColor)),
-                              ),
-                              _withClickCursor(
-                                GlassSwitch(
-                                  value: _isNasLogin,
-                                  onChanged: (v) => setState(() {
-                                    _isNasLogin = v;
-                                    _autoLoginFromHistory = false;
-                                  }),
-                                  activeColor: _primaryBlue,
-                                  useOwnLayer: true,
-                                  quality: GlassQuality.standard,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                    AppLocalizations.of(context)
-                                        .loginHttpsSecureAccess,
-                                    style: const TextStyle(color: _hintColor)),
-                              ),
-                              _withClickCursor(
-                                GlassSwitch(
-                                  value: _isHttps,
-                                  onChanged: (v) =>
-                                      setState(() => _isHttps = v),
-                                  activeColor: _primaryBlue,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 24),
-                          _withClickCursor(
-                            GlassButton.custom(
-                              key: const ValueKey('login-submit'),
-                              onTap: _onLogin,
-                              height: 48,
-                              enabled: !loginState.isLoading,
-                              shape: const LiquidRoundedSuperellipse(
-                                  borderRadius: 10),
-                              child: loginState.isLoading
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: AppLoadingProgressRing(
-                                          size: 22, strokeWidth: 2),
-                                    )
-                                  : Text(
-                                      _isNasLogin
-                                          ? AppLocalizations.of(context)
-                                              .loginNext
-                                          : AppLocalizations.of(context)
-                                              .loginSignIn,
-                                      style: const TextStyle(fontSize: 16)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          // History sidebar backdrop
-          Positioned.fill(
-            child: AnimatedOpacity(
-              opacity: _showHistorySidebar ? 1.0 : 0.0,
-              duration: const Duration(milliseconds: 280),
-              curve: _showHistorySidebar ? Curves.easeOut : Curves.easeIn,
-              child: IgnorePointer(
-                ignoring: !_showHistorySidebar,
-                child: GestureDetector(
-                  onTap: _hideHistorySidebar,
-                  child: Container(color: const Color(0x8A000000)),
-                ),
-              ),
-            ),
-          ),
-          // History sidebar panel
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            child: ClipRect(
-              child: AnimatedSlide(
-                offset:
-                    _showHistorySidebar ? Offset.zero : const Offset(-1.0, 0.0),
+            // History sidebar backdrop
+            Positioned.fill(
+              child: AnimatedOpacity(
+                opacity: _showHistorySidebar ? 1.0 : 0.0,
                 duration: const Duration(milliseconds: 280),
                 curve: _showHistorySidebar ? Curves.easeOut : Curves.easeIn,
-                child: AnimatedOpacity(
-                  opacity: _showHistorySidebar ? 1.0 : 0.0,
+                child: IgnorePointer(
+                  ignoring: !_showHistorySidebar,
+                  child: GestureDetector(
+                    onTap: _hideHistorySidebar,
+                    child: Container(color: const Color(0x0D000000)),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              child: ClipRect(
+                child: AnimatedSlide(
+                  offset: _showHistorySidebar
+                      ? Offset.zero
+                      : const Offset(-1.0, 0.0),
                   duration: const Duration(milliseconds: 280),
-                  child: IgnorePointer(
-                    ignoring: !_showHistorySidebar,
-                    child: HistorySidebar(
-                      historyList: history,
-                      onDismiss: _hideHistorySidebar,
-                      onDelete: (item) {
-                        ref
-                            .read(loginHistoryNotifierProvider.notifier)
-                            .delete(item);
-                      },
-                      onSelect: (item) async {
-                        final hasRememberedPassword = await _populateFields(
-                          item,
-                          allowAutoLogin: false,
-                        );
-                        if (!mounted) return;
-                        final allowNasAutoLogin =
-                            item.isNasLogin && hasRememberedPassword;
-                        setState(() {
-                          _autoLoginFromHistory = allowNasAutoLogin;
-                        });
-                        _hideHistorySidebar();
-                        if (item.isNasLogin || hasRememberedPassword) {
-                          _onLogin();
-                        }
-                      },
+                  curve: _showHistorySidebar ? Curves.easeOut : Curves.easeIn,
+                  child: AnimatedOpacity(
+                    opacity: _showHistorySidebar ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 280),
+                    child: IgnorePointer(
+                      ignoring: !_showHistorySidebar,
+                      child: Padding(
+                        padding: isMacOS
+                            ? EdgeInsets.zero
+                            : const EdgeInsets.fromLTRB(12, 12, 0, 12),
+                        child: HistorySidebar(
+                          docked: isMacOS,
+                          historyList: history,
+                          onDismiss: _hideHistorySidebar,
+                          onDelete: (item) {
+                            ref
+                                .read(loginHistoryNotifierProvider.notifier)
+                                .delete(item);
+                          },
+                          onSelect: (item) async {
+                            final hasRememberedPassword = await _populateFields(
+                              item,
+                              allowAutoLogin: false,
+                            );
+                            if (!mounted) return;
+                            final allowNasAutoLogin =
+                                item.isNasLogin && hasRememberedPassword;
+                            setState(() {
+                              _autoLoginFromHistory = allowNasAutoLogin;
+                            });
+                            _hideHistorySidebar();
+                            if (item.isNasLogin || hasRememberedPassword) {
+                              _onLogin();
+                            }
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          if (_showFnConnectWebView)
-            Positioned.fill(
-              child: Acrylic(
-                tint: Colors.black.withValues(alpha: 0.7),
-                blurAmount: 30,
-                shape: const RoundedRectangleBorder(),
-                child: Column(
-                  children: [
-                    Container(
-                      height: 48,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      alignment: Alignment.centerLeft,
-                      child: Row(
-                        children: [
-                          if (isMacOS)
-                            const SizedBox(width: kMacOSTrafficLightInset),
-                          _withClickCursor(
-                            AppButton(
-                              child: Text(
-                                  AppLocalizations.of(context).commonCancel),
-                              onPressed: () {
-                                setState(() {
-                                  _showFnConnectWebView = false;
-                                });
-                                _disposeWebView();
-                              },
+            if (_showFnConnectWebView)
+              Positioned.fill(
+                child: Acrylic(
+                  tint: Colors.black.withValues(alpha: 0.7),
+                  blurAmount: 30,
+                  shape: const RoundedRectangleBorder(),
+                  child: Column(
+                    children: [
+                      Container(
+                        height: 48,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          children: [
+                            if (isMacOS)
+                              const SizedBox(width: kMacOSTrafficLightInset),
+                            _withClickCursor(
+                              AppButton(
+                                child: Text(
+                                  AppLocalizations.of(context).commonCancel,
+                                ),
+                                onPressed: () {
+                                  setState(() {
+                                    _showFnConnectWebView = false;
+                                  });
+                                  _disposeWebView();
+                                },
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(AppLocalizations.of(context).loginVerifyingServer,
-                              style: const TextStyle(color: Colors.grey)),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: InAppWebView(
-                        webViewEnvironment: _fnConnectWebViewEnvironment,
-                        initialUrlRequest:
-                            URLRequest(url: _tryParseWebUri(_fnConnectUrl)),
-                        initialSettings: InAppWebViewSettings(
-                          javaScriptEnabled: true,
-                          incognito: true,
-                          cacheEnabled: false,
+                            const SizedBox(width: 12),
+                            Text(
+                              AppLocalizations.of(context).loginVerifyingServer,
+                              style: const TextStyle(color: Colors.grey),
+                            ),
+                          ],
                         ),
-                        onWebViewCreated: (controller) {
-                          _inAppWebViewController = controller;
-                          controller.addJavaScriptHandler(
-                            handlerName: 'CaptureLoginInfo',
-                            callback: (arguments) {
-                              if (arguments.isNotEmpty) {
-                                _handleJsBridgeMessage(
-                                  'CaptureLoginInfo',
-                                  arguments.first.toString(),
-                                );
-                              }
-                              return null;
-                            },
-                          );
-                          controller.addJavaScriptHandler(
-                            handlerName: 'LogNetwork',
-                            callback: (arguments) {
-                              if (arguments.isNotEmpty) {
-                                unawaited(
-                                  _handleNetworkLog(arguments.first.toString()),
-                                );
-                              }
-                              return null;
-                            },
-                          );
-                          controller.addJavaScriptHandler(
-                            handlerName: 'CaptureAccessCode',
-                            callback: (arguments) {
-                              if (arguments.isNotEmpty) {
-                                unawaited(
-                                  _handleAccessCodeCaptured(
-                                    arguments.first.toString(),
-                                  ),
-                                );
-                              }
-                              return null;
-                            },
-                          );
-                          controller.addJavaScriptHandler(
-                            handlerName: 'ReportGateState',
-                            callback: (arguments) {
-                              if (arguments.isNotEmpty) {
-                                _handleJsBridgeMessage(
-                                  'ReportGateState',
-                                  arguments.first.toString(),
-                                );
-                              }
-                              return null;
-                            },
-                          );
-                        },
-                        onLoadStop: (controller, url) async {
-                          if (url == null) return;
-                          _handlePageUrl(url.toString());
-                          await _injectInAppWebViewScript(history);
-                        },
-                        onUpdateVisitedHistory: (controller, url, _) async {
-                          if (url == null) return;
-                          _handlePageUrl(url.toString());
-                        },
                       ),
-                    ),
-                  ],
+                      Expanded(
+                        child: InAppWebView(
+                          webViewEnvironment: _fnConnectWebViewEnvironment,
+                          initialUrlRequest: URLRequest(
+                            url: _tryParseWebUri(_fnConnectUrl),
+                          ),
+                          initialSettings: InAppWebViewSettings(
+                            javaScriptEnabled: true,
+                            incognito: true,
+                            cacheEnabled: false,
+                          ),
+                          onWebViewCreated: (controller) {
+                            _inAppWebViewController = controller;
+                            controller.addJavaScriptHandler(
+                              handlerName: 'CaptureLoginInfo',
+                              callback: (arguments) {
+                                if (arguments.isNotEmpty) {
+                                  _handleJsBridgeMessage(
+                                    'CaptureLoginInfo',
+                                    arguments.first.toString(),
+                                  );
+                                }
+                                return null;
+                              },
+                            );
+                            controller.addJavaScriptHandler(
+                              handlerName: 'LogNetwork',
+                              callback: (arguments) {
+                                if (arguments.isNotEmpty) {
+                                  unawaited(
+                                    _handleNetworkLog(
+                                      arguments.first.toString(),
+                                    ),
+                                  );
+                                }
+                                return null;
+                              },
+                            );
+                            controller.addJavaScriptHandler(
+                              handlerName: 'CaptureAccessCode',
+                              callback: (arguments) {
+                                if (arguments.isNotEmpty) {
+                                  unawaited(
+                                    _handleAccessCodeCaptured(
+                                      arguments.first.toString(),
+                                    ),
+                                  );
+                                }
+                                return null;
+                              },
+                            );
+                            controller.addJavaScriptHandler(
+                              handlerName: 'ReportGateState',
+                              callback: (arguments) {
+                                if (arguments.isNotEmpty) {
+                                  _handleJsBridgeMessage(
+                                    'ReportGateState',
+                                    arguments.first.toString(),
+                                  );
+                                }
+                                return null;
+                              },
+                            );
+                          },
+                          onLoadStop: (controller, url) async {
+                            if (url == null) return;
+                            _handlePageUrl(url.toString());
+                            await _injectInAppWebViewScript(history);
+                          },
+                          onUpdateVisitedHistory: (controller, url, _) async {
+                            if (url == null) return;
+                            _handlePageUrl(url.toString());
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-        ],
+            if (_showLanDiscoveryDialog)
+              Positioned.fill(
+                child: LanDeviceDiscoveryDialog(
+                  onSelect: _applyDiscoveredDevice,
+                  onDismiss: _closeLanDiscoveryDialog,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1355,14 +1539,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   bool _needsProbe(String host) {
-    final h = host.trim().toLowerCase();
-    if (h.isEmpty) return false;
     // A bare token is an FN ID; a relay portal URL or an FN Connect domain also
     // needs the webview to resolve the NAS's real relay host.
-    final hostPart = h.replaceFirst(RegExp(r'^https?://'), '').split('/').first;
-    if (relayPortalFnId(h) != null) return true;
-    if (isFnConnectHost(hostPart)) return true;
-    return !hostPart.replaceFirst(RegExp(r'^\d+\.'), '').contains('.');
+    return isFnIdLoginAddress(host);
   }
 
   String _stripQuotes(String url) {

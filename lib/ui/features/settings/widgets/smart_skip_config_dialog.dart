@@ -7,12 +7,17 @@ import '../../../../providers/providers.dart';
 import '../../../shared/dialogs/app_dialog.dart';
 import '../../../shared/hover_tip.dart';
 import '../../../shared/toast.dart';
+import 'settings_form_section.dart';
+import 'settings_glass_controls.dart';
+import '../../../shared/g2_corner.dart';
 
 /// Server-side smart skip analysis configuration dialog (per-user, stored on
 /// the fly-narwhal server). Opened from the 「服务器」 section of the settings
 /// page; the server is the single source of truth for these values.
 class SmartSkipConfigDialog extends ConsumerStatefulWidget {
-  const SmartSkipConfigDialog({super.key});
+  const SmartSkipConfigDialog({super.key, this.inline = false});
+
+  final bool inline;
 
   @override
   ConsumerState<SmartSkipConfigDialog> createState() =>
@@ -39,31 +44,42 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
     notifier.load(userGuid);
   }
 
-  void _update(SmartSkipConfig config) {
-    ref.read(smartSkipConfigControllerProvider.notifier).update(config);
-  }
+  Future<void> _pendingSave = Future<void>.value();
 
-  Future<void> _saveAndClose() async {
-    final l10n = AppLocalizations.of(context);
+  void _update(SmartSkipConfig Function(SmartSkipConfig) change) {
     final userGuid = ref.read(currentUserGuidProvider);
     if (userGuid == null || userGuid.isEmpty) return;
-    final ok = await ref
-        .read(smartSkipConfigControllerProvider.notifier)
-        .save(userGuid);
-    if (!mounted) return;
-    final saveError = ref.read(smartSkipConfigControllerProvider).saveError;
-    ref.read(toastManagerProvider.notifier).showToast(
-          ok ? l10n.smartSkipSaved : (saveError ?? l10n.smartSkipSaveFailed),
-          type: ok ? ToastType.success : ToastType.failed,
-          category: 'smart-skip-config-save',
-        );
-    if (ok) {
-      Navigator.of(context).pop();
-    }
+    final l10n = AppLocalizations.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final controller = ref.read(smartSkipConfigControllerProvider.notifier);
+    _pendingSave = _pendingSave.then((_) async {
+      if (!identical(
+            controller,
+            container.read(smartSkipConfigControllerProvider.notifier),
+          ) ||
+          container.read(currentUserGuidProvider) != userGuid) {
+        return;
+      }
+      final current = container
+          .read(smartSkipConfigControllerProvider)
+          .config
+          .valueOrNull;
+      if (current == null) return;
+      final ok = await controller.save(userGuid, config: change(current));
+      if (!mounted) return;
+      final saveError = ref.read(smartSkipConfigControllerProvider).saveError;
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
+            ok ? l10n.smartSkipSaved : (saveError ?? l10n.smartSkipSaveFailed),
+            type: ok ? ToastType.success : ToastType.failed,
+            category: 'smart-skip-config-save',
+          );
+    });
   }
 
   void _resetToDefaults() {
-    _update(const SmartSkipConfig());
+    _update((_) => const SmartSkipConfig());
   }
 
   void _cancel() {
@@ -73,12 +89,236 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    ref.listen(currentUserGuidProvider, (_, _) => _loadIfNeeded());
     final userGuid = ref.watch(currentUserGuidProvider);
     final state = ref.watch(smartSkipConfigControllerProvider);
     final config = state.config.valueOrNull ?? const SmartSkipConfig();
     final loggedIn = userGuid != null && userGuid.isNotEmpty;
-    final editable = loggedIn && state.loadError == null;
+    final editable =
+        loggedIn && state.config.hasValue && state.loadError == null;
 
+    final section0 = <Widget>[
+      _toggleRow(
+        l10n.smartSkipDetectIntro,
+        id: 'detect-intro',
+        checked: config.scanIntroduction,
+        editable: editable,
+        onChanged: (value) =>
+            _update((current) => current.copyWith(scanIntroduction: value)),
+      ),
+      _toggleRow(
+        l10n.smartSkipDetectOutro,
+        id: 'detect-outro',
+        checked: config.scanCredits,
+        editable: editable,
+        onChanged: (value) =>
+            _update((current) => current.copyWith(scanCredits: value)),
+      ),
+      _toggleRow(
+        l10n.smartSkipDetectRecap,
+        id: 'detect-recap',
+        checked: config.scanRecap,
+        editable: editable,
+        onChanged: (value) =>
+            _update((current) => current.copyWith(scanRecap: value)),
+      ),
+      _toggleRow(
+        l10n.smartSkipDetectPreview,
+        id: 'detect-preview',
+        checked: config.scanPreview,
+        editable: editable,
+        onChanged: (value) =>
+            _update((current) => current.copyWith(scanPreview: value)),
+      ),
+      _toggleRow(
+        l10n.smartSkipDetectCommercial,
+        id: 'detect-commercial',
+        checked: config.scanCommercial,
+        editable: editable,
+        onChanged: (value) =>
+            _update((current) => current.copyWith(scanCommercial: value)),
+      ),
+    ];
+    final section1 = <Widget>[
+      _numberRow(
+        l10n.smartSkipIntroMinDuration,
+        id: 'intro-min-duration',
+        config.minimumIntroDuration,
+        editable: editable,
+        onChanged: (value) => _update(
+          (current) => current.copyWith(
+            minimumIntroDuration:
+                current.minimumIntroDuration +
+                (value - config.minimumIntroDuration),
+          ),
+        ),
+      ),
+      _numberRow(
+        l10n.smartSkipIntroMaxDuration,
+        id: 'intro-max-duration',
+        config.maximumIntroDuration,
+        editable: editable,
+        onChanged: (value) => _update(
+          (current) => current.copyWith(
+            maximumIntroDuration:
+                current.maximumIntroDuration +
+                (value - config.maximumIntroDuration),
+          ),
+        ),
+      ),
+      _numberRow(
+        l10n.smartSkipOutroMinDuration,
+        id: 'outro-min-duration',
+        config.minimumCreditsDuration,
+        editable: editable,
+        onChanged: (value) => _update(
+          (current) => current.copyWith(
+            minimumCreditsDuration:
+                current.minimumCreditsDuration +
+                (value - config.minimumCreditsDuration),
+          ),
+        ),
+      ),
+      _numberRow(
+        l10n.smartSkipOutroMaxDuration,
+        id: 'outro-max-duration',
+        config.maximumCreditsDuration,
+        editable: editable,
+        onChanged: (value) => _update(
+          (current) => current.copyWith(
+            maximumCreditsDuration:
+                current.maximumCreditsDuration +
+                (value - config.maximumCreditsDuration),
+          ),
+        ),
+      ),
+    ];
+    final section2 = <Widget>[
+      _numberRow(
+        l10n.smartSkipIntroStartOffset,
+        id: 'intro-start-offset',
+        config.introStartOffset,
+        editable: editable,
+        step: 1,
+        min: -60,
+        max: 60,
+        onChanged: (value) => _update(
+          (current) => current.copyWith(
+            introStartOffset:
+                current.introStartOffset + (value - config.introStartOffset),
+          ),
+        ),
+      ),
+      _numberRow(
+        l10n.smartSkipIntroEndOffset,
+        id: 'intro-end-offset',
+        config.introEndOffset,
+        editable: editable,
+        step: 1,
+        min: -60,
+        max: 60,
+        onChanged: (value) => _update(
+          (current) => current.copyWith(
+            introEndOffset:
+                current.introEndOffset + (value - config.introEndOffset),
+          ),
+        ),
+      ),
+      _numberRow(
+        l10n.smartSkipOutroEndOffset,
+        id: 'outro-end-offset',
+        config.creditsEndOffset,
+        editable: editable,
+        step: 1,
+        min: -60,
+        max: 60,
+        onChanged: (value) => _update(
+          (current) => current.copyWith(
+            creditsEndOffset:
+                current.creditsEndOffset + (value - config.creditsEndOffset),
+          ),
+        ),
+      ),
+    ];
+    final section3 = <Widget>[
+      _toggleRow(
+        l10n.smartSkipPreferChromaprint,
+        id: 'prefer-chromaprint',
+        tipText: l10n.smartSkipPreferChromaprintHelp,
+        checked: config.preferChromaprint,
+        editable: editable,
+        onChanged: (value) =>
+            _update((current) => current.copyWith(preferChromaprint: value)),
+      ),
+      _toggleRow(
+        l10n.smartSkipAlternativeBlackFrame,
+        id: 'alternative-black-frame',
+        tipText: l10n.smartSkipAlternativeBlackFrameHelp,
+        checked: config.useAlternativeBlackFrameAnalyzer,
+        editable: editable,
+        onChanged: (value) => _update(
+          (current) =>
+              current.copyWith(useAlternativeBlackFrameAnalyzer: value),
+        ),
+      ),
+      _toggleRow(
+        l10n.smartSkipAnimeMode,
+        id: 'anime-mode',
+        tipText: l10n.smartSkipAnimeModeHelp,
+        checked: config.animeDetection,
+        editable: editable,
+        onChanged: (value) =>
+            _update((current) => current.copyWith(animeDetection: value)),
+      ),
+      if (state.saveError != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            state.saveError!,
+            style: const TextStyle(color: Color(0xFFE0484D), fontSize: 12),
+          ),
+        ),
+    ];
+    if (widget.inline) {
+      if (state.config.isLoading && !state.config.hasValue) {
+        return const Center(child: ProgressRing());
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!loggedIn || state.loadError != null)
+            InfoBar(
+              title: Text(
+                !loggedIn
+                    ? l10n.smartSkipLoginRequired
+                    : l10n.smartSkipLoadFailed,
+              ),
+              severity: InfoBarSeverity.warning,
+            ),
+          SettingsRestoreSection(
+            buttonKey: const ValueKey('smart-skip-restore-defaults'),
+            label: l10n.smartSkipRestoreDefaults,
+            onPressed: editable ? _resetToDefaults : null,
+            child: SettingsFormSection(
+              title: l10n.smartSkipDetectMode,
+              children: section0,
+            ),
+          ),
+          SettingsFormSection(
+            title: l10n.smartSkipDurationLimit,
+            children: section1,
+          ),
+          SettingsFormSection(
+            title: l10n.smartSkipBoundaryOffset,
+            children: section2,
+          ),
+          SettingsFormSection(
+            title: l10n.smartSkipAdvanced,
+            children: section3,
+          ),
+        ],
+      );
+    }
     return AppDialog(
       title: l10n.smartSkipConfigTitle,
       constraints: const BoxConstraints(
@@ -86,12 +326,10 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
         maxWidth: 560,
         maxHeight: 520,
       ),
-      primaryButtonText: loggedIn ? l10n.commonConfirm : null,
-      onPrimaryPressed: loggedIn ? _saveAndClose : null,
-      secondaryButtonText: l10n.commonCancel,
+      secondaryButtonText: l10n.updateActionClose,
       onSecondaryPressed: _cancel,
       tertiaryButtonText: loggedIn ? l10n.smartSkipRestoreDefaults : null,
-      onTertiaryPressed: loggedIn ? _resetToDefaults : null,
+      onTertiaryPressed: editable ? _resetToDefaults : null,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -113,147 +351,16 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
               padding: const EdgeInsets.only(right: 12),
               children: [
                 _sectionLabel(l10n.smartSkipDetectMode),
-                _toggleRow(
-                  l10n.smartSkipDetectIntro,
-                  checked: config.scanIntroduction,
-                  editable: editable,
-                  onChanged: (value) =>
-                      _update(config.copyWith(scanIntroduction: value)),
-                ),
-                _toggleRow(
-                  l10n.smartSkipDetectOutro,
-                  checked: config.scanCredits,
-                  editable: editable,
-                  onChanged: (value) =>
-                      _update(config.copyWith(scanCredits: value)),
-                ),
-                _toggleRow(
-                  l10n.smartSkipDetectRecap,
-                  checked: config.scanRecap,
-                  editable: editable,
-                  onChanged: (value) =>
-                      _update(config.copyWith(scanRecap: value)),
-                ),
-                _toggleRow(
-                  l10n.smartSkipDetectPreview,
-                  checked: config.scanPreview,
-                  editable: editable,
-                  onChanged: (value) =>
-                      _update(config.copyWith(scanPreview: value)),
-                ),
-                _toggleRow(
-                  l10n.smartSkipDetectCommercial,
-                  checked: config.scanCommercial,
-                  editable: editable,
-                  onChanged: (value) =>
-                      _update(config.copyWith(scanCommercial: value)),
-                ),
-                const SizedBox(height: 4),
+                ...section0,
                 const Divider(),
-                const SizedBox(height: 8),
                 _sectionLabel(l10n.smartSkipDurationLimit),
-                _numberRow(
-                  l10n.smartSkipIntroMinDuration,
-                  config.minimumIntroDuration,
-                  editable: editable,
-                  onChanged: (value) =>
-                      _update(config.copyWith(minimumIntroDuration: value)),
-                ),
-                _numberRow(
-                  l10n.smartSkipIntroMaxDuration,
-                  config.maximumIntroDuration,
-                  editable: editable,
-                  onChanged: (value) =>
-                      _update(config.copyWith(maximumIntroDuration: value)),
-                ),
-                _numberRow(
-                  l10n.smartSkipOutroMinDuration,
-                  config.minimumCreditsDuration,
-                  editable: editable,
-                  onChanged: (value) =>
-                      _update(config.copyWith(minimumCreditsDuration: value)),
-                ),
-                _numberRow(
-                  l10n.smartSkipOutroMaxDuration,
-                  config.maximumCreditsDuration,
-                  editable: editable,
-                  onChanged: (value) =>
-                      _update(config.copyWith(maximumCreditsDuration: value)),
-                ),
-                const SizedBox(height: 4),
+                ...section1,
                 const Divider(),
-                const SizedBox(height: 8),
                 _sectionLabel(l10n.smartSkipBoundaryOffset),
-                _numberRow(
-                  l10n.smartSkipIntroStartOffset,
-                  config.introStartOffset,
-                  editable: editable,
-                  step: 1,
-                  min: -60,
-                  max: 60,
-                  onChanged: (value) =>
-                      _update(config.copyWith(introStartOffset: value)),
-                ),
-                _numberRow(
-                  l10n.smartSkipIntroEndOffset,
-                  config.introEndOffset,
-                  editable: editable,
-                  step: 1,
-                  min: -60,
-                  max: 60,
-                  onChanged: (value) =>
-                      _update(config.copyWith(introEndOffset: value)),
-                ),
-                _numberRow(
-                  l10n.smartSkipOutroEndOffset,
-                  config.creditsEndOffset,
-                  editable: editable,
-                  step: 1,
-                  min: -60,
-                  max: 60,
-                  onChanged: (value) =>
-                      _update(config.copyWith(creditsEndOffset: value)),
-                ),
-                const SizedBox(height: 4),
+                ...section2,
                 const Divider(),
-                const SizedBox(height: 8),
                 _sectionLabel(l10n.smartSkipAdvanced),
-                _toggleRow(
-                  l10n.smartSkipPreferChromaprint,
-                  tipText: l10n.smartSkipPreferChromaprintHelp,
-                  checked: config.preferChromaprint,
-                  editable: editable,
-                  onChanged: (value) =>
-                      _update(config.copyWith(preferChromaprint: value)),
-                ),
-                _toggleRow(
-                  l10n.smartSkipAlternativeBlackFrame,
-                  tipText: l10n.smartSkipAlternativeBlackFrameHelp,
-                  checked: config.useAlternativeBlackFrameAnalyzer,
-                  editable: editable,
-                  onChanged: (value) => _update(
-                    config.copyWith(useAlternativeBlackFrameAnalyzer: value),
-                  ),
-                ),
-                _toggleRow(
-                  l10n.smartSkipAnimeMode,
-                  tipText: l10n.smartSkipAnimeModeHelp,
-                  checked: config.animeDetection,
-                  editable: editable,
-                  onChanged: (value) =>
-                      _update(config.copyWith(animeDetection: value)),
-                ),
-                if (state.saveError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      state.saveError!,
-                      style: const TextStyle(
-                        color: Color(0xFFE0484D),
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
+                ...section3,
               ],
             ),
           ),
@@ -272,6 +379,7 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
 
   Widget _toggleRow(
     String title, {
+    required String id,
     String? tipText,
     required bool checked,
     required bool editable,
@@ -292,8 +400,10 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
               ],
             ),
           ),
-          ToggleSwitch(
-            checked: checked,
+          SettingsGlassSwitch(
+            key: ValueKey('smart-skip-$id'),
+            semanticLabel: title,
+            value: checked,
             onChanged: editable ? onChanged : null,
           ),
         ],
@@ -304,6 +414,7 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
   Widget _numberRow(
     String label,
     int value, {
+    required String id,
     required bool editable,
     required ValueChanged<int> onChanged,
     int step = 5,
@@ -325,6 +436,7 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
             ),
           ),
           _stepButton(
+            key: ValueKey('smart-skip-$id-decrease'),
             icon: FluentIcons.remove,
             enabled: editable && value > min,
             onTap: () => onChanged((value - step).clamp(min, max)),
@@ -340,6 +452,7 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
           ),
           const SizedBox(width: 8),
           _stepButton(
+            key: ValueKey('smart-skip-$id-increase'),
             icon: FluentIcons.add,
             enabled: editable && value < max,
             onTap: () => onChanged((value + step).clamp(min, max)),
@@ -350,12 +463,14 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
   }
 
   Widget _stepButton({
+    required Key key,
     required IconData icon,
     required bool enabled,
     required VoidCallback onTap,
   }) {
     final theme = FluentTheme.of(context);
     return MouseRegion(
+      key: key,
       cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
       child: GestureDetector(
         onTap: enabled ? onTap : null,
@@ -363,12 +478,12 @@ class _SmartSkipConfigDialogState extends ConsumerState<SmartSkipConfigDialog> {
           width: 28,
           height: 28,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: g2Decoration(
             color: enabled
                 ? theme.resources.controlFillColorDefault
                 : theme.resources.controlFillColorDisabled,
             borderRadius: BorderRadius.circular(4),
-            border: Border.all(
+            side: BorderSide(
               color: theme.resources.controlStrokeColorDefault,
             ),
           ),

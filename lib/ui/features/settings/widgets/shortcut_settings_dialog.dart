@@ -1,5 +1,8 @@
 import 'dart:io' show Platform;
 
+import 'settings_form_section.dart';
+import 'settings_glass_controls.dart';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,9 +12,12 @@ import '../../../settings/shortcut_action_localization.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../../providers/providers.dart';
 import '../../../shared/dialogs/app_dialog.dart';
+import '../../../shared/g2_corner.dart';
 
 class ShortcutSettingsDialog extends ConsumerStatefulWidget {
-  const ShortcutSettingsDialog({super.key});
+  const ShortcutSettingsDialog({super.key, this.inline = false});
+
+  final bool inline;
 
   @override
   ConsumerState<ShortcutSettingsDialog> createState() =>
@@ -65,7 +71,8 @@ class _ShortcutSettingsDialogState
     final shortcutKey = ShortcutKeyBinding.fromKeyEvent(event);
     if (shortcutKey == null) return KeyEventResult.handled;
 
-    final currentBinding = _bindings[target.actionId] ??
+    final currentBinding =
+        _bindings[target.actionId] ??
         ref.read(shortcutSettingsStoreProvider).getBinding(target.actionId);
     final updatedBinding = ShortcutBinding(
       primary: shortcutKey,
@@ -95,6 +102,24 @@ class _ShortcutSettingsDialogState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    if (widget.inline) {
+      return Focus(
+        autofocus: true,
+        onKeyEvent: _handleCaptureKeyEvent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsRestoreSection(
+              buttonKey: const ValueKey('shortcuts-restore-defaults'),
+              label: l10n.shortcutsRestoreDefaults,
+              onPressed: _resetToDefaults,
+              child: _buildCategorySection(ShortcutCategory.search),
+            ),
+            _buildCategorySection(ShortcutCategory.playback),
+          ],
+        ),
+      );
+    }
     return AppDialog(
       title: l10n.shortcutsTitle,
       constraints: const BoxConstraints(
@@ -157,14 +182,21 @@ class _ShortcutSettingsDialogState
       ShortcutCategory.search => l10n.shortcutsSearch,
       ShortcutCategory.playback => l10n.shortcutsTabPlayback,
     };
-    final theme = FluentTheme.of(context);
-
+    final rows = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final definition in definitions) _buildShortcutRow(definition),
+      ],
+    );
+    if (widget.inline) {
+      return SettingsFormSection(title: title, children: [rows]);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(title, style: theme.typography.bodyStrong),
+        Text(title, style: FluentTheme.of(context).typography.bodyStrong),
         const SizedBox(height: 8),
-        for (final definition in definitions) _buildShortcutRow(definition),
+        rows,
       ],
     );
   }
@@ -201,10 +233,10 @@ class _ShortcutSettingsDialogState
                 height: 34,
                 alignment: Alignment.centerLeft,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
+                decoration: g2Decoration(
                   color: theme.resources.controlFillColorDefault,
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: borderColor, width: 1),
+                  side: BorderSide(color: borderColor, width: 1),
                 ),
                 child: Text(
                   text,

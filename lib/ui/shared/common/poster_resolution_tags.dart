@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import '../g2_corner.dart';
 
 // 服务端对未识别分辨率的条目会回空串/非标值，只渲染边框的空角标，
 // Web 端不展示这类条目；这里只放行 1080p / 4k 形式的标准分辨率。
@@ -61,17 +62,17 @@ class PosterResolutionTags extends StatelessWidget {
               (isK ? 6 : 2) * scaleFactor,
               0.2 * scaleFactor,
             ),
-            decoration: BoxDecoration(
+            decoration: g2Decoration(
+              radius: 4 * scaleFactor,
               color: isK
                   ? Colors.white.withValues(alpha: 0.8)
                   : Colors.transparent,
-              border: isK
-                  ? null
-                  : Border.all(
+              side: isK
+                  ? BorderSide.none
+                  : BorderSide(
                       color: Colors.white.withValues(alpha: 0.6),
                       width: 2 * scaleFactor,
                     ),
-              borderRadius: BorderRadius.circular(4 * scaleFactor),
             ),
             child: Transform.translate(
               offset: Offset(0, -0.6 * scaleFactor),

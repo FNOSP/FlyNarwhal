@@ -59,7 +59,6 @@ class AppButton extends StatelessWidget {
     return Clickable(
       enabled: _enabled,
       child: Button(
-        key: key,
         onPressed: onPressed,
         onLongPress: onLongPress,
         onTapDown: onTapDown,
@@ -212,7 +211,6 @@ class AppHyperlinkButton extends StatelessWidget {
     return Clickable(
       enabled: _enabled,
       child: HyperlinkButton(
-        key: key,
         onPressed: onPressed,
         onLongPress: onLongPress,
         onTapDown: onTapDown,

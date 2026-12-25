@@ -1,14 +1,18 @@
+import '../../shared/metadata_dialog.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart'
     as cache_manager;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../../shared/common/app_load_error_view.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
+import '../../shared/common/content_area_clip.dart';
 
 import '../../../data/models/movie_detail_models.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -17,8 +21,10 @@ import '../../../providers/global_refresh.dart';
 import '../../../providers/providers.dart';
 import '../../../providers/smart_analysis_controller.dart';
 import '../movie_detail/detail_components.dart';
+import '../../shared/glass_menu_flyout.dart';
 import '../../shared/movie_poster.dart';
 import '../../shared/toast.dart';
+import '../../navigation/poster_transition.dart';
 import 'tv_detail_view_model.dart';
 
 String _buildImageUrl(String baseUrl, String path) {
@@ -70,21 +76,24 @@ class TvDetailScreen extends ConsumerWidget {
 
     return FluentTheme(
       data: theme.copyWith(scaffoldBackgroundColor: scaffoldBackgroundColor),
-      child: ScaffoldPage(
-        padding: EdgeInsets.zero,
-        content: detailState.when(
-          data: (state) => _TvDetailContent(
-            state: state,
-            baseUrl: baseUrl,
-            guid: guid,
-            httpHeaders: httpHeaders,
-            cacheManager: cacheManager,
-          ),
-          loading: () => const Center(child: AppLoadingProgressRing()),
-          error: (error, stack) => AppLoadErrorView(
-            error: error,
-            onRetry: () =>
-                ref.read(tvDetailNotifierProvider(guid).notifier).refresh(),
+      child: ContentAreaClip(
+        child: ScaffoldPage(
+          padding: EdgeInsets.zero,
+          content: detailState.when(
+            data: (state) => _TvDetailContent(
+              state: state,
+              baseUrl: baseUrl,
+              guid: guid,
+              httpHeaders: httpHeaders,
+              cacheManager: cacheManager,
+            ),
+            loading: () => const Center(child: AppLoadingProgressRing()),
+            error: (error, stack) => AppLoadErrorView(
+              error: error,
+              onRetry: () => ref
+                  .read(tvDetailNotifierProvider(guid).notifier)
+                  .refresh(),
+            ),
           ),
         ),
       ),
@@ -180,7 +189,7 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
     return result.success;
   }
 
-  Future<void> _playMedia() async {
+  Future<void> _playMedia(PosterOrigin? origin) async {
     final playInfo = widget.state.playInfo;
     if (playInfo == null) return;
 
@@ -188,7 +197,7 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
         playInfo.item.guid.isNotEmpty ? playInfo.item.guid : widget.guid;
     ref.read(navigationStackProvider.notifier).playerSourcePath =
         '/tv/${widget.guid}';
-    context.push('/player/$targetGuid');
+    context.push('/player/$targetGuid', extra: origin);
   }
 
   void _showDescriptionDialog(ItemResponse item) {
@@ -287,6 +296,42 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
     );
   }
 
+  /// Liquid glass variant of the "more" menu: the trigger button morphs into
+  /// the menu panel expanding down and to the right.
+  Widget _buildGlassMoreMenu(ItemResponse item, AppLocalizations l10n) {
+    final textColor = FluentTheme.of(context).typography.body?.color;
+    return Consumer(
+      builder: (_, ref, _) {
+        final submitting = ref.watch(
+          smartAnalysisControllerProvider.select(
+            (s) => s.isSubmitting(SmartAnalysisTargetType.tv, widget.guid),
+          ),
+        );
+        final serverEnabled =
+            ref.watch(settingsProvider).flyNarwhalServerEnabled;
+        return PaintingGlassMenu(
+          triggerBuilder: (_, toggle) => CircleIconButton(
+            icon: FluentIcons.more,
+            iconColor: textColor,
+            tooltip: l10n.actionMore,
+            onPressed: toggle,
+          ),
+          items: [
+            ...metadataGlassActions(context, widget.guid, 'TV'),
+            if (serverEnabled)
+              GlassMenuItem(
+                key: const ValueKey('tv-smart-analysis'),
+                title: l10n.tvDetailSmartAnalysis,
+                titleStyle: paintingGlassMenuItemTitleStyle(context),
+                enabled: !submitting,
+                onTap: () => _handleAnalyzeTv(item),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   void _showMoreFlyout(ItemResponse item) {
     if (_moreController.isOpen) {
       _moreController.close();
@@ -295,8 +340,9 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
 
     _moreController.showFlyout<void>(
       placementMode: FlyoutPlacementMode.bottomCenter,
-      builder: (context) => MenuFlyout(
+      builder: (context) => GlassMenuFlyout(
         items: [
+          ...metadataActions(this.context, context, widget.guid, 'TV'),
           if (ref.read(settingsProvider).flyNarwhalServerEnabled)
             MenuFlyoutItem(
               key: const ValueKey('tv-smart-analysis'),
@@ -385,9 +431,6 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
     final backdropWidth =
         (MediaQuery.of(context).size.width * pixelRatio).roundToDouble() /
             pixelRatio;
-    // Cover the final physical pixels at the moving sliver boundary where
-    // fractional scroll offsets can expose the backdrop below the gradient.
-    final backdropSeamCoverHeight = 2 / pixelRatio;
     final backdropPath =
         (item.backdrops?.isNotEmpty ?? false) ? item.backdrops! : item.posters;
     final backdropUrl = _buildImageUrl(widget.baseUrl, backdropPath);
@@ -407,41 +450,19 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
                   children: [
                     if (backdropUrl.isNotEmpty)
                       Positioned.fill(
-                        child: Image(
-                          image: CachedNetworkImageProvider(
-                            backdropUrl,
-                            headers: widget.httpHeaders,
-                            cacheManager: widget.cacheManager,
-                          ),
-                          fit: BoxFit.cover,
-                          alignment: Alignment.topCenter,
-                          filterQuality: FilterQuality.high,
-                        ),
-                      ),
-                    Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.transparent,
-                              FluentTheme.of(context).scaffoldBackgroundColor,
-                            ],
-                            stops: const [0.45, 1.0],
+                        child: FadingBackdrop(
+                          child: Image(
+                            image: CachedNetworkImageProvider(
+                              backdropUrl,
+                              headers: widget.httpHeaders,
+                              cacheManager: widget.cacheManager,
+                            ),
+                            fit: BoxFit.cover,
+                            alignment: Alignment.topCenter,
+                            filterQuality: FilterQuality.high,
                           ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: backdropSeamCoverHeight,
-                      child: ColoredBox(
-                        color: FluentTheme.of(context).scaffoldBackgroundColor,
-                      ),
-                    ),
                     Align(
                       alignment: Alignment.bottomLeft,
                       child: Padding(
@@ -544,6 +565,7 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
     final l10n = AppLocalizations.of(context);
     final textColor = FluentTheme.of(context).typography.body?.color;
     final resolvedTextColor = textColor ?? Colors.white;
+    final accentColor = overlayAccentColor(context, fallback: kAccentColor);
     final isFavorite = item.isFavorite == 1;
     final isWatched = item.isWatched == 1;
     final playButtonText = _buildPlayButtonText();
@@ -551,66 +573,72 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            DetailPlayButton(
-              key: const ValueKey('tv-detail-play'),
-              text: playButtonText,
-              onPressed: _playMedia,
-            ),
-            const SizedBox(width: 16),
-            CircleIconButton(
-              icon: item.isFavorite == 1
-                  ? FluentIcons.heart_fill
-                  : FluentIcons.heart,
-              iconColor: textColor,
-              iconWidget: SvgPicture.asset(
-                isFavorite
-                    ? 'assets/images/favorite_fill.svg'
-                    : 'assets/images/favorite.svg',
-                width: 22,
-                height: 22,
-                colorFilter: ColorFilter.mode(
-                  isFavorite ? const Color(0xFFFF0420) : resolvedTextColor,
-                  BlendMode.srcIn,
-                ),
+        // The action buttons share one Impeller backdrop read.
+        GlassBackdropGroup(
+          child: Row(
+            children: [
+              DetailPlayButton(
+                key: const ValueKey('tv-detail-play'),
+                text: playButtonText,
+                onPressed: _playMedia,
               ),
-              tooltip: item.isFavorite == 1
-                  ? l10n.actionFavoriteRemove
-                  : l10n.actionFavoriteAdd,
-              onPressed: _handleToggleFavorite,
-            ),
-            const SizedBox(width: 16),
-            CircleIconButton(
-              icon: FluentIcons.check_mark,
-              iconColor: isWatched ? kAccentColor : textColor,
-              iconWidget: SvgPicture.asset(
-                item.isWatched == 1
-                    ? 'assets/images/watched_fill.svg'
-                    : 'assets/images/watched.svg',
-                width: 22,
-                height: 22,
-                colorFilter: ColorFilter.mode(
-                  isWatched ? kAccentColor : resolvedTextColor,
-                  BlendMode.srcIn,
-                ),
-              ),
-              tooltip: item.isWatched == 1
-                  ? l10n.actionMarkUnwatched
-                  : l10n.actionMarkWatched,
-              onPressed: _handleToggleWatched,
-            ),
-            const SizedBox(width: 16),
-            FlyoutTarget(
-              controller: _moreController,
-              child: CircleIconButton(
-                icon: FluentIcons.more,
+              const SizedBox(width: 16),
+              CircleIconButton(
+                icon: item.isFavorite == 1
+                    ? FluentIcons.heart_fill
+                    : FluentIcons.heart,
                 iconColor: textColor,
-                tooltip: l10n.actionMore,
-                onPressed: () => _showMoreFlyout(item),
+                iconWidget: SvgPicture.asset(
+                  isFavorite
+                      ? 'assets/images/favorite_fill.svg'
+                      : 'assets/images/favorite.svg',
+                  width: 22,
+                  height: 22,
+                  colorFilter: ColorFilter.mode(
+                    isFavorite ? const Color(0xFFFF0420) : resolvedTextColor,
+                    BlendMode.srcIn,
+                  ),
+                ),
+                tooltip: item.isFavorite == 1
+                    ? l10n.actionFavoriteRemove
+                    : l10n.actionFavoriteAdd,
+                onPressed: _handleToggleFavorite,
               ),
-            ),
-          ],
+              const SizedBox(width: 16),
+              CircleIconButton(
+                icon: FluentIcons.check_mark,
+                iconColor: isWatched ? accentColor : textColor,
+                iconWidget: SvgPicture.asset(
+                  item.isWatched == 1
+                      ? 'assets/images/watched_fill.svg'
+                      : 'assets/images/watched.svg',
+                  width: 22,
+                  height: 22,
+                  colorFilter: ColorFilter.mode(
+                    isWatched ? accentColor : resolvedTextColor,
+                    BlendMode.srcIn,
+                  ),
+                ),
+                tooltip: item.isWatched == 1
+                    ? l10n.actionMarkUnwatched
+                    : l10n.actionMarkWatched,
+                onPressed: _handleToggleWatched,
+              ),
+              const SizedBox(width: 16),
+              if (OverlayGlass.of(context))
+                _buildGlassMoreMenu(item, l10n)
+              else
+                FlyoutTarget(
+                  controller: _moreController,
+                  child: CircleIconButton(
+                    icon: FluentIcons.more,
+                    iconColor: textColor,
+                    tooltip: l10n.actionMore,
+                    onPressed: () => _showMoreFlyout(item),
+                  ),
+                ),
+            ],
+          ),
         ),
         const SizedBox(width: 96),
         Expanded(
@@ -769,8 +797,9 @@ class _SeasonPosterCardState extends State<_SeasonPosterCard> {
     final season = widget.season;
     _moreController.showFlyout<void>(
       placementMode: FlyoutPlacementMode.bottomCenter,
-      builder: (context) => MenuFlyout(
+      builder: (context) => GlassMenuFlyout(
         items: [
+          ...metadataActions(this.context, context, season.guid, season.type),
           MenuFlyoutItem(
             key: ValueKey('season-smart-analysis-${season.guid}'),
             text: Text(AppLocalizations.of(context).tvDetailSmartAnalysis),
@@ -810,7 +839,7 @@ class _SeasonPosterCardState extends State<_SeasonPosterCard> {
         callback(success);
       },
       resolutions: season.mediaStream.resolutions,
-      onPlayTap: () {
+      onPlayTap: (_) {
         context.go('/tv/season/${season.guid}');
       },
     );

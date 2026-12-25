@@ -1,12 +1,18 @@
 import 'dart:io' show Platform;
 import 'dart:math' as math;
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter_svg/flutter_svg.dart';
+
 import '../../l10n/generated/app_localizations.dart';
+
 import 'package:window_manager/window_manager.dart'
     hide WindowCaption, DragToMoveArea;
+
+import 'g2_corner.dart';
+
 
 const double kWindowTitleBarHeight = 48.0;
 
@@ -39,12 +45,14 @@ class WindowCaption extends StatefulWidget {
   final bool showBackButton;
   final VoidCallback? onBack;
 
-  /// When provided, a three-line "hamburger" button is rendered to the left
-  /// of the back button. Tapping it invokes [onNavToggle] so callers can
-  /// open/close the side navigation pane. Used in the minimal layout to
-  /// mirror the [NavigationView]'s built-in toggle.
+  /// Opens or closes the side navigation pane.
   final VoidCallback? onNavToggle;
   final bool showNavToggle;
+  final bool? navExpanded;
+  final Widget? trailingAction;
+
+  /// Optional action between the pin and refresh buttons.
+  final Widget? downloadAction;
 
   const WindowCaption({
     super.key,
@@ -60,6 +68,9 @@ class WindowCaption extends StatefulWidget {
     this.onBack,
     this.onNavToggle,
     this.showNavToggle = false,
+    this.navExpanded,
+    this.trailingAction,
+    this.downloadAction,
     this.textScaleFactor = 1.0,
   });
 
@@ -83,7 +94,8 @@ class _WindowCaptionState extends State<WindowCaption> with WindowListener {
   @override
   Widget build(BuildContext context) {
     final isDark = widget.brightness == Brightness.dark;
-    final backgroundColor = widget.backgroundColor ??
+    final backgroundColor =
+        widget.backgroundColor ??
         (isDark ? const Color(0xff1C1C1C) : Colors.transparent);
 
     return Container(
@@ -98,6 +110,7 @@ class _WindowCaptionState extends State<WindowCaption> with WindowListener {
                   key: const ValueKey('window-caption-nav-toggle-button'),
                   brightness: widget.brightness,
                   onPressed: widget.onNavToggle,
+                  expanded: widget.navExpanded,
                 ),
               if (widget.showBackButton || widget.onBack != null)
                 WindowCaptionBackButton(
@@ -140,11 +153,13 @@ class _WindowCaptionState extends State<WindowCaption> with WindowListener {
                   ),
                 ),
               ),
+              ?widget.trailingAction,
               if (widget.showPinAction && _shouldShowPinAction())
                 WindowCaptionPinButton(
                   key: const ValueKey('window-caption-pin-button'),
                   brightness: widget.brightness,
                 ),
+              ?widget.downloadAction,
               if (widget.showRefreshAction)
                 WindowCaptionRefreshButton(
                   key: const ValueKey('window-caption-refresh-button'),
@@ -270,16 +285,18 @@ class _WindowCaptionBackButtonState extends State<WindowCaptionBackButton> {
     final iconSize = widget.compact ? 14.0 : 16.0;
     final hoverBackground = widget.compact
         ? (isDark
-            ? Colors.white.withValues(alpha: 0.12)
-            : Colors.black.withValues(alpha: 0.06))
+              ? Colors.white.withValues(alpha: 0.12)
+              : Colors.black.withValues(alpha: 0.06))
         : (isDark
-            ? Colors.white.withValues(alpha: 0.1)
-            : Colors.black.withValues(alpha: 0.05));
+              ? Colors.white.withValues(alpha: 0.1)
+              : Colors.black.withValues(alpha: 0.05));
     // Only apply hover background when enabled.
-    final backgroundColor =
-        (_isHovered && _isEnabled) ? hoverBackground : Colors.transparent;
+    final backgroundColor = (_isHovered && _isEnabled)
+        ? hoverBackground
+        : Colors.transparent;
     final borderRadius = BorderRadius.circular(widget.compact ? 14 : 0);
-    final label = widget.semanticLabel ?? AppLocalizations.of(context).captionBack;
+    final label =
+        widget.semanticLabel ?? AppLocalizations.of(context).captionBack;
 
     return Semantics(
       button: true,
@@ -288,8 +305,9 @@ class _WindowCaptionBackButtonState extends State<WindowCaptionBackButton> {
       child: Tooltip(
         message: label,
         child: MouseRegion(
-          cursor:
-              _isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+          cursor: _isEnabled
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.basic,
           onEnter: (_) => setState(() => _isHovered = true),
           onExit: (_) => setState(() => _isHovered = false),
           child: GestureDetector(
@@ -299,15 +317,11 @@ class _WindowCaptionBackButtonState extends State<WindowCaptionBackButton> {
               width: buttonSize,
               height: widget.compact ? buttonSize : kWindowTitleBarHeight,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
+              decoration: g2Decoration(
                 color: backgroundColor,
                 borderRadius: borderRadius,
               ),
-              child: Icon(
-                FluentIcons.back,
-                size: iconSize,
-                color: iconColor,
-              ),
+              child: Icon(FluentIcons.back, size: iconSize, color: iconColor),
             ),
           ),
         ),
@@ -326,6 +340,7 @@ class WindowCaptionNavToggleButton extends StatefulWidget {
   final Brightness? brightness;
   final bool compact;
   final String? semanticLabel;
+  final bool? expanded;
 
   const WindowCaptionNavToggleButton({
     super.key,
@@ -333,6 +348,7 @@ class WindowCaptionNavToggleButton extends StatefulWidget {
     this.brightness,
     this.compact = false,
     this.semanticLabel,
+    this.expanded,
   });
 
   const WindowCaptionNavToggleButton.compact({
@@ -340,6 +356,7 @@ class WindowCaptionNavToggleButton extends StatefulWidget {
     this.onPressed,
     this.brightness,
     this.semanticLabel,
+    this.expanded,
   }) : compact = true;
 
   @override
@@ -360,20 +377,18 @@ class _WindowCaptionNavToggleButtonState
     // Dim the icon when the button is disabled.
     final iconColor = _isEnabled ? baseColor : baseColor.withValues(alpha: 0.3);
     final buttonSize = widget.compact ? 20.0 : 46.0;
-    // menu.svg's glyph only fills ~78% of its viewBox, so it needs a nominal
-    // size a touch above the back button's 16px font icon to read as the same
-    // visual weight.
-    final iconSize = widget.compact ? 18.0 : 18.0;
+    const iconSize = 18.0;
     final hoverBackground = widget.compact
         ? (isDark
-            ? Colors.white.withValues(alpha: 0.12)
-            : Colors.black.withValues(alpha: 0.06))
+              ? Colors.white.withValues(alpha: 0.12)
+              : Colors.black.withValues(alpha: 0.06))
         : (isDark
-            ? Colors.white.withValues(alpha: 0.1)
-            : Colors.black.withValues(alpha: 0.05));
+              ? Colors.white.withValues(alpha: 0.1)
+              : Colors.black.withValues(alpha: 0.05));
     // Only apply hover background when enabled.
-    final backgroundColor =
-        (_isHovered && _isEnabled) ? hoverBackground : Colors.transparent;
+    final backgroundColor = (_isHovered && _isEnabled)
+        ? hoverBackground
+        : Colors.transparent;
     final borderRadius = BorderRadius.circular(widget.compact ? 14 : 0);
     final label =
         widget.semanticLabel ?? AppLocalizations.of(context).captionToggleNav;
@@ -381,12 +396,14 @@ class _WindowCaptionNavToggleButtonState
     return Semantics(
       button: true,
       enabled: _isEnabled,
+      expanded: widget.expanded,
       label: label,
       child: Tooltip(
         message: label,
         child: MouseRegion(
-          cursor:
-              _isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+          cursor: _isEnabled
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.basic,
           onEnter: (_) => setState(() => _isHovered = true),
           onExit: (_) => setState(() => _isHovered = false),
           child: GestureDetector(
@@ -396,12 +413,12 @@ class _WindowCaptionNavToggleButtonState
               width: buttonSize,
               height: widget.compact ? buttonSize : kWindowTitleBarHeight,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
+              decoration: g2Decoration(
                 color: backgroundColor,
                 borderRadius: borderRadius,
               ),
               child: SvgPicture.asset(
-                'assets/images/menu.svg',
+                'assets/images/sidebar-toggle.svg',
                 width: iconSize,
                 height: iconSize,
                 colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
@@ -495,13 +512,14 @@ class _WindowCaptionRefreshButtonState extends State<WindowCaptionRefreshButton>
     final iconSize = widget.compact ? 12.0 : 12.0;
     final hoverBackground = widget.compact
         ? (isDark
-            ? Colors.white.withValues(alpha: 0.12)
-            : Colors.black.withValues(alpha: 0.06))
+              ? Colors.white.withValues(alpha: 0.12)
+              : Colors.black.withValues(alpha: 0.06))
         : (isDark
-            ? Colors.white.withValues(alpha: 0.1)
-            : Colors.black.withValues(alpha: 0.05));
-    final backgroundColor =
-        _isHovered || _isRefreshing ? hoverBackground : Colors.transparent;
+              ? Colors.white.withValues(alpha: 0.1)
+              : Colors.black.withValues(alpha: 0.05));
+    final backgroundColor = _isHovered || _isRefreshing
+        ? hoverBackground
+        : Colors.transparent;
     final borderRadius = BorderRadius.circular(widget.compact ? 14 : 0);
     final label =
         widget.semanticLabel ?? AppLocalizations.of(context).captionRefresh;
@@ -513,8 +531,9 @@ class _WindowCaptionRefreshButtonState extends State<WindowCaptionRefreshButton>
       child: Tooltip(
         message: label,
         child: MouseRegion(
-          cursor:
-              _canPress ? SystemMouseCursors.click : SystemMouseCursors.basic,
+          cursor: _canPress
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.basic,
           onEnter: (_) => setState(() => _isHovered = true),
           onExit: (_) => setState(() => _isHovered = false),
           child: GestureDetector(
@@ -524,7 +543,7 @@ class _WindowCaptionRefreshButtonState extends State<WindowCaptionRefreshButton>
               width: buttonSize,
               height: widget.compact ? buttonSize : kWindowTitleBarHeight,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
+              decoration: g2Decoration(
                 color: backgroundColor,
                 borderRadius: borderRadius,
               ),
@@ -625,17 +644,16 @@ class _WindowCaptionPinButtonState extends State<WindowCaptionPinButton>
     final iconSize = widget.iconSize ?? (widget.compact ? 16.0 : 18.0);
     final hoverBackground = widget.compact
         ? (isDark
-            ? Colors.white.withValues(alpha: 0.12)
-            : Colors.black.withValues(alpha: 0.06))
+              ? Colors.white.withValues(alpha: 0.12)
+              : Colors.black.withValues(alpha: 0.06))
         : (isDark
-            ? Colors.white.withValues(alpha: 0.1)
-            : Colors.black.withValues(alpha: 0.05));
+              ? Colors.white.withValues(alpha: 0.1)
+              : Colors.black.withValues(alpha: 0.05));
     final backgroundColor = _isHovered ? hoverBackground : Colors.transparent;
     final borderRadius =
         widget.borderRadius ?? BorderRadius.circular(widget.compact ? 14 : 0);
     final l10n = AppLocalizations.of(context);
-    final label =
-        _isAlwaysOnTop ? l10n.captionUnpin : l10n.captionAlwaysOnTop;
+    final label = _isAlwaysOnTop ? l10n.captionUnpin : l10n.captionAlwaysOnTop;
 
     return Semantics(
       button: true,
@@ -654,7 +672,7 @@ class _WindowCaptionPinButtonState extends State<WindowCaptionPinButton>
               width: buttonSize,
               height: widget.compact ? buttonSize : kWindowTitleBarHeight,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
+              decoration: g2Decoration(
                 color: backgroundColor,
                 borderRadius: borderRadius,
               ),
@@ -677,10 +695,7 @@ class _WindowCaptionPinButtonState extends State<WindowCaptionPinButton>
 class DragToMoveArea extends StatelessWidget {
   final Widget child;
 
-  const DragToMoveArea({
-    super.key,
-    required this.child,
-  });
+  const DragToMoveArea({super.key, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -852,7 +867,8 @@ class PlayerWindowCaptionControls extends StatefulWidget {
 }
 
 class _PlayerWindowCaptionControlsState
-    extends State<PlayerWindowCaptionControls> with WindowListener {
+    extends State<PlayerWindowCaptionControls>
+    with WindowListener {
   @override
   void initState() {
     windowManager.addListener(this);
@@ -980,11 +996,7 @@ class _CloseIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = brightness == Brightness.dark;
     final color = isDark ? Colors.white : Colors.black;
-    return Icon(
-      FluentIcons.chrome_close,
-      size: 12,
-      color: color,
-    );
+    return Icon(FluentIcons.chrome_close, size: 12, color: color);
   }
 }
 

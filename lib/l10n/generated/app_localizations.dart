@@ -96,6 +96,492 @@ abstract class AppLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
   ];
 
+  /// No description provided for @videoDownloadPaused.
+  ///
+  /// In zh, this message translates to:
+  /// **'已暂停'**
+  String get videoDownloadPaused;
+
+  /// No description provided for @videoDownloadResume.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续下载'**
+  String get videoDownloadResume;
+
+  /// No description provided for @videoDownloadSelect.
+  ///
+  /// In zh, this message translates to:
+  /// **'多选'**
+  String get videoDownloadSelect;
+
+  /// No description provided for @videoDownloadSelectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get videoDownloadSelectAll;
+
+  /// No description provided for @videoDownloadUnselect.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消全选'**
+  String get videoDownloadUnselect;
+
+  /// No description provided for @videoDownloadConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认删除'**
+  String get videoDownloadConfirm;
+
+  /// No description provided for @videoDownloadRemoveHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'未完成的下载将停止，已保存的文件会保留。'**
+  String get videoDownloadRemoveHint;
+
+  /// No description provided for @videoDownloadAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载'**
+  String get videoDownloadAction;
+
+  /// No description provided for @videoDownloadDisclaimer.
+  ///
+  /// In zh, this message translates to:
+  /// **'免责声明'**
+  String get videoDownloadDisclaimer;
+
+  /// No description provided for @videoDownloadTerms.
+  ///
+  /// In zh, this message translates to:
+  /// **'请注意，如果由于下载、分享或传播内容违反相关的版权法律和规定，您需自行承担全部责任。飞牛和飞鲸影视不对因使用本应用程序或下载的内容所引发的任何后果承担责任。\n请理解并同意此声明后，再继续下载内容。'**
+  String get videoDownloadTerms;
+
+  /// No description provided for @videoDownloadAgree.
+  ///
+  /// In zh, this message translates to:
+  /// **'同意并继续'**
+  String get videoDownloadAgree;
+
+  /// No description provided for @videoDownloadTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载视频'**
+  String get videoDownloadTitle;
+
+  /// No description provided for @videoDownloadQuality.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载分辨率'**
+  String get videoDownloadQuality;
+
+  /// No description provided for @videoDownloadDirectory.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存位置'**
+  String get videoDownloadDirectory;
+
+  /// No description provided for @videoDownloadInvalidDirectory.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择或输入有效的绝对目录路径。'**
+  String get videoDownloadInvalidDirectory;
+
+  /// No description provided for @videoDownloadPickerFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法打开目录选择器，请手动输入路径。'**
+  String get videoDownloadPickerFailed;
+
+  /// No description provided for @videoDownloadChooseFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择保存位置'**
+  String get videoDownloadChooseFolder;
+
+  /// No description provided for @videoDownloadChooseShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择…'**
+  String get videoDownloadChooseShort;
+
+  /// No description provided for @videoDownloadLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法获取下载画质'**
+  String get videoDownloadLoadFailed;
+
+  /// No description provided for @videoDownloadError.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法创建下载任务，请重试'**
+  String get videoDownloadError;
+
+  /// No description provided for @videoDownloadAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加下载，可在标题栏查看进度'**
+  String get videoDownloadAdded;
+
+  /// No description provided for @videoDownloadDuplicate.
+  ///
+  /// In zh, this message translates to:
+  /// **'该画质已在下载中'**
+  String get videoDownloadDuplicate;
+
+  /// No description provided for @videoDownloadTasks.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载任务'**
+  String get videoDownloadTasks;
+
+  /// No description provided for @videoDownloadActive.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载中'**
+  String get videoDownloadActive;
+
+  /// No description provided for @videoDownloadCompleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已下载'**
+  String get videoDownloadCompleted;
+
+  /// No description provided for @videoDownloadEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无下载任务'**
+  String get videoDownloadEmpty;
+
+  /// No description provided for @videoDownloadEmptyCompleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无已下载的视频'**
+  String get videoDownloadEmptyCompleted;
+
+  /// No description provided for @videoDownloadPreparing.
+  ///
+  /// In zh, this message translates to:
+  /// **'准备中'**
+  String get videoDownloadPreparing;
+
+  /// No description provided for @videoDownloadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载失败'**
+  String get videoDownloadFailed;
+
+  /// No description provided for @videoDownloadCancelled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已取消'**
+  String get videoDownloadCancelled;
+
+  /// No description provided for @videoDownloadRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除任务'**
+  String get videoDownloadRemove;
+
+  /// No description provided for @videoDownloadDeleteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除下载任务'**
+  String get videoDownloadDeleteTitle;
+
+  /// Confirmation message shown before removing a download task.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定要删除下载任务「{title}」吗？'**
+  String videoDownloadDeleteBody(String title);
+
+  /// No description provided for @videoDownloadDeleteFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'是否同时删除已下载的文件'**
+  String get videoDownloadDeleteFiles;
+
+  /// No description provided for @videoDownloadDeleteFilesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含未下载完的临时文件和已下载完成的视频文件，删除后无法恢复。'**
+  String get videoDownloadDeleteFilesHint;
+
+  /// No description provided for @videoDownloadDanmaku.
+  ///
+  /// In zh, this message translates to:
+  /// **'同时下载弹幕'**
+  String get videoDownloadDanmaku;
+
+  /// No description provided for @videoDownloadDanmakuFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'弹幕下载失败，已仅下载视频'**
+  String get videoDownloadDanmakuFailed;
+
+  /// No description provided for @localPlayerAudio.
+  ///
+  /// In zh, this message translates to:
+  /// **'音频'**
+  String get localPlayerAudio;
+
+  /// No description provided for @localPlayerSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'字幕'**
+  String get localPlayerSubtitle;
+
+  /// No description provided for @localPlayerTrackOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get localPlayerTrackOff;
+
+  /// No description provided for @localPlayerTrackAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动'**
+  String get localPlayerTrackAuto;
+
+  /// No description provided for @localPlayerDanmakuUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无可用弹幕'**
+  String get localPlayerDanmakuUnavailable;
+
+  /// No description provided for @posterRematched.
+  ///
+  /// In zh, this message translates to:
+  /// **'已重新匹配'**
+  String get posterRematched;
+
+  /// No description provided for @posterRefreshToView.
+  ///
+  /// In zh, this message translates to:
+  /// **'请刷新后再查看'**
+  String get posterRefreshToView;
+
+  /// No description provided for @manualMatchMovie.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动匹配影片'**
+  String get manualMatchMovie;
+
+  /// No description provided for @manualMatchSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入影片名称'**
+  String get manualMatchSearchHint;
+
+  /// No description provided for @manualMatchCollapse.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起'**
+  String get manualMatchCollapse;
+
+  /// No description provided for @manualMatchSearchTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索要匹配的影片'**
+  String get manualMatchSearchTitle;
+
+  /// No description provided for @manualMatchFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配失败，请重试'**
+  String get manualMatchFailed;
+
+  /// No description provided for @manualMatchOptional.
+  ///
+  /// In zh, this message translates to:
+  /// **'选填'**
+  String get manualMatchOptional;
+
+  /// No description provided for @manualMatchSpecials.
+  ///
+  /// In zh, this message translates to:
+  /// **'（特别篇请填入“0”）'**
+  String get manualMatchSpecials;
+
+  /// No description provided for @manageVersionsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理版本'**
+  String get manageVersionsTitle;
+
+  /// No description provided for @manageVersionsCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 个版本'**
+  String manageVersionsCount(int count);
+
+  /// No description provided for @manageVersionsLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在加载版本'**
+  String get manageVersionsLoading;
+
+  /// No description provided for @manageVersionsEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无版本'**
+  String get manageVersionsEmpty;
+
+  /// No description provided for @manageVersionsFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载版本失败'**
+  String get manageVersionsFailed;
+
+  /// No description provided for @manageVersionsUnmatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'解除与当前影片的匹配'**
+  String get manageVersionsUnmatch;
+
+  /// No description provided for @manageVersionsMatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配为其他影片'**
+  String get manageVersionsMatch;
+
+  /// No description provided for @manageVersionsDeleteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除 《{title}》 的 {count} 个版本'**
+  String manageVersionsDeleteTitle(String title, int count);
+
+  /// No description provided for @manageVersionsDeleteDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'从媒体库移除后，所选视频文件将不再被扫描添加到当前媒体库中。请确认是否同时删除关联的视频文件。'**
+  String get manageVersionsDeleteDescription;
+
+  /// No description provided for @manageVersionsRemoveAndDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除并删除文件'**
+  String get manageVersionsRemoveAndDelete;
+
+  /// No description provided for @manageVersionsRemoveOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅移除'**
+  String get manageVersionsRemoveOnly;
+
+  /// No description provided for @manageVersionsUnmatchTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'解除影片匹配'**
+  String get manageVersionsUnmatchTitle;
+
+  /// No description provided for @manageVersionsUnmatchDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'解除后视频将以文件形式展示，并出现在“其他”分类中。该视频将不再自动匹配影片，可手动重新匹配。'**
+  String get manageVersionsUnmatchDescription;
+
+  /// No description provided for @manageVersionsConfirmUnmatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认解除'**
+  String get manageVersionsConfirmUnmatch;
+
+  /// No description provided for @manageVersionsManualMatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动匹配'**
+  String get manageVersionsManualMatch;
+
+  /// No description provided for @manageVersionsLocation.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件位置'**
+  String get manageVersionsLocation;
+
+  /// No description provided for @manageVersionsFileCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 个'**
+  String manageVersionsFileCount(int count);
+
+  /// No description provided for @manageVersionsViewAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看全部'**
+  String get manageVersionsViewAll;
+
+  /// No description provided for @manageVersionsMatchInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'匹配影片信息'**
+  String get manageVersionsMatchInfo;
+
+  /// No description provided for @manageVersionsType.
+  ///
+  /// In zh, this message translates to:
+  /// **'类型'**
+  String get manageVersionsType;
+
+  /// No description provided for @manageVersionsMovie.
+  ///
+  /// In zh, this message translates to:
+  /// **'电影'**
+  String get manageVersionsMovie;
+
+  /// No description provided for @manageVersionsTv.
+  ///
+  /// In zh, this message translates to:
+  /// **'电视节目'**
+  String get manageVersionsTv;
+
+  /// No description provided for @manageVersionsName.
+  ///
+  /// In zh, this message translates to:
+  /// **'影片名称'**
+  String get manageVersionsName;
+
+  /// No description provided for @manageVersionsNoResults.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无搜索结果'**
+  String get manageVersionsNoResults;
+
+  /// No description provided for @manageVersionsSeason.
+  ///
+  /// In zh, this message translates to:
+  /// **'季'**
+  String get manageVersionsSeason;
+
+  /// No description provided for @manageVersionsEpisode.
+  ///
+  /// In zh, this message translates to:
+  /// **'集'**
+  String get manageVersionsEpisode;
+
+  /// No description provided for @manageVersionsSeasonHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入季数'**
+  String get manageVersionsSeasonHint;
+
+  /// No description provided for @manageVersionsEpisodeHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入集数'**
+  String get manageVersionsEpisodeHint;
+
+  /// No description provided for @manageVersionsInvalidEpisode.
+  ///
+  /// In zh, this message translates to:
+  /// **'集数不能为 0'**
+  String get manageVersionsInvalidEpisode;
+
+  /// No description provided for @manageVersionsAddedAt.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加于 {date}'**
+  String manageVersionsAddedAt(String date);
+
   /// Application name shown in the window title and about pages.
   ///
   /// In zh, this message translates to:
@@ -107,6 +593,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'设置'**
   String get settingsTitle;
+
+  /// No description provided for @settingsScanDirectoriesSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索扫描目录'**
+  String get settingsScanDirectoriesSearch;
+
+  /// No description provided for @settingsScanDirectoriesCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 个目录'**
+  String settingsScanDirectoriesCount(int count);
+
+  /// No description provided for @settingsSearchPlaceholder.
+  ///
+  /// In zh, this message translates to:
+  /// **'查找设置'**
+  String get settingsSearchPlaceholder;
 
   /// Settings section header for account-related rows.
   ///
@@ -201,7 +705,7 @@ abstract class AppLocalizations {
   /// Caption for the theme mode row.
   ///
   /// In zh, this message translates to:
-  /// **'是否跟随系统主题'**
+  /// **'切换浅色、深色，或跟随系统外观'**
   String get settingsAppearanceThemeModeCaption;
 
   /// Theme switch label when following the system theme.
@@ -251,6 +755,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'请选择导航视图布局'**
   String get settingsAppearanceNavStyleCaption;
+
+  /// No description provided for @settingsAppearanceShellFrostedGlass.
+  ///
+  /// In zh, this message translates to:
+  /// **'磨砂玻璃效果'**
+  String get settingsAppearanceShellFrostedGlass;
+
+  /// No description provided for @settingsAppearanceShellFrostedGlassCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'让标题栏和侧边栏使用半透明磨砂背景'**
+  String get settingsAppearanceShellFrostedGlassCaption;
 
   /// Row heading for the playback details panel animation style.
   ///
@@ -623,6 +1139,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'管理'**
   String get settingsPrivacyManage;
+
+  /// No description provided for @settingsPrivacyDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理证书信任，了解设备信息的使用方式。'**
+  String get settingsPrivacyDescription;
+
+  /// No description provided for @settingsPrivacyStatementCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看应用收集和使用硬件信息的说明'**
+  String get settingsPrivacyStatementCaption;
 
   /// Row heading for the privacy statement.
   ///
@@ -2952,6 +3480,12 @@ abstract class AppLocalizations {
   /// **'作为编剧'**
   String get personSectionWriter;
 
+  /// Works section title for producer roles.
+  ///
+  /// In zh, this message translates to:
+  /// **'作为制片人'**
+  String get personSectionProducer;
+
   /// Inline link that opens the full biography.
   ///
   /// In zh, this message translates to:
@@ -3185,6 +3719,204 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'重新识别失败：{error}'**
   String folderRescrapFailedWithError(String error);
+
+  /// No description provided for @metadataRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入标题'**
+  String get metadataRequired;
+
+  /// No description provided for @metadataDecimal.
+  ///
+  /// In zh, this message translates to:
+  /// **'评分只能保留 1 位小数'**
+  String get metadataDecimal;
+
+  /// No description provided for @metadataRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'评分必须在 0.1 到 10 之间'**
+  String get metadataRange;
+
+  /// No description provided for @metadataCreateGenre.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增类型：'**
+  String get metadataCreateGenre;
+
+  /// No description provided for @metadataClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除'**
+  String get metadataClear;
+
+  /// No description provided for @metadataFutureDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'日期不能晚于今天'**
+  String get metadataFutureDate;
+
+  /// No description provided for @metadataEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑元数据'**
+  String get metadataEdit;
+
+  /// No description provided for @metadataLock.
+  ///
+  /// In zh, this message translates to:
+  /// **'锁定全部数据'**
+  String get metadataLock;
+
+  /// No description provided for @metadataTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'标题'**
+  String get metadataTitle;
+
+  /// No description provided for @metadataOverview.
+  ///
+  /// In zh, this message translates to:
+  /// **'简介'**
+  String get metadataOverview;
+
+  /// No description provided for @metadataRating.
+  ///
+  /// In zh, this message translates to:
+  /// **'评分'**
+  String get metadataRating;
+
+  /// No description provided for @metadataAir.
+  ///
+  /// In zh, this message translates to:
+  /// **'上映日期'**
+  String get metadataAir;
+
+  /// No description provided for @metadataFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'首次播出日期'**
+  String get metadataFirst;
+
+  /// No description provided for @metadataLast.
+  ///
+  /// In zh, this message translates to:
+  /// **'最后播出日期'**
+  String get metadataLast;
+
+  /// No description provided for @metadataCountry.
+  ///
+  /// In zh, this message translates to:
+  /// **'国家/地区'**
+  String get metadataCountry;
+
+  /// No description provided for @metadataClassification.
+  ///
+  /// In zh, this message translates to:
+  /// **'分级'**
+  String get metadataClassification;
+
+  /// No description provided for @metadataCast.
+  ///
+  /// In zh, this message translates to:
+  /// **'演职人员'**
+  String get metadataCast;
+
+  /// No description provided for @metadataSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存成功'**
+  String get metadataSaved;
+
+  /// No description provided for @metadataInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入标题，评分留空或填写 0.1 至 10，最多一位小数。'**
+  String get metadataInvalid;
+
+  /// No description provided for @metadataInvalidDate.
+  ///
+  /// In zh, this message translates to:
+  /// **'请检查日期格式和先后顺序。'**
+  String get metadataInvalidDate;
+
+  /// No description provided for @metadataRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认刷新'**
+  String get metadataRefresh;
+
+  /// No description provided for @metadataMethod.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择刷新方式：'**
+  String get metadataMethod;
+
+  /// No description provided for @metadataReplace.
+  ///
+  /// In zh, this message translates to:
+  /// **'替换所有元数据'**
+  String get metadataReplace;
+
+  /// No description provided for @metadataMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅补充缺失的元数据'**
+  String get metadataMissing;
+
+  /// No description provided for @metadataStarted.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新元数据中，请稍后刷新页面'**
+  String get metadataStarted;
+
+  /// No description provided for @metadataDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'此操作将更新所选影片的元数据，包括：媒体元数据信息、海报等图像、字幕。同项内容在 10 分钟内仅会执行一次刷新。'**
+  String get metadataDescription;
+
+  /// Description shown in the person metadata refresh dialog.
+  ///
+  /// In zh, this message translates to:
+  /// **'此操作将更新所选人物的元数据，包括：人物信息、海报等图像。同项内容在 10 分钟内仅会执行一次刷新。'**
+  String get personMetadataDescription;
+
+  /// Metadata image field label for a person's profile image.
+  ///
+  /// In zh, this message translates to:
+  /// **'头像'**
+  String get metadataProfile;
+
+  /// Field label for a person's name in the metadata editor.
+  ///
+  /// In zh, this message translates to:
+  /// **'姓名'**
+  String get metadataPersonName;
+
+  /// Validation message when a person's name is empty.
+  ///
+  /// In zh, this message translates to:
+  /// **'不能为空'**
+  String get metadataPersonNameRequired;
+
+  /// Placeholder for the person name field in the metadata editor.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入姓名'**
+  String get metadataPersonNamePlaceholder;
+
+  /// Toast shown after favoriting a person, matching the web text.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏'**
+  String get personFavoriteToastAdded;
+
+  /// Toast shown after unfavoriting a person, matching the web text.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消收藏'**
+  String get personFavoriteToastRemoved;
 
   /// Menu action that refreshes the current folder's metadata.
   ///
@@ -4367,6 +5099,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'跟随视频比例'**
   String get playerSettingsWindowAspectRatioFollowVideo;
+
+  /// Value of the window aspect ratio setting allowing free window resizing.
+  ///
+  /// In zh, this message translates to:
+  /// **'自由'**
+  String get playerSettingsWindowAspectRatioFree;
 
   /// Value of the video fill mode setting meaning the original aspect ratio.
   ///
@@ -5824,6 +6562,12 @@ abstract class AppLocalizations {
   /// **'已加入扫描队列'**
   String get thumbnailScanDialogStatusQueued;
 
+  /// No description provided for @thumbnailScanDialogStatusTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描状态'**
+  String get thumbnailScanDialogStatusTitle;
+
   /// Idle state before the first scan.
   ///
   /// In zh, this message translates to:
@@ -6344,17 +7088,11 @@ abstract class AppLocalizations {
   /// **'最多选择 {max} 个目录'**
   String nasDirPickerLimitReached(String max);
 
-  /// Hover tip next to the scan-directories label. {script} is rendered as a clickable link that saves the repair script.
+  /// No description provided for @settingsThumbnailScanPermHint.
   ///
   /// In zh, this message translates to:
-  /// **'需要在飞牛 -> 系统设置 -> 应用 -> 飞鲸影视中添加所要扫描的目录的访问权限，否则无法获取视频预览图。如已配置目录访问权限仍然出现无法访问的情况，请连接 NAS SSH，切换到 root 用户下，执行此{script}进行修复'**
-  String settingsThumbnailScanPermHint(String script);
-
-  /// Clickable word inside settingsThumbnailScanPermHint; tapping saves the bundled repair script.
-  ///
-  /// In zh, this message translates to:
-  /// **'脚本'**
-  String get thumbnailScanScriptLinkLabel;
+  /// **'需要在飞牛 -> 系统设置 -> 应用 -> 飞鲸影视中添加所要扫描的目录的访问权限，否则无法获取视频预览图。'**
+  String get settingsThumbnailScanPermHint;
 
   /// Toast after the repair script was saved via the file picker.
   ///
@@ -6367,6 +7105,726 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'保存修复脚本失败：{error}'**
   String thumbnailScanScriptSaveFailedToast(String error);
+
+  /// No description provided for @settingsGroupClient.
+  ///
+  /// In zh, this message translates to:
+  /// **'客户端'**
+  String get settingsGroupClient;
+
+  /// No description provided for @settingsGroupServiceSecurity.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务与安全'**
+  String get settingsGroupServiceSecurity;
+
+  /// No description provided for @settingsGroupAppInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用信息'**
+  String get settingsGroupAppInfo;
+
+  /// No description provided for @settingsGroupUpdatePreferences.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新偏好'**
+  String get settingsGroupUpdatePreferences;
+
+  /// No description provided for @settingsGroupDownloadProxy.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载代理'**
+  String get settingsGroupDownloadProxy;
+
+  /// No description provided for @settingsGroupProjectSupport.
+  ///
+  /// In zh, this message translates to:
+  /// **'项目与支持'**
+  String get settingsGroupProjectSupport;
+
+  /// No description provided for @settingsGroupConnection.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接与授权'**
+  String get settingsGroupConnection;
+
+  /// No description provided for @settingsGroupAnalysis.
+  ///
+  /// In zh, this message translates to:
+  /// **'智能分析'**
+  String get settingsGroupAnalysis;
+
+  /// No description provided for @settingsGroupDanmaku.
+  ///
+  /// In zh, this message translates to:
+  /// **'弹幕'**
+  String get settingsGroupDanmaku;
+
+  /// No description provided for @settingsGroupPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图'**
+  String get settingsGroupPreview;
+
+  /// No description provided for @settingsGroupDecode.
+  ///
+  /// In zh, this message translates to:
+  /// **'硬件加速'**
+  String get settingsGroupDecode;
+
+  /// No description provided for @settingsGroupTheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'主题'**
+  String get settingsGroupTheme;
+
+  /// No description provided for @settingsGroupPlayer.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放器'**
+  String get settingsGroupPlayer;
+
+  /// No description provided for @cronGeneratorOptionIncrement.
+  ///
+  /// In zh, this message translates to:
+  /// **'按间隔重复'**
+  String get cronGeneratorOptionIncrement;
+
+  /// No description provided for @cronGeneratorOptionNthWeekday.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 N 个星期'**
+  String get cronGeneratorOptionNthWeekday;
+
+  /// No description provided for @cronGeneratorOptionLastWeekday.
+  ///
+  /// In zh, this message translates to:
+  /// **'最后一个星期'**
+  String get cronGeneratorOptionLastWeekday;
+
+  /// No description provided for @settingsGroupScanSchedule.
+  ///
+  /// In zh, this message translates to:
+  /// **'扫描计划'**
+  String get settingsGroupScanSchedule;
+
+  /// No description provided for @settingsGroupManageScanDirectories.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理扫描目录'**
+  String get settingsGroupManageScanDirectories;
+
+  /// No description provided for @settingsScanPermissionRepairHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'如已配置目录访问权限仍然出现无法访问的情况，请连接 NAS SSH，切换到 root 用户下，执行此脚本进行修复。'**
+  String get settingsScanPermissionRepairHint;
+
+  /// No description provided for @settingsScanPermissionRepair.
+  ///
+  /// In zh, this message translates to:
+  /// **'目录权限修复'**
+  String get settingsScanPermissionRepair;
+
+  /// No description provided for @settingsScanExportRepairScript.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出修复脚本'**
+  String get settingsScanExportRepairScript;
+
+  /// No description provided for @settingsThemeDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认'**
+  String get settingsThemeDefault;
+
+  /// No description provided for @settingsThemeGlass.
+  ///
+  /// In zh, this message translates to:
+  /// **'磨砂玻璃'**
+  String get settingsThemeGlass;
+
+  /// No description provided for @settingsThemeAmber.
+  ///
+  /// In zh, this message translates to:
+  /// **'琥珀光晕'**
+  String get settingsThemeAmber;
+
+  /// No description provided for @settingsThemeIce.
+  ///
+  /// In zh, this message translates to:
+  /// **'冰蓝雾面'**
+  String get settingsThemeIce;
+
+  /// No description provided for @settingsThemeJade.
+  ///
+  /// In zh, this message translates to:
+  /// **'松林暗场'**
+  String get settingsThemeJade;
+
+  /// No description provided for @settingsThemeVelvet.
+  ///
+  /// In zh, this message translates to:
+  /// **'红幕绒影'**
+  String get settingsThemeVelvet;
+
+  /// No description provided for @settingsThemePrism.
+  ///
+  /// In zh, this message translates to:
+  /// **'棱镜折光'**
+  String get settingsThemePrism;
+
+  /// No description provided for @settingsThemeFilm.
+  ///
+  /// In zh, this message translates to:
+  /// **'胶片漏光'**
+  String get settingsThemeFilm;
+
+  /// No description provided for @settingsThemeEmulsion.
+  ///
+  /// In zh, this message translates to:
+  /// **'磷光暗房'**
+  String get settingsThemeEmulsion;
+
+  /// No description provided for @settingsThemeGrit.
+  ///
+  /// In zh, this message translates to:
+  /// **'炭砂银幕'**
+  String get settingsThemeGrit;
+
+  /// No description provided for @settingsThemeRelief.
+  ///
+  /// In zh, this message translates to:
+  /// **'赤砂等高线'**
+  String get settingsThemeRelief;
+
+  /// No description provided for @settingsThemeFoil.
+  ///
+  /// In zh, this message translates to:
+  /// **'斜纹金属'**
+  String get settingsThemeFoil;
+
+  /// No description provided for @settingsThemeAurora.
+  ///
+  /// In zh, this message translates to:
+  /// **'极光流绸'**
+  String get settingsThemeAurora;
+
+  /// No description provided for @settingsThemeAmethyst.
+  ///
+  /// In zh, this message translates to:
+  /// **'紫晶夜幕'**
+  String get settingsThemeAmethyst;
+
+  /// No description provided for @settingsThemeDamask.
+  ///
+  /// In zh, this message translates to:
+  /// **'赤绢织纹'**
+  String get settingsThemeDamask;
+
+  /// No description provided for @settingsThemeDarkOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅深色'**
+  String get settingsThemeDarkOnly;
+
+  /// No description provided for @settingsThemeFlexible.
+  ///
+  /// In zh, this message translates to:
+  /// **'深浅可切换'**
+  String get settingsThemeFlexible;
+
+  /// No description provided for @settingsThemeMacOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅 macOS'**
+  String get settingsThemeMacOnly;
+
+  /// No description provided for @settingsThemeVeryPeri.
+  ///
+  /// In zh, this message translates to:
+  /// **'长春花蓝'**
+  String get settingsThemeVeryPeri;
+
+  /// No description provided for @settingsThemeRhone.
+  ///
+  /// In zh, this message translates to:
+  /// **'罗讷星夜'**
+  String get settingsThemeRhone;
+
+  /// No description provided for @settingsThemeWaterLilies.
+  ///
+  /// In zh, this message translates to:
+  /// **'睡莲·云朵'**
+  String get settingsThemeWaterLilies;
+
+  /// No description provided for @settingsThemeAlmondBlossom.
+  ///
+  /// In zh, this message translates to:
+  /// **'杏花'**
+  String get settingsThemeAlmondBlossom;
+
+  /// No description provided for @settingsThemeStarryNight.
+  ///
+  /// In zh, this message translates to:
+  /// **'星月夜'**
+  String get settingsThemeStarryNight;
+
+  /// No description provided for @settingsThemeImpressionSunrise.
+  ///
+  /// In zh, this message translates to:
+  /// **'日出·印象'**
+  String get settingsThemeImpressionSunrise;
+
+  /// No description provided for @settingsThemeDynamic.
+  ///
+  /// In zh, this message translates to:
+  /// **'动态'**
+  String get settingsThemeDynamic;
+
+  /// No description provided for @settingsThemeMorandiRose.
+  ///
+  /// In zh, this message translates to:
+  /// **'玫瑰灰雾'**
+  String get settingsThemeMorandiRose;
+
+  /// No description provided for @settingsThemeMorandiBlue.
+  ///
+  /// In zh, this message translates to:
+  /// **'雾海灰蓝'**
+  String get settingsThemeMorandiBlue;
+
+  /// No description provided for @settingsThemeMorandiSage.
+  ///
+  /// In zh, this message translates to:
+  /// **'鼠尾草绿'**
+  String get settingsThemeMorandiSage;
+
+  /// No description provided for @settingsThemeMorandiMauve.
+  ///
+  /// In zh, this message translates to:
+  /// **'暮色灰紫'**
+  String get settingsThemeMorandiMauve;
+
+  /// No description provided for @settingsThemeMorandiCream.
+  ///
+  /// In zh, this message translates to:
+  /// **'奶油黄昏'**
+  String get settingsThemeMorandiCream;
+
+  /// No description provided for @settingsThemeMorandiClay.
+  ///
+  /// In zh, this message translates to:
+  /// **'陶土余温'**
+  String get settingsThemeMorandiClay;
+
+  /// No description provided for @settingsThemeMorandiTeal.
+  ///
+  /// In zh, this message translates to:
+  /// **'静谧灰青'**
+  String get settingsThemeMorandiTeal;
+
+  /// No description provided for @settingsThemeMorandiTaupe.
+  ///
+  /// In zh, this message translates to:
+  /// **'浅咖薄暮'**
+  String get settingsThemeMorandiTaupe;
+
+  /// No description provided for @settingsThemeOrientalTianqing.
+  ///
+  /// In zh, this message translates to:
+  /// **'汝窑天青'**
+  String get settingsThemeOrientalTianqing;
+
+  /// No description provided for @settingsThemeOrientalRouge.
+  ///
+  /// In zh, this message translates to:
+  /// **'胭脂水红'**
+  String get settingsThemeOrientalRouge;
+
+  /// No description provided for @settingsThemeOrientalBamboo.
+  ///
+  /// In zh, this message translates to:
+  /// **'竹青烟雨'**
+  String get settingsThemeOrientalBamboo;
+
+  /// No description provided for @settingsThemeOrientalApricot.
+  ///
+  /// In zh, this message translates to:
+  /// **'缃色杏黄'**
+  String get settingsThemeOrientalApricot;
+
+  /// No description provided for @settingsThemeOrientalIndigo.
+  ///
+  /// In zh, this message translates to:
+  /// **'黛蓝远山'**
+  String get settingsThemeOrientalIndigo;
+
+  /// No description provided for @settingsThemeOrientalLotus.
+  ///
+  /// In zh, this message translates to:
+  /// **'藕荷暮云'**
+  String get settingsThemeOrientalLotus;
+
+  /// No description provided for @settingsThemeCandySolidMint.
+  ///
+  /// In zh, this message translates to:
+  /// **'青绿 · 单色'**
+  String get settingsThemeCandySolidMint;
+
+  /// No description provided for @settingsThemeCandySolidLime.
+  ///
+  /// In zh, this message translates to:
+  /// **'黄绿 · 单色'**
+  String get settingsThemeCandySolidLime;
+
+  /// No description provided for @settingsThemeCandySolidCream.
+  ///
+  /// In zh, this message translates to:
+  /// **'奶油黄 · 单色'**
+  String get settingsThemeCandySolidCream;
+
+  /// No description provided for @settingsThemeCandySolidCoral.
+  ///
+  /// In zh, this message translates to:
+  /// **'珊瑚粉 · 单色'**
+  String get settingsThemeCandySolidCoral;
+
+  /// No description provided for @settingsThemeCandySolidTaro.
+  ///
+  /// In zh, this message translates to:
+  /// **'香芋紫 · 单色'**
+  String get settingsThemeCandySolidTaro;
+
+  /// No description provided for @settingsThemeCandyGradMint.
+  ///
+  /// In zh, this message translates to:
+  /// **'青绿黄绿 · 渐变'**
+  String get settingsThemeCandyGradMint;
+
+  /// No description provided for @settingsThemeCandyGradLime.
+  ///
+  /// In zh, this message translates to:
+  /// **'奶油黄绿 · 渐变'**
+  String get settingsThemeCandyGradLime;
+
+  /// No description provided for @settingsThemeCandyGradCream.
+  ///
+  /// In zh, this message translates to:
+  /// **'珊瑚奶黄 · 渐变'**
+  String get settingsThemeCandyGradCream;
+
+  /// No description provided for @settingsThemeCandyGradCoral.
+  ///
+  /// In zh, this message translates to:
+  /// **'香芋珊瑚 · 渐变'**
+  String get settingsThemeCandyGradCoral;
+
+  /// No description provided for @settingsThemeCandyGradTaro.
+  ///
+  /// In zh, this message translates to:
+  /// **'香芋青绿 · 渐变'**
+  String get settingsThemeCandyGradTaro;
+
+  /// No description provided for @settingsThemeFixed.
+  ///
+  /// In zh, this message translates to:
+  /// **'固定配色'**
+  String get settingsThemeFixed;
+
+  /// No description provided for @settingsThemePagePrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一页'**
+  String get settingsThemePagePrevious;
+
+  /// No description provided for @settingsThemePageNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一页'**
+  String get settingsThemePageNext;
+
+  /// No description provided for @settingsThemePantoneRoseSerenity.
+  ///
+  /// In zh, this message translates to:
+  /// **'粉蓝织梦'**
+  String get settingsThemePantoneRoseSerenity;
+
+  /// No description provided for @settingsThemePantonePeach.
+  ///
+  /// In zh, this message translates to:
+  /// **'桃绒晨光'**
+  String get settingsThemePantonePeach;
+
+  /// No description provided for @settingsThemePantonePeri.
+  ///
+  /// In zh, this message translates to:
+  /// **'长春花幻蓝'**
+  String get settingsThemePantonePeri;
+
+  /// No description provided for @settingsThemePantoneMocha.
+  ///
+  /// In zh, this message translates to:
+  /// **'慕斯暖棕'**
+  String get settingsThemePantoneMocha;
+
+  /// No description provided for @settingsThemePantoneAqua.
+  ///
+  /// In zh, this message translates to:
+  /// **'晴海水光'**
+  String get settingsThemePantoneAqua;
+
+  /// No description provided for @settingsCustomGlass.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用 Liquid Glass 组件'**
+  String get settingsCustomGlass;
+
+  /// No description provided for @settingsAccentWheel.
+  ///
+  /// In zh, this message translates to:
+  /// **'色轮'**
+  String get settingsAccentWheel;
+
+  /// No description provided for @settingsAccentSliders.
+  ///
+  /// In zh, this message translates to:
+  /// **'滑块'**
+  String get settingsAccentSliders;
+
+  /// No description provided for @settingsCustomAccent.
+  ///
+  /// In zh, this message translates to:
+  /// **'强调色'**
+  String get settingsCustomAccent;
+
+  /// No description provided for @settingsCustomThemes.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义主题'**
+  String get settingsCustomThemes;
+
+  /// No description provided for @settingsCustomThemesCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择本机图片作为背景，图片不会上传。'**
+  String get settingsCustomThemesCaption;
+
+  /// No description provided for @settingsCustomAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择本机图片'**
+  String get settingsCustomAdd;
+
+  /// No description provided for @settingsCustomImportError.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片读取失败，请选择有效图片。'**
+  String get settingsCustomImportError;
+
+  /// No description provided for @settingsCustomBlur.
+  ///
+  /// In zh, this message translates to:
+  /// **'背景模糊'**
+  String get settingsCustomBlur;
+
+  /// No description provided for @settingsCustomBlurCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'只调整背景图片，不影响文字。'**
+  String get settingsCustomBlurCaption;
+
+  /// No description provided for @settingsCustomOpacity.
+  ///
+  /// In zh, this message translates to:
+  /// **'前景色透明度'**
+  String get settingsCustomOpacity;
+
+  /// No description provided for @settingsCustomOpacityCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整覆盖在图片上的主题色强度。'**
+  String get settingsCustomOpacityCaption;
+
+  /// No description provided for @settingsAppearanceLiquidGlass.
+  ///
+  /// In zh, this message translates to:
+  /// **'液态玻璃'**
+  String get settingsAppearanceLiquidGlass;
+
+  /// No description provided for @settingsAppearanceLiquidGlassTint.
+  ///
+  /// In zh, this message translates to:
+  /// **'色调'**
+  String get settingsAppearanceLiquidGlassTint;
+
+  /// No description provided for @settingsAppearanceLiquidGlassTintCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'统一调节四个绘画主题的液态玻璃着色程度。'**
+  String get settingsAppearanceLiquidGlassTintCaption;
+
+  /// No description provided for @settingsAppearanceLiquidGlassClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清澈'**
+  String get settingsAppearanceLiquidGlassClear;
+
+  /// No description provided for @settingsAppearanceLiquidGlassTinted.
+  ///
+  /// In zh, this message translates to:
+  /// **'浓郁'**
+  String get settingsAppearanceLiquidGlassTinted;
+
+  /// No description provided for @libraryCoverEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑封面'**
+  String get libraryCoverEdit;
+
+  /// No description provided for @libraryCoverTitleBelow.
+  ///
+  /// In zh, this message translates to:
+  /// **'在封面下方显示媒体库名称'**
+  String get libraryCoverTitleBelow;
+
+  /// No description provided for @libraryCoverTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑媒体库封面'**
+  String get libraryCoverTitle;
+
+  /// No description provided for @libraryCoverDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认'**
+  String get libraryCoverDefault;
+
+  /// No description provided for @libraryCoverCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义'**
+  String get libraryCoverCustom;
+
+  /// No description provided for @libraryCoverUpload.
+  ///
+  /// In zh, this message translates to:
+  /// **'上传图片'**
+  String get libraryCoverUpload;
+
+  /// No description provided for @libraryCoverUploadHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持 JPG、JPEG、PNG、WEBP 格式，大小 ≤ 5MB'**
+  String get libraryCoverUploadHint;
+
+  /// No description provided for @libraryCoverLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法加载媒体库封面。'**
+  String get libraryCoverLoadFailed;
+
+  /// No description provided for @libraryCoverRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get libraryCoverRetry;
+
+  /// No description provided for @libraryCoverInvalidImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择不超过 5 MB 的 JPG、JPEG、PNG 或 WEBP 图片。'**
+  String get libraryCoverInvalidImage;
+
+  /// No description provided for @libraryCoverSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存媒体库封面，请重试。'**
+  String get libraryCoverSaveFailed;
+
+  /// No description provided for @libraryCoverCropTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'裁剪图片'**
+  String get libraryCoverCropTitle;
+
+  /// No description provided for @libraryCoverCropHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'16:9 · 拖动调整裁剪位置'**
+  String get libraryCoverCropHint;
+
+  /// No description provided for @libraryCoverCropSave.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存'**
+  String get libraryCoverCropSave;
+
+  /// Login page entry that opens the LAN NAS discovery dialog.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现局域网内服务器'**
+  String get loginLanDiscoveryEntry;
+
+  /// No description provided for @lanDiscoveryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'局域网内服务器'**
+  String get lanDiscoveryTitle;
+
+  /// No description provided for @lanDiscoveryScanning.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在搜索局域网内服务器…'**
+  String get lanDiscoveryScanning;
+
+  /// No description provided for @lanDiscoveryScanningHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请确保设备与 NAS 连接在同一局域网'**
+  String get lanDiscoveryScanningHint;
+
+  /// No description provided for @lanDiscoveryEmptyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'未发现局域网内服务器'**
+  String get lanDiscoveryEmptyTitle;
+
+  /// No description provided for @lanDiscoveryEmptyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'请确认 NAS 已开机，且与当前设备处于同一局域网'**
+  String get lanDiscoveryEmptyHint;
+
+  /// No description provided for @lanDiscoveryErrorTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索失败'**
+  String get lanDiscoveryErrorTitle;
+
+  /// No description provided for @lanDiscoveryErrorHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法启动局域网设备搜索，请稍后重试'**
+  String get lanDiscoveryErrorHint;
+
+  /// No description provided for @lanDiscoveryRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新搜索'**
+  String get lanDiscoveryRetry;
+
+  /// No description provided for @lanDiscoveryClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get lanDiscoveryClose;
+
+  /// No description provided for @lanDiscoverySelectHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'点击设备即可自动填入登录地址'**
+  String get lanDiscoverySelectHint;
 }
 
 class _AppLocalizationsDelegate

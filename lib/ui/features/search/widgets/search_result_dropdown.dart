@@ -8,7 +8,10 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../../shared/common/fn_cached_image.dart';
 import '../../../shared/common/app_loading_progress_ring.dart';
 import '../../../shared/movie_poster.dart' show formatVoteAverage;
+import '../../../shared/overlay_glass.dart';
+import '../../../shared/person_placeholder.dart';
 import '../search_view_model.dart';
+import '../../../shared/g2_corner.dart';
 
 /// Fixed height of each result row; the scroll-follow math in
 /// [_SearchResultDropdownState] depends on it.
@@ -99,28 +102,35 @@ class _SearchResultDropdownState extends ConsumerState<SearchResultDropdown> {
     final genresAsync = ref.watch(searchGenresProvider);
     final genresMap = genresAsync.valueOrNull ?? const <String, String>{};
 
+    final glass = OverlayGlass.of(context);
+    Widget surface(Widget child) => glass
+        ? PopoverGlass(radius: 8, child: child)
+        : Acrylic(
+            tint: theme.resources.solidBackgroundFillColorBase,
+            tintAlpha: 0.8,
+            blurAmount: 30,
+            elevation: 8,
+            shadowColor: Colors.black,
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(
+                color: theme.resources.surfaceStrokeColorDefault,
+                width: 1,
+              ),
+            ),
+            child: child,
+          );
+
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => widget.onPointerInteractionStart(),
       onPointerCancel: (_) => widget.onPointerInteractionEnd(),
       onPointerUp: (_) => widget.onPointerInteractionEnd(),
-      child: Acrylic(
-        tint: theme.resources.solidBackgroundFillColorBase,
-        tintAlpha: 0.8,
-        blurAmount: 30,
-        elevation: 8,
-        shadowColor: Colors.black,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(
-            color: theme.resources.surfaceStrokeColorDefault,
-            width: 1,
-          ),
-        ),
-        child: SizedBox(
+      child: surface(
+        SizedBox(
           width: widget.width,
           height: 500,
-          child: ClipRRect(
+          child: G2ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -150,7 +160,7 @@ class _SearchResultDropdownState extends ConsumerState<SearchResultDropdown> {
                 Container(
                   height: 1,
                   color: theme.resources.surfaceStrokeColorDefault
-                      .withValues(alpha: 0.1),
+                      .withValues(alpha: glass ? 0.18 : 0.1),
                 ),
                 Expanded(
                   child: _buildContent(context, theme, genresMap),
@@ -226,7 +236,8 @@ class _TabLabel extends StatelessWidget {
           style: theme.typography.body?.copyWith(
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
             color: isSelected
-                ? const Color(0xFF2173DF)
+                ? OverlayGlass.paletteOf(context)?.accent ??
+                      const Color(0xFF2173DF)
                 : theme.resources.textFillColorSecondary,
           ),
         ),
@@ -330,13 +341,16 @@ class _SearchResultItemState extends State<_SearchResultItem> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // Poster, 11:17 aspect ratio
-              ClipRRect(
+              G2ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: Container(
                   width: 64 * 11 / 17,
                   height: 64,
-                  decoration: BoxDecoration(
-                    border: Border.all(
+                  decoration: g2Decoration(
+                    color: isPerson
+                        ? personPlaceholderBackgroundColor(context)
+                        : null,
+                    side: BorderSide(
                       color: Colors.grey.withValues(alpha: 0.5),
                       width: 1,
                     ),
@@ -348,11 +362,23 @@ class _SearchResultItemState extends State<_SearchResultItem> {
                           posterPath: item.poster!,
                           width: 64,
                           placeholderSize: 16,
+                          placeholder: isPerson
+                              ? const PersonPlaceholder(iconSize: 32)
+                              : null,
+                          errorWidget: isPerson
+                              ? const PersonPlaceholder(iconSize: 32)
+                              : null,
+                          imageBuilder: isPerson
+                              ? (context, imageProvider) => PersonAvatarImage(
+                                  imageProvider: imageProvider,
+                                  iconSize: 32,
+                                )
+                              : null,
                         )
+                      : isPerson
+                      ? const PersonPlaceholder(iconSize: 32)
                       : Image.asset(
-                          isPerson
-                              ? 'assets/images/person_placeholder.png'
-                              : 'assets/images/video_no_cover.png',
+                          'assets/images/video_no_cover.png',
                           width: 32,
                           height: 32,
                           fit: BoxFit.contain,

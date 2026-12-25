@@ -33,6 +33,9 @@ class PlayerWindowAspectRatioController {
   };
   static const String autoSetting = 'AUTO';
 
+  /// Releases the ratio lock so the user can freely resize the window.
+  static const String freeSetting = 'FREE';
+
   /// The standard window minimum restored by [release] so non-player routes
   /// keep the app's normal window limits.
   static const Size _normalWindowMinimumSize = Size(800, 450);
@@ -120,6 +123,47 @@ class PlayerWindowAspectRatioController {
     bool Function()? shouldAbort,
   }) async {
     if (!_isDesktop) {
+      return;
+    }
+
+    if (setting == freeSetting) {
+      _appliedSetting = freeSetting;
+      _lockedRatio = null;
+      _lastLinuxCorrectionInput = null;
+      try {
+        if (shouldAbort?.call() ?? false) {
+          return;
+        }
+        await windowManager.setAspectRatio(0);
+        // A maximized window owns its own shape; leave it untouched and let
+        // the OS restore the free-resize minimum on un-maximize.
+        if (!await windowManager.isMaximized()) {
+          final displays = await _tryGetDisplays();
+          Rect? windowBounds;
+          try {
+            final bounds = await windowManager.getBounds();
+            if (WindowGeometry.isValidBounds(bounds)) {
+              windowBounds = bounds;
+            }
+          } catch (_) {
+            // Anchor falls back to the primary display below.
+          }
+          final minimumSize = WindowGeometry.fitSizeToWorkArea(
+            _playerWindowMinimumSize,
+            displays,
+            anchorBounds: windowBounds,
+          );
+          await windowManager.setMinimumSize(minimumSize);
+        }
+        AppTalker.info('WindowRatio', 'apply(FREE): ratio lock released');
+      } catch (error, stackTrace) {
+        AppTalker.error(
+          'WindowRatio',
+          error: error,
+          stackTrace: stackTrace,
+          message: 'apply(FREE) failed',
+        );
+      }
       return;
     }
 

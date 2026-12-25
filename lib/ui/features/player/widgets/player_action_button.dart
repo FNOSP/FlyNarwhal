@@ -1,6 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lottie/lottie.dart';
+import '../../../shared/g2_corner.dart';
 
 class PlayerActionButton extends StatefulWidget {
   final VoidCallback? onPressed;
@@ -153,7 +154,7 @@ class _PlayerActionButtonState extends State<PlayerActionButton>
         width: widget.size,
         height: widget.size,
         padding: widget.padding,
-        decoration: BoxDecoration(
+        decoration: g2Decoration(
           color: _isHovered
               ? Colors.white.withValues(alpha: 0.08)
               : Colors.transparent,

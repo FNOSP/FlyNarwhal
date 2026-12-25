@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../data/models/fly_narwhal/index.dart';
 import '../../../../providers/danmaku_controller.dart';
+import '../../../shared/g2_corner.dart';
 
 enum PlayerDanmakuType {
   scroll,
@@ -159,7 +160,7 @@ class _PlayerDanmakuOverlayState extends State<PlayerDanmakuOverlay> {
             right: 16,
             child: IgnorePointer(
               child: DecoratedBox(
-                decoration: BoxDecoration(
+                decoration: g2Decoration(
                   color: Colors.black.withValues(alpha: 0.65),
                   borderRadius: BorderRadius.circular(6),
                 ),

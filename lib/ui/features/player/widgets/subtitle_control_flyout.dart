@@ -9,6 +9,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import 'subtitle_selection_panel.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
 import 'package:fly_narwhal/tooling/driver_test_mode.dart';
+import '../../../shared/g2_corner.dart';
 
 const int _subtitleHideDelayMs = 200;
 const int subtitleFlyoutAnimationDurationMs = 200;
@@ -30,12 +31,13 @@ class SubtitleControlFlyout extends StatefulWidget {
   final bool isActiveControl;
   final void Function(SubtitleSettings) onSubtitleSettingsChanged;
   final void Function(String?) onSubtitleSelected;
-  final VoidCallback onOpenSubtitleSearch;
-  final VoidCallback onOpenAddNasSubtitle;
-  final VoidCallback onOpenAddLocalSubtitle;
+  final VoidCallback? onOpenSubtitleSearch;
+  final VoidCallback? onOpenAddNasSubtitle;
+  final VoidCallback? onOpenAddLocalSubtitle;
   final void Function(bool)? onHoverStateChanged;
   final void Function(SubtitleStream)? onRequestDelete;
   final void Function(SubtitleStream)? onPredownloadSimilar;
+  final bool Function(SubtitleStream)? canDeleteSubtitle;
 
   /// 当前播放的是否为剧集（有同系列其他集可下载字幕）。
   final bool isEpisode;
@@ -56,12 +58,13 @@ class SubtitleControlFlyout extends StatefulWidget {
     this.isActiveControl = false,
     required this.onSubtitleSettingsChanged,
     required this.onSubtitleSelected,
-    required this.onOpenSubtitleSearch,
-    required this.onOpenAddNasSubtitle,
-    required this.onOpenAddLocalSubtitle,
+    this.onOpenSubtitleSearch,
+    this.onOpenAddNasSubtitle,
+    this.onOpenAddLocalSubtitle,
     this.onHoverStateChanged,
     this.onRequestDelete,
     this.onPredownloadSimilar,
+    this.canDeleteSubtitle,
     this.isEpisode = false,
     this.showDirectLinkSubtitleHint = false,
   });
@@ -135,7 +138,12 @@ class _SubtitleControlFlyoutState extends State<SubtitleControlFlyout>
             oldWidget.showDirectLinkSubtitleHint !=
                 widget.showDirectLinkSubtitleHint ||
             oldWidget.iso6391Map != widget.iso6391Map ||
-            oldWidget.iso6392Map != widget.iso6392Map);
+            oldWidget.iso6392Map != widget.iso6392Map ||
+            oldWidget.onRequestDelete != widget.onRequestDelete ||
+            oldWidget.canDeleteSubtitle != widget.canDeleteSubtitle ||
+            oldWidget.onOpenSubtitleSearch != widget.onOpenSubtitleSearch ||
+            oldWidget.onOpenAddNasSubtitle != widget.onOpenAddNasSubtitle ||
+            oldWidget.onOpenAddLocalSubtitle != widget.onOpenAddLocalSubtitle);
 
     if (shouldRefreshOverlay) {
       _scheduleOverlayRebuild();
@@ -492,20 +500,27 @@ class _SubtitleControlFlyoutState extends State<SubtitleControlFlyout>
                 _isAdjustmentMode = true;
               }),
               onSubtitleSelected: widget.onSubtitleSelected,
-              onOpenSubtitleSearch: () {
-                widget.onOpenSubtitleSearch();
-                _closeAfterAction();
-              },
-              onOpenAddNasSubtitle: () {
-                widget.onOpenAddNasSubtitle();
-                _closeAfterAction();
-              },
-              onOpenAddLocalSubtitle: () {
-                widget.onOpenAddLocalSubtitle();
-                _closeAfterAction();
-              },
+              onOpenSubtitleSearch: widget.onOpenSubtitleSearch == null
+                  ? null
+                  : () {
+                      widget.onOpenSubtitleSearch!();
+                      _closeAfterAction();
+                    },
+              onOpenAddNasSubtitle: widget.onOpenAddNasSubtitle == null
+                  ? null
+                  : () {
+                      widget.onOpenAddNasSubtitle!();
+                      _closeAfterAction();
+                    },
+              onOpenAddLocalSubtitle: widget.onOpenAddLocalSubtitle == null
+                  ? null
+                  : () {
+                      widget.onOpenAddLocalSubtitle!();
+                      _closeAfterAction();
+                    },
               onRequestDelete: widget.onRequestDelete,
               onPredownloadSimilar: widget.onPredownloadSimilar,
+              canDeleteSubtitle: widget.canDeleteSubtitle,
               isEpisode: widget.isEpisode,
               showDirectLinkSubtitleHint: widget.showDirectLinkSubtitleHint,
             ),
@@ -532,10 +547,10 @@ class _SubtitleAdjustmentPanel extends StatelessWidget {
     return Container(
       width: subtitleFlyoutWidth,
       height: subtitleFlyoutPanelHeight,
-      decoration: BoxDecoration(
+      decoration: g2Decoration(
         color: subtitleFlyoutBackgroundColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: subtitleFlyoutBorderColor),
+        side: BorderSide(color: subtitleFlyoutBorderColor),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),

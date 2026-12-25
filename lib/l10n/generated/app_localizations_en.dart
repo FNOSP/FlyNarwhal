@@ -10,10 +10,283 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get videoDownloadPaused => 'Paused';
+
+  @override
+  String get videoDownloadResume => 'Resume';
+
+  @override
+  String get videoDownloadSelect => 'Select';
+
+  @override
+  String get videoDownloadSelectAll => 'Select all';
+
+  @override
+  String get videoDownloadUnselect => 'Deselect all';
+
+  @override
+  String get videoDownloadConfirm => 'Confirm';
+
+  @override
+  String get videoDownloadRemoveHint =>
+      'Unfinished transfers will stop. Saved files will be kept.';
+
+  @override
+  String get videoDownloadAction => 'Download';
+
+  @override
+  String get videoDownloadDisclaimer => 'Disclaimer';
+
+  @override
+  String get videoDownloadTerms =>
+      'You are solely responsible for any copyright violations arising from downloading, sharing or distributing content. Feiniu and FlyNarwhal are not liable for any consequences of using this application or the downloaded content.\nPlease read and accept this disclaimer before continuing.';
+
+  @override
+  String get videoDownloadAgree => 'Agree and continue';
+
+  @override
+  String get videoDownloadTitle => 'Download video';
+
+  @override
+  String get videoDownloadQuality => 'Download resolution';
+
+  @override
+  String get videoDownloadDirectory => 'Save to';
+
+  @override
+  String get videoDownloadInvalidDirectory =>
+      'Choose an existing folder or enter its full path.';
+
+  @override
+  String get videoDownloadPickerFailed =>
+      'Could not open the folder picker. Enter the path manually.';
+
+  @override
+  String get videoDownloadChooseFolder => 'Choose folder';
+
+  @override
+  String get videoDownloadChooseShort => 'Choose…';
+
+  @override
+  String get videoDownloadLoadFailed => 'Could not load download options';
+
+  @override
+  String get videoDownloadError => 'Could not start the download. Try again.';
+
+  @override
+  String get videoDownloadAdded =>
+      'Download added. Check progress in the title bar.';
+
+  @override
+  String get videoDownloadDuplicate => 'This quality is already downloading.';
+
+  @override
+  String get videoDownloadTasks => 'Downloads';
+
+  @override
+  String get videoDownloadActive => 'Downloading';
+
+  @override
+  String get videoDownloadCompleted => 'Downloaded';
+
+  @override
+  String get videoDownloadEmpty => 'No downloads in progress';
+
+  @override
+  String get videoDownloadEmptyCompleted => 'No completed downloads';
+
+  @override
+  String get videoDownloadPreparing => 'Preparing';
+
+  @override
+  String get videoDownloadFailed => 'Download failed';
+
+  @override
+  String get videoDownloadCancelled => 'Cancelled';
+
+  @override
+  String get videoDownloadRemove => 'Delete task';
+
+  @override
+  String get videoDownloadDeleteTitle => 'Delete download task';
+
+  @override
+  String videoDownloadDeleteBody(String title) {
+    return 'Delete the download task \"$title\"?';
+  }
+
+  @override
+  String get videoDownloadDeleteFiles => 'Also delete downloaded files';
+
+  @override
+  String get videoDownloadDeleteFilesHint =>
+      'Includes unfinished temporary files and completed video files. This cannot be undone.';
+
+  @override
+  String get videoDownloadDanmaku => 'Also download danmaku';
+
+  @override
+  String get videoDownloadDanmakuFailed =>
+      'Danmaku download failed; only the video was downloaded.';
+
+  @override
+  String get localPlayerAudio => 'Audio';
+
+  @override
+  String get localPlayerSubtitle => 'Subtitle';
+
+  @override
+  String get localPlayerTrackOff => 'Off';
+
+  @override
+  String get localPlayerTrackAuto => 'Auto';
+
+  @override
+  String get localPlayerDanmakuUnavailable => 'No danmaku available';
+
+  @override
+  String get posterRematched => 'Matched again';
+
+  @override
+  String get posterRefreshToView => 'Refresh to view';
+
+  @override
+  String get manualMatchMovie => 'Match movie manually';
+
+  @override
+  String get manualMatchSearchHint => 'Enter a movie title';
+
+  @override
+  String get manualMatchCollapse => 'Collapse';
+
+  @override
+  String get manualMatchSearchTitle => 'Search for a match';
+
+  @override
+  String get manualMatchFailed => 'Matching failed. Try again.';
+
+  @override
+  String get manualMatchOptional => 'Optional';
+
+  @override
+  String get manualMatchSpecials => '(Use 0 for specials)';
+
+  @override
+  String get manageVersionsTitle => 'Manage versions';
+
+  @override
+  String manageVersionsCount(int count) {
+    return '$count versions';
+  }
+
+  @override
+  String get manageVersionsLoading => 'Loading versions';
+
+  @override
+  String get manageVersionsEmpty => 'No versions';
+
+  @override
+  String get manageVersionsFailed => 'Could not load versions';
+
+  @override
+  String get manageVersionsUnmatch => 'Unmatch from current movie';
+
+  @override
+  String get manageVersionsMatch => 'Match to another movie';
+
+  @override
+  String manageVersionsDeleteTitle(String title, int count) {
+    return 'Delete $count versions of $title';
+  }
+
+  @override
+  String get manageVersionsDeleteDescription =>
+      'After removal, the selected videos will no longer be scanned into this library. Choose whether to delete the associated video files as well.';
+
+  @override
+  String get manageVersionsRemoveAndDelete => 'Remove and delete files';
+
+  @override
+  String get manageVersionsRemoveOnly => 'Remove only';
+
+  @override
+  String get manageVersionsUnmatchTitle => 'Unmatch movie';
+
+  @override
+  String get manageVersionsUnmatchDescription =>
+      'The videos will appear as files in Other. They will no longer be matched automatically, but can be matched manually.';
+
+  @override
+  String get manageVersionsConfirmUnmatch => 'Unmatch';
+
+  @override
+  String get manageVersionsManualMatch => 'Manual match';
+
+  @override
+  String get manageVersionsLocation => 'File location';
+
+  @override
+  String manageVersionsFileCount(int count) {
+    return '$count files';
+  }
+
+  @override
+  String get manageVersionsViewAll => 'View all';
+
+  @override
+  String get manageVersionsMatchInfo => 'Matching information';
+
+  @override
+  String get manageVersionsType => 'Type';
+
+  @override
+  String get manageVersionsMovie => 'Movie';
+
+  @override
+  String get manageVersionsTv => 'TV show';
+
+  @override
+  String get manageVersionsName => 'Movie title';
+
+  @override
+  String get manageVersionsNoResults => 'No results';
+
+  @override
+  String get manageVersionsSeason => 'Season';
+
+  @override
+  String get manageVersionsEpisode => 'Episode';
+
+  @override
+  String get manageVersionsSeasonHint => 'Enter season number';
+
+  @override
+  String get manageVersionsEpisodeHint => 'Enter episode number';
+
+  @override
+  String get manageVersionsInvalidEpisode => 'Episode number cannot be 0';
+
+  @override
+  String manageVersionsAddedAt(String date) {
+    return 'Added $date';
+  }
+
+  @override
   String get appTitle => 'FlyNarwhal';
 
   @override
   String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsScanDirectoriesSearch => 'Find scan folders';
+
+  @override
+  String settingsScanDirectoriesCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get settingsSearchPlaceholder => 'Find settings';
 
   @override
   String get settingsSectionAccount => 'Account';
@@ -65,7 +338,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAppearanceThemeModeCaption =>
-      'Whether to follow the system theme';
+      'Choose light, dark, or follow the system appearance';
 
   @override
   String get settingsAppearanceFollowSystem => 'Follow system';
@@ -91,6 +364,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAppearanceNavStyleCaption =>
       'Choose the navigation view layout';
+
+  @override
+  String get settingsAppearanceShellFrostedGlass => 'Frosted glass effect';
+
+  @override
+  String get settingsAppearanceShellFrostedGlassCaption =>
+      'Use a translucent background for the title bar and sidebar';
 
   @override
   String get settingsAppearanceDetailsLiquidGlass =>
@@ -314,6 +594,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsPrivacyManage => 'Manage';
+
+  @override
+  String get settingsPrivacyDescription =>
+      'Manage trusted certificates and learn how device information is used.';
+
+  @override
+  String get settingsPrivacyStatementCaption =>
+      'Learn how the app collects and uses hardware information';
 
   @override
   String get settingsPrivacyStatement => 'Privacy statement';
@@ -1618,6 +1906,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get personSectionWriter => 'As writer';
 
   @override
+  String get personSectionProducer => 'As producer';
+
+  @override
   String get personMore => 'More';
 
   @override
@@ -1766,6 +2057,108 @@ class AppLocalizationsEn extends AppLocalizations {
   String folderRescrapFailedWithError(String error) {
     return 'Re-identification failed: $error';
   }
+
+  @override
+  String get metadataRequired => 'Enter a title.';
+
+  @override
+  String get metadataDecimal => 'Use at most one decimal place.';
+
+  @override
+  String get metadataRange => 'Enter a rating from 0.1 to 10.';
+
+  @override
+  String get metadataCreateGenre => 'Create genre: ';
+
+  @override
+  String get metadataClear => 'Clear';
+
+  @override
+  String get metadataFutureDate => 'Date cannot be in the future.';
+
+  @override
+  String get metadataEdit => 'Edit metadata';
+
+  @override
+  String get metadataLock => 'Lock all metadata';
+
+  @override
+  String get metadataTitle => 'Title';
+
+  @override
+  String get metadataOverview => 'Overview';
+
+  @override
+  String get metadataRating => 'Rating';
+
+  @override
+  String get metadataAir => 'Release date';
+
+  @override
+  String get metadataFirst => 'First air date';
+
+  @override
+  String get metadataLast => 'Last air date';
+
+  @override
+  String get metadataCountry => 'Country/region';
+
+  @override
+  String get metadataClassification => 'Content rating';
+
+  @override
+  String get metadataCast => 'Cast and crew';
+
+  @override
+  String get metadataSaved => 'Saved';
+
+  @override
+  String get metadataInvalid =>
+      'Enter a title. Leave rating empty or use 0.1–10 with at most one decimal place.';
+
+  @override
+  String get metadataInvalidDate => 'Check the date format and order.';
+
+  @override
+  String get metadataRefresh => 'Refresh';
+
+  @override
+  String get metadataMethod => 'Choose a refresh method:';
+
+  @override
+  String get metadataReplace => 'Replace all metadata';
+
+  @override
+  String get metadataMissing => 'Fill missing metadata only';
+
+  @override
+  String get metadataStarted => 'Refreshing metadata. Reload the page later.';
+
+  @override
+  String get metadataDescription =>
+      'This updates media information, posters and other images, and subtitles. Each item can only be refreshed once every 10 minutes.';
+
+  @override
+  String get personMetadataDescription =>
+      'This updates the person\'s information, profile image and other images. Each person can only be refreshed once every 10 minutes.';
+
+  @override
+  String get metadataProfile => 'Profile';
+
+  @override
+  String get metadataPersonName => 'Name';
+
+  @override
+  String get metadataPersonNameRequired => 'Cannot be empty';
+
+  @override
+  String get metadataPersonNamePlaceholder => 'Enter a name';
+
+  @override
+  String get personFavoriteToastAdded => 'Added to favorites';
+
+  @override
+  String get personFavoriteToastRemoved => 'Removed from favorites';
 
   @override
   String get folderRefreshMetadata => 'Refresh metadata';
@@ -2462,6 +2855,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerSettingsWindowAspectRatioFollowVideo => 'Follow video';
+
+  @override
+  String get playerSettingsWindowAspectRatioFree => 'Free';
 
   @override
   String get playerSettingsAspectRatioDefault => 'Default';
@@ -3282,6 +3678,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get thumbnailScanDialogStatusQueued => 'Added to the scan queue';
 
   @override
+  String get thumbnailScanDialogStatusTitle => 'Scan status';
+
+  @override
   String get thumbnailScanDialogStatusNever => 'No scan has run yet';
 
   @override
@@ -3606,12 +4005,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String settingsThumbnailScanPermHint(String script) {
-    return 'Access permission for the directories to be scanned must be added in fnOS -> System Settings -> Apps -> FlyNarwhal; otherwise video previews cannot be generated. If access still fails after granting directory permissions, connect to the NAS over SSH, switch to the root user, and run this $script to fix it';
-  }
-
-  @override
-  String get thumbnailScanScriptLinkLabel => 'script';
+  String get settingsThumbnailScanPermHint =>
+      'Access permission for the directories to be scanned must be added in fnOS -> System Settings -> Apps -> FlyNarwhal; otherwise video previews cannot be generated. ';
 
   @override
   String thumbnailScanScriptSavedToast(String path) {
@@ -3622,4 +4017,376 @@ class AppLocalizationsEn extends AppLocalizations {
   String thumbnailScanScriptSaveFailedToast(String error) {
     return 'Failed to save the repair script: $error';
   }
+
+  @override
+  String get settingsGroupClient => 'Client';
+
+  @override
+  String get settingsGroupServiceSecurity => 'Services & Security';
+
+  @override
+  String get settingsGroupAppInfo => 'App Information';
+
+  @override
+  String get settingsGroupUpdatePreferences => 'Update preferences';
+
+  @override
+  String get settingsGroupDownloadProxy => 'Download proxy';
+
+  @override
+  String get settingsGroupProjectSupport => 'Project and support';
+
+  @override
+  String get settingsGroupConnection => 'Connection & Authorization';
+
+  @override
+  String get settingsGroupAnalysis => 'Smart Analysis';
+
+  @override
+  String get settingsGroupDanmaku => 'Danmaku';
+
+  @override
+  String get settingsGroupPreview => 'Previews';
+
+  @override
+  String get settingsGroupDecode => 'Hardware Acceleration';
+
+  @override
+  String get settingsGroupTheme => 'Theme';
+
+  @override
+  String get settingsGroupPlayer => 'Player';
+
+  @override
+  String get cronGeneratorOptionIncrement => 'Repeat at interval';
+
+  @override
+  String get cronGeneratorOptionNthWeekday => 'Nth weekday';
+
+  @override
+  String get cronGeneratorOptionLastWeekday => 'Last weekday';
+
+  @override
+  String get settingsGroupScanSchedule => 'Scan Schedule';
+
+  @override
+  String get settingsGroupManageScanDirectories => 'Manage Scan Directories';
+
+  @override
+  String get settingsScanPermissionRepairHint =>
+      'If access still fails after granting directory permissions, connect to the NAS over SSH, switch to the root user, and run this script to fix it.';
+
+  @override
+  String get settingsScanPermissionRepair => 'Directory Permission Repair';
+
+  @override
+  String get settingsScanExportRepairScript => 'Export Repair Script';
+
+  @override
+  String get settingsThemeDefault => 'Default';
+
+  @override
+  String get settingsThemeGlass => 'Frosted glass';
+
+  @override
+  String get settingsThemeAmber => 'Amber glow';
+
+  @override
+  String get settingsThemeIce => 'Ice blue haze';
+
+  @override
+  String get settingsThemeJade => 'Pine shadows';
+
+  @override
+  String get settingsThemeVelvet => 'Velvet curtain';
+
+  @override
+  String get settingsThemePrism => 'Prism refraction';
+
+  @override
+  String get settingsThemeFilm => 'Film light leak';
+
+  @override
+  String get settingsThemeEmulsion => 'Phosphor darkroom';
+
+  @override
+  String get settingsThemeGrit => 'Charcoal grain';
+
+  @override
+  String get settingsThemeRelief => 'Red sand contours';
+
+  @override
+  String get settingsThemeFoil => 'Brushed metal';
+
+  @override
+  String get settingsThemeAurora => 'Aurora silk';
+
+  @override
+  String get settingsThemeAmethyst => 'Amethyst night';
+
+  @override
+  String get settingsThemeDamask => 'Crimson weave';
+
+  @override
+  String get settingsThemeDarkOnly => 'Dark only';
+
+  @override
+  String get settingsThemeFlexible => 'Light / dark';
+
+  @override
+  String get settingsThemeMacOnly => 'macOS only';
+
+  @override
+  String get settingsThemeVeryPeri => 'Very Peri';
+
+  @override
+  String get settingsThemeRhone => 'Starry Night Over the Rhône';
+
+  @override
+  String get settingsThemeWaterLilies => 'Water Lilies – The Clouds';
+
+  @override
+  String get settingsThemeAlmondBlossom => 'Almond Blossom';
+
+  @override
+  String get settingsThemeStarryNight => 'Starry Night';
+
+  @override
+  String get settingsThemeImpressionSunrise => 'Impression, Sunrise';
+
+  @override
+  String get settingsThemeDynamic => 'Animated';
+
+  @override
+  String get settingsThemeMorandiRose => 'Rose mist';
+
+  @override
+  String get settingsThemeMorandiBlue => 'Misty blue';
+
+  @override
+  String get settingsThemeMorandiSage => 'Sage green';
+
+  @override
+  String get settingsThemeMorandiMauve => 'Mauve dusk';
+
+  @override
+  String get settingsThemeMorandiCream => 'Cream dusk';
+
+  @override
+  String get settingsThemeMorandiClay => 'Warm clay';
+
+  @override
+  String get settingsThemeMorandiTeal => 'Quiet teal';
+
+  @override
+  String get settingsThemeMorandiTaupe => 'Taupe dusk';
+
+  @override
+  String get settingsThemeOrientalTianqing => 'Ru ware azure';
+
+  @override
+  String get settingsThemeOrientalRouge => 'Rouge blossom';
+
+  @override
+  String get settingsThemeOrientalBamboo => 'Bamboo rain';
+
+  @override
+  String get settingsThemeOrientalApricot => 'Apricot silk';
+
+  @override
+  String get settingsThemeOrientalIndigo => 'Indigo hills';
+
+  @override
+  String get settingsThemeOrientalLotus => 'Lotus dusk';
+
+  @override
+  String get settingsThemeCandySolidMint => 'Mint · solid';
+
+  @override
+  String get settingsThemeCandySolidLime => 'Lime · solid';
+
+  @override
+  String get settingsThemeCandySolidCream => 'Cream · solid';
+
+  @override
+  String get settingsThemeCandySolidCoral => 'Coral · solid';
+
+  @override
+  String get settingsThemeCandySolidTaro => 'Taro · solid';
+
+  @override
+  String get settingsThemeCandyGradMint => 'Mint lime · gradient';
+
+  @override
+  String get settingsThemeCandyGradLime => 'Cream lime · gradient';
+
+  @override
+  String get settingsThemeCandyGradCream => 'Coral cream · gradient';
+
+  @override
+  String get settingsThemeCandyGradCoral => 'Taro coral · gradient';
+
+  @override
+  String get settingsThemeCandyGradTaro => 'Taro mint · gradient';
+
+  @override
+  String get settingsThemeFixed => 'Fixed colors';
+
+  @override
+  String get settingsThemePagePrevious => 'Previous';
+
+  @override
+  String get settingsThemePageNext => 'Next';
+
+  @override
+  String get settingsThemePantoneRoseSerenity => 'Rose and serenity';
+
+  @override
+  String get settingsThemePantonePeach => 'Peach dawn';
+
+  @override
+  String get settingsThemePantonePeri => 'Periwinkle blue';
+
+  @override
+  String get settingsThemePantoneMocha => 'Mocha warmth';
+
+  @override
+  String get settingsThemePantoneAqua => 'Aqua shimmer';
+
+  @override
+  String get settingsCustomGlass => 'Use Liquid Glass components';
+
+  @override
+  String get settingsAccentWheel => 'Color wheel';
+
+  @override
+  String get settingsAccentSliders => 'Sliders';
+
+  @override
+  String get settingsCustomAccent => 'Accent color';
+
+  @override
+  String get settingsCustomThemes => 'Custom themes';
+
+  @override
+  String get settingsCustomThemesCaption =>
+      'Choose local images as backgrounds. Images are not uploaded.';
+
+  @override
+  String get settingsCustomAdd => 'Choose local images';
+
+  @override
+  String get settingsCustomImportError =>
+      'Could not read the image. Choose a valid image.';
+
+  @override
+  String get settingsCustomBlur => 'Background blur';
+
+  @override
+  String get settingsCustomBlurCaption =>
+      'Adjusts the background image, not the text.';
+
+  @override
+  String get settingsCustomOpacity => 'Foreground opacity';
+
+  @override
+  String get settingsCustomOpacityCaption =>
+      'Adjust the strength of the color over the image.';
+
+  @override
+  String get settingsAppearanceLiquidGlass => 'Liquid Glass';
+
+  @override
+  String get settingsAppearanceLiquidGlassTint => 'Tint';
+
+  @override
+  String get settingsAppearanceLiquidGlassTintCaption =>
+      'Adjusts how strongly liquid glass is tinted across the four painting themes.';
+
+  @override
+  String get settingsAppearanceLiquidGlassClear => 'Clear';
+
+  @override
+  String get settingsAppearanceLiquidGlassTinted => 'Tinted';
+
+  @override
+  String get libraryCoverEdit => 'Edit cover';
+
+  @override
+  String get libraryCoverTitleBelow => 'Show library name below cover';
+
+  @override
+  String get libraryCoverTitle => 'Edit media library cover';
+
+  @override
+  String get libraryCoverDefault => 'Default';
+
+  @override
+  String get libraryCoverCustom => 'Custom';
+
+  @override
+  String get libraryCoverUpload => 'Upload image';
+
+  @override
+  String get libraryCoverUploadHint =>
+      'Supports JPG, JPEG, PNG and WEBP, up to 5 MB';
+
+  @override
+  String get libraryCoverLoadFailed => 'Could not load the cover.';
+
+  @override
+  String get libraryCoverRetry => 'Retry';
+
+  @override
+  String get libraryCoverInvalidImage =>
+      'Choose a valid JPG, JPEG, PNG or WEBP image up to 5 MB.';
+
+  @override
+  String get libraryCoverSaveFailed => 'Could not save the cover. Try again.';
+
+  @override
+  String get libraryCoverCropTitle => 'Crop image';
+
+  @override
+  String get libraryCoverCropHint => '16:9 · Drag to reposition';
+
+  @override
+  String get libraryCoverCropSave => 'Save';
+
+  @override
+  String get loginLanDiscoveryEntry => 'Discover LAN servers';
+
+  @override
+  String get lanDiscoveryTitle => 'LAN servers';
+
+  @override
+  String get lanDiscoveryScanning => 'Searching for LAN servers…';
+
+  @override
+  String get lanDiscoveryScanningHint =>
+      'Make sure this device and the NAS are on the same LAN';
+
+  @override
+  String get lanDiscoveryEmptyTitle => 'No LAN servers found';
+
+  @override
+  String get lanDiscoveryEmptyHint =>
+      'Check that the NAS is powered on and on the same LAN as this device';
+
+  @override
+  String get lanDiscoveryErrorTitle => 'Search failed';
+
+  @override
+  String get lanDiscoveryErrorHint =>
+      'Could not start the LAN device search. Try again later.';
+
+  @override
+  String get lanDiscoveryRetry => 'Search again';
+
+  @override
+  String get lanDiscoveryClose => 'Close';
+
+  @override
+  String get lanDiscoverySelectHint =>
+      'Tap a device to fill in the login address';
 }
