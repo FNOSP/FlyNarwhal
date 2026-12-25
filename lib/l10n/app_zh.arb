@@ -4564,14 +4564,14 @@
   "libraryCoverCropTitle": "裁剪图片",
   "libraryCoverCropHint": "16:9 · 拖动调整裁剪位置",
   "libraryCoverCropSave": "保存",
-  "loginLanDiscoveryEntry": "搜索局域网设备",
+  "loginLanDiscoveryEntry": "发现局域网内服务器",
   "@loginLanDiscoveryEntry": {
     "description": "Login page entry that opens the LAN NAS discovery dialog."
   },
-  "lanDiscoveryTitle": "搜索局域网设备",
-  "lanDiscoveryScanning": "正在搜索局域网设备…",
+  "lanDiscoveryTitle": "局域网内服务器",
+  "lanDiscoveryScanning": "正在搜索局域网内服务器…",
   "lanDiscoveryScanningHint": "请确保设备与 NAS 连接在同一局域网",
-  "lanDiscoveryEmptyTitle": "未发现局域网设备",
+  "lanDiscoveryEmptyTitle": "未发现局域网内服务器",
   "lanDiscoveryEmptyHint": "请确认 NAS 已开机，且与当前设备处于同一局域网",
   "lanDiscoveryErrorTitle": "搜索失败",
   "lanDiscoveryErrorHint": "无法启动局域网设备搜索，请稍后重试",

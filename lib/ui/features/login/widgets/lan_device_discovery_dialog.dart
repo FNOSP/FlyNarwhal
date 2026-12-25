@@ -127,9 +127,7 @@ class _LanDeviceDiscoveryDialogState
                       ),
                     ),
                   ),
-                  Positioned.fill(
-                    child: LoginGlassRim.card(radius: 20),
-                  ),
+                  Positioned.fill(child: LoginGlassRim.card(radius: 20)),
                 ],
               ),
             ),
@@ -153,11 +151,6 @@ class _LanDeviceDiscoveryDialogState
               fontWeight: FontWeight.w600,
             ),
           ),
-        ),
-        _DialogIconButton(
-          key: const ValueKey('lan-discovery-close'),
-          icon: FluentIcons.chrome_close,
-          onTap: _close,
         ),
       ],
     );
@@ -347,48 +340,12 @@ class _GlassDialogButton extends StatelessWidget {
         shape: const LiquidRoundedSuperellipse(borderRadius: 12),
         useOwnLayer: true,
         quality: GlassQuality.premium,
-        settings:
-            primary ? loginButtonGlassSettings : loginSidebarGlassSettings,
+        settings: primary
+            ? loginButtonGlassSettings
+            : loginSidebarGlassSettings,
         child: Text(
           label,
           style: const TextStyle(color: _titleColor, fontSize: 13.5),
-        ),
-      ),
-    );
-  }
-}
-
-class _DialogIconButton extends StatefulWidget {
-  const _DialogIconButton({super.key, required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  State<_DialogIconButton> createState() => _DialogIconButtonState();
-}
-
-class _DialogIconButtonState extends State<_DialogIconButton> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.white.withValues(alpha: _hovered ? 0.16 : 0.08),
-          ),
-          child: Icon(widget.icon, size: 13, color: _titleColor),
         ),
       ),
     );
@@ -429,9 +386,7 @@ class _DiscoveryDeviceTileState extends State<_DiscoveryDeviceTile> {
             borderRadius: BorderRadius.circular(12),
             color: Colors.white.withValues(alpha: _hovered ? 0.14 : 0.07),
             border: Border.all(
-              color: Colors.white.withValues(
-                alpha: _hovered ? 0.28 : 0.14,
-              ),
+              color: Colors.white.withValues(alpha: _hovered ? 0.28 : 0.14),
             ),
           ),
           child: Row(
@@ -470,10 +425,7 @@ class _DiscoveryDeviceTileState extends State<_DiscoveryDeviceTile> {
                       device.endpointLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: _hintColor,
-                        fontSize: 12.5,
-                      ),
+                      style: const TextStyle(color: _hintColor, fontSize: 12.5),
                     ),
                   ],
                 ),

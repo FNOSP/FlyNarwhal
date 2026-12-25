@@ -4190,19 +4190,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryCoverCropSave => '保存';
 
   @override
-  String get loginLanDiscoveryEntry => '搜索局域网设备';
+  String get loginLanDiscoveryEntry => '发现局域网内服务器';
 
   @override
-  String get lanDiscoveryTitle => '搜索局域网设备';
+  String get lanDiscoveryTitle => '局域网内服务器';
 
   @override
-  String get lanDiscoveryScanning => '正在搜索局域网设备…';
+  String get lanDiscoveryScanning => '正在搜索局域网内服务器…';
 
   @override
   String get lanDiscoveryScanningHint => '请确保设备与 NAS 连接在同一局域网';
 
   @override
-  String get lanDiscoveryEmptyTitle => '未发现局域网设备';
+  String get lanDiscoveryEmptyTitle => '未发现局域网内服务器';
 
   @override
   String get lanDiscoveryEmptyHint => '请确认 NAS 已开机，且与当前设备处于同一局域网';
@@ -8407,19 +8407,19 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get libraryCoverCropSave => '儲存';
 
   @override
-  String get loginLanDiscoveryEntry => '搜尋區域網路裝置';
+  String get loginLanDiscoveryEntry => '發現區域網路內伺服器';
 
   @override
-  String get lanDiscoveryTitle => '搜尋區域網路裝置';
+  String get lanDiscoveryTitle => '區域網路內伺服器';
 
   @override
-  String get lanDiscoveryScanning => '正在搜尋區域網路裝置…';
+  String get lanDiscoveryScanning => '正在搜尋區域網路內伺服器…';
 
   @override
   String get lanDiscoveryScanningHint => '請確保裝置與 NAS 連線在同一區域網路';
 
   @override
-  String get lanDiscoveryEmptyTitle => '未發現區域網路裝置';
+  String get lanDiscoveryEmptyTitle => '未發現區域網路內伺服器';
 
   @override
   String get lanDiscoveryEmptyHint => '請確認 NAS 已開機，且與目前裝置處於同一區域網路';

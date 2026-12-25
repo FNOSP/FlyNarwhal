@@ -7733,19 +7733,19 @@ abstract class AppLocalizations {
   /// Login page entry that opens the LAN NAS discovery dialog.
   ///
   /// In zh, this message translates to:
-  /// **'搜索局域网设备'**
+  /// **'发现局域网内服务器'**
   String get loginLanDiscoveryEntry;
 
   /// No description provided for @lanDiscoveryTitle.
   ///
   /// In zh, this message translates to:
-  /// **'搜索局域网设备'**
+  /// **'局域网内服务器'**
   String get lanDiscoveryTitle;
 
   /// No description provided for @lanDiscoveryScanning.
   ///
   /// In zh, this message translates to:
-  /// **'正在搜索局域网设备…'**
+  /// **'正在搜索局域网内服务器…'**
   String get lanDiscoveryScanning;
 
   /// No description provided for @lanDiscoveryScanningHint.
@@ -7757,7 +7757,7 @@ abstract class AppLocalizations {
   /// No description provided for @lanDiscoveryEmptyTitle.
   ///
   /// In zh, this message translates to:
-  /// **'未发现局域网设备'**
+  /// **'未发现局域网内服务器'**
   String get lanDiscoveryEmptyTitle;
 
   /// No description provided for @lanDiscoveryEmptyHint.

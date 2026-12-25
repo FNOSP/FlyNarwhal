@@ -4339,20 +4339,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryCoverCropSave => 'Save';
 
   @override
-  String get loginLanDiscoveryEntry => 'Search LAN devices';
+  String get loginLanDiscoveryEntry => 'Discover LAN servers';
 
   @override
-  String get lanDiscoveryTitle => 'Search LAN devices';
+  String get lanDiscoveryTitle => 'LAN servers';
 
   @override
-  String get lanDiscoveryScanning => 'Searching for LAN devices…';
+  String get lanDiscoveryScanning => 'Searching for LAN servers…';
 
   @override
   String get lanDiscoveryScanningHint =>
       'Make sure this device and the NAS are on the same LAN';
 
   @override
-  String get lanDiscoveryEmptyTitle => 'No LAN devices found';
+  String get lanDiscoveryEmptyTitle => 'No LAN servers found';
 
   @override
   String get lanDiscoveryEmptyHint =>
