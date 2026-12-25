@@ -56,6 +56,7 @@ class SettingsCard extends StatelessWidget {
         .dependOnInheritedWidgetOfExactType<SettingsCardTheme>();
     final palette = switch (theme?.appearance) {
       null => null,
+      AppearanceTheme.custom => OverlayGlass.paletteOf(context),
       AppearanceTheme.starryNight ||
       AppearanceTheme.waterLilies => PaintingGlass.rhone,
       final appearance => PaintingGlass.forTheme(appearance),
@@ -72,7 +73,9 @@ class SettingsCard extends StatelessWidget {
       padding: margin,
       child: PaintingCardGlass(
         palette: palette,
-        tint: palette == PaintingGlass.rhone
+        tint:
+            theme?.appearance == AppearanceTheme.custom ||
+                palette == PaintingGlass.rhone
             ? palette.tint
             : Colors.white.withValues(alpha: .05),
         child: Padding(padding: padding, child: child),

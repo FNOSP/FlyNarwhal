@@ -4538,6 +4538,8 @@
   "settingsThemePantonePeri": "长春花幻蓝",
   "settingsThemePantoneMocha": "慕斯暖棕",
   "settingsThemePantoneAqua": "晴海水光",
+  "settingsCustomGlass": "使用 Liquid Glass 组件",
+  "settingsCustomAccent": "强调色",
   "settingsCustomThemes": "自定义主题",
   "settingsCustomThemesCaption": "选择本机图片作为背景，图片不会上传。",
   "settingsCustomAdd": "选择本机图片",

@@ -4246,6 +4246,8 @@
   "settingsThemePantonePeri": "Periwinkle blue",
   "settingsThemePantoneMocha": "Mocha warmth",
   "settingsThemePantoneAqua": "Aqua shimmer",
+  "settingsCustomGlass": "Use Liquid Glass components",
+  "settingsCustomAccent": "Accent color",
   "settingsCustomThemes": "Custom themes",
   "settingsCustomThemesCaption": "Choose local images as backgrounds. Images are not uploaded.",
   "settingsCustomAdd": "Choose local images",

@@ -4,6 +4,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import '../../../../core/config/appearance_theme.dart';
 import '../../../shared/overlay_glass.dart';
 import '../../../shared/painting_glass.dart';
 import 'card_expander_item.dart';
@@ -520,7 +521,10 @@ class SettingsGlassTextBox extends StatelessWidget {
         .dependOnInheritedWidgetOfExactType<SettingsCardTheme>()
         ?.appearance;
     final painted =
-        appearance != null && PaintingGlass.forTheme(appearance) != null;
+        appearance != null &&
+        (appearance == AppearanceTheme.custom
+            ? OverlayGlass.of(context)
+            : PaintingGlass.forTheme(appearance) != null);
     final shade = dark
         ? resources.textFillColorInverse
         : resources.textFillColorPrimary;

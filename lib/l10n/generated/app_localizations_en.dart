@@ -4254,6 +4254,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsThemePantoneAqua => 'Aqua shimmer';
 
   @override
+  String get settingsCustomGlass => 'Use Liquid Glass components';
+
+  @override
+  String get settingsCustomAccent => 'Accent color';
+
+  @override
   String get settingsCustomThemes => 'Custom themes';
 
   @override

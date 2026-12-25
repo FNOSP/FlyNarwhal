@@ -4111,6 +4111,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsThemePantoneAqua => '晴海水光';
 
   @override
+  String get settingsCustomGlass => '使用 Liquid Glass 组件';
+
+  @override
+  String get settingsCustomAccent => '强调色';
+
+  @override
   String get settingsCustomThemes => '自定义主题';
 
   @override
@@ -8329,6 +8335,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsThemePantoneAqua => '晴海水光';
+
+  @override
+  String get settingsCustomGlass => '使用 Liquid Glass 元件';
+
+  @override
+  String get settingsCustomAccent => '強調色';
 
   @override
   String get settingsCustomThemes => '自訂主題';

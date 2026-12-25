@@ -3,18 +3,45 @@ import 'package:fluent_ui/fluent_ui.dart';
 import '../../core/config/appearance_theme.dart';
 
 /// Optical properties shared by a painting's notifications and modal surfaces.
-enum PaintingGlass {
+final class PaintingGlass {
   /// Warm reflections over the Rhône.
-  rhone(Color(0x29000000), Color(0xffffffff), Color(0xffffda78), 9),
+  static const rhone = PaintingGlass(
+    Color(0x29000000),
+    Color(0xffffffff),
+    Color(0xffffda78),
+    9,
+  );
 
   /// Violet shadows and cool highlights from the periwinkle fibres.
-  veryPeri(Color(0x55221c50), Color(0xffdddfff), Color(0xffccc4ff), 11),
+  static const veryPeri = PaintingGlass(
+    Color(0x55221c50),
+    Color(0xffdddfff),
+    Color(0xffccc4ff),
+    11,
+  );
 
   /// A denser blue-green tint keeps text legible over the pale clouds.
-  waterLilies(Color(0x80203540), Color(0xffd3f4f0), Color(0xfff9c5d1), 14),
+  static const waterLilies = PaintingGlass(
+    Color(0x80203540),
+    Color(0xffd3f4f0),
+    Color(0xfff9c5d1),
+    14,
+  );
 
   /// Indigo glass softens the brush strokes around the yellow stars.
-  starryNight(Color(0x59102350), Color(0xffadceff), Color(0xffffda78), 12);
+  static const starryNight = PaintingGlass(
+    Color(0x59102350),
+    Color(0xffadceff),
+    Color(0xffffda78),
+    12,
+  );
+
+  /// Built-in palettes, excluding user-defined accents.
+  static const values = [rhone, veryPeri, waterLilies, starryNight];
+
+  /// Neutral glass with the background's own action colour.
+  PaintingGlass.custom(Color accent)
+    : this(rhone.dialogTint, rhone.highlight, accent, rhone.blur);
 
   const PaintingGlass(this.dialogTint, this.highlight, this.accent, this.blur);
 

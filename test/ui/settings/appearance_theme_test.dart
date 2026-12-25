@@ -11,6 +11,9 @@ import 'package:fly_narwhal/ui/features/settings/widgets/card_expander_item.dart
 import 'package:fly_narwhal/ui/features/settings/widgets/changelog_dialog.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/settings_form_section.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/settings_glass_controls.dart';
+import 'package:fly_narwhal/ui/shared/dialogs/app_dialog.dart';
+import 'package:fly_narwhal/ui/shared/glass_dropdown_button.dart';
+import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
 import 'package:fly_narwhal/ui/shared/tip_box.dart';
 import 'package:fly_narwhal/ui/shared/painting_glass.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
@@ -575,6 +578,9 @@ void main() {
     expect(settings.state.selectedCustom!.blur, 50);
     expect(settings.state.selectedCustom!.opacity, 50);
     expect(settings.state.appearanceMode, AppearanceMode.system);
+    expect(settings.state.selectedCustom!.useGlass, isFalse);
+    await settings.setCustomGlass(true);
+    await settings.setCustomAccent(const Color(0xff123456));
     await settings.setCustomOpacity(20);
     await settings.setCustomBlur(5);
     await settings.setAppearanceMode(AppearanceMode.dark);
@@ -596,13 +602,178 @@ void main() {
     expect(reopened.state.selectedCustomId, 'first');
     expect(reopened.state.selectedCustom!.blur, 5);
     expect(reopened.state.selectedCustom!.opacity, 20);
+    expect(reopened.state.selectedCustom!.useGlass, isTrue);
+    expect(reopened.state.selectedCustom!.accent, const Color(0xff123456));
     expect(reopened.state.appearanceMode, AppearanceMode.dark);
     await reopened.selectCustomTheme('second');
+    expect(reopened.state.selectedCustom!.useGlass, isFalse);
+    expect(reopened.state.selectedCustom!.accent, isNull);
     expect(reopened.state.selectedCustom!.opacity, 80);
     expect(reopened.state.appearanceMode, AppearanceMode.light);
   });
 
   for (final brightness in Brightness.values) {
+    testWidgets('custom glass and accent controls in $brightness', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'alice::appearance_theme': 'custom',
+        'alice::custom_theme_selected': 'first',
+        'alice::custom_themes':
+            '[{"id":"first","path":"/tmp/first.jpg","name":"same.jpg"},'
+            '{"id":"second","path":"/tmp/second.jpg","name":"same.jpg"}]',
+      });
+      final store = await SharedPreferences.getInstance();
+      final prefs = PreferencesManager(store, languageFallback: () => 'en');
+      SettingsNotifier open() =>
+          SettingsNotifier(prefs, FlyNarwhalSettings(store), userGuid: 'alice');
+      final settings = open();
+      addTearDown(settings.dispose);
+      Future<void> render() => tester.pumpWidget(
+        FluentApp(
+          theme: FluentThemeData(brightness: brightness),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => OverlayGlass(
+            palette: settings.state.selectedCustom!.useGlass
+                ? PaintingGlass.custom(Colors.blue.normal)
+                : null,
+            child: child!,
+          ),
+          home: SingleChildScrollView(
+            child: AppearanceThemePicker(
+              settings: settings.state,
+              enabled: true,
+              onThemeChanged: (_) {},
+              onModeChanged: (_) {},
+              onAddImages: (_) async {},
+              onSelectImage: (_) => fail('Delete must not select the card'),
+              onDeleteImage: settings.deleteCustomTheme,
+              onGlassChanged: settings.setCustomGlass,
+              onAccentChanged: settings.setCustomAccent,
+              onBlurChanged: (_) {},
+              onOpacityChanged: (_) {},
+              onLiquidGlassTintChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+
+      await render();
+      await tester.pumpAndSettle();
+      final toggle = find.byKey(const ValueKey('settings-custom-glass'));
+      final tint = find.byKey(const ValueKey('settings-liquid-glass-tint-row'));
+      expect(tint, findsNothing);
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      final mouse = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+        pointer: 1,
+      );
+      await mouse.addPointer();
+      addTearDown(mouse.removePointer);
+      Future<void> expectHand(Finder target) async {
+        await mouse.moveTo(tester.getCenter(target));
+        await tester.pumpAndSettle();
+        expect(
+          tester.binding.mouseTracker.debugDeviceActiveCursor(1),
+          SystemMouseCursors.click,
+          reason: target.toString(),
+        );
+      }
+
+      final accent = find.byKey(const ValueKey('settings-custom-accent'));
+      await tester.ensureVisible(accent);
+      await tester.pumpAndSettle();
+      await tester.tap(accent);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<ColorPicker>(find.byType(ColorPicker)).isHexInputVisible,
+        isTrue,
+      );
+      expect(find.byType(SettingsGlassTextBox), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await expectHand(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      await render();
+      await tester.pumpAndSettle();
+      expect(tint, findsOneWidget);
+      final button = find.byKey(const ValueKey('settings-custom-accent'));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await expectHand(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(AppDialog<bool>), findsOneWidget);
+      expect(find.byType(DialogGlass), findsOneWidget);
+      await expectHand(find.byType(ColorPicker));
+      await expectHand(
+        find.byKey(const ValueKey('settings-accent-confirm')).first,
+      );
+      expect(
+        tester.widget<ColorPicker>(find.byType(ColorPicker)).isHexInputVisible,
+        isFalse,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('settings-accent-more')).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsGlassTextBox), findsNWidgets(4));
+      final mode = find.byType(GlassDropDownButton);
+      expect(mode, findsOneWidget);
+      Finder field(int index) =>
+          find.byKey(ValueKey('settings-accent-field-$index'));
+      await tester.ensureVisible(field(3));
+      await tester.pumpAndSettle();
+      await tester.enterText(field(3), '#FF0000');
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextBox>(field(0)).controller!.text, '255');
+      await tester.enterText(field(1), '255');
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextBox>(field(3)).controller!.text, '#FFFF00');
+      await tester.tap(mode);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('HSV'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextBox>(field(0)).controller!.text, '60');
+      await tester.enterText(field(0), '120');
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextBox>(field(3)).controller!.text, '#00FF00');
+      await tester.tap(
+        find.byKey(const ValueKey('settings-accent-more')).first,
+      );
+      await tester.pumpAndSettle();
+      tester
+          .widget<ColorPicker>(find.byType(ColorPicker))
+          .onChanged(const Color(0xffabcdef));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(ColorPicker), findsNothing);
+      expect(settings.state.selectedCustom!.accent, isNull);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      tester
+          .widget<ColorPicker>(find.byType(ColorPicker))
+          .onChanged(const Color(0xff123456));
+      await tester.pumpAndSettle();
+      if (brightness == Brightness.light) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      } else {
+        await tester.tap(
+          find.byKey(const ValueKey('settings-accent-confirm')).first,
+        );
+      }
+      await tester.pumpAndSettle();
+      await render();
+      await tester.pumpAndSettle();
+      expect(find.text('#123456'), findsOneWidget);
+    });
+
     testWidgets('hover deletes only the targeted custom theme in $brightness', (
       tester,
     ) async {
@@ -633,6 +804,8 @@ void main() {
               onAddImages: (_) async {},
               onSelectImage: (_) => fail('Delete must not select the card'),
               onDeleteImage: settings.deleteCustomTheme,
+              onGlassChanged: (_) {},
+              onAccentChanged: (_) {},
               onBlurChanged: (_) {},
               onOpacityChanged: (_) {},
               onLiquidGlassTintChanged: (_) {},
@@ -716,6 +889,8 @@ void main() {
                   onAddImages: (_) async {},
                   onSelectImage: (_) {},
                   onDeleteImage: (_) {},
+                  onGlassChanged: (_) {},
+                  onAccentChanged: (_) {},
                   onBlurChanged: (_) {},
                   onOpacityChanged: (_) {},
                   onLiquidGlassTintChanged: (_) {},
@@ -905,6 +1080,8 @@ void main() {
                 onAddImages: (_) async {},
                 onSelectImage: (_) {},
                 onDeleteImage: (_) {},
+                onGlassChanged: (_) {},
+                onAccentChanged: (_) {},
                 onBlurChanged: (_) {},
                 onOpacityChanged: (_) {},
                 onLiquidGlassTintChanged: (value) {
@@ -965,6 +1142,8 @@ void main() {
               onAddImages: (_) async {},
               onSelectImage: (_) {},
               onDeleteImage: (_) {},
+              onGlassChanged: (_) {},
+              onAccentChanged: (_) {},
               onBlurChanged: (_) {},
               onOpacityChanged: (_) {},
               onLiquidGlassTintChanged: (_) {},

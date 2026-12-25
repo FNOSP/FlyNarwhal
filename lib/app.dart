@@ -670,7 +670,13 @@ class _MyAppState extends ConsumerState<MyApp> {
       _shellAppearance.sync(settings.appearanceMode.name);
     }
 
-    final glass = PaintingGlass.forTheme(settings.appearanceTheme);
+    final custom = settings.appearanceTheme == AppearanceTheme.custom
+        ? settings.selectedCustom
+        : null;
+    final customAccent = custom?.accent?.toAccentColor() ?? Colors.blue;
+    final glass = custom?.useGlass == true
+        ? PaintingGlass.custom(customAccent.normal)
+        : PaintingGlass.forTheme(settings.appearanceTheme);
     return FluentApp.router(
       title: '飞鲸影视',
       debugShowCheckedModeBanner: false,
@@ -686,17 +692,18 @@ class _MyAppState extends ConsumerState<MyApp> {
       ],
       theme: FluentThemeData(
         brightness: isDark ? Brightness.dark : Brightness.light,
-        accentColor:
-            glass?.accent.toAccentColor() ??
-            switch (settings.appearanceTheme) {
-              AppearanceTheme.almondBlossom => const Color(
-                0xff006258,
-              ).toAccentColor(),
-              AppearanceTheme.impressionSunrise => const Color(
-                0xffb03c21,
-              ).toAccentColor(),
-              _ => Colors.blue,
-            },
+        accentColor: custom != null
+            ? customAccent
+            : glass?.accent.toAccentColor() ??
+                  switch (settings.appearanceTheme) {
+                    AppearanceTheme.almondBlossom => const Color(
+                      0xff006258,
+                    ).toAccentColor(),
+                    AppearanceTheme.impressionSunrise => const Color(
+                      0xffb03c21,
+                    ).toAccentColor(),
+                    _ => Colors.blue,
+                  },
         fontFamily: AppFonts.primaryFor(settings.language),
       ),
       routeInformationParser: router.routeInformationParser,

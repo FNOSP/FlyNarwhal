@@ -654,16 +654,29 @@ class CustomAppearance {
     required this.name,
     this.blur = 50,
     this.opacity = 50,
+    this.useGlass = false,
+    this.accent,
     this.mode = AppearanceMode.system,
   });
   final String id, path, name;
   final double blur, opacity;
   final AppearanceMode mode;
+
+  /// Enables glass surfaces for this background only.
+  final bool useGlass;
+
+  /// Null preserves the original Fluent blue swatch.
+  final ui.Color? accent;
+
   CustomAppearance copyWith({
+    bool? useGlass,
+    ui.Color? accent,
     double? blur,
     double? opacity,
     AppearanceMode? mode,
   }) => CustomAppearance(
+    useGlass: useGlass ?? this.useGlass,
+    accent: accent ?? this.accent,
     id: id,
     path: path,
     name: name,
@@ -675,6 +688,8 @@ class CustomAppearance {
     'id': id,
     'path': path,
     'name': name,
+    'useGlass': useGlass,
+    if (accent != null) 'accent': accent!.toARGB32(),
     'blur': blur,
     'opacity': opacity,
     'mode': mode.name,
@@ -687,6 +702,12 @@ class CustomAppearance {
           .map(
             (x) => CustomAppearance(
               id: x['id'] as String,
+              useGlass: x['useGlass'] == true,
+              accent: switch (x['accent']) {
+                int value when value >= 0xff000000 && value <= 0xffffffff =>
+                  ui.Color(value),
+                _ => null,
+              },
               path: x['path'] as String,
               name: x['name'] as String,
               blur: ((x['blur'] as num?)?.toDouble() ?? 50).clamp(0, 100),
@@ -971,6 +992,19 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     ];
     state = state.copyWith(customThemes: themes);
     await _saveCustomThemes(guid, themes);
+  }
+
+  /// Changes glass surfaces for the selected background.
+  Future<void> setCustomGlass(bool enabled) async {
+    final theme = state.selectedCustom;
+    if (theme != null) await _updateCustom(theme.copyWith(useGlass: enabled));
+  }
+
+  /// Saves an opaque accent for the selected background.
+  Future<void> setCustomAccent(ui.Color color) async {
+    final theme = state.selectedCustom;
+    if (theme != null)
+      await _updateCustom(theme.copyWith(accent: color.withAlpha(255)));
   }
 
   Future<void> setCustomBlur(double value) async {

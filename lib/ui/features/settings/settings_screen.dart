@@ -975,6 +975,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                         settingsNotifier.selectCustomTheme,
                                     onDeleteImage:
                                         settingsNotifier.deleteCustomTheme,
+                                    onGlassChanged:
+                                        settingsNotifier.setCustomGlass,
+                                    onAccentChanged:
+                                        settingsNotifier.setCustomAccent,
                                     onOpacityChanged:
                                         settingsNotifier.setCustomOpacity,
                                     onBlurChanged:

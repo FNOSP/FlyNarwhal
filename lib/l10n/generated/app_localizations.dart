@@ -7574,6 +7574,18 @@ abstract class AppLocalizations {
   /// **'晴海水光'**
   String get settingsThemePantoneAqua;
 
+  /// No description provided for @settingsCustomGlass.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用 Liquid Glass 组件'**
+  String get settingsCustomGlass;
+
+  /// No description provided for @settingsCustomAccent.
+  ///
+  /// In zh, this message translates to:
+  /// **'强调色'**
+  String get settingsCustomAccent;
+
   /// No description provided for @settingsCustomThemes.
   ///
   /// In zh, this message translates to:

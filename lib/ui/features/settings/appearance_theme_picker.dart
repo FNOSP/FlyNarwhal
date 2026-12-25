@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -9,6 +10,9 @@ import '../../../core/config/appearance_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../providers/providers.dart';
 import '../../shared/app_button.dart';
+import '../../shared/dialogs/app_dialog.dart';
+import '../../shared/glass_dropdown_button.dart';
+import '../../shared/overlay_glass.dart';
 import '../../shared/painting_glass.dart';
 import '../layout/appearance_background.dart';
 import '../layout/animated_painting.dart';
@@ -27,6 +31,8 @@ class AppearanceThemePicker extends StatefulWidget {
     required this.onAddImages,
     required this.onSelectImage,
     required this.onDeleteImage,
+    required this.onGlassChanged,
+    required this.onAccentChanged,
     required this.onBlurChanged,
     required this.onOpacityChanged,
     required this.onLiquidGlassTintChanged,
@@ -41,6 +47,12 @@ class AppearanceThemePicker extends StatefulWidget {
 
   /// Removes the custom background identified by its import ID.
   final ValueChanged<String> onDeleteImage;
+
+  /// Updates the selected background's glass preference.
+  final ValueChanged<bool> onGlassChanged;
+
+  /// Applies a confirmed accent to the selected background.
+  final ValueChanged<Color> onAccentChanged;
   final ValueChanged<double> onBlurChanged;
   final ValueChanged<double> onOpacityChanged;
   final ValueChanged<double> onLiquidGlassTintChanged;
@@ -385,7 +397,9 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
             ],
           ),
         ],
-        if (PaintingGlass.forTheme(chosen) != null) ...[
+        if (PaintingGlass.forTheme(chosen) != null ||
+            (chosen == AppearanceTheme.custom &&
+                settings.selectedCustom?.useGlass == true)) ...[
           const SizedBox(height: 12),
           GroupedSettingsRows(
             title: l10n.settingsAppearanceLiquidGlass,
@@ -409,6 +423,27 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
           GroupedSettingsRows(
             children: [
               CardExpanderItem(
+                icon: const Icon(FluentIcons.blur),
+                heading: Text(l10n.settingsCustomGlass),
+                trailing: Clickable(
+                  enabled: enabled,
+                  child: SettingsGlassSwitch(
+                    key: const ValueKey('settings-custom-glass'),
+                    semanticLabel: l10n.settingsCustomGlass,
+                    value: settings.selectedCustom!.useGlass,
+                    onChanged: enabled ? widget.onGlassChanged : null,
+                  ),
+                ),
+              ),
+              CardExpanderItem(
+                icon: const Icon(FluentIcons.color),
+                heading: Text(l10n.settingsCustomAccent),
+                trailing: _AccentButton(
+                  color: settings.selectedCustom!.accent ?? Colors.blue.normal,
+                  onChanged: enabled ? widget.onAccentChanged : null,
+                ),
+              ),
+              CardExpanderItem(
                 key: const ValueKey('settings-custom-blur-row'),
                 icon: const Icon(FluentIcons.blur),
                 heading: Text(l10n.settingsCustomBlur),
@@ -418,13 +453,16 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: SettingsGlassSlider(
-                          key: const ValueKey('settings-custom-blur'),
-                          semanticLabel: l10n.settingsCustomBlur,
-                          semanticFormatterCallback: (value) =>
-                              '${value.round()}%',
-                          value: settings.selectedCustom!.blur,
-                          onChanged: enabled ? widget.onBlurChanged : null,
+                        child: Clickable(
+                          enabled: enabled,
+                          child: SettingsGlassSlider(
+                            key: const ValueKey('settings-custom-blur'),
+                            semanticLabel: l10n.settingsCustomBlur,
+                            semanticFormatterCallback: (value) =>
+                                '${value.round()}%',
+                            value: settings.selectedCustom!.blur,
+                            onChanged: enabled ? widget.onBlurChanged : null,
+                          ),
                         ),
                       ),
                       Text('${settings.selectedCustom!.blur.round()}%'),
@@ -434,7 +472,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
               ),
               CardExpanderItem(
                 key: const ValueKey('settings-custom-opacity-row'),
-                icon: const Icon(FluentIcons.color),
+                icon: const _TransparencyIcon(),
                 heading: Text(l10n.settingsCustomOpacity),
                 caption: Text(l10n.settingsCustomOpacityCaption),
                 trailing: SizedBox(
@@ -442,13 +480,16 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: SettingsGlassSlider(
-                          key: const ValueKey('settings-custom-opacity'),
-                          semanticLabel: l10n.settingsCustomOpacity,
-                          semanticFormatterCallback: (value) =>
-                              '${value.round()}%',
-                          value: settings.selectedCustom!.opacity,
-                          onChanged: enabled ? widget.onOpacityChanged : null,
+                        child: Clickable(
+                          enabled: enabled,
+                          child: SettingsGlassSlider(
+                            key: const ValueKey('settings-custom-opacity'),
+                            semanticLabel: l10n.settingsCustomOpacity,
+                            semanticFormatterCallback: (value) =>
+                                '${value.round()}%',
+                            value: settings.selectedCustom!.opacity,
+                            onChanged: enabled ? widget.onOpacityChanged : null,
+                          ),
                         ),
                       ),
                       Text('${settings.selectedCustom!.opacity.round()}%'),
@@ -494,14 +535,18 @@ class _LiquidGlassTintSlider extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: SettingsGlassSlider(
-              key: const ValueKey('settings-liquid-glass-tint'),
-              semanticLabel: l10n.settingsAppearanceLiquidGlassTint,
-              semanticFormatterCallback: (value) => '${(value * 100).round()}%',
-              min: LiquidGlassTint.clear,
-              max: LiquidGlassTint.tinted,
-              value: tint,
-              onChanged: onChanged,
+            child: Clickable(
+              enabled: onChanged != null,
+              child: SettingsGlassSlider(
+                key: const ValueKey('settings-liquid-glass-tint'),
+                semanticLabel: l10n.settingsAppearanceLiquidGlassTint,
+                semanticFormatterCallback: (value) =>
+                    '${(value * 100).round()}%',
+                min: LiquidGlassTint.clear,
+                max: LiquidGlassTint.tinted,
+                value: tint,
+                onChanged: onChanged,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -513,6 +558,309 @@ class _LiquidGlassTintSlider extends StatelessWidget {
       ),
     );
   }
+}
+
+class _AccentButton extends StatelessWidget {
+  const _AccentButton({required this.color, required this.onChanged});
+
+  final Color color;
+  final ValueChanged<Color>? onChanged;
+
+  Future<void> _choose(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    var draft = color;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) {
+          if (event is! KeyDownEvent) return KeyEventResult.ignored;
+          final key = event.logicalKey;
+          if (key == LogicalKeyboardKey.escape) {
+            Navigator.pop(context, false);
+          } else if (key == LogicalKeyboardKey.enter ||
+              key == LogicalKeyboardKey.numpadEnter) {
+            Navigator.pop(context, true);
+          } else {
+            return KeyEventResult.ignored;
+          }
+          return KeyEventResult.handled;
+        },
+        child: AppDialog<bool>(
+          title: l10n.settingsCustomAccent,
+          constraints: const BoxConstraints(maxWidth: 360, maxHeight: 720),
+          primaryKey: const ValueKey('settings-accent-confirm'),
+          primaryButtonText: l10n.commonConfirm,
+          primaryResult: true,
+          secondaryButtonText: l10n.commonCancel,
+          secondaryResult: false,
+          content: SingleChildScrollView(
+            child: _AccentPicker(
+              initial: color,
+              onChanged: (value) => draft = value,
+            ),
+          ),
+        ),
+      ),
+    );
+    if (context.mounted && confirmed == true && draft != color) {
+      onChanged?.call(draft);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AppButton(
+    key: const ValueKey('settings-custom-accent'),
+    onPressed: onChanged == null ? null : () => _choose(context),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(
+              color: FluentTheme.of(context)
+                  .resources
+                  .controlStrokeColorDefault,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
+        ),
+      ],
+    ),
+  );
+}
+
+class _AccentPicker extends StatefulWidget {
+  const _AccentPicker({required this.initial, required this.onChanged});
+
+  final Color initial;
+  final ValueChanged<Color> onChanged;
+
+  @override
+  State<_AccentPicker> createState() => _AccentPickerState();
+}
+
+class _AccentPickerState extends State<_AccentPicker> {
+  late Color color = widget.initial;
+  late HSVColor hsv = HSVColor.fromColor(color);
+  bool expanded = false;
+  bool useHsv = false;
+
+  void _change(Color value, {HSVColor? source}) {
+    setState(() {
+      color = value;
+      // RGB cannot represent the chosen hue at zero saturation.
+      hsv = source ?? HSVColor.fromColor(value);
+    });
+    widget.onChanged(value);
+  }
+
+  void _edit(int index, String text) {
+    if (index == 3) {
+      final hex = text.replaceFirst('#', '');
+      if (hex.length == 6)
+        _change(Color(0xff000000 | int.parse(hex, radix: 16)));
+      return;
+    }
+    final value = int.tryParse(text);
+    if (value == null || value > (useHsv ? (index == 0 ? 359 : 100) : 255))
+      return;
+    if (useHsv) {
+      final next = switch (index) {
+        0 => hsv.withHue(value.toDouble()),
+        1 => hsv.withSaturation(value / 100),
+        _ => hsv.withValue(value / 100),
+      };
+      _change(next.toColor(), source: next);
+    } else {
+      final shift = (2 - index) * 8;
+      _change(Color((color.toARGB32() & ~(255 << shift)) | (value << shift)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final glass = OverlayGlass.of(context);
+    final strings = FluentLocalizations.of(context);
+    final channels = useHsv
+        ? [
+            hsv.hue.round() % 360,
+            (hsv.saturation * 100).round(),
+            (hsv.value * 100).round(),
+          ]
+        : [
+            (color.r * 255).round(),
+            (color.g * 255).round(),
+            (color.b * 255).round(),
+          ];
+    final labels = useHsv
+        ? [strings.hueLabel, strings.saturationLabel, strings.valueLabel]
+        : [strings.redLabel, strings.greenLabel, strings.blueLabel];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Clickable(
+          child: ColorPicker(
+            color: color,
+            isAlphaEnabled: false,
+            isAlphaSliderVisible: false,
+            isAlphaTextInputVisible: false,
+            isMoreButtonVisible: !glass,
+            isColorChannelTextInputVisible: !glass,
+            isHexInputVisible: !glass,
+            onChanged: _change,
+          ),
+        ),
+        if (glass) ...[
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: AppHyperlinkButton(
+              key: const ValueKey('settings-accent-more'),
+              onPressed: () => setState(() => expanded = !expanded),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(expanded ? strings.lessText : strings.moreText),
+                  const SizedBox(width: 6),
+                  Icon(
+                    expanded
+                        ? FluentIcons.chevron_up
+                        : FluentIcons.chevron_down,
+                    size: 10,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (expanded) ...[
+            Row(
+              children: [
+                GlassDropDownButton(
+                  key: const ValueKey('settings-accent-mode'),
+                  title: Text(useHsv ? 'HSV' : 'RGB'),
+                  items: [
+                    for (final mode in [false, true])
+                      MenuFlyoutItem(
+                        text: Text(mode ? 'HSV' : 'RGB'),
+                        onPressed: () => setState(() => useHsv = mode),
+                      ),
+                  ],
+                ),
+                const Spacer(),
+                SizedBox(
+                  width: 132,
+                  child: _AccentField(
+                    index: 3,
+                    label: 'HEX',
+                    value:
+                        '#${color.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
+                    onChanged: _edit,
+                  ),
+                ),
+              ],
+            ),
+            for (var i = 0; i < 3; i++)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 112,
+                      child: _AccentField(
+                        key: ValueKey((useHsv, i)),
+                        index: i,
+                        label: labels[i],
+                        value: '${channels[i]}',
+                        onChanged: _edit,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(labels[i])),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ],
+    );
+  }
+}
+
+class _AccentField extends StatefulWidget {
+  const _AccentField({
+    super.key,
+    required this.index,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+  final int index;
+  final String label;
+  final String value;
+  final void Function(int, String) onChanged;
+
+  @override
+  State<_AccentField> createState() => _AccentFieldState();
+}
+
+class _AccentFieldState extends State<_AccentField> {
+  late final controller = TextEditingController(text: widget.value);
+  final focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    focus.addListener(_sync);
+  }
+
+  void _sync() {
+    if (!focus.hasFocus && controller.text != widget.value)
+      controller.text = widget.value;
+  }
+
+  @override
+  void didUpdateWidget(_AccentField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    focus.dispose();
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: widget.label,
+    child: SettingsGlassTextBox(
+      inputKey: ValueKey('settings-accent-field-${widget.index}'),
+      controller: controller,
+      focusNode: focus,
+      onTapOutside: (_) => focus.unfocus(),
+      onChanged: (text) => widget.onChanged(widget.index, text),
+      inputFormatters: [
+        if (widget.index == 3)
+          TextInputFormatter.withFunction(
+            (old, next) => RegExp(r'^#?[0-9a-fA-F]{0,6}$').hasMatch(next.text)
+                ? next
+                : old,
+          )
+        else ...[
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(3),
+        ],
+      ],
+    ),
+  );
 }
 
 class _CustomThemeCard extends StatefulWidget {
@@ -788,6 +1136,29 @@ class _ThemeCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _TransparencyIcon extends StatelessWidget {
+  const _TransparencyIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    final iconTheme = IconTheme.of(context);
+    final color =
+        iconTheme.color ??
+        FluentTheme.of(context).resources.textFillColorPrimary;
+    final size = iconTheme.size ?? 16;
+    return SvgPicture.asset(
+      'assets/icons/fluent/transparency.svg',
+      width: size,
+      height: size,
+      excludeFromSemantics: true,
+      colorFilter: ColorFilter.mode(
+        color.withValues(alpha: color.a * (iconTheme.opacity ?? 1)),
+        BlendMode.srcIn,
       ),
     );
   }
