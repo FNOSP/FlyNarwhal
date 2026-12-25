@@ -436,7 +436,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                 ),
               ),
               CardExpanderItem(
-                icon: const Icon(FluentIcons.color),
+                icon: const _AccentHighlightIcon(),
                 heading: Text(l10n.settingsCustomAccent),
                 trailing: _AccentButton(
                   color: settings.selectedCustom!.accent ?? Colors.blue.normal,
@@ -1245,6 +1245,29 @@ class _ThemeCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _AccentHighlightIcon extends StatelessWidget {
+  const _AccentHighlightIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    final iconTheme = IconTheme.of(context);
+    final color =
+        iconTheme.color ??
+        FluentTheme.of(context).resources.textFillColorPrimary;
+    final size = iconTheme.size ?? 16;
+    return SvgPicture.asset(
+      'assets/icons/fluent/accent_highlight.svg',
+      width: size,
+      height: size,
+      excludeFromSemantics: true,
+      colorFilter: ColorFilter.mode(
+        color.withValues(alpha: color.a * (iconTheme.opacity ?? 1)),
+        BlendMode.srcIn,
       ),
     );
   }
