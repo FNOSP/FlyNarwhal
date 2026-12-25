@@ -7658,6 +7658,12 @@ abstract class AppLocalizations {
   /// **'编辑封面'**
   String get libraryCoverEdit;
 
+  /// No description provided for @libraryCoverTitleBelow.
+  ///
+  /// In zh, this message translates to:
+  /// **'在封面下方显示媒体库名称'**
+  String get libraryCoverTitleBelow;
+
   /// No description provided for @libraryCoverTitle.
   ///
   /// In zh, this message translates to:

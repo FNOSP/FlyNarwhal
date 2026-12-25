@@ -4301,6 +4301,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryCoverEdit => 'Edit cover';
 
   @override
+  String get libraryCoverTitleBelow => 'Show library name below cover';
+
+  @override
   String get libraryCoverTitle => 'Edit media library cover';
 
   @override

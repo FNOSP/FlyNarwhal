@@ -4222,6 +4222,7 @@
   "settingsAppearanceLiquidGlassClear": "清澈",
   "settingsAppearanceLiquidGlassTinted": "濃郁",
   "libraryCoverEdit": "編輯封面",
+  "libraryCoverTitleBelow": "在封面下方顯示媒體庫名稱",
   "libraryCoverTitle": "編輯媒體庫封面",
   "libraryCoverDefault": "預設",
   "libraryCoverCustom": "自訂",

@@ -19,10 +19,18 @@ import '../../../shared/common/scroll_row.dart';
 import '../../../shared/dialogs/app_dialog.dart';
 import '../../../shared/dialogs/image_crop_dialog.dart';
 import '../../../shared/glass_menu_flyout.dart';
+import '../../settings/widgets/settings_glass_controls.dart';
 import '../home_view_model.dart';
 import '../../../shared/g2_corner.dart';
 
 part 'media_library_cover_editor.dart';
+
+const _coverHeight = 174.0;
+const _titleHeight = 35.0;
+
+final _titleBelowProvider = Provider.family<bool, String>((ref, key) {
+  return ref.watch(sharedPreferencesProvider).getBool(key) ?? false;
+});
 
 class MediaLibCardRow extends ConsumerWidget {
   final List<MediaDbListResponse> items;
@@ -49,7 +57,16 @@ class MediaLibCardRow extends ConsumerWidget {
           }
         : null;
     final canEdit = ref.watch(userInfoProvider).valueOrNull?.isAdmin == 1;
-    final itemHeight = 174 * scaleFactor;
+    final userGuid = ref.watch(currentUserGuidProvider);
+    String preferenceKey(String guid) => 'libraryTitleBelow::$guid::$userGuid';
+    final titlesBelow = {
+      if (userGuid != null)
+        for (final item in items)
+          if (ref.watch(_titleBelowProvider(preferenceKey(item.guid))))
+            item.guid,
+    };
+    final itemHeight = _coverHeight * scaleFactor;
+    final extraHeight = titlesBelow.isEmpty ? 0.0 : _titleHeight * scaleFactor;
     final cacheManager = ref.watch(imageCacheManagerProvider);
 
     return Column(
@@ -64,13 +81,15 @@ class MediaLibCardRow extends ConsumerWidget {
           ),
         ),
         ScrollRow(
-          height: itemHeight,
+          height: itemHeight + extraHeight,
           padding: const EdgeInsets.symmetric(horizontal: 32),
           itemSpacing: 16 * scaleFactor,
           itemCount: items.length,
           itemBuilder: (context, index) {
             final item = items[index];
+            final below = titlesBelow.contains(item.guid);
             Widget card({
+              bool? titleBelow,
               bool hovered = false,
               List<String>? posters,
               String? customPoster,
@@ -79,6 +98,7 @@ class MediaLibCardRow extends ConsumerWidget {
             }) {
               return MediaLibraryCard(
                 title: item.title,
+                titleBelow: titleBelow ?? below,
                 posters: posters ?? item.posters,
                 customPoster: customPoster,
                 customPreview: customPreview,
@@ -105,10 +125,10 @@ class MediaLibCardRow extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  if (canEdit)
+                  if (canEdit && userGuid != null)
                     PositionedDirectional(
                       end: 8,
-                      bottom: itemHeight * .21 + 5,
+                      bottom: extraHeight + itemHeight * .21 + 5,
                       child: AnimatedOpacity(
                         duration: const Duration(milliseconds: 160),
                         opacity: showMenu ? 1 : 0,
@@ -119,12 +139,15 @@ class MediaLibCardRow extends ConsumerWidget {
                             barrierDismissible: false,
                             builder: (_) => _LibraryCoverEditor(
                               guid: item.guid,
-                              preview: (posters, poster, image) => card(
-                                posters: posters,
-                                customPoster: poster,
-                                customPreview: image,
-                                scale: 1,
-                              ),
+                              preferenceKey: preferenceKey(item.guid),
+                              preview: (posters, poster, image, titleBelow) =>
+                                  card(
+                                    titleBelow: titleBelow,
+                                    posters: posters,
+                                    customPoster: poster,
+                                    customPreview: image,
+                                    scale: 1,
+                                  ),
                             ),
                           ),
                         ),
@@ -141,6 +164,8 @@ class MediaLibCardRow extends ConsumerWidget {
 }
 
 class MediaLibraryCard extends StatelessWidget {
+  /// Whether the name appears outside the framed image.
+  final bool titleBelow;
   final String title;
   final List<String> posters;
   final String? customPoster;
@@ -155,6 +180,7 @@ class MediaLibraryCard extends StatelessWidget {
   const MediaLibraryCard({
     super.key,
     required this.title,
+    this.titleBelow = false,
     required this.posters,
     this.customPoster,
     this.customPreview,
@@ -197,129 +223,165 @@ class MediaLibraryCard extends StatelessWidget {
 
     return SizedBox(
       width: width,
-      child: AspectRatio(
-        aspectRatio: 240 / 174,
-        child: Container(
-          decoration: g2Decoration(
-            borderRadius: BorderRadius.circular(borderRadius),
-            side: BorderSide(color: Colors.grey[120].withValues(alpha: 0.6)),
-            color: Colors.transparent,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            children: [
-              Padding(
-                padding: EdgeInsets.all(4 * scaleFactor),
-                child: Container(
-                  decoration: g2Decoration(
-                    borderRadius: BorderRadius.circular(innerRadius),
-                    color: Colors.grey[20].withValues(alpha: 0.12),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    children: [
-                      if (custom != null)
-                        Column(
-                          children: [
-                            Expanded(
-                              flex: 79,
-                              child: SizedBox.expand(child: custom),
-                            ),
-                            Expanded(
-                              flex: 21,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AspectRatio(
+            aspectRatio: 240 / _coverHeight,
+            child: Container(
+              decoration: g2Decoration(
+                borderRadius: BorderRadius.circular(borderRadius),
+                side: BorderSide(
+                  color: Colors.grey[120].withValues(alpha: 0.6),
+                ),
+                color: Colors.transparent,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.all(4 * scaleFactor),
+                    child: Container(
+                      decoration: g2Decoration(
+                        borderRadius: BorderRadius.circular(innerRadius),
+                        color: Colors.grey[20].withValues(alpha: 0.12),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        children: [
+                          if (titleBelow)
+                            SizedBox.expand(
                               child:
-                                  poster == null ||
-                                      poster.trim().isEmpty ||
-                                      customPreview != null
-                                  ? const SizedBox.expand()
-                                  : Opacity(
-                                      opacity: .12,
-                                      child: Transform.flip(
-                                        flipY: true,
-                                        child: SizedBox.expand(
-                                          child: _PosterImage(
-                                            poster: poster,
-                                            placeholderType: placeholderType,
-                                            baseUrl: baseUrl,
-                                            httpHeaders: httpHeaders,
-                                            cacheManager: cacheManager,
+                                  custom ??
+                                  _PosterRow(
+                                    posters: visiblePosters,
+                                    placeholderType: placeholderType,
+                                    baseUrl: baseUrl,
+                                    httpHeaders: httpHeaders,
+                                    cacheManager: cacheManager,
+                                  ),
+                            )
+                          else if (custom != null)
+                            Column(
+                              children: [
+                                Expanded(
+                                  flex: 79,
+                                  child: SizedBox.expand(child: custom),
+                                ),
+                                Expanded(
+                                  flex: 21,
+                                  child:
+                                      poster == null ||
+                                          poster.trim().isEmpty ||
+                                          customPreview != null
+                                      ? const SizedBox.expand()
+                                      : Opacity(
+                                          opacity: .12,
+                                          child: Transform.flip(
+                                            flipY: true,
+                                            child: SizedBox.expand(
+                                              child: _PosterImage(
+                                                poster: poster,
+                                                placeholderType:
+                                                    placeholderType,
+                                                baseUrl: baseUrl,
+                                                httpHeaders: httpHeaders,
+                                                cacheManager: cacheManager,
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                      ),
+                                ),
+                              ],
+                            )
+                          else
+                            Column(
+                              children: [
+                                Expanded(
+                                  flex: 7,
+                                  child: _PosterRow(
+                                    posters: visiblePosters,
+                                    placeholderType: placeholderType,
+                                    baseUrl: baseUrl,
+                                    httpHeaders: httpHeaders,
+                                    cacheManager: cacheManager,
+                                  ),
+                                ),
+                                Expanded(
+                                  flex: 3,
+                                  child: Transform(
+                                    alignment: Alignment.center,
+                                    transform: Matrix4.identity()
+                                      ..scaleByDouble(1.0, -1.0, 1.0, 1.0),
+                                    child: _PosterRow(
+                                      posters: visiblePosters,
+                                      placeholderType: placeholderType,
+                                      baseUrl: baseUrl,
+                                      httpHeaders: httpHeaders,
+                                      cacheManager: cacheManager,
                                     ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        )
-                      else
-                        Column(
-                          children: [
-                            Expanded(
-                              flex: 7,
-                              child: _PosterRow(
-                                posters: visiblePosters,
-                                placeholderType: placeholderType,
-                                baseUrl: baseUrl,
-                                httpHeaders: httpHeaders,
-                                cacheManager: cacheManager,
-                              ),
-                            ),
-                            Expanded(
-                              flex: 3,
-                              child: Transform(
-                                alignment: Alignment.center,
-                                transform: Matrix4.identity()
-                                  ..scaleByDouble(1.0, -1.0, 1.0, 1.0),
-                                child: _PosterRow(
-                                  posters: visiblePosters,
-                                  placeholderType: placeholderType,
-                                  baseUrl: baseUrl,
-                                  httpHeaders: httpHeaders,
-                                  cacheManager: cacheManager,
+                          if (!titleBelow)
+                            Align(
+                              alignment: Alignment.bottomCenter,
+                              child: FractionallySizedBox(
+                                widthFactor: 1,
+                                heightFactor: custom == null ? 0.3 : 0.21,
+                                child: Container(
+                                  color: custom == null
+                                      ? const Color(0xE61C1C1C)
+                                      : null,
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: FluentTheme.of(context)
+                                        .typography
+                                        .caption
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.normal,
+                                          fontSize: 14 * scaleFactor,
+                                          color: Colors.white,
+                                        ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                      Align(
-                        alignment: Alignment.bottomCenter,
-                        child: FractionallySizedBox(
-                          widthFactor: 1,
-                          heightFactor: custom == null ? 0.3 : 0.21,
-                          child: Container(
-                            color: custom == null
-                                ? const Color(0xE61C1C1C)
-                                : null,
-                            alignment: Alignment.center,
-                            child: Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: FluentTheme.of(context).typography.caption
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.normal,
-                                    fontSize: 14 * scaleFactor,
-                                    color: Colors.white,
-                                  ),
-                            ),
-                          ),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-              IgnorePointer(
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 200),
-                  opacity: isHovered ? 1 : 0,
-                  child: Container(
-                    color: const Color(0xFF1C1C1C).withValues(alpha: 0.5),
+                  IgnorePointer(
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 200),
+                      opacity: isHovered ? 1 : 0,
+                      child: Container(
+                        color: const Color(0xFF1C1C1C).withValues(alpha: 0.5),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+          if (titleBelow)
+            SizedBox(
+              height: _titleHeight * scaleFactor,
+              child: Center(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: FluentTheme.of(context).typography.body
+                      ?.copyWith(fontSize: 14 * scaleFactor),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

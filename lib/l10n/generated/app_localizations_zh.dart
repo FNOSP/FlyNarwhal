@@ -4153,6 +4153,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryCoverEdit => '编辑封面';
 
   @override
+  String get libraryCoverTitleBelow => '在封面下方显示媒体库名称';
+
+  @override
   String get libraryCoverTitle => '编辑媒体库封面';
 
   @override
@@ -8368,6 +8371,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get libraryCoverEdit => '編輯封面';
+
+  @override
+  String get libraryCoverTitleBelow => '在封面下方顯示媒體庫名稱';
 
   @override
   String get libraryCoverTitle => '編輯媒體庫封面';

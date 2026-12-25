@@ -4552,6 +4552,7 @@
   "settingsAppearanceLiquidGlassClear": "清澈",
   "settingsAppearanceLiquidGlassTinted": "浓郁",
   "libraryCoverEdit": "编辑封面",
+  "libraryCoverTitleBelow": "在封面下方显示媒体库名称",
   "libraryCoverTitle": "编辑媒体库封面",
   "libraryCoverDefault": "默认",
   "libraryCoverCustom": "自定义",

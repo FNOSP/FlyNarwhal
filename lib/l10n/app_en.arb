@@ -4260,6 +4260,7 @@
   "settingsAppearanceLiquidGlassClear": "Clear",
   "settingsAppearanceLiquidGlassTinted": "Tinted",
   "libraryCoverEdit": "Edit cover",
+  "libraryCoverTitleBelow": "Show library name below cover",
   "libraryCoverTitle": "Edit media library cover",
   "libraryCoverDefault": "Default",
   "libraryCoverCustom": "Custom",

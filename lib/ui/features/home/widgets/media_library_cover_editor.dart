@@ -95,11 +95,17 @@ typedef _CoverPreviewBuilder = Widget Function(
   List<String> posters,
   String? poster,
   Widget? image,
+  bool titleBelow,
 );
 
 class _LibraryCoverEditor extends ConsumerWidget {
-  const _LibraryCoverEditor({required this.guid, required this.preview});
+  const _LibraryCoverEditor({
+    required this.preferenceKey,
+    required this.guid,
+    required this.preview,
+  });
 
+  final String preferenceKey;
   final String guid;
   final _CoverPreviewBuilder preview;
 
@@ -111,14 +117,27 @@ class _LibraryCoverEditor extends ConsumerWidget {
       data: (initial) => _LibraryCoverForm(
         initial: initial,
         preview: preview,
-        save: (custom, png) => ref
-            .read(mediaDbListNotifierProvider.notifier)
-            .saveCover(
-              guid: guid,
-              isCustom: custom,
-              poster: initial.poster,
-              png: png,
-            ),
+        titleBelow: ref.watch(_titleBelowProvider(preferenceKey)),
+        save: (custom, png, below) async {
+          final prefs = ref.read(sharedPreferencesProvider);
+          if (custom != initial.isCustom || png != null) {
+            await ref
+                .read(mediaDbListNotifierProvider.notifier)
+                .saveCover(
+                  guid: guid,
+                  isCustom: custom,
+                  poster: initial.poster,
+                  png: png,
+                );
+          }
+          if ((prefs.getBool(preferenceKey) ?? false) != below) {
+            if (!await prefs.setBool(preferenceKey, below)) {
+              throw StateError('Cannot save library title position');
+            }
+            if (context.mounted)
+              ref.invalidate(_titleBelowProvider(preferenceKey));
+          }
+        },
       ),
       loading: () => AppDialog<void>(
         title: l10n.libraryCoverTitle,
@@ -138,14 +157,16 @@ class _LibraryCoverEditor extends ConsumerWidget {
 
 class _LibraryCoverForm extends StatefulWidget {
   const _LibraryCoverForm({
+    required this.titleBelow,
     required this.initial,
     required this.preview,
     required this.save,
   });
 
+  final bool titleBelow;
   final MediaLibraryCover initial;
   final _CoverPreviewBuilder preview;
-  final Future<void> Function(bool custom, Uint8List? png) save;
+  final Future<void> Function(bool custom, Uint8List? png, bool below) save;
 
   @override
   State<_LibraryCoverForm> createState() => _LibraryCoverFormState();
@@ -153,6 +174,7 @@ class _LibraryCoverForm extends StatefulWidget {
 
 class _LibraryCoverFormState extends State<_LibraryCoverForm> {
   static const _maxBytes = 5 * 1024 * 1024;
+  late bool _below = widget.titleBelow;
   late bool _custom = widget.initial.isCustom;
   bool _picking = false;
   bool _saving = false;
@@ -254,7 +276,7 @@ class _LibraryCoverFormState extends State<_LibraryCoverForm> {
       _error = null;
     });
     try {
-      await widget.save(_custom, _custom ? _png : null);
+      await widget.save(_custom, _custom ? _png : null, _below);
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
       if (mounted) setState(() => _error = l10n.libraryCoverSaveFailed);
@@ -298,8 +320,13 @@ class _LibraryCoverFormState extends State<_LibraryCoverForm> {
                   Expanded(
                     child: Column(
                       children: [
-                        widget.preview(widget.initial.posters, null, null),
-                        const SizedBox(height: 12),
+                        widget.preview(
+                          widget.initial.posters,
+                          null,
+                          null,
+                          _below,
+                        ),
+                        SizedBox(height: _below ? 12 : 12 + _titleHeight),
                         RadioButton<bool>(
                           key: const ValueKey('library-cover-default'),
                           value: false,
@@ -317,8 +344,9 @@ class _LibraryCoverFormState extends State<_LibraryCoverForm> {
                           const [],
                           widget.initial.poster,
                           customPreview,
+                          _below,
                         ),
-                        const SizedBox(height: 12),
+                        SizedBox(height: _below ? 12 : 12 + _titleHeight),
                         MouseRegion(
                           cursor: _busy
                               ? MouseCursor.defer
@@ -349,6 +377,25 @@ class _LibraryCoverFormState extends State<_LibraryCoverForm> {
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.libraryCoverTitleBelow,
+                    style: FluentTheme.of(context).typography.bodyStrong,
+                  ),
+                ),
+                SettingsGlassSwitch(
+                  key: const ValueKey('library-cover-title-below'),
+                  value: _below,
+                  semanticLabel: l10n.libraryCoverTitleBelow,
+                  onChanged: _busy
+                      ? null
+                      : (value) => setState(() => _below = value),
+                ),
+              ],
+            ),
             if (_error case final message?) ...[
               const SizedBox(height: 12),
               InfoBar(title: Text(message), severity: InfoBarSeverity.error),
@@ -376,53 +423,53 @@ class _CoverUploadSurface extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = FluentTheme.of(context);
     return MouseRegion(
-      cursor: onPressed == null
-          ? MouseCursor.defer
-          : SystemMouseCursors.click,
+      cursor: onPressed == null ? MouseCursor.defer : SystemMouseCursors.click,
       child: HoverButton(
         key: const ValueKey('library-cover-upload'),
         onPressed: onPressed,
         builder: (context, states) {
-        final showHint = states.isHovered || states.isFocused;
-        return Container(
-          color: theme.resources.controlFillColorSecondary,
-          alignment: Alignment.center,
-          child: Stack(
+          final showHint = states.isHovered || states.isFocused;
+          return Container(
+            color: theme.resources.controlFillColorSecondary,
             alignment: Alignment.center,
-            fit: StackFit.expand,
-            children: [
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    FluentIcons.photo2_add,
-                    size: 24,
-                    color: theme.resources.textFillColorSecondary,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.libraryCoverUpload,
-                    style: theme.typography.body?.copyWith(
+            child: Stack(
+              alignment: Alignment.center,
+              fit: StackFit.expand,
+              children: [
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      FluentIcons.photo2_add,
+                      size: 24,
                       color: theme.resources.textFillColorSecondary,
                     ),
-                  ),
-                ],
-              ),
-              if (showHint)
-                Container(
-                  color: Colors.black.withValues(alpha: 0.72),
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    l10n.libraryCoverUploadHint,
-                    textAlign: TextAlign.center,
-                    style: theme.typography.body?.copyWith(color: Colors.white),
-                  ),
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.libraryCoverUpload,
+                      style: theme.typography.body?.copyWith(
+                        color: theme.resources.textFillColorSecondary,
+                      ),
+                    ),
+                  ],
                 ),
-            ],
-          ),
-        );
-      },
+                if (showHint)
+                  Container(
+                    color: Colors.black.withValues(alpha: 0.72),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      l10n.libraryCoverUploadHint,
+                      textAlign: TextAlign.center,
+                      style: theme.typography.body?.copyWith(
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

@@ -14,10 +14,14 @@ import 'package:fly_narwhal/core/constants/app_constants.dart';
 import 'package:fly_narwhal/core/network/dio_client.dart';
 import 'package:fly_narwhal/data/datasources/remote/media_remote_data_source.dart';
 import 'package:fly_narwhal/data/models/home_models.dart';
+import 'package:fly_narwhal/data/models/media_library_cover.dart';
 import 'package:fly_narwhal/data/models/user_info.dart';
+import 'package:fly_narwhal/ui/features/home/home_view_model.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fly_narwhal/ui/features/home/widgets/media_lib_card_row.dart';
+
+import 'package:fly_narwhal/ui/features/settings/widgets/settings_glass_controls.dart';
 
 void main() {
   testWidgets('admin can open cover menu when hovering library', (
@@ -29,6 +33,8 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          libraryCoverProvider('library')
+              .overrideWith((ref) async => const MediaLibraryCover()),
           userInfoProvider.overrideWith((ref) => _AdminNotifier(ref)),
         ],
         child: FluentApp(
@@ -87,6 +93,49 @@ void main() {
       RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
       SystemMouseCursors.click,
     );
+    final toggle = find.byKey(const ValueKey('library-cover-title-below'));
+    final cards = find.byType(MediaLibraryCard);
+    final frames = find.descendant(
+      of: cards,
+      matching: find.byType(AspectRatio),
+    );
+    final homeSize = tester.getSize(frames.first);
+    for (final action in ['Cancel', 'OK']) {
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SettingsGlassSwitch>(toggle).value, isFalse);
+      final switchPosition = tester.getCenter(toggle);
+      final previewFrames = find.descendant(
+        of: find.byKey(const ValueKey('library-cover-dialog')),
+        matching: frames,
+      );
+      expect(previewFrames, findsNWidgets(2));
+      final bounds = [
+        for (final frame in [previewFrames.first, previewFrames.last])
+          tester.getRect(frame),
+      ];
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(toggle), switchPosition);
+      expect(tester.getRect(previewFrames.first), bounds.first);
+      expect(tester.getRect(previewFrames.last), bounds.last);
+      expect(
+        tester
+            .widgetList<MediaLibraryCard>(cards)
+            .where((card) => card.titleBelow),
+        hasLength(2),
+      );
+      expect(prefs.getBool('libraryTitleBelow::library::admin'), isNull);
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+      expect(tester.widget<MediaLibraryCard>(cards).titleBelow, action == 'OK');
+      expect(tester.getSize(frames.first), homeSize);
+      if (action == 'Cancel') {
+        await tester.tap(menu);
+        await tester.pumpAndSettle();
+      }
+    }
+    expect(prefs.getBool('libraryTitleBelow::library::admin'), isTrue);
   });
 
   test('library list preserves custom cover metadata and older payloads', () {
