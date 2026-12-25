@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart' as material;
@@ -398,10 +399,14 @@ class _DiscoveryDeviceTileState extends State<_DiscoveryDeviceTile> {
                   borderRadius: BorderRadius.circular(11),
                   color: _primaryBlue.withValues(alpha: 0.22),
                 ),
-                child: const Icon(
-                  FluentIcons.wifi,
-                  size: 18,
-                  color: _primaryBlue,
+                child: SvgPicture.asset(
+                  'assets/images/nas.svg',
+                  width: 18,
+                  height: 18,
+                  colorFilter: const ColorFilter.mode(
+                    _primaryBlue,
+                    BlendMode.srcIn,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
