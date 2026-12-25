@@ -465,6 +465,7 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                           ),
                         ),
                       ),
+                      const SizedBox(width: 12),
                       Text('${settings.selectedCustom!.blur.round()}%'),
                     ],
                   ),
@@ -487,12 +488,18 @@ class _AppearanceThemePickerState extends State<AppearanceThemePicker> {
                             semanticLabel: l10n.settingsCustomOpacity,
                             semanticFormatterCallback: (value) =>
                                 '${value.round()}%',
-                            value: settings.selectedCustom!.opacity,
-                            onChanged: enabled ? widget.onOpacityChanged : null,
+                            value: 100 - settings.selectedCustom!.opacity,
+                            onChanged: enabled
+                                ? (value) =>
+                                      widget.onOpacityChanged(100 - value)
+                                : null,
                           ),
                         ),
                       ),
-                      Text('${settings.selectedCustom!.opacity.round()}%'),
+                      const SizedBox(width: 12),
+                      Text(
+                        '${(100 - settings.selectedCustom!.opacity).round()}%',
+                      ),
                     ],
                   ),
                 ),
