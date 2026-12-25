@@ -135,7 +135,15 @@ class _CastAvatarState extends ConsumerState<_CastAvatar> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final imageUrl = _buildImageUrl(widget.baseUrl, widget.person.profilePath);
+    // The 64 px round avatar never needs the original full-size profile image;
+    // let the server resize it before download/decode.
+    final avatarRequestWidth =
+        (64 * MediaQuery.devicePixelRatioOf(context)).round().clamp(64, 192);
+    final imageUrl = _buildImageUrl(
+      widget.baseUrl,
+      widget.person.profilePath,
+      width: avatarRequestWidth,
+    );
     final nameColor = _hovered
         ? FluentTheme.of(context).accentColor
         : FluentTheme.of(context).typography.body?.color;
@@ -180,6 +188,8 @@ class _CastAvatarState extends ConsumerState<_CastAvatar> {
                                   const PersonPlaceholder(iconSize: 34),
                               errorWidget: (context, url, error) =>
                                   const PersonPlaceholder(iconSize: 34),
+                              // The server already returns the requested width;
+                              // passing the same provider avoids a second decode.
                               imageBuilder: (context, imageProvider) =>
                                   PersonAvatarImage(
                                     imageProvider: imageProvider,
@@ -241,10 +251,11 @@ class _CastAvatarState extends ConsumerState<_CastAvatar> {
   }
 }
 
-String _buildImageUrl(String baseUrl, String path) {
+String _buildImageUrl(String baseUrl, String path, {required int width}) {
   if (baseUrl.isEmpty || path.isEmpty) return '';
   final normalizedBaseUrl = baseUrl.endsWith('/')
       ? baseUrl.substring(0, baseUrl.length - 1)
       : baseUrl;
-  return '$normalizedBaseUrl/v/api/v1/sys/img$path';
+  final separator = path.contains('?') ? '&' : '?';
+  return '$normalizedBaseUrl/v/api/v1/sys/img$path${separator}w=$width';
 }

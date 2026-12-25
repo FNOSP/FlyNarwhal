@@ -165,6 +165,8 @@ class _PersonDetailContent extends ConsumerWidget {
     List<PersonItemList> works,
   ) {
     final theme = FluentTheme.of(context);
+    final posterRequestWidth =
+        (130 * MediaQuery.devicePixelRatioOf(context)).round();
     return SliverToBoxAdapter(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(48, 8, 48, 16),
@@ -193,6 +195,7 @@ class _PersonDetailContent extends ConsumerWidget {
                     guid: work.guid,
                     width: 130,
                     height: 195,
+                    imagePixelWidth: posterRequestWidth,
                   ),
               ],
             ),
@@ -270,6 +273,8 @@ class _PersonHeaderState extends ConsumerState<_PersonHeader> {
     final resolvedTextColor = textColor ?? Colors.white;
     final hasBiography =
         person.biography != null && person.biography!.trim().isNotEmpty;
+    final avatarRequestWidth =
+        (180 * MediaQuery.devicePixelRatioOf(context)).round();
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -285,7 +290,7 @@ class _PersonHeaderState extends ConsumerState<_PersonHeader> {
               child: person.profile != null && person.profile!.isNotEmpty
                   ? FnCachedImage(
                       posterPath: person.profile!,
-                      width: 180,
+                      requestWidth: avatarRequestWidth,
                       placeholderSize: 28,
                       placeholder: const PersonPlaceholder(iconSize: 96),
                       errorWidget: const PersonPlaceholder(iconSize: 96),

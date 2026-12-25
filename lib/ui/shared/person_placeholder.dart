@@ -85,6 +85,13 @@ class _PersonAvatarImageState extends State<PersonAvatarImage> {
   ImageStreamListener? _listener;
   bool _resolved = false;
 
+  // Placeholder detection reads pixels back from the GPU. Full-size images are
+  // never the flat server avatar, so only inspect small decoded images and
+  // reuse the result across rebuilds/scrolling.
+  static const int _maxInspectPixels = 1024 * 1024;
+  static const int _maxCachedInspections = 256;
+  static final Map<Object, bool> _placeholderCache = <Object, bool>{};
+
   static const _placeholderShift = ColorFilter.matrix(<double>[
     1,
     0,
@@ -138,7 +145,7 @@ class _PersonAvatarImageState extends State<PersonAvatarImage> {
       createLocalImageConfiguration(context),
     );
     final listener = ImageStreamListener(
-      (info, _) => _inspect(info.image),
+      (info, _) => _inspect(widget.imageProvider, info.image),
       onError: (_, _) {},
     );
     _stream = stream;
@@ -156,13 +163,28 @@ class _PersonAvatarImageState extends State<PersonAvatarImage> {
     _listener = null;
   }
 
-  Future<void> _inspect(ui.Image image) async {
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-    if (!mounted || bytes == null) return;
-    final isPlaceholder = _looksLikeServerPlaceholder(image, bytes);
-    if (isPlaceholder != _isServerPlaceholder) {
-      setState(() => _isServerPlaceholder = isPlaceholder);
+  Future<void> _inspect(ImageProvider provider, ui.Image image) async {
+    final cached = _placeholderCache[provider];
+    if (cached != null) {
+      if (mounted && provider == widget.imageProvider &&
+          cached != _isServerPlaceholder) {
+        setState(() => _isServerPlaceholder = cached);
+      }
+      return;
     }
+    if (image.width * image.height > _maxInspectPixels) return;
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (bytes == null) return;
+    final isPlaceholder = _looksLikeServerPlaceholder(image, bytes);
+    if (_placeholderCache.length >= _maxCachedInspections) {
+      _placeholderCache.clear();
+    }
+    _placeholderCache[provider] = isPlaceholder;
+    if (!mounted || provider != widget.imageProvider ||
+        isPlaceholder == _isServerPlaceholder) {
+      return;
+    }
+    setState(() => _isServerPlaceholder = isPlaceholder);
   }
 
   /// The server placeholder is a flat `#F7F7F7` surface with a centered icon.

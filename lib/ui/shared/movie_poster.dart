@@ -55,6 +55,10 @@ class MoviePoster extends ConsumerStatefulWidget {
   /// controller 传进来，否则 showFlyout 的 isAttached 断言会失败；每张海报须各
   /// 自持有一个 controller（flyout 一次只能 attach 一个 target）。
   final FlyoutController? moreFlyoutController;
+
+  /// Optional server resize width in physical pixels. When null, keeps the
+  /// existing 400 px request used by shared poster grids.
+  final int? imagePixelWidth;
   final String? type;
   final String? guid;
   final String? trimId;
@@ -97,6 +101,7 @@ class MoviePoster extends ConsumerStatefulWidget {
     this.trimId,
     this.mediaTitle,
     this.seasonNumber,
+    this.imagePixelWidth,
     this.onFavoriteToggle,
     this.onWatchedToggle,
   });
@@ -205,7 +210,10 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                               FnCachedImage(
                                 posterPath: resolvedPosterPath,
                                 fit: BoxFit.fitWidth,
-                                width: 400,
+                                width: widget.imagePixelWidth == null
+                                    ? 400
+                                    : null,
+                                requestWidth: widget.imagePixelWidth,
                                 errorWidget: MediaPosterPlaceholder(
                                   type: mediaType,
                                 ),

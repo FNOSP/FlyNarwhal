@@ -600,6 +600,10 @@ class _ThemeCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final ui = FluentTheme.of(context);
     final scene = PaintingScene.forTheme(theme);
+    // A/B measured on @2x needs ~400 px for a crisp preview; the full-size
+    // painting is still used for the active page background.
+    final swatchDecodeWidth =
+        (200 * MediaQuery.devicePixelRatioOf(context)).round();
     final label = switch (theme) {
       AppearanceTheme.custom => l10n.settingsCustomThemes,
       AppearanceTheme.carbon => l10n.settingsThemeDefault,
@@ -693,6 +697,7 @@ class _ThemeCard extends StatelessWidget {
                       ? Image.asset(
                           scene.asset,
                           fit: BoxFit.cover,
+                          cacheWidth: swatchDecodeWidth,
                           alignment: scene != PaintingScene.starry
                               ? Alignment.center
                               : Alignment.topCenter,
