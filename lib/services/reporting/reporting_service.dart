@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../../core/config/report_signer_bridge_ffi.dart';
 import '../../core/config/runtime_configuration.dart';
 import '../../core/network/api_result.dart';
 import '../../data/datasources/remote/reporting_remote_data_source.dart';
@@ -10,13 +11,15 @@ import 'reporting_models.dart';
 
 abstract interface class ReportingPlatformInfo {
   Future<
-      ({
-        String osName,
-        String osArch,
-        String cpuModel,
-        String gpuModel,
-        String gpuType
-      })> load();
+    ({
+      String osName,
+      String osArch,
+      String cpuModel,
+      String gpuModel,
+      String gpuType,
+    })
+  >
+  load();
 }
 
 final class IoReportingPlatformInfo implements ReportingPlatformInfo {
@@ -24,15 +27,18 @@ final class IoReportingPlatformInfo implements ReportingPlatformInfo {
 
   @override
   Future<
-      ({
-        String osName,
-        String osArch,
-        String cpuModel,
-        String gpuModel,
-        String gpuType
-      })> load() async {
+    ({
+      String osName,
+      String osArch,
+      String cpuModel,
+      String gpuModel,
+      String gpuType,
+    })
+  >
+  load() async {
     final osName = Platform.operatingSystem;
-    final osArch = Platform.environment['PROCESSOR_ARCHITEW6432'] ??
+    final osArch =
+        Platform.environment['PROCESSOR_ARCHITEW6432'] ??
         Platform.environment['PROCESSOR_ARCHITECTURE'] ??
         Platform.version.split(' ').first;
     final cpuModel = await _readCpuModel();
@@ -78,8 +84,9 @@ final class ReportingService {
     required this._platformInfo,
     required this._readSetting,
     required this._writeSetting,
+    required this._reportSigner,
     DateTime Function()? now,
-  })  : _now = now ?? DateTime.now;
+  }) : _now = now ?? DateTime.now;
 
   static const lastReportInfoKey = 'last_report_info';
 
@@ -90,6 +97,7 @@ final class ReportingService {
   final ReportingPlatformInfo _platformInfo;
   final Future<String?> Function(String key) _readSetting;
   final Future<bool> Function(String key, String value) _writeSetting;
+  final ReportSigner? _reportSigner;
   final DateTime Function() _now;
 
   Future<void> reportLaunch() async {
@@ -98,33 +106,27 @@ final class ReportingService {
     final reportInfo = '$version|$today';
     if (await _readSetting(lastReportInfoKey) == reportInfo) return;
 
+    final signer = _reportSigner;
+    if (signer == null) return;
+
     final reportUrlBytes = await _runtimeConfiguration.resolveOptionalValue(
       RuntimeSecret.reportUrl,
     );
     if (reportUrlBytes == null || reportUrlBytes.isEmpty) return;
 
-    final secretBytes = await _runtimeConfiguration.resolveOptionalValue(
-      RuntimeSecret.reportApiSecret,
-    );
-    if (secretBytes == null || secretBytes.isEmpty) {
-      if (reportUrlBytes.isNotEmpty) {
-        await _runtimeConfiguration.zeroize(reportUrlBytes);
-      }
-      return;
-    }
-
     try {
       final request = await _createRequest(version);
+      final signature = signer.sign(request.toCanonicalJson());
+      if (signature == null) return;
       final result = await _remoteDataSource.reportLaunch(
         reportUrl: utf8.decode(reportUrlBytes),
-        body: request.toSignedJson(utf8.decode(secretBytes)),
+        body: request.withSignature(signature),
       );
       if (result is Success<bool> && result.data) {
         await _writeSetting(lastReportInfoKey, reportInfo);
       }
     } finally {
       await _runtimeConfiguration.zeroize(reportUrlBytes);
-      await _runtimeConfiguration.zeroize(secretBytes);
     }
   }
 

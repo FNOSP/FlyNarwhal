@@ -66,14 +66,19 @@ def main():
         parser.error(f'DLL hash differs from CI run 49251366991: {actual}')
     lib = ctypes.CDLL(os.fspath(path), winmode=0x1100)
     print(f'{args.arch}: Windows DLL loaded, SHA-256 verified')
-    for name in ('fnob_get_abi_version', 'fnwb_get_abi_version'):
+    for name, accepted in (('fnob_get_abi_version', (1, 2)),
+                           ('fnwb_get_abi_version', (1,))):
         fn = getattr(lib, name)
         fn.argtypes = []
         fn.restype = ctypes.c_uint32
         version = fn()
-        if version != 1:
-            raise SystemExit(f'{name}() expected 1, got {version}')
+        if version not in accepted:
+            raise SystemExit(f'{name}() expected {accepted}, got {version}')
         print(f'{name}() = {version}')
+        if name == 'fnob_get_abi_version' and version >= 2:
+            sign_report = getattr(lib, 'fnob_sign_report')
+            sign_report.restype = ctypes.c_int32
+            print('fnob_sign_report export present')
 
 
 if __name__ == '__main__':

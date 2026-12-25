@@ -26,22 +26,24 @@ typedef _DartZeroize = void Function(Pointer<Uint8> buffer, int length);
 /// Reads configuration bytes from the private c-shared library.
 class FfiSecretBridge implements NativeSecretBridge {
   FfiSecretBridge({DynamicLibrary? library})
-      : _library = library ?? DynamicLibrary.open(resolveNativeLibraryPath()) {
-    _getAbiVersion =
-        _library.lookupFunction<_NativeGetAbiVersion, _DartGetAbiVersion>(
-            'fnob_get_abi_version');
+    : _library = library ?? DynamicLibrary.open(resolveNativeLibraryPath()) {
+    _getAbiVersion = _library
+        .lookupFunction<_NativeGetAbiVersion, _DartGetAbiVersion>(
+          'fnob_get_abi_version',
+        );
     _getSecret = _library.lookupFunction<_NativeGetSecret, _DartGetSecret>(
       'fnob_get_secret',
     );
-    _zeroizeNative =
-        _library.lookupFunction<_NativeZeroize, _DartZeroize>('fnob_zeroize');
+    _zeroizeNative = _library.lookupFunction<_NativeZeroize, _DartZeroize>(
+      'fnob_zeroize',
+    );
 
     if (_getAbiVersion() != _abiVersion) {
       throw StateError('Unsupported fly_narwhal_obfuscator ABI version');
     }
   }
 
-  static const int _abiVersion = 1;
+  static const int _abiVersion = 2;
   static const int _success = 0;
   static const int _bufferTooSmall = -1;
 
@@ -101,8 +103,12 @@ class FfiSecretBridge implements NativeSecretBridge {
   }
 
   int _probeSecretLength(RuntimeSecret secret, Pointer<Size> outputLength) {
-    final returnCode =
-        _getSecret(_secretIdFor(secret), nullptr, 0, outputLength);
+    final returnCode = _getSecret(
+      _secretIdFor(secret),
+      nullptr,
+      0,
+      outputLength,
+    );
     if (returnCode != _success) {
       throw StateError('Unable to probe native configuration value');
     }
@@ -114,7 +120,6 @@ class FfiSecretBridge implements NativeSecretBridge {
       RuntimeSecret.flyNarwhalApiSecret => 1,
       RuntimeSecret.flyNarwhalSecret => 2,
       RuntimeSecret.reportUrl => 3,
-      RuntimeSecret.reportApiSecret => 4,
     };
   }
 }
