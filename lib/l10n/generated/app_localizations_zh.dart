@@ -4188,6 +4188,39 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get libraryCoverCropSave => '保存';
+
+  @override
+  String get loginLanDiscoveryEntry => '搜索局域网设备';
+
+  @override
+  String get lanDiscoveryTitle => '搜索局域网设备';
+
+  @override
+  String get lanDiscoveryScanning => '正在搜索局域网设备…';
+
+  @override
+  String get lanDiscoveryScanningHint => '请确保设备与 NAS 连接在同一局域网';
+
+  @override
+  String get lanDiscoveryEmptyTitle => '未发现局域网设备';
+
+  @override
+  String get lanDiscoveryEmptyHint => '请确认 NAS 已开机，且与当前设备处于同一局域网';
+
+  @override
+  String get lanDiscoveryErrorTitle => '搜索失败';
+
+  @override
+  String get lanDiscoveryErrorHint => '无法启动局域网设备搜索，请稍后重试';
+
+  @override
+  String get lanDiscoveryRetry => '重新搜索';
+
+  @override
+  String get lanDiscoveryClose => '关闭';
+
+  @override
+  String get lanDiscoverySelectHint => '点击设备即可自动填入登录地址';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -8372,4 +8405,37 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get libraryCoverCropSave => '儲存';
+
+  @override
+  String get loginLanDiscoveryEntry => '搜尋區域網路裝置';
+
+  @override
+  String get lanDiscoveryTitle => '搜尋區域網路裝置';
+
+  @override
+  String get lanDiscoveryScanning => '正在搜尋區域網路裝置…';
+
+  @override
+  String get lanDiscoveryScanningHint => '請確保裝置與 NAS 連線在同一區域網路';
+
+  @override
+  String get lanDiscoveryEmptyTitle => '未發現區域網路裝置';
+
+  @override
+  String get lanDiscoveryEmptyHint => '請確認 NAS 已開機，且與目前裝置處於同一區域網路';
+
+  @override
+  String get lanDiscoveryErrorTitle => '搜尋失敗';
+
+  @override
+  String get lanDiscoveryErrorHint => '無法啟動區域網路裝置搜尋，請稍後重試';
+
+  @override
+  String get lanDiscoveryRetry => '重新搜尋';
+
+  @override
+  String get lanDiscoveryClose => '關閉';
+
+  @override
+  String get lanDiscoverySelectHint => '點擊裝置即可自動填入登入位址';
 }

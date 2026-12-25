@@ -4271,5 +4271,16 @@
   "libraryCoverSaveFailed": "Could not save the cover. Try again.",
   "libraryCoverCropTitle": "Crop image",
   "libraryCoverCropHint": "16:9 · Drag to reposition",
-  "libraryCoverCropSave": "Save"
+  "libraryCoverCropSave": "Save",
+  "loginLanDiscoveryEntry": "Search LAN devices",
+  "lanDiscoveryTitle": "Search LAN devices",
+  "lanDiscoveryScanning": "Searching for LAN devices…",
+  "lanDiscoveryScanningHint": "Make sure this device and the NAS are on the same LAN",
+  "lanDiscoveryEmptyTitle": "No LAN devices found",
+  "lanDiscoveryEmptyHint": "Check that the NAS is powered on and on the same LAN as this device",
+  "lanDiscoveryErrorTitle": "Search failed",
+  "lanDiscoveryErrorHint": "Could not start the LAN device search. Try again later.",
+  "lanDiscoveryRetry": "Search again",
+  "lanDiscoveryClose": "Close",
+  "lanDiscoverySelectHint": "Tap a device to fill in the login address"
 }

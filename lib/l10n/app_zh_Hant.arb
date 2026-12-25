@@ -4233,5 +4233,16 @@
   "libraryCoverSaveFailed": "無法儲存媒體庫封面，請重試。",
   "libraryCoverCropTitle": "裁剪圖片",
   "libraryCoverCropHint": "16:9 · 拖曳調整裁剪位置",
-  "libraryCoverCropSave": "儲存"
+  "libraryCoverCropSave": "儲存",
+  "loginLanDiscoveryEntry": "搜尋區域網路裝置",
+  "lanDiscoveryTitle": "搜尋區域網路裝置",
+  "lanDiscoveryScanning": "正在搜尋區域網路裝置…",
+  "lanDiscoveryScanningHint": "請確保裝置與 NAS 連線在同一區域網路",
+  "lanDiscoveryEmptyTitle": "未發現區域網路裝置",
+  "lanDiscoveryEmptyHint": "請確認 NAS 已開機，且與目前裝置處於同一區域網路",
+  "lanDiscoveryErrorTitle": "搜尋失敗",
+  "lanDiscoveryErrorHint": "無法啟動區域網路裝置搜尋，請稍後重試",
+  "lanDiscoveryRetry": "重新搜尋",
+  "lanDiscoveryClose": "關閉",
+  "lanDiscoverySelectHint": "點擊裝置即可自動填入登入位址"
 }

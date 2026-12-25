@@ -4337,4 +4337,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryCoverCropSave => 'Save';
+
+  @override
+  String get loginLanDiscoveryEntry => 'Search LAN devices';
+
+  @override
+  String get lanDiscoveryTitle => 'Search LAN devices';
+
+  @override
+  String get lanDiscoveryScanning => 'Searching for LAN devices…';
+
+  @override
+  String get lanDiscoveryScanningHint =>
+      'Make sure this device and the NAS are on the same LAN';
+
+  @override
+  String get lanDiscoveryEmptyTitle => 'No LAN devices found';
+
+  @override
+  String get lanDiscoveryEmptyHint =>
+      'Check that the NAS is powered on and on the same LAN as this device';
+
+  @override
+  String get lanDiscoveryErrorTitle => 'Search failed';
+
+  @override
+  String get lanDiscoveryErrorHint =>
+      'Could not start the LAN device search. Try again later.';
+
+  @override
+  String get lanDiscoveryRetry => 'Search again';
+
+  @override
+  String get lanDiscoveryClose => 'Close';
+
+  @override
+  String get lanDiscoverySelectHint =>
+      'Tap a device to fill in the login address';
 }
