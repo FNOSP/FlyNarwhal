@@ -59,7 +59,7 @@ import 'ui/shared/overlay_glass.dart';
 import 'ui/shared/painting_glass.dart';
 import 'ui/shared/toast.dart';
 import 'ui/shared/celebration_overlay.dart';
-import './ui/shared/g2_corner.dart';
+import 'ui/shared/linux_window_corner_clip.dart';
 
 /// Windows clipboard-history (Win+V) paste workaround.
 ///
@@ -837,10 +837,7 @@ class _LinuxWindowCornerClip extends StatelessWidget {
     if (kIsWeb || !Platform.isLinux) {
       return child;
     }
-    return G2ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: child,
-    );
+    return LinuxWindowCornerClip(child: child);
   }
 }
 
