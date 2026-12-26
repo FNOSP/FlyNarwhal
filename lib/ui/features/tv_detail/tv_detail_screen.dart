@@ -426,11 +426,6 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
     // Round to physical pixels to avoid a visible seam under the hero backdrop.
     final backdropHeight =
         (windowHeight * 0.5 * pixelRatio).roundToDouble() / pixelRatio;
-    // Also snap the width so the backdrop Stack has integer-physical-pixel
-    // dimensions on both axes, preventing a 1px seam on the left/right edges.
-    final backdropWidth =
-        (MediaQuery.of(context).size.width * pixelRatio).roundToDouble() /
-            pixelRatio;
     final backdropPath =
         (item.backdrops?.isNotEmpty ?? false) ? item.backdrops! : item.posters;
     final backdropUrl = _buildImageUrl(widget.baseUrl, backdropPath);
@@ -443,7 +438,6 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
           slivers: [
             SliverToBoxAdapter(
               child: SizedBox(
-                width: backdropWidth,
                 height: backdropHeight,
                 child: Stack(
                   fit: StackFit.expand,
