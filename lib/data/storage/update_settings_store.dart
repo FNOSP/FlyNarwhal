@@ -31,12 +31,28 @@ class UpdateSettingsStore {
     this.preferences, {
     String? userGuid,
     LegacyUpdatePreferencesReader? legacyPreferencesReader,
-  })  : _userGuid = PreferencesManager.normalizeGuid(userGuid),
-        _legacyPreferencesReader = legacyPreferencesReader ??
-            SharedPreferencesLegacyUpdateReader(preferences);
+  }) : _userGuid = PreferencesManager.normalizeGuid(userGuid),
+       _legacyPreferencesReader =
+           legacyPreferencesReader ??
+           SharedPreferencesLegacyUpdateReader(preferences);
 
   static const int currentSchemaVersion = 1;
-  static const String defaultProxyUrl = 'https://ghfast.top/';
+
+  /// Default GitHub asset proxy used for first-install migrations.
+  static const String defaultProxyUrl = 'https://gh-proxy.com/';
+
+  /// Built-in GitHub asset proxies offered in the settings dropdown.
+  ///
+  /// Reachability verified by probing a GitHub release asset through each
+  /// prefix; entries are ordered by preference. Users can always enter a
+  /// custom address instead.
+  static const List<String> presetProxyUrls = <String>[
+    'https://gh-proxy.com/',
+    'https://gh-proxy.org/',
+    'https://xsadwsd.kdns.fr/',
+    'https://github.ednovas.xyz/',
+    'https://fastgit.cc/',
+  ];
 
   final SharedPreferences preferences;
   final String? _userGuid;
@@ -79,8 +95,7 @@ class UpdateSettingsStore {
       ).toSet();
 
   DateTime? get lastSuccessfulCheckAt {
-    final timestamp =
-        _readScoped(UpdateSettingsKeys.lastSuccessfulCheckAt);
+    final timestamp = _readScoped(UpdateSettingsKeys.lastSuccessfulCheckAt);
     if (timestamp is! int || timestamp < 0) {
       return null;
     }
@@ -92,14 +107,14 @@ class UpdateSettingsStore {
   }
 
   UpdateSettings get settings => UpdateSettings(
-        isInitialized: _isInitialized,
-        isProxyEnabled: isProxyEnabled,
-        proxyUrl: proxyUrl,
-        includePrerelease: includePrerelease,
-        autoDownload: autoDownload,
-        lastSuccessfulCheckAt: lastSuccessfulCheckAt,
-        skippedVersions: Set<String>.unmodifiable(skippedVersions),
-      );
+    isInitialized: _isInitialized,
+    isProxyEnabled: isProxyEnabled,
+    proxyUrl: proxyUrl,
+    includePrerelease: includePrerelease,
+    autoDownload: autoDownload,
+    lastSuccessfulCheckAt: lastSuccessfulCheckAt,
+    skippedVersions: Set<String>.unmodifiable(skippedVersions),
+  );
 
   Future<void> initialize() async {
     if (_isInitialized) {
@@ -135,8 +150,10 @@ class UpdateSettingsStore {
     for (final entry in migrationBatch.entries) {
       initializationBatch[_scopedKey(entry.key)] = entry.value;
     }
-    final hasProxyEnabled =
-        _hasKey(migrationBatch, UpdateSettingsKeys.proxyEnabled);
+    final hasProxyEnabled = _hasKey(
+      migrationBatch,
+      UpdateSettingsKeys.proxyEnabled,
+    );
     if (!hasProxyEnabled) {
       initializationBatch[_scopedKey(UpdateSettingsKeys.proxyEnabled)] = true;
     }
@@ -168,8 +185,10 @@ class UpdateSettingsStore {
 
   Future<void> setProxyEnabled(bool value) =>
       preferences.setBool(_scopedKey(UpdateSettingsKeys.proxyEnabled), value);
-  Future<void> setIncludePrerelease(bool value) =>
-      preferences.setBool(_scopedKey(UpdateSettingsKeys.includePrerelease), value);
+  Future<void> setIncludePrerelease(bool value) => preferences.setBool(
+    _scopedKey(UpdateSettingsKeys.includePrerelease),
+    value,
+  );
   Future<void> setAutoDownload(bool value) =>
       preferences.setBool(_scopedKey(UpdateSettingsKeys.autoDownload), value);
 
@@ -202,8 +221,7 @@ class UpdateSettingsStore {
     final updatedVersions = <String>{
       ...skippedVersions,
       semanticVersion.skipKey,
-    }.toList()
-      ..sort();
+    }.toList()..sort();
     await preferences.setStringList(
       _scopedKey(UpdateSettingsKeys.skippedVersions),
       updatedVersions,
@@ -215,6 +233,7 @@ class UpdateSettingsStore {
     if (parsedUrl == null ||
         parsedUrl.scheme != 'https' ||
         parsedUrl.host.isEmpty ||
+        parsedUrl.hasPort ||
         parsedUrl.userInfo.isNotEmpty ||
         parsedUrl.hasQuery ||
         parsedUrl.fragment.isNotEmpty) {
@@ -230,10 +249,14 @@ class UpdateSettingsStore {
       final succeeded = switch (value) {
         bool booleanValue => await preferences.setBool(entry.key, booleanValue),
         int integerValue => await preferences.setInt(entry.key, integerValue),
-        String stringValue =>
-          await preferences.setString(entry.key, stringValue),
-        List<String> stringList =>
-          await preferences.setStringList(entry.key, stringList),
+        String stringValue => await preferences.setString(
+          entry.key,
+          stringValue,
+        ),
+        List<String> stringList => await preferences.setStringList(
+          entry.key,
+          stringList,
+        ),
         _ => throw ArgumentError.value(value, entry.key),
       };
       if (!succeeded) {

@@ -4552,7 +4552,7 @@
   "settingsCustomOpacityCaption": "调整覆盖在图片上的主题色强度。",
   "settingsAppearanceLiquidGlass": "液态玻璃",
   "settingsAppearanceLiquidGlassTint": "色调",
-  "settingsAppearanceLiquidGlassTintCaption": "统一调节四个绘画主题的液态玻璃着色程度。",
+  "settingsAppearanceLiquidGlassTintCaption": "统一调节液态玻璃着色程度。",
   "settingsAppearanceLiquidGlassClear": "清澈",
   "settingsAppearanceLiquidGlassTinted": "浓郁",
   "libraryCoverEdit": "编辑封面",
@@ -4582,5 +4582,21 @@
   "lanDiscoveryErrorHint": "无法启动局域网设备搜索，请稍后重试",
   "lanDiscoveryRetry": "重新搜索",
   "lanDiscoveryClose": "关闭",
-  "lanDiscoverySelectHint": "点击设备即可自动填入登录地址"
+  "lanDiscoverySelectHint": "点击设备即可自动填入登录地址",
+  "settingsPrivacyProxyPreset": "代理线路",
+  "@settingsPrivacyProxyPreset": {
+    "description": "Label for the preset GitHub proxy dropdown."
+  },
+  "settingsPrivacyProxyPresetCustom": "自定义",
+  "@settingsPrivacyProxyPresetCustom": {
+    "description": "Dropdown option that reveals the custom proxy address field."
+  },
+  "settingsPrivacyProxyUrlPlaceholder": "https://example.com/",
+  "@settingsPrivacyProxyUrlPlaceholder": {
+    "description": "Placeholder for the custom GitHub proxy address field."
+  },
+  "settingsPrivacyProxyInvalidUrl": "请输入有效的 HTTPS 代理地址",
+  "@settingsPrivacyProxyInvalidUrl": {
+    "description": "Inline validation message shown for an invalid proxy URL."
+  }
 }

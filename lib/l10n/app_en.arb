@@ -4287,5 +4287,21 @@
   "lanDiscoveryErrorHint": "Could not start the LAN device search. Try again later.",
   "lanDiscoveryRetry": "Search again",
   "lanDiscoveryClose": "Close",
-  "lanDiscoverySelectHint": "Tap a device to fill in the login address"
+  "lanDiscoverySelectHint": "Tap a device to fill in the login address",
+  "settingsPrivacyProxyPreset": "Proxy route",
+  "@settingsPrivacyProxyPreset": {
+    "description": "Label for the preset GitHub proxy dropdown."
+  },
+  "settingsPrivacyProxyPresetCustom": "Custom",
+  "@settingsPrivacyProxyPresetCustom": {
+    "description": "Dropdown option that reveals the custom proxy address field."
+  },
+  "settingsPrivacyProxyUrlPlaceholder": "https://example.com/",
+  "@settingsPrivacyProxyUrlPlaceholder": {
+    "description": "Placeholder for the custom GitHub proxy address field."
+  },
+  "settingsPrivacyProxyInvalidUrl": "Enter a valid HTTPS proxy address",
+  "@settingsPrivacyProxyInvalidUrl": {
+    "description": "Inline validation message shown for an invalid proxy URL."
+  }
 }

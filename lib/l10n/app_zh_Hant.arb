@@ -4222,7 +4222,7 @@
   "settingsCustomOpacityCaption": "調整覆蓋在圖片上的主題色強度。",
   "settingsAppearanceLiquidGlass": "液態玻璃",
   "settingsAppearanceLiquidGlassTint": "色調",
-  "settingsAppearanceLiquidGlassTintCaption": "統一調節四個繪畫主題的液態玻璃著色程度。",
+  "settingsAppearanceLiquidGlassTintCaption": "統一調節液態玻璃著色程度。",
   "settingsAppearanceLiquidGlassClear": "清澈",
   "settingsAppearanceLiquidGlassTinted": "濃郁",
   "libraryCoverEdit": "編輯封面",
@@ -4249,5 +4249,21 @@
   "lanDiscoveryErrorHint": "無法啟動區域網路裝置搜尋，請稍後重試",
   "lanDiscoveryRetry": "重新搜尋",
   "lanDiscoveryClose": "關閉",
-  "lanDiscoverySelectHint": "點擊裝置即可自動填入登入位址"
+  "lanDiscoverySelectHint": "點擊裝置即可自動填入登入位址",
+  "settingsPrivacyProxyPreset": "代理線路",
+  "@settingsPrivacyProxyPreset": {
+    "description": "Label for the preset GitHub proxy dropdown."
+  },
+  "settingsPrivacyProxyPresetCustom": "自訂",
+  "@settingsPrivacyProxyPresetCustom": {
+    "description": "Dropdown option that reveals the custom proxy address field."
+  },
+  "settingsPrivacyProxyUrlPlaceholder": "https://example.com/",
+  "@settingsPrivacyProxyUrlPlaceholder": {
+    "description": "Placeholder for the custom GitHub proxy address field."
+  },
+  "settingsPrivacyProxyInvalidUrl": "請輸入有效的 HTTPS 代理位址",
+  "@settingsPrivacyProxyInvalidUrl": {
+    "description": "Inline validation message shown for an invalid proxy URL."
+  }
 }

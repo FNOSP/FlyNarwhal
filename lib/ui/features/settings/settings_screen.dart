@@ -62,8 +62,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   bool _savingFlyNarwhalAuthCode = false;
   final TextEditingController _flyNarwhalAuthCodeController =
       TextEditingController();
-  final TextEditingController _updateProxyUrlController =
-      TextEditingController();
   bool _danmuSourceConfigLoadRequested = false;
   bool _thumbnailScanConfigLoadRequested = false;
 
@@ -118,9 +116,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     _flyNarwhalServerUrlController.text = ref
         .read(settingsProvider)
         .flyNarwhalServerBaseUrl;
-    _updateProxyUrlController.text = ref
-        .read(updateSettingsStoreProvider)
-        .proxyUrl;
 
     // Cache available log dates once so the export picker stays stable.
     _availableLogDates = ref
@@ -146,7 +141,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _flyNarwhalAuthCodeController.dispose();
-    _updateProxyUrlController.dispose();
     _flyNarwhalServerUrlController.dispose();
     _flyNarwhalServerUrlFocusNode.dispose();
     _scrollController.dispose();
@@ -231,6 +225,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           category: 'fly-narwhal-version',
           coalesce: true,
         );
+  }
+
+  Future<void> _onProxyPresetChanged(String value) async {
+    final notifier = ref.read(updateSettingsProvider.notifier);
+    try {
+      await notifier.setProxyUrl(value);
+    } on FormatException catch (error) {
+      if (!mounted) return;
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
+            error.message,
+            type: ToastType.failed,
+            category: 'update-proxy',
+          );
+      return;
+    }
+    final currentSettings = ref.read(updateSettingsProvider).asData?.value;
+    if (currentSettings != null) {
+      await ref
+          .read(updateControllerProvider.notifier)
+          .handleProxyChanged(
+            isEnabled: currentSettings.isProxyEnabled,
+            proxyUrl: value,
+          );
+    }
   }
 
   /// One-line state of the two dandanplay sources for the settings card, e.g.
@@ -1696,8 +1716,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                   ),
                                   SettingsUpdateControls(
                                     settings: updateSettings,
-                                    proxyUrlController:
-                                        _updateProxyUrlController,
                                     onIncludePrereleaseChanged: (value) async {
                                       await updateSettingsNotifier
                                           .setIncludePrerelease(value);
@@ -1730,36 +1748,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                             proxyUrl: updateSettings!.proxyUrl,
                                           );
                                     },
-                                    onProxyUrlSubmitted: (value) async {
-                                      try {
-                                        await updateSettingsNotifier
-                                            .setProxyUrl(value);
-                                        final currentSettings = ref
-                                            .read(updateSettingsProvider)
-                                            .asData
-                                            ?.value;
-                                        if (currentSettings != null) {
-                                          await ref
-                                              .read(
-                                                updateControllerProvider
-                                                    .notifier,
-                                              )
-                                              .handleProxyChanged(
-                                                isEnabled: currentSettings
-                                                    .isProxyEnabled,
-                                                proxyUrl: value,
-                                              );
-                                        }
-                                      } on FormatException catch (error) {
-                                        ref
-                                            .read(toastManagerProvider.notifier)
-                                            .showToast(
-                                              error.message,
-                                              type: ToastType.failed,
-                                              category: 'update-proxy',
-                                            );
-                                      }
-                                    },
+                                    onProxyPresetChanged: _onProxyPresetChanged,
                                   ),
                                   GroupedSettingsRows(
                                     title: l10n.settingsGroupProjectSupport,
@@ -1902,28 +1891,115 @@ class _DialogOverlay extends StatelessWidget {
   }
 }
 
-class SettingsUpdateControls extends StatelessWidget {
+class SettingsUpdateControls extends StatefulWidget {
   const SettingsUpdateControls({
     super.key,
     required this.settings,
-    required this.proxyUrlController,
     required this.onIncludePrereleaseChanged,
     required this.onAutoDownloadChanged,
     required this.onProxyEnabledChanged,
-    required this.onProxyUrlSubmitted,
+    required this.onProxyPresetChanged,
   });
 
   final UpdateSettings? settings;
-  final TextEditingController proxyUrlController;
   final ValueChanged<bool> onIncludePrereleaseChanged;
   final ValueChanged<bool> onAutoDownloadChanged;
   final ValueChanged<bool> onProxyEnabledChanged;
-  final ValueChanged<String> onProxyUrlSubmitted;
+
+  /// Persists the chosen preset proxy address, already normalized.
+  final Future<void> Function(String value) onProxyPresetChanged;
+
+  @override
+  State<SettingsUpdateControls> createState() => _SettingsUpdateControlsState();
+}
+
+class _SettingsUpdateControlsState extends State<SettingsUpdateControls> {
+  static const _customSelection = '';
+
+  final TextEditingController _proxyUrlController = TextEditingController();
+  late String _proxySelection;
+  String? _proxyUrlError;
+
+  @override
+  void initState() {
+    super.initState();
+    final proxyUrl = widget.settings?.proxyUrl;
+    _proxySelection = _presetOrDefault(proxyUrl);
+    _proxyUrlController.text = proxyUrl ?? '';
+  }
+
+  @override
+  void didUpdateWidget(covariant SettingsUpdateControls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final proxyUrl = widget.settings?.proxyUrl;
+    if (proxyUrl == null || proxyUrl == oldWidget.settings?.proxyUrl) return;
+    if (_proxyUrlController.text != proxyUrl) {
+      _proxyUrlController.text = proxyUrl;
+    }
+    _proxySelection = _presetOrDefault(proxyUrl);
+    _proxyUrlError = null;
+  }
+
+  @override
+  void dispose() {
+    _proxyUrlController.dispose();
+    super.dispose();
+  }
+
+  String _presetOrDefault(String? proxyUrl) {
+    if (proxyUrl == null) return _customSelection;
+    final normalized = UpdateSettingsStore.normalizeProxyUrl(proxyUrl);
+    if (normalized == null ||
+        !UpdateSettingsStore.presetProxyUrls.contains(normalized)) {
+      return _customSelection;
+    }
+    return normalized;
+  }
+
+  Future<void> _onProxyPresetChanged(String value) async {
+    if (value == _customSelection) {
+      setState(() {
+        _proxySelection = _customSelection;
+        _proxyUrlError = null;
+      });
+      return;
+    }
+    final normalized = UpdateSettingsStore.normalizeProxyUrl(value);
+    if (normalized == null) return;
+    setState(() {
+      _proxySelection = normalized;
+      _proxyUrlError = null;
+      _proxyUrlController.text = normalized;
+    });
+    await widget.onProxyPresetChanged(normalized);
+  }
+
+  void _onProxyUrlChanged(String _) {
+    if (_proxyUrlError != null) setState(() => _proxyUrlError = null);
+  }
+
+  Future<void> _onProxyUrlSubmitted(String value) async {
+    final normalized = UpdateSettingsStore.normalizeProxyUrl(value);
+    if (normalized == null) {
+      setState(
+        () =>
+            _proxyUrlError = AppLocalizations.of(context)
+                .settingsPrivacyProxyInvalidUrl,
+      );
+      return;
+    }
+    setState(() {
+      _proxyUrlError = null;
+      _proxyUrlController.text = normalized;
+      _proxySelection = _presetOrDefault(normalized);
+    });
+    await widget.onProxyPresetChanged(normalized);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final currentSettings = settings;
+    final currentSettings = widget.settings;
     return Column(
       children: [
         GroupedSettingsRows(
@@ -1940,7 +2016,7 @@ class SettingsUpdateControls extends StatelessWidget {
                 value: currentSettings?.includePrerelease ?? false,
                 onChanged: currentSettings == null
                     ? null
-                    : onIncludePrereleaseChanged,
+                    : widget.onIncludePrereleaseChanged,
                 content: Text(
                   _toggleLabel(
                     l10n,
@@ -1961,7 +2037,7 @@ class SettingsUpdateControls extends StatelessWidget {
                 value: currentSettings?.autoDownload ?? false,
                 onChanged: currentSettings == null
                     ? null
-                    : onAutoDownloadChanged,
+                    : widget.onAutoDownloadChanged,
                 content: Text(
                   _toggleLabel(
                     l10n,
@@ -1990,7 +2066,7 @@ class SettingsUpdateControls extends StatelessWidget {
                     value: currentSettings?.isProxyEnabled ?? false,
                     onChanged: currentSettings == null
                         ? null
-                        : onProxyEnabledChanged,
+                        : widget.onProxyEnabledChanged,
                     content: Text(
                       _toggleLabel(
                         l10n,
@@ -2007,19 +2083,104 @@ class SettingsUpdateControls extends StatelessWidget {
                     children: [
                       const Divider(),
                       CardExpanderItem(
-                        key: const ValueKey('settings-update-proxy-url'),
-                        icon: const Icon(FluentIcons.link),
-                        heading: Text(l10n.settingsPrivacyProxyAddress),
-                        caption: Text(l10n.settingsServerAddressHttpsRequired),
-                        trailing: SizedBox(
-                          width: 360,
-                          child: SettingsGlassTextBox(
-                            inputKey: const ValueKey(
-                              'settings-update-proxy-url-input',
+                        key: const ValueKey('settings-update-proxy-preset'),
+                        icon: const Icon(FluentIcons.plug_connected),
+                        heading: Text(l10n.settingsPrivacyProxyPreset),
+                        caption: Text(l10n.settingsPrivacyProxyAddress),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 360),
+                              child: Clickable(
+                                child: GlassDropDownButton(
+                                  key: const ValueKey(
+                                    'settings-update-proxy-preset-dropdown',
+                                  ),
+                                  title: Text(
+                                    _proxySelectionLabel(l10n),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  items: [
+                                    for (final url
+                                        in UpdateSettingsStore.presetProxyUrls)
+                                      MenuFlyoutItem(
+                                        key: ValueKey('proxy-preset-$url'),
+                                        text: Text(url),
+                                        selected: _proxySelection == url,
+                                        onPressed: () =>
+                                            _onProxyPresetChanged(url),
+                                      ),
+                                    MenuFlyoutItem(
+                                      key: const ValueKey(
+                                        'proxy-preset-custom',
+                                      ),
+                                      text: Text(
+                                        l10n.settingsPrivacyProxyPresetCustom,
+                                      ),
+                                      selected:
+                                          _proxySelection == _customSelection,
+                                      onPressed: () => _onProxyPresetChanged(
+                                        _customSelection,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                            controller: proxyUrlController,
-                            onSubmitted: onProxyUrlSubmitted,
-                          ),
+                          ],
+                        ),
+                      ),
+                      _AnimatedVisibility(
+                        visible: _proxySelection == _customSelection,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Divider(),
+                            CardExpanderItem(
+                              key: const ValueKey('settings-update-proxy-url'),
+                              icon: const Icon(FluentIcons.link),
+                              heading: Text(l10n.settingsPrivacyProxyAddress),
+                              caption: Text(
+                                l10n.settingsServerAddressHttpsRequired,
+                              ),
+                              details: _proxyUrlError == null
+                                  ? null
+                                  : Padding(
+                                      padding: const EdgeInsetsDirectional.only(
+                                        start: 48,
+                                        bottom: 8,
+                                      ),
+                                      child: Text(
+                                        _proxyUrlError!,
+                                        key: const ValueKey(
+                                          'settings-update-proxy-url-error',
+                                        ),
+                                        style: FluentTheme.of(context)
+                                            .typography
+                                            .caption
+                                            ?.copyWith(
+                                              color: FluentTheme.of(context)
+                                                  .resources
+                                                  .systemFillColorCritical,
+                                            ),
+                                      ),
+                                    ),
+                              trailing: SizedBox(
+                                width: 360,
+                                child: SettingsGlassTextBox(
+                                  inputKey: const ValueKey(
+                                    'settings-update-proxy-url-input',
+                                  ),
+                                  controller: _proxyUrlController,
+                                  placeholder:
+                                      l10n.settingsPrivacyProxyUrlPlaceholder,
+                                  onChanged: _onProxyUrlChanged,
+                                  onSubmitted: _onProxyUrlSubmitted,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -2031,6 +2192,13 @@ class SettingsUpdateControls extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  String _proxySelectionLabel(AppLocalizations l10n) {
+    if (_proxySelection == _customSelection) {
+      return l10n.settingsPrivacyProxyPresetCustom;
+    }
+    return _proxySelection;
   }
 
   String _toggleLabel(
