@@ -168,6 +168,51 @@ class Separator extends StatelessWidget {
   }
 }
 
+/// Arranges detail-page actions beside metadata when space permits.
+///
+/// Narrow content areas stack the sections so selectors can wrap without
+/// competing with the action buttons for horizontal space.
+class DetailHeaderLayout extends StatelessWidget {
+  /// Creates a responsive header with independently wrapping sections.
+  const DetailHeaderLayout({
+    super.key,
+    required this.actions,
+    required this.details,
+    this.horizontalSpacing = 24,
+  });
+
+  /// Playback and secondary actions, typically arranged in a [Wrap].
+  final Widget actions;
+
+  /// Metadata and stream selectors.
+  final Widget details;
+
+  /// Gap between sections in the wide layout.
+  final double horizontalSpacing;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 1000) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [actions, const SizedBox(height: 24), details],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            actions,
+            SizedBox(width: horizontalSpacing),
+            Expanded(child: details),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class DetailTags extends StatelessWidget {
   final ItemResponse item;
   final String? formatedTotalDuration;
@@ -1237,9 +1282,13 @@ Widget _buildSelectorEntryPill(
   final content = Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Text(
-        label,
-        style: TextStyle(fontSize: 14, color: textColor, height: 1.1),
+      Flexible(
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 14, color: textColor, height: 1.1),
+        ),
       ),
       const SizedBox(width: 5),
       AnimatedRotation(

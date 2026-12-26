@@ -53,6 +53,7 @@ import '../../shared/toast.dart';
 import '../../navigation/poster_transition.dart';
 
 import 'package:fly_narwhal/ui/shared/app_button.dart';
+
 import '../../shared/g2_corner.dart';
 
 String _buildImageUrl(String baseUrl, String path) {
@@ -1355,7 +1356,6 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
             isDefault: s.isDefault == 1,
           );
         }).toList();
-        if (rowChildren.isNotEmpty) rowChildren.add(const SizedBox(width: 12));
         rowChildren.add(
           StreamSelector<String>(
             placeholder: l10n.movieDetailAudioLabel,
@@ -1388,15 +1388,16 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
         if (audioTypeLabel.isNotEmpty) audioTypeLabel,
       ];
       if (qualityTags.isNotEmpty) {
-        if (rowChildren.isNotEmpty) rowChildren.add(const SizedBox(width: 12));
-        for (var i = 0; i < qualityTags.length; i++) {
-          if (i > 0) rowChildren.add(const SizedBox(width: 8));
-          rowChildren.add(MediaQualityTag(text: qualityTags[i]));
+        for (final tag in qualityTags) {
+          rowChildren.add(MediaQualityTag(text: tag));
         }
       }
       if (rowChildren.isNotEmpty) {
-        qualityAndSelectorRow = Row(
-          mainAxisAlignment: MainAxisAlignment.end,
+        qualityAndSelectorRow = Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
           children: rowChildren,
         );
       }
@@ -1474,132 +1475,127 @@ class _MovieDetailContentState extends ConsumerState<_MovieDetailContent> {
                         ),
                       ),
 
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // The action buttons share one Impeller backdrop read.
-                        GlassBackdropGroup(
-                          child: Row(
-                            children: [
-                              DetailPlayButton(
-                                key: const ValueKey('movie-detail-play'),
-                                text: item.watchedTs > 0
-                                    ? l10n.actionContinuePlay
-                                    : l10n.actionPlay,
-                                onPressed: _playMedia,
-                              ),
-                              const SizedBox(width: 16),
-                              CircleIconButton(
-                                icon: item.isFavorite == 1
-                                    ? FluentIcons.heart_fill
-                                    : FluentIcons.heart,
-                                iconColor: textColor,
-                                iconWidget: SvgPicture.asset(
+                    DetailHeaderLayout(
+                      horizontalSpacing: downloadFile == null ? 96 : 24,
+                      // The action buttons share one Impeller backdrop read.
+                      actions: GlassBackdropGroup(
+                        child: Wrap(
+                          spacing: 16,
+                          runSpacing: 16,
+                          children: [
+                            DetailPlayButton(
+                              key: const ValueKey('movie-detail-play'),
+                              text: item.watchedTs > 0
+                                  ? l10n.actionContinuePlay
+                                  : l10n.actionPlay,
+                              onPressed: _playMedia,
+                            ),
+                            CircleIconButton(
+                              icon: item.isFavorite == 1
+                                  ? FluentIcons.heart_fill
+                                  : FluentIcons.heart,
+                              iconColor: textColor,
+                              iconWidget: SvgPicture.asset(
+                                isFavorite
+                                    ? 'assets/images/favorite_fill.svg'
+                                    : 'assets/images/favorite.svg',
+                                width: 22,
+                                height: 22,
+                                colorFilter: ColorFilter.mode(
                                   isFavorite
-                                      ? 'assets/images/favorite_fill.svg'
-                                      : 'assets/images/favorite.svg',
-                                  width: 22,
-                                  height: 22,
-                                  colorFilter: ColorFilter.mode(
-                                    isFavorite
-                                        ? const Color(0xFFFF0420)
-                                        : resolvedTextColor,
-                                    BlendMode.srcIn,
-                                  ),
+                                      ? const Color(0xFFFF0420)
+                                      : resolvedTextColor,
+                                  BlendMode.srcIn,
                                 ),
-                                tooltip: item.isFavorite == 1
-                                    ? l10n.actionFavoriteRemove
-                                    : l10n.actionFavoriteAdd,
-                                onPressed: _handleToggleFavorite,
                               ),
-                              const SizedBox(width: 16),
-                              if (downloadFile != null && !isStreamNotExist) ...[
-                                CircleIconButton(
-                                  key: const ValueKey('movie-detail-download'),
-                                  icon: FluentIcons.download,
-                                  iconColor: textColor,
-                                  tooltip: l10n.videoDownloadAction,
-                                  onPressed: () => showVideoDownloadDialog(
-                                    context,
-                                    ref,
-                                    itemGuid: widget.guid,
-                                    mediaGuid: downloadFile.guid,
-                                    title: item.title,
-                                    poster: backdropUrl.isEmpty
-                                        ? null
-                                        : fnCachedImageProvider(ref, backdropUrl),
-                                    posterPath: backdropPath,
-                                    posterUrl: backdropUrl.isEmpty ? null : backdropUrl,
-                                    danmakuRequest:
-                                        buildDanmakuRequestFromItem(item),
-                                    fileName: downloadFile.fileName,
-                                  ),
-                                ),
-                                const SizedBox(width: 16),
-                              ],
+                              tooltip: item.isFavorite == 1
+                                  ? l10n.actionFavoriteRemove
+                                  : l10n.actionFavoriteAdd,
+                              onPressed: _handleToggleFavorite,
+                            ),
+                            if (downloadFile != null && !isStreamNotExist) ...[
                               CircleIconButton(
-                                icon: FluentIcons.check_mark,
-                                iconColor: isWatched ? accentColor : textColor,
-                                iconWidget: SvgPicture.asset(
-                                  item.isWatched == 1
-                                      ? 'assets/images/watched_fill.svg'
-                                      : 'assets/images/watched.svg',
-                                  width: 22,
-                                  height: 22,
-                                  colorFilter: ColorFilter.mode(
-                                    isWatched ? accentColor : resolvedTextColor,
-                                    BlendMode.srcIn,
+                                key: const ValueKey('movie-detail-download'),
+                                icon: FluentIcons.download,
+                                iconColor: textColor,
+                                tooltip: l10n.videoDownloadAction,
+                                onPressed: () => showVideoDownloadDialog(
+                                  context,
+                                  ref,
+                                  itemGuid: widget.guid,
+                                  mediaGuid: downloadFile.guid,
+                                  title: item.title,
+                                  poster: backdropUrl.isEmpty
+                                      ? null
+                                      : fnCachedImageProvider(ref, backdropUrl),
+                                  posterPath: backdropPath,
+                                  posterUrl: backdropUrl.isEmpty
+                                      ? null
+                                      : backdropUrl,
+                                  danmakuRequest: buildDanmakuRequestFromItem(
+                                    item,
                                   ),
+                                  fileName: downloadFile.fileName,
                                 ),
-                                tooltip: item.isWatched == 1
-                                    ? l10n.actionMarkUnwatched
-                                    : l10n.actionMarkWatched,
-                                onPressed: _handleToggleWatched,
                               ),
-                              const SizedBox(width: 16),
-                              if (OverlayGlass.of(context))
-                                _buildGlassMoreMenu(l10n)
-                              else
-                                FlyoutTarget(
-                                  controller: _moreFlyoutController,
-                                  child: CircleIconButton(
-                                    icon: FluentIcons.more,
-                                    tooltip: l10n.actionMore,
-                                    onPressed: _showMoreMenu,
+                            ],
+                            CircleIconButton(
+                              icon: FluentIcons.check_mark,
+                              iconColor: isWatched ? accentColor : textColor,
+                              iconWidget: SvgPicture.asset(
+                                item.isWatched == 1
+                                    ? 'assets/images/watched_fill.svg'
+                                    : 'assets/images/watched.svg',
+                                width: 22,
+                                height: 22,
+                                colorFilter: ColorFilter.mode(
+                                  isWatched ? accentColor : resolvedTextColor,
+                                  BlendMode.srcIn,
+                                ),
+                              ),
+                              tooltip: item.isWatched == 1
+                                  ? l10n.actionMarkUnwatched
+                                  : l10n.actionMarkWatched,
+                              onPressed: _handleToggleWatched,
+                            ),
+                            if (OverlayGlass.of(context))
+                              _buildGlassMoreMenu(l10n)
+                            else
+                              FlyoutTarget(
+                                controller: _moreFlyoutController,
+                                child: CircleIconButton(
+                                  icon: FluentIcons.more,
+                                  tooltip: l10n.actionMore,
+                                  onPressed: _showMoreMenu,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      details: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          DetailTags(
+                            item: item,
+                            formatedTotalDuration: formatedTotalDuration,
+                            iso3166Map: iso3166Map,
+                            genresMap: widget.state.genres,
+                            isEpisode: isEpisode,
+                            thumbnailStatusText: thumbnailStatusText,
+                            onThumbnailStatusTap: thumbnailFailureState == null
+                                ? null
+                                : () => _showThumbnailFailureDetail(
+                                    l10n,
+                                    thumbnailFailureState!,
                                   ),
-                                ),
-                            ],
                           ),
-                        ),
-                        SizedBox(width: downloadFile == null ? 96 : 24),
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              DetailTags(
-                                item: item,
-                                formatedTotalDuration: formatedTotalDuration,
-                                iso3166Map: iso3166Map,
-                                genresMap: widget.state.genres,
-                                isEpisode: isEpisode,
-                                thumbnailStatusText: thumbnailStatusText,
-                                onThumbnailStatusTap:
-                                    thumbnailFailureState == null
-                                    ? null
-                                    : () => _showThumbnailFailureDetail(
-                                        l10n,
-                                        thumbnailFailureState!,
-                                      ),
-                              ),
-                              if (qualityAndSelectorRow != null) ...[
-                                const SizedBox(height: 8),
-                                qualityAndSelectorRow,
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
+                          if (qualityAndSelectorRow != null) ...[
+                            const SizedBox(height: 8),
+                            qualityAndSelectorRow,
+                          ],
+                        ],
+                      ),
                     ),
 
                     // Video Stream Source Boxes
