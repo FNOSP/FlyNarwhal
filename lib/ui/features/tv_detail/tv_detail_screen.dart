@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart'
     as cache_manager;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,7 @@ import '../../../data/models/season_list_response.dart';
 import '../../../providers/global_refresh.dart';
 import '../../../providers/providers.dart';
 import '../../../providers/smart_analysis_controller.dart';
+import '../layout/animated_painting.dart' show PaintingScene;
 import '../movie_detail/detail_components.dart';
 import '../../shared/glass_menu_flyout.dart';
 import '../../shared/movie_poster.dart';
@@ -421,6 +423,10 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
       );
     }
 
+    final isolateBackdrop = defaultTargetPlatform == TargetPlatform.macOS &&
+        ref.watch(settingsProvider.select(
+          (settings) => PaintingScene.forTheme(settings.appearanceTheme) != null,
+        ));
     final windowHeight = MediaQuery.of(context).size.height;
     final pixelRatio = MediaQuery.of(context).devicePixelRatio;
     // Round to physical pixels to avoid a visible seam under the hero backdrop.
@@ -444,16 +450,23 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
                   children: [
                     if (backdropUrl.isNotEmpty)
                       Positioned.fill(
-                        child: FadingBackdrop(
-                          child: Image(
-                            image: CachedNetworkImageProvider(
-                              backdropUrl,
-                              headers: widget.httpHeaders,
-                              cacheManager: widget.cacheManager,
+                        // Isolate only the artwork: a page-wide saveLayer
+                        // prevents glass controls from sampling the painting.
+                        child: ContentAreaClip(
+                          clipBehavior: isolateBackdrop
+                              ? Clip.antiAliasWithSaveLayer
+                              : Clip.antiAlias,
+                          child: FadingBackdrop(
+                            child: Image(
+                              image: CachedNetworkImageProvider(
+                                backdropUrl,
+                                headers: widget.httpHeaders,
+                                cacheManager: widget.cacheManager,
+                              ),
+                              fit: BoxFit.cover,
+                              alignment: Alignment.topCenter,
+                              filterQuality: FilterQuality.high,
                             ),
-                            fit: BoxFit.cover,
-                            alignment: Alignment.topCenter,
-                            filterQuality: FilterQuality.high,
                           ),
                         ),
                       ),

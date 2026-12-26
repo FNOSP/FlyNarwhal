@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+
 import '../g2_corner.dart';
 
 /// Corner radius shared by the shell's content area and full-bleed detail
@@ -12,7 +13,14 @@ const Radius kContentAreaTopLeftRadius = Radius.circular(14);
 /// clip; repeating the clip at the page root keeps the corner consistent.
 class ContentAreaClip extends StatelessWidget {
   /// Creates a top-left rounded clip matching the shell content area.
-  const ContentAreaClip({super.key, required this.child});
+  const ContentAreaClip({
+    super.key,
+    required this.child,
+    this.clipBehavior = Clip.antiAlias,
+  });
+
+  /// How to clip the page to the continuous corner.
+  final Clip clipBehavior;
 
   /// The page content to clip.
   final Widget child;
@@ -21,6 +29,7 @@ class ContentAreaClip extends StatelessWidget {
   Widget build(BuildContext context) {
     return G2ClipRRect(
       borderRadius: const BorderRadius.only(topLeft: kContentAreaTopLeftRadius),
+      clipBehavior: clipBehavior,
       child: child,
     );
   }
