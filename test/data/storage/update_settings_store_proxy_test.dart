@@ -85,5 +85,58 @@ void main() {
       );
       expect(store.proxyUrl, UpdateSettingsStore.defaultProxyUrl);
     });
+
+    test(
+      'migrates a retired ghfast.top address to the default preset on initialize',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          UpdateSettingsKeys.proxyUrl: 'https://ghfast.top/',
+        });
+        final preferences = await SharedPreferences.getInstance();
+        final store = UpdateSettingsStore(preferences);
+        await store.initialize();
+
+        expect(store.proxyUrl, UpdateSettingsStore.defaultProxyUrl);
+        expect(
+          preferences.getString(UpdateSettingsKeys.proxyUrl),
+          UpdateSettingsStore.defaultProxyUrl,
+        );
+      },
+    );
+
+    test(
+      'migrates a retired ghfast.top address in the user-scoped namespace',
+      () async {
+        const guid = 'user-guid';
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          '$guid::${UpdateSettingsKeys.proxyUrl}': 'https://ghfast.top/',
+        });
+        final preferences = await SharedPreferences.getInstance();
+        final store = UpdateSettingsStore(preferences, userGuid: guid);
+        await store.initialize();
+
+        expect(store.proxyUrl, UpdateSettingsStore.defaultProxyUrl);
+        expect(
+          preferences.getString('$guid::${UpdateSettingsKeys.proxyUrl}'),
+          UpdateSettingsStore.defaultProxyUrl,
+        );
+      },
+    );
+
+    test(
+      'leaves a working or custom address untouched',
+      () async {
+        const custom = 'https://mirror.example.com/gh/';
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          UpdateSettingsKeys.proxyUrl: custom,
+        });
+        final preferences = await SharedPreferences.getInstance();
+        final store = UpdateSettingsStore(preferences);
+        await store.initialize();
+
+        expect(store.proxyUrl, custom);
+        expect(preferences.getString(UpdateSettingsKeys.proxyUrl), custom);
+      },
+    );
   });
 }

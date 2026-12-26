@@ -54,6 +54,13 @@ class UpdateSettingsStore {
     'https://fastgit.cc/',
   ];
 
+  /// Retired proxies that no longer work, replaced by the default preset.
+  /// `ghfast.top` was the previous default and went dark in Dec 2026;
+  /// existing users still have it persisted as a custom address.
+  static const Map<String, String> retiredProxyUrls = <String, String>{
+    'https://ghfast.top/': defaultProxyUrl,
+  };
+
   final SharedPreferences preferences;
   final String? _userGuid;
   final LegacyUpdatePreferencesReader _legacyPreferencesReader;
@@ -76,7 +83,8 @@ class UpdateSettingsStore {
     if (value is! String) {
       return defaultProxyUrl;
     }
-    return normalizeProxyUrl(value) ?? defaultProxyUrl;
+    final normalized = normalizeProxyUrl(value) ?? defaultProxyUrl;
+    return retiredProxyUrls[normalized] ?? normalized;
   }
 
   bool get includePrerelease {
@@ -160,6 +168,17 @@ class UpdateSettingsStore {
     if (!_hasKey(migrationBatch, UpdateSettingsKeys.proxyUrl)) {
       initializationBatch[_scopedKey(UpdateSettingsKeys.proxyUrl)] =
           defaultProxyUrl;
+    } else {
+      final batchProxy = migrationBatch[UpdateSettingsKeys.proxyUrl];
+      final currentProxy =
+          batchProxy is String
+          ? batchProxy
+          : preferences.getString(_scopedKey(UpdateSettingsKeys.proxyUrl));
+      final replacement = _replacementForRetiredProxy(currentProxy);
+      if (replacement != null) {
+        initializationBatch[_scopedKey(UpdateSettingsKeys.proxyUrl)] =
+            replacement;
+      }
     }
     if (!_hasKey(migrationBatch, UpdateSettingsKeys.includePrerelease)) {
       initializationBatch[_scopedKey(UpdateSettingsKeys.includePrerelease)] =
@@ -181,6 +200,14 @@ class UpdateSettingsStore {
   bool _hasKey(Map<String, Object> batch, String rawKey) {
     return batch.containsKey(rawKey) ||
         preferences.containsKey(_scopedKey(rawKey));
+  }
+
+  /// Maps a stored proxy address to its replacement when it points at a
+  /// retired (no longer working) proxy; null otherwise.
+  static String? _replacementForRetiredProxy(String? value) {
+    if (value == null) return null;
+    final normalized = normalizeProxyUrl(value);
+    return normalized == null ? null : retiredProxyUrls[normalized];
   }
 
   Future<void> setProxyEnabled(bool value) =>
