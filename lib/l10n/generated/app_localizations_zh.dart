@@ -1302,6 +1302,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tvDetailEpisodeSectionTitle => '选集';
 
   @override
+  String get tvDetailSpecials => '特别篇';
+
+  @override
   String get tvDetailUnknownSeason => '未知季';
 
   @override
@@ -5545,6 +5548,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get tvDetailEpisodeSectionTitle => '選集';
+
+  @override
+  String get tvDetailSpecials => '特別篇';
 
   @override
   String get tvDetailUnknownSeason => '未知季';

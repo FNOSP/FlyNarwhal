@@ -1353,6 +1353,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tvDetailEpisodeSectionTitle => 'Episodes';
 
   @override
+  String get tvDetailSpecials => 'Specials';
+
+  @override
   String get tvDetailUnknownSeason => 'Unknown season';
 
   @override

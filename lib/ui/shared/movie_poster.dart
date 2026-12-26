@@ -28,6 +28,10 @@ const double _hoverOverlayBleed = 1.0;
 
 class MoviePoster extends ConsumerStatefulWidget {
   final String? posterPath;
+
+  /// How the artwork fills the poster frame.
+  final BoxFit posterFit;
+
   final String title;
   final String? subtitle;
   final List<String>? resolutions;
@@ -80,6 +84,7 @@ class MoviePoster extends ConsumerStatefulWidget {
   const MoviePoster({
     super.key,
     this.posterPath,
+    this.posterFit = BoxFit.fitWidth,
     required this.title,
     this.subtitle,
     this.resolutions,
@@ -209,7 +214,7 @@ class _MoviePosterState extends ConsumerState<MoviePoster>
                             if (hasValidPath)
                               FnCachedImage(
                                 posterPath: resolvedPosterPath,
-                                fit: BoxFit.fitWidth,
+                                fit: widget.posterFit,
                                 width: widget.imagePixelWidth == null
                                     ? 400
                                     : null,

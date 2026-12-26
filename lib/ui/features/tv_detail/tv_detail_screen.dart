@@ -825,9 +825,16 @@ class _SeasonPosterCardState extends State<_SeasonPosterCard> {
   @override
   Widget build(BuildContext context) {
     final season = widget.season;
+    final l10n = AppLocalizations.of(context);
     return MoviePoster(
+      key: ValueKey('tv-season-poster-${season.guid}'),
       posterPath: season.poster,
-      title: season.title,
+      posterFit: BoxFit.cover,
+      title: switch (season.seasonNumber) {
+        < 0 => l10n.tvDetailUnknownSeason,
+        0 => l10n.tvDetailSpecials,
+        final number => l10n.tvDetailSeasonNumber('$number'),
+      },
       subtitle: widget.subtitle,
       score: season.voteAverage,
       isFavorite: season.isFavorite == 1,

@@ -1425,6 +1425,7 @@
   "@tvDetailEpisodeSectionTitle": {
     "description": "Heading of the episode selection section."
   },
+  "tvDetailSpecials": "Specials",
   "tvDetailUnknownSeason": "Unknown season",
   "@tvDetailUnknownSeason": {
     "description": "Fallback season label."

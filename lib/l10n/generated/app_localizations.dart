@@ -2514,6 +2514,12 @@ abstract class AppLocalizations {
   /// **'选集'**
   String get tvDetailEpisodeSectionTitle;
 
+  /// No description provided for @tvDetailSpecials.
+  ///
+  /// In zh, this message translates to:
+  /// **'特别篇'**
+  String get tvDetailSpecials;
+
   /// Fallback season label.
   ///
   /// In zh, this message translates to:

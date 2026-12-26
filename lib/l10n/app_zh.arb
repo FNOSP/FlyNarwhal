@@ -1458,6 +1458,7 @@
   "@tvDetailEpisodeSectionTitle": {
     "description": "Heading of the episode selection section."
   },
+  "tvDetailSpecials": "特别篇",
   "tvDetailUnknownSeason": "未知季",
   "@tvDetailUnknownSeason": {
     "description": "Fallback season label."
