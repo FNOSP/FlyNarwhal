@@ -6,6 +6,7 @@ import 'package:multicast_dns/multicast_dns.dart';
 import '../../../domain/discovery/nas_discovery_failure.dart';
 import '../../../domain/discovery/nas_discovery_parsing.dart';
 import 'dns_sd_platform_adapter.dart';
+import 'mdns_socket_factory.dart';
 
 /// DNS-SD/mDNS adapter backed by the pure-Dart `multicast_dns` package.
 ///
@@ -137,21 +138,32 @@ class _MdnsBrowseSession implements DnsSdBrowseSession {
   }
 
   Future<void> _runRound() async {
-    final client = MDnsClient();
+    final client = MDnsClient(
+      rawDatagramSocketFactory: createMdnsSocketFactory(),
+    );
     var clientStarted = false;
     try {
       try {
-        await client.start();
+        await client.start(
+          interfacesFactory: createMdnsInterfacesFactory(),
+          // Socket stream errors (for example a Windows VPN adapter becoming
+          // unreachable) must not escape as uncaught zone errors.
+          onError: (Object error, StackTrace stackTrace) {},
+        );
         clientStarted = true;
       } on SocketException catch (error) {
         throw NasDiscoveryFailure(
-          NasDiscoveryFailureType.networkUnavailable,
+          isMdnsPermissionError(error.osError)
+              ? NasDiscoveryFailureType.permissionDenied
+              : NasDiscoveryFailureType.networkUnavailable,
           'Unable to open the mDNS socket: ${error.message}',
           cause: error,
         );
       } on OSError catch (error) {
         throw NasDiscoveryFailure(
-          NasDiscoveryFailureType.permissionDenied,
+          isMdnsPermissionError(error)
+              ? NasDiscoveryFailureType.permissionDenied
+              : NasDiscoveryFailureType.browseFailed,
           'Unable to join the mDNS multicast group: ${error.message}',
           cause: error,
         );
@@ -193,8 +205,8 @@ class _MdnsBrowseSession implements DnsSdBrowseSession {
       final workerCount = entries.isEmpty
           ? 0
           : (maxConcurrentResolves < entries.length
-              ? maxConcurrentResolves
-              : entries.length);
+                ? maxConcurrentResolves
+                : entries.length);
       await Future.wait(
         List<Future<void>>.generate(workerCount, (_) => worker()),
       );
