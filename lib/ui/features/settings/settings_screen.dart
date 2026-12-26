@@ -202,8 +202,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   }
 
   Future<void> _runCapabilitiesProbe() async {
+    final guid = ref.read(currentUserGuidProvider);
+    if (guid == null) return;
+    final session = ref.read(authRefreshProvider);
     final result = await probeFlyNarwhalServer(ref);
-    if (!mounted) return;
+    if (!mounted ||
+        ref.read(currentUserGuidProvider) != guid ||
+        ref.read(authRefreshProvider) != session) {
+      return;
+    }
     final l10n = AppLocalizations.of(context);
     showServerUpdateAvailableToast(
       ref,
