@@ -76,6 +76,19 @@ void main() {
     },
   );
 
+  test('115 provider headers flatten the User-Agent list for mpv', () {
+    final headers = strmPlaybackHeaders({
+      'User-Agent': [
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+      ],
+    });
+    expect(
+      headers['User-Agent'],
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+    );
+    expect(headers['User-Agent'], isNot(contains('[')));
+  });
+
   test('a NAS path alone does not identify a NAS origin', () {
     const base = 'https://nas.example';
     const path = '/v/api/v1/media/range/movie';
