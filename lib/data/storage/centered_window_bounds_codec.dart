@@ -1,6 +1,9 @@
+import 'dart:io' show Platform;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_windows/shared_preferences_windows.dart';
 
 /// Persists window geometry as "center point + size" instead of
 /// "top-left + size".
@@ -65,15 +68,29 @@ class CenteredWindowBoundsCodec {
     SharedPreferences preferences,
     String prefix,
     Rect bounds,
-  ) {
-    return Future.wait([
-      preferences.setDouble(_centerXKey(prefix), bounds.center.dx),
-      preferences.setDouble(_centerYKey(prefix), bounds.center.dy),
-      preferences.setDouble(_widthKey(prefix), bounds.width),
-      preferences.setDouble(_heightKey(prefix), bounds.height),
-      preferences.setDouble(_legacyLeftKey(prefix), bounds.left),
-      preferences.setDouble(_legacyTopKey(prefix), bounds.top),
-    ]);
+  ) async {
+    late final List<Future<bool>> writes;
+    void collect() {
+      writes = [
+        preferences.setDouble(_centerXKey(prefix), bounds.center.dx),
+        preferences.setDouble(_centerYKey(prefix), bounds.center.dy),
+        preferences.setDouble(_widthKey(prefix), bounds.width),
+        preferences.setDouble(_heightKey(prefix), bounds.height),
+        preferences.setDouble(_legacyLeftKey(prefix), bounds.left),
+        preferences.setDouble(_legacyTopKey(prefix), bounds.top),
+      ];
+    }
+
+    if (!kIsWeb && Platform.isWindows) {
+      // The legacy setters synchronously update their own cache; the Windows
+      // backend gathers these calls and commits their keys in one transaction.
+      final saved = await batchWindowsPreferences(collect);
+      await Future.wait(writes);
+      if (!saved) throw StateError('Could not persist window geometry');
+      return;
+    }
+    collect();
+    await Future.wait(writes);
   }
 
   static bool _isValidSize(double? width, double? height) {

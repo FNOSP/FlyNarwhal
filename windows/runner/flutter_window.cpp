@@ -1,4 +1,5 @@
 #include "flutter_window.h"
+#include "startup_coordinator.h"
 
 #include <windows.h>
 
@@ -588,6 +589,27 @@ bool FlutterWindow::OnCreate() {
   if (!flutter_controller_->engine() || !flutter_controller_->view()) {
     return false;
   }
+  flutter::MethodChannel<> startup_channel(
+      flutter_controller_->engine()->messenger(), "fly_narwhal/startup",
+      &flutter::StandardMethodCodec::GetInstance());
+  startup_channel.SetMethodCallHandler(
+      [](const flutter::MethodCall<>& call,
+         std::unique_ptr<flutter::MethodResult<>> result) {
+        if (call.method_name() != "setState") {
+          result->NotImplemented();
+          return;
+        }
+        const auto* state = call.arguments()
+            ? std::get_if<std::string>(call.arguments()) : nullptr;
+        if (!state || (*state != "ready" && *state != "failed")) {
+          result->Error("INVALID_ARGS", "Expected string ready or failed.");
+          return;
+        }
+        result->Success(flutter::EncodableValue(runner_startup::ReportState(
+            *state == "ready" ? runner_startup::State::ready
+                              : runner_startup::State::failed)));
+      });
+
   RegisterPlugins(flutter_controller_->engine());
 
   flutter::MethodChannel<> channel(
@@ -750,8 +772,10 @@ bool FlutterWindow::OnCreate() {
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
-  flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    this->Show();
+  const HWND startup_window = GetHandle();
+  flutter_controller_->engine()->SetNextFrameCallback([startup_window]() {
+    // Marshal publication/showing onto the owning window thread explicitly.
+    PostMessageW(startup_window, runner_startup::kFirstFrameMessage, 0, 0);
   });
 
   flutter_controller_->ForceRedraw();
@@ -771,6 +795,16 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == runner_startup::kFirstFrameMessage) {
+    Show();
+    runner_startup::ReportWindowVisible(hwnd);
+    return 0;
+  }
+  if (message == runner_startup::kActivateMessage) {
+    ShowWindow(hwnd, IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
+    SetForegroundWindow(hwnd);
+    return 0;
+  }
   if (flutter_controller_) {
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,

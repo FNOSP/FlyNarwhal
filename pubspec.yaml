@@ -45,6 +45,7 @@ dependencies:
   
   # Storage
   shared_preferences: ^2.2.3
+  shared_preferences_windows: ^2.4.1
   flutter_svg: ^2.2.3
   path_provider: ^2.1.2
   path: ^1.8.3
@@ -100,6 +101,9 @@ dev_dependencies:
 # 3. Tooltip.interactive lets the overlay take pointer events and linger on
 #    exit, so richMessage links can be hovered and clicked.
 dependency_overrides:
+  # Local staging of the Windows preferences recovery patch.
+  shared_preferences_windows:
+    path: third_party/shared_preferences_windows
   media_kit_video:
     git:
       url: https://github.com/Jankin-Wu/media-kit.git
