@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fly_narwhal/data/storage/update_settings_store.dart';
@@ -139,6 +141,160 @@ void main() {
         expect(saved, ['https://mirror.example.com/gh/']);
       },
     );
+
+    testWidgets('saves a valid custom address after typing without Enter', (
+      tester,
+    ) async {
+      final saved = <String>[];
+      await tester.pumpWidget(
+        _buildHost(
+          proxyUrl: 'https://old.example/',
+          onProxyPresetChanged: (value) async => saved.add(value),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final input = find.byKey(
+        const ValueKey('settings-update-proxy-url-input'),
+      );
+
+      await tester.enterText(input, 'https://mirror.example/gh///');
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(saved, isEmpty);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(saved, ['https://mirror.example/gh/']);
+      // Do not change the editing value or move the cursor during typing.
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(of: input, matching: find.byType(EditableText)),
+            )
+            .controller
+            .text,
+        'https://mirror.example/gh///',
+      );
+      tester.binding.focusManager.primaryFocus?.unfocus();
+      await tester.pump();
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(of: input, matching: find.byType(EditableText)),
+            )
+            .controller
+            .text,
+        'https://mirror.example/gh/',
+      );
+      expect(saved, hasLength(1));
+    });
+
+    testWidgets('invalid drafts are not saved and show an error on blur', (
+      tester,
+    ) async {
+      final saved = <String>[];
+      await tester.pumpWidget(
+        _buildHost(
+          proxyUrl: 'https://old.example/',
+          onProxyPresetChanged: (value) async => saved.add(value),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final input = find.byKey(
+        const ValueKey('settings-update-proxy-url-input'),
+      );
+      final error = find.byKey(
+        const ValueKey('settings-update-proxy-url-error'),
+      );
+      for (final invalid in [
+        'http://mirror.example/',
+        'https://mirror.example:8443/',
+        'https://mirror.example/?x=1',
+      ]) {
+        await tester.tap(input);
+        await tester.pump();
+        expect(tester.widget<TextBox>(input).focusNode!.hasFocus, isTrue);
+        await tester.enterText(input, invalid);
+        await tester.pump(const Duration(milliseconds: 700));
+        expect(saved, isEmpty);
+        expect(error, findsNothing);
+        tester.widget<TextBox>(input).focusNode!.unfocus();
+        await tester.pump();
+        await tester.pump();
+        expect(error, findsOneWidget, reason: invalid);
+      }
+      await tester.enterText(input, 'https://new.example');
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(error, findsNothing);
+      expect(saved, ['https://new.example/']);
+    });
+
+    testWidgets('flushes a valid pending draft when controls are removed', (
+      tester,
+    ) async {
+      final saved = <String>[];
+      await tester.pumpWidget(
+        _buildHost(
+          proxyUrl: 'https://old.example/',
+          onProxyPresetChanged: (value) async => saved.add(value),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('settings-update-proxy-url-input')),
+        'https://new.example/gh///',
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(saved, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      expect(saved, ['https://new.example/gh/']);
+    });
+
+    testWidgets('serializes delayed saves and retains a newer draft', (
+      tester,
+    ) async {
+      final firstSave = Completer<void>();
+      final saved = <String>[];
+      Future<void> save(String value) async {
+        saved.add(value);
+        if (saved.length == 1) await firstSave.future;
+      }
+
+      await tester.pumpWidget(
+        _buildHost(
+          proxyUrl: 'https://old.example/',
+          onProxyPresetChanged: save,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final input = find.byKey(
+        const ValueKey('settings-update-proxy-url-input'),
+      );
+      await tester.enterText(input, 'https://first.example');
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(saved, ['https://first.example/']);
+
+      await tester.enterText(input, 'https://second.example');
+      await tester.pump(const Duration(milliseconds: 700));
+      // Simulate the parent reporting completion of the older save.
+      await tester.pumpWidget(
+        _buildHost(
+          proxyUrl: 'https://first.example/',
+          onProxyPresetChanged: save,
+        ),
+      );
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(of: input, matching: find.byType(EditableText)),
+            )
+            .controller
+            .text,
+        'https://second.example',
+      );
+      expect(saved, ['https://first.example/']);
+      firstSave.complete();
+      await tester.pump();
+      expect(saved, ['https://first.example/', 'https://second.example/']);
+    });
 
     testWidgets(
       'Given a custom address, when the controls build, then custom mode is pre-selected with the address filled in',

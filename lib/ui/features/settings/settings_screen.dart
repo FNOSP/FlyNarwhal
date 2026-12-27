@@ -227,7 +227,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         );
   }
 
-  Future<void> _onProxyPresetChanged(String value) async {
+  Future<void> _onProxyPresetChanged(String value, String? userGuid) async {
+    if (!mounted || ref.read(currentUserGuidProvider) != userGuid) return;
     final notifier = ref.read(updateSettingsProvider.notifier);
     try {
       await notifier.setProxyUrl(value);
@@ -242,15 +243,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           );
       return;
     }
-    final currentSettings = ref.read(updateSettingsProvider).asData?.value;
-    if (currentSettings != null) {
-      await ref
-          .read(updateControllerProvider.notifier)
-          .handleProxyChanged(
-            isEnabled: currentSettings.isProxyEnabled,
-            proxyUrl: value,
-          );
-    }
+    // The update controller reads the shared preferences when a download
+    // starts; writing the same value through it again can race a switch change.
   }
 
   /// One-line state of the two dandanplay sources for the settings card, e.g.
@@ -797,6 +791,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       });
     }
     final updateState = ref.watch(updateControllerProvider);
+    final updateSettingsUserGuid = ref.watch(currentUserGuidProvider);
     final updateSettingsAsync = ref.watch(updateSettingsProvider);
     final updateSettings = updateSettingsAsync.asData?.value;
     final updateSettingsNotifier = ref.read(updateSettingsProvider.notifier);
@@ -1715,6 +1710,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                     ],
                                   ),
                                   SettingsUpdateControls(
+                                    key: ValueKey(updateSettingsUserGuid),
                                     settings: updateSettings,
                                     onIncludePrereleaseChanged: (value) async {
                                       await updateSettingsNotifier
@@ -1739,16 +1735,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                     onProxyEnabledChanged: (value) async {
                                       await updateSettingsNotifier
                                           .setProxyEnabled(value);
-                                      await ref
-                                          .read(
-                                            updateControllerProvider.notifier,
-                                          )
-                                          .handleProxyChanged(
-                                            isEnabled: value,
-                                            proxyUrl: updateSettings!.proxyUrl,
-                                          );
                                     },
-                                    onProxyPresetChanged: _onProxyPresetChanged,
+                                    onProxyPresetChanged: (value) =>
+                                        _onProxyPresetChanged(
+                                          value,
+                                          updateSettingsUserGuid,
+                                        ),
                                   ),
                                   GroupedSettingsRows(
                                     title: l10n.settingsGroupProjectSupport,
@@ -1915,8 +1907,15 @@ class SettingsUpdateControls extends StatefulWidget {
 
 class _SettingsUpdateControlsState extends State<SettingsUpdateControls> {
   static const _customSelection = '';
+  static const _proxySaveDelay = Duration(milliseconds: 600);
 
   final TextEditingController _proxyUrlController = TextEditingController();
+  final FocusNode _proxyUrlFocusNode = FocusNode();
+  Timer? _proxySaveTimer;
+  Future<void> _proxySaveQueue = Future<void>.value();
+  int _proxyEditRevision = 0;
+  int? _queuedProxyRevision;
+  bool _hasPendingProxyEdit = false;
   late String _proxySelection;
   String? _proxyUrlError;
 
@@ -1926,13 +1925,23 @@ class _SettingsUpdateControlsState extends State<SettingsUpdateControls> {
     final proxyUrl = widget.settings?.proxyUrl;
     _proxySelection = _presetOrDefault(proxyUrl);
     _proxyUrlController.text = proxyUrl ?? '';
+    _proxyUrlFocusNode.addListener(_onProxyFocusChanged);
   }
 
   @override
   void didUpdateWidget(covariant SettingsUpdateControls oldWidget) {
     super.didUpdateWidget(oldWidget);
     final proxyUrl = widget.settings?.proxyUrl;
-    if (proxyUrl == null || proxyUrl == oldWidget.settings?.proxyUrl) return;
+    if (proxyUrl == null ||
+        proxyUrl == oldWidget.settings?.proxyUrl ||
+        _hasPendingProxyEdit) {
+      return;
+    }
+    if (_proxyUrlFocusNode.hasFocus &&
+        UpdateSettingsStore.normalizeProxyUrl(_proxyUrlController.text) ==
+            proxyUrl) {
+      return;
+    }
     if (_proxyUrlController.text != proxyUrl) {
       _proxyUrlController.text = proxyUrl;
     }
@@ -1942,6 +1951,12 @@ class _SettingsUpdateControlsState extends State<SettingsUpdateControls> {
 
   @override
   void dispose() {
+    _proxySaveTimer?.cancel();
+    if (_hasPendingProxyEdit) {
+      _saveProxyDraft(showError: false, normalizeText: false);
+    }
+    _proxyUrlFocusNode.removeListener(_onProxyFocusChanged);
+    _proxyUrlFocusNode.dispose();
     _proxyUrlController.dispose();
     super.dispose();
   }
@@ -1964,36 +1979,77 @@ class _SettingsUpdateControlsState extends State<SettingsUpdateControls> {
       });
       return;
     }
+    _proxySaveTimer?.cancel();
     final normalized = UpdateSettingsStore.normalizeProxyUrl(value);
     if (normalized == null) return;
+    final revision = ++_proxyEditRevision;
+    _hasPendingProxyEdit = true;
     setState(() {
       _proxySelection = normalized;
       _proxyUrlError = null;
       _proxyUrlController.text = normalized;
     });
-    await widget.onProxyPresetChanged(normalized);
+    await _queueProxySave(normalized, revision);
   }
 
   void _onProxyUrlChanged(String _) {
+    _proxyEditRevision++;
+    _hasPendingProxyEdit = true;
     if (_proxyUrlError != null) setState(() => _proxyUrlError = null);
+    _proxySaveTimer?.cancel();
+    _proxySaveTimer = Timer(_proxySaveDelay, () {
+      _saveProxyDraft(showError: false, normalizeText: false);
+    });
   }
 
-  Future<void> _onProxyUrlSubmitted(String value) async {
-    final normalized = UpdateSettingsStore.normalizeProxyUrl(value);
+  void _onProxyFocusChanged() {
+    if (!_proxyUrlFocusNode.hasFocus) {
+      _proxySaveTimer?.cancel();
+      _saveProxyDraft(showError: true, normalizeText: true);
+    }
+  }
+
+  void _onProxyUrlSubmitted(String _) {
+    _proxySaveTimer?.cancel();
+    _saveProxyDraft(showError: true, normalizeText: true);
+  }
+
+  void _saveProxyDraft({required bool showError, required bool normalizeText}) {
+    final normalized = UpdateSettingsStore.normalizeProxyUrl(
+      _proxyUrlController.text,
+    );
     if (normalized == null) {
-      setState(
-        () =>
-            _proxyUrlError = AppLocalizations.of(context)
-                .settingsPrivacyProxyInvalidUrl,
-      );
+      if (showError && mounted) {
+        setState(() {
+          _proxyUrlError = AppLocalizations.of(context)
+              .settingsPrivacyProxyInvalidUrl;
+        });
+      }
       return;
     }
-    setState(() {
-      _proxyUrlError = null;
-      _proxyUrlController.text = normalized;
-      _proxySelection = _presetOrDefault(normalized);
+    if (normalizeText && mounted) {
+      setState(() {
+        _proxyUrlError = null;
+        _proxyUrlController.text = normalized;
+        _proxySelection = _presetOrDefault(normalized);
+      });
+    }
+    if (_hasPendingProxyEdit && _queuedProxyRevision != _proxyEditRevision) {
+      unawaited(_queueProxySave(normalized, _proxyEditRevision));
+    }
+  }
+
+  Future<void> _queueProxySave(String value, int revision) {
+    _queuedProxyRevision = revision;
+    final save = widget.onProxyPresetChanged;
+    _proxySaveQueue = _proxySaveQueue.then((_) async {
+      // Skip superseded drafts that have not started writing yet. Serializing
+      // writes also prevents a slow older save from replacing a newer value.
+      if (revision != _proxyEditRevision) return;
+      await save(value);
+      if (revision == _proxyEditRevision) _hasPendingProxyEdit = false;
     });
-    await widget.onProxyPresetChanged(normalized);
+    return _proxySaveQueue;
   }
 
   @override
@@ -2173,6 +2229,9 @@ class _SettingsUpdateControlsState extends State<SettingsUpdateControls> {
                                     'settings-update-proxy-url-input',
                                   ),
                                   controller: _proxyUrlController,
+                                  focusNode: _proxyUrlFocusNode,
+                                  onTapOutside: (_) =>
+                                      _proxyUrlFocusNode.unfocus(),
                                   placeholder:
                                       l10n.settingsPrivacyProxyUrlPlaceholder,
                                   onChanged: _onProxyUrlChanged,
