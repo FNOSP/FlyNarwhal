@@ -95,6 +95,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoDownloadPreparing => '准备中';
 
   @override
+  String get videoDownloadWaitingForTranscode => '等待转码';
+
+  @override
+  String videoDownloadTranscoding(int percent) {
+    return '转码中 $percent%';
+  }
+
+  @override
   String get videoDownloadFailed => '下载失败';
 
   @override
@@ -1300,6 +1308,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tvDetailEpisodeSectionTitle => '选集';
+
+  @override
+  String get tvDetailSpecials => '特别篇';
 
   @override
   String get tvDetailUnknownSeason => '未知季';
@@ -4153,7 +4164,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAppearanceLiquidGlassTint => '色调';
 
   @override
-  String get settingsAppearanceLiquidGlassTintCaption => '统一调节四个绘画主题的液态玻璃着色程度。';
+  String get settingsAppearanceLiquidGlassTintCaption => '统一调节液态玻璃着色程度。';
 
   @override
   String get settingsAppearanceLiquidGlassClear => '清澈';
@@ -4236,6 +4247,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lanDiscoverySelectHint => '点击设备即可自动填入登录地址';
+
+  @override
+  String get settingsPrivacyProxyPreset => '代理线路';
+
+  @override
+  String get settingsPrivacyProxyPresetCustom => '自定义';
+
+  @override
+  String get settingsPrivacyProxyUrlPlaceholder => 'https://example.com/';
+
+  @override
+  String get settingsPrivacyProxyInvalidUrl => '请输入有效的 HTTPS 代理地址';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -4326,6 +4349,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get videoDownloadPreparing => '準備中';
+
+  @override
+  String get videoDownloadWaitingForTranscode => '等待轉碼';
+
+  @override
+  String videoDownloadTranscoding(int percent) {
+    return '轉碼中 $percent%';
+  }
 
   @override
   String get videoDownloadFailed => '下載失敗';
@@ -5533,6 +5564,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get tvDetailEpisodeSectionTitle => '選集';
+
+  @override
+  String get tvDetailSpecials => '特別篇';
 
   @override
   String get tvDetailUnknownSeason => '未知季';
@@ -8385,7 +8419,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsAppearanceLiquidGlassTint => '色調';
 
   @override
-  String get settingsAppearanceLiquidGlassTintCaption => '統一調節四個繪畫主題的液態玻璃著色程度。';
+  String get settingsAppearanceLiquidGlassTintCaption => '統一調節液態玻璃著色程度。';
 
   @override
   String get settingsAppearanceLiquidGlassClear => '清澈';
@@ -8468,4 +8502,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get lanDiscoverySelectHint => '點擊裝置即可自動填入登入位址';
+
+  @override
+  String get settingsPrivacyProxyPreset => '代理線路';
+
+  @override
+  String get settingsPrivacyProxyPresetCustom => '自訂';
+
+  @override
+  String get settingsPrivacyProxyUrlPlaceholder => 'https://example.com/';
+
+  @override
+  String get settingsPrivacyProxyInvalidUrl => '請輸入有效的 HTTPS 代理位址';
 }

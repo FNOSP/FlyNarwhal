@@ -2409,16 +2409,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       return headers;
     }
 
-    final headers = <String, String>{};
-    if (cloudHeader != null) {
-      for (final entry in cloudHeader.entries) {
-        final value = entry.value;
-        if (value != null) {
-          headers[entry.key] = value.toString();
-        }
-      }
-    }
-    return headers;
+    // Provider headers arrive as lists (e.g. `User-Agent: ["Mozilla/5.0 ..."]`).
+    // mpv sends each value verbatim, so flattening must follow HTTP semantics:
+    // `toString()` would emit a bracketed User-Agent that 115 rejects with
+    // 403 invalid signature.
+    return strmPlaybackHeaders(cloudHeader);
   }
 
   /// Whether [playUri] is served by the NAS itself and therefore needs NAS

@@ -99,6 +99,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoDownloadPreparing => 'Preparing';
 
   @override
+  String get videoDownloadWaitingForTranscode => 'Waiting to transcode';
+
+  @override
+  String videoDownloadTranscoding(int percent) {
+    return 'Transcoding $percent%';
+  }
+
+  @override
   String get videoDownloadFailed => 'Download failed';
 
   @override
@@ -1351,6 +1359,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tvDetailEpisodeSectionTitle => 'Episodes';
+
+  @override
+  String get tvDetailSpecials => 'Specials';
 
   @override
   String get tvDetailUnknownSeason => 'Unknown season';
@@ -4389,4 +4400,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lanDiscoverySelectHint =>
       'Tap a device to fill in the login address';
+
+  @override
+  String get settingsPrivacyProxyPreset => 'Proxy route';
+
+  @override
+  String get settingsPrivacyProxyPresetCustom => 'Custom';
+
+  @override
+  String get settingsPrivacyProxyUrlPlaceholder => 'https://example.com/';
+
+  @override
+  String get settingsPrivacyProxyInvalidUrl =>
+      'Enter a valid HTTPS proxy address';
 }

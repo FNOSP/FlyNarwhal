@@ -42,6 +42,72 @@ Future<void> _pumpWithLocalizations(WidgetTester tester, Widget child) async {
 }
 
 void main() {
+  for (final width in <double>[320, 640, 900, 1200]) {
+    testWidgets('detail header fits a $width pixel content area', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(Size(width, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await _pumpWithLocalizations(
+        tester,
+        SizedBox(
+          width: width,
+          child: DetailHeaderLayout(
+            actions: Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              children: [
+                DetailPlayButton(text: '继续播放', onPressed: (_) {}),
+                for (var i = 0; i < 4; i++)
+                  CircleIconButton(
+                    icon: FluentIcons.more,
+                    tooltip: '更多',
+                    onPressed: () {},
+                  ),
+              ],
+            ),
+            details: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                SubtitleStreamSelector(
+                  selectedLabel: '乌克兰语字幕',
+                  subtitles: [_subtitle('sub-1')],
+                  selectedSubtitleGuid: 'sub-1',
+                  iso6391Map: const {},
+                  iso6392Map: const {},
+                  onChanged: (_) {},
+                ),
+                StreamSelector<String>(
+                  selectedLabel: '乌克兰语音频',
+                  selectedValue: 'a1',
+                  items: [
+                    StreamOptionItem(title: '乌克兰语', value: 'a1'),
+                    StreamOptionItem(title: '中文', value: 'a2'),
+                  ],
+                  onChanged: (_) {},
+                ),
+                const MediaQualityTag(text: '4K'),
+                const MediaQualityTag(text: 'SDR'),
+                const MediaQualityTag(text: '立体声'),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final play = tester.getRect(find.byType(DetailPlayButton));
+      final subtitle = tester.getRect(find.byType(SubtitleStreamSelector));
+      if (width < 1000) {
+        expect(subtitle.top, greaterThanOrEqualTo(play.bottom));
+      } else {
+        expect(subtitle.left, greaterThan(play.right));
+      }
+      expect(subtitle.right, lessThanOrEqualTo(width));
+    });
+  }
+
   testWidgets(
     'opening the subtitle flyout does not paint a duplicate trigger',
     (tester) async {

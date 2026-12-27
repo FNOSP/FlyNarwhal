@@ -478,6 +478,10 @@ class _DownloadRowState extends ConsumerState<_DownloadRow> {
     final state = switch (task.status) {
       VideoStatus.paused => l10n.videoDownloadPaused,
       VideoStatus.preparing => l10n.videoDownloadPreparing,
+      VideoStatus.waitingForTranscode => l10n.videoDownloadWaitingForTranscode,
+      VideoStatus.transcoding => l10n.videoDownloadTranscoding(
+        (task.transcodePercent ?? 0).floor(),
+      ),
       VideoStatus.downloading => '${FileUtils.formatFileSize(task.speed)}/s',
       VideoStatus.completed => bytes,
       VideoStatus.failed => l10n.videoDownloadFailed,
@@ -526,10 +530,18 @@ class _DownloadRowState extends ConsumerState<_DownloadRow> {
                     style: text.bodyStrong,
                   ),
                   const SizedBox(height: 6),
-                  Text('${task.quality}  ·  $state', style: text.caption),
+                  Text(
+                    '${task.quality}  ·  $state',
+                    key: ValueKey('downloads-status-$index'),
+                    style: text.caption,
+                  ),
                   if (task.active || paused) ...[
                     const SizedBox(height: 6),
-                    ProgressBar(value: paused ? progress ?? 0 : progress),
+                    // This bar measures downloaded bytes, not transcoding.
+                    ProgressBar(
+                      key: ValueKey('downloads-progress-$index'),
+                      value: paused ? progress ?? 0 : progress,
+                    ),
                     if (task.status == VideoStatus.downloading || paused)
                       Text(
                         progress == null

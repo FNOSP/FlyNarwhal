@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,6 +31,7 @@ class _FakeServer extends FlyNarwhalRemoteDataSource {
       );
 
   String version;
+  Completer<void>? delay;
   int versionCalls = 0;
 
   @override
@@ -36,6 +39,7 @@ class _FakeServer extends FlyNarwhalRemoteDataSource {
     String? baseUrl,
   }) async {
     versionCalls++;
+    if (delay case final gate?) await gate.future;
     return Success(
       SmartAnalysisResult<String>(code: 0, msg: 'ok', data: version),
     );
@@ -191,8 +195,61 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    await container.read(serverVersionProbeProvider.future);
-
+    final skipped = await container.read(serverVersionProbeProvider.future);
+    expect(skipped.failure, isNull);
     expect(server.versionCalls, 0);
+  });
+
+  testWidgets('logout skips the global server without a failure toast', (
+    tester,
+  ) async {
+    await seedConfiguredServer('http://localhost:5367');
+    await prefs.setBool('fly_narwhal_server_enabled', true);
+    await prefs.setString(
+      'fly_narwhal_server_base_url',
+      'http://localhost:5368',
+    );
+    await prefs.setString('fly_narwhal_server_auth_code', 'FN1_GLOBAL');
+    final server = _FakeServer(version: '1.9.0');
+    await pumpSettings(tester, server);
+    final calls = server.versionCalls;
+    expect(calls, greaterThan(0));
+
+    container.read(_signedInUserGuidProvider.notifier).state = null;
+    await tester.pumpAndSettle();
+    final result = await container.read(serverVersionProbeProvider.future);
+    expect(result.capabilities.versionKnown, isFalse);
+    expect(result.failure, isNull);
+    expect(server.versionCalls, calls);
+    expect(find.textContaining('获取飞鲸服务端版本失败'), findsNothing);
+  });
+
+  testWidgets(
+    'a late failure is silent after the session changes for the same user',
+    (tester) async {
+      await seedConfiguredServer('http://localhost:5367');
+      final gate = Completer<void>();
+      final server = _FakeServer(version: '')..delay = gate;
+      await pumpSettings(tester, server);
+      expect(server.versionCalls, greaterThan(0));
+      container.read(authRefreshProvider.notifier).state++;
+      gate.complete();
+      await tester.pumpAndSettle();
+      final result = await container.read(serverVersionProbeProvider.future);
+      expect(result.failure, serverReturnedNoVersion);
+      expect(find.textContaining('获取飞鲸服务端版本失败'), findsNothing);
+    },
+  );
+
+  testWidgets('a blank version from the server still shows a failure', (
+    tester,
+  ) async {
+    await seedConfiguredServer('http://localhost:5367');
+    final server = _FakeServer(version: '   ');
+    await pumpSettings(tester, server);
+    expect(server.versionCalls, greaterThan(0));
+    final result = await container.read(serverVersionProbeProvider.future);
+    expect(result.failure, serverReturnedNoVersion);
+    expect(find.textContaining('FlyNarwhal 服务端未返回版本号'), findsOneWidget);
   });
 }

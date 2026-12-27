@@ -126,21 +126,12 @@ final class FlyNarwhalServerProbeResult {
 
   final FlyNarwhalServerCapabilities capabilities;
 
-  /// Why no version came back; null on success. A server that answers without
-  /// a version counts too — the caller asked for a version and did not get one.
+  /// Null on success or when the probe was skipped without making a request.
   final String? failure;
 
   /// The server's business error code behind [failure], when it sent one, so
   /// callers can show localized text instead of the server's message.
   final int? failureCode;
-
-  FlyNarwhalServerProbeResult toResult() {
-    if (failure != null || capabilities.versionKnown) return this;
-    return FlyNarwhalServerProbeResult(
-      capabilities: capabilities,
-      failure: serverReturnedNoVersion,
-    );
-  }
 }
 
 /// [FlyNarwhalServerProbeResult.failure] marker: the server answered but
@@ -153,9 +144,9 @@ const String serverReturnedNoVersion = '\u0000no-version';
 /// [flyNarwhalServerCapabilitiesProvider] watches this, so the version-gated
 /// widgets redraw from whichever probe produced the latest answer.
 final serverVersionProbeProvider =
-    FutureProvider<FlyNarwhalServerProbeResult>((ref) async {
+    FutureProvider<FlyNarwhalServerProbeResult>((ref) {
   ref.watch(currentUserGuidProvider);
-  return (await _probeServerVersion(ref.container)).toResult();
+  return _probeServerVersion(ref.container);
 });
 
 /// Re-probes the server now and reports a failure the user should be told

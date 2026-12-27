@@ -38,6 +38,21 @@ class DownloadCheckpoint {
   }
 }
 
+/// Server-side transcoding progress, independent of downloaded file bytes.
+class DownloadPreparationProgress {
+  /// Creates a snapshot from the download task progress endpoint.
+  const DownloadPreparationProgress({
+    required this.isReady,
+    required this.percent,
+  });
+
+  /// Whether the server has finished preparing the downloadable file.
+  final bool isReady;
+
+  /// Transcoding percentage in the range 0–100; zero means waiting to transcode.
+  final double percent;
+}
+
 /// Server-side preparation and streaming for a single media file.
 class VideoDownloadRemoteDataSource {
   /// Uses the current authenticated media client.
@@ -91,13 +106,21 @@ class VideoDownloadRemoteDataSource {
     return id;
   }
 
-  bool _ready(dynamic raw) {
+  DownloadPreparationProgress _preparation(dynamic raw) {
     final data = _unwrap(raw);
-    // The NAS can return HTTP 404 for the file until preparation finishes.
+    // status stays 0 throughout transcoding; percents reports its progress.
+    // The file is only available once status is 1 AND percents reaches 100.
     if (data case {'status': num status, 'percents': num percents}) {
-      if (status == 0) return false;
-      if (status == 1) return percents >= 100;
-      throw StateError('Download preparation failed ($status)');
+      if (status != 0 && status != 1) {
+        throw StateError('Download preparation failed ($status)');
+      }
+      if (!percents.isFinite) {
+        throw const FormatException('Invalid preparation percentage');
+      }
+      return DownloadPreparationProgress(
+        isReady: status == 1 && percents >= 100,
+        percent: percents.clamp(0, 100).toDouble(),
+      );
     }
     throw const FormatException('Unknown preparation state');
   }
@@ -111,6 +134,7 @@ class VideoDownloadRemoteDataSource {
     DownloadCheckpoint? checkpoint,
     required CancelToken cancelToken,
     required void Function(int, int) onProgress,
+    void Function(DownloadPreparationProgress)? onPreparationProgress,
   }) async {
     try {
       if (cancelToken.isCancelled) throw StateError('Cancelled');
@@ -135,12 +159,15 @@ class VideoDownloadRemoteDataSource {
         if (elapsed.elapsed > const Duration(hours: 6)) {
           throw StateError('Preparation timed out');
         }
-        final ready = await _client.get<bool>(
+        final result = await _client.get<DownloadPreparationProgress>(
           ApiEndpoints.downloadProgress,
           queryParameters: {'guid': task},
-          converter: _ready,
+          converter: _preparation,
         );
-        if (ready.getOrThrow()) break;
+        final preparation = result.getOrThrow();
+        if (cancelToken.isCancelled) throw StateError('Cancelled');
+        onPreparationProgress?.call(preparation);
+        if (preparation.isReady) break;
         await Future.any<void>([
           Future<void>.delayed(const Duration(seconds: 2)),
           cancelled,

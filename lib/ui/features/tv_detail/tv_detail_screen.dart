@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:fly_narwhal/ui/shared/overlay_glass.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart'
     as cache_manager;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,7 @@ import '../../../data/models/season_list_response.dart';
 import '../../../providers/global_refresh.dart';
 import '../../../providers/providers.dart';
 import '../../../providers/smart_analysis_controller.dart';
+import '../layout/animated_painting.dart' show PaintingScene;
 import '../movie_detail/detail_components.dart';
 import '../../shared/glass_menu_flyout.dart';
 import '../../shared/movie_poster.dart';
@@ -421,16 +423,15 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
       );
     }
 
+    final isolateBackdrop = defaultTargetPlatform == TargetPlatform.macOS &&
+        ref.watch(settingsProvider.select(
+          (settings) => PaintingScene.forTheme(settings.appearanceTheme) != null,
+        ));
     final windowHeight = MediaQuery.of(context).size.height;
     final pixelRatio = MediaQuery.of(context).devicePixelRatio;
     // Round to physical pixels to avoid a visible seam under the hero backdrop.
     final backdropHeight =
         (windowHeight * 0.5 * pixelRatio).roundToDouble() / pixelRatio;
-    // Also snap the width so the backdrop Stack has integer-physical-pixel
-    // dimensions on both axes, preventing a 1px seam on the left/right edges.
-    final backdropWidth =
-        (MediaQuery.of(context).size.width * pixelRatio).roundToDouble() /
-            pixelRatio;
     final backdropPath =
         (item.backdrops?.isNotEmpty ?? false) ? item.backdrops! : item.posters;
     final backdropUrl = _buildImageUrl(widget.baseUrl, backdropPath);
@@ -443,23 +444,29 @@ class _TvDetailContentState extends ConsumerState<_TvDetailContent> {
           slivers: [
             SliverToBoxAdapter(
               child: SizedBox(
-                width: backdropWidth,
                 height: backdropHeight,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     if (backdropUrl.isNotEmpty)
                       Positioned.fill(
-                        child: FadingBackdrop(
-                          child: Image(
-                            image: CachedNetworkImageProvider(
-                              backdropUrl,
-                              headers: widget.httpHeaders,
-                              cacheManager: widget.cacheManager,
+                        // Isolate only the artwork: a page-wide saveLayer
+                        // prevents glass controls from sampling the painting.
+                        child: ContentAreaClip(
+                          clipBehavior: isolateBackdrop
+                              ? Clip.antiAliasWithSaveLayer
+                              : Clip.antiAlias,
+                          child: FadingBackdrop(
+                            child: Image(
+                              image: CachedNetworkImageProvider(
+                                backdropUrl,
+                                headers: widget.httpHeaders,
+                                cacheManager: widget.cacheManager,
+                              ),
+                              fit: BoxFit.cover,
+                              alignment: Alignment.topCenter,
+                              filterQuality: FilterQuality.high,
                             ),
-                            fit: BoxFit.cover,
-                            alignment: Alignment.topCenter,
-                            filterQuality: FilterQuality.high,
                           ),
                         ),
                       ),
@@ -818,9 +825,16 @@ class _SeasonPosterCardState extends State<_SeasonPosterCard> {
   @override
   Widget build(BuildContext context) {
     final season = widget.season;
+    final l10n = AppLocalizations.of(context);
     return MoviePoster(
+      key: ValueKey('tv-season-poster-${season.guid}'),
       posterPath: season.poster,
-      title: season.title,
+      posterFit: BoxFit.cover,
+      title: switch (season.seasonNumber) {
+        < 0 => l10n.tvDetailUnknownSeason,
+        0 => l10n.tvDetailSpecials,
+        final number => l10n.tvDetailSeasonNumber('$number'),
+      },
       subtitle: widget.subtitle,
       score: season.voteAverage,
       isFavorite: season.isFavorite == 1,

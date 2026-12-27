@@ -264,6 +264,18 @@ abstract class AppLocalizations {
   /// **'准备中'**
   String get videoDownloadPreparing;
 
+  /// No description provided for @videoDownloadWaitingForTranscode.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待转码'**
+  String get videoDownloadWaitingForTranscode;
+
+  /// Server-side transcoding progress, separate from download progress.
+  ///
+  /// In zh, this message translates to:
+  /// **'转码中 {percent}%'**
+  String videoDownloadTranscoding(int percent);
+
   /// No description provided for @videoDownloadFailed.
   ///
   /// In zh, this message translates to:
@@ -2513,6 +2525,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'选集'**
   String get tvDetailEpisodeSectionTitle;
+
+  /// No description provided for @tvDetailSpecials.
+  ///
+  /// In zh, this message translates to:
+  /// **'特别篇'**
+  String get tvDetailSpecials;
 
   /// Fallback season label.
   ///
@@ -7661,7 +7679,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAppearanceLiquidGlassTintCaption.
   ///
   /// In zh, this message translates to:
-  /// **'统一调节四个绘画主题的液态玻璃着色程度。'**
+  /// **'统一调节液态玻璃着色程度。'**
   String get settingsAppearanceLiquidGlassTintCaption;
 
   /// No description provided for @settingsAppearanceLiquidGlassClear.
@@ -7825,6 +7843,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'点击设备即可自动填入登录地址'**
   String get lanDiscoverySelectHint;
+
+  /// Label for the preset GitHub proxy dropdown.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理线路'**
+  String get settingsPrivacyProxyPreset;
+
+  /// Dropdown option that reveals the custom proxy address field.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义'**
+  String get settingsPrivacyProxyPresetCustom;
+
+  /// Placeholder for the custom GitHub proxy address field.
+  ///
+  /// In zh, this message translates to:
+  /// **'https://example.com/'**
+  String get settingsPrivacyProxyUrlPlaceholder;
+
+  /// Inline validation message shown for an invalid proxy URL.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入有效的 HTTPS 代理地址'**
+  String get settingsPrivacyProxyInvalidUrl;
 }
 
 class _AppLocalizationsDelegate

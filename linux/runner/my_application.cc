@@ -28,14 +28,41 @@ constexpr char kWindowDisplayFrameChannelName[] =
 constexpr char kGetCurrentDisplayFrameMethod[] = "getCurrentDisplayFrame";
 constexpr char kGetAllDisplaysMethod[] = "getAllDisplays";
 
-// Keep in sync with _LinuxWindowCornerClip's BorderRadius in lib/app.dart.
+// Keep in sync with LinuxWindowCornerClip's BorderRadius.
 constexpr int kWindowCornerRadiusPx = 8;
 
-// GTK's frameless window (TitleBarStyle.hidden) has square corners. On X11
-// the compositor honors an explicit bounding shape, so clip the native
-// window itself to a rounded rectangle; on Wayland there is no client-side
-// shape protocol for a regular toplevel, so fall back to rounding whatever
-// GTK/compositor theme draws behind the Flutter-drawn rounded clip.
+// Override the theme's CSD border separately from Flutter's transparent clip.
+// In particular, Breeze draws an inset rectangular outline in decoration;
+// rounding only the window background leaves that outline outside the corners.
+void configure_window_style(GtkWindow* window) {
+  gtk_style_context_add_class(
+      gtk_widget_get_style_context(GTK_WIDGET(window)), "rounded-flutter-window");
+  g_autoptr(GtkCssProvider) provider = gtk_css_provider_new();
+  gtk_css_provider_load_from_data(provider, R"css(
+    window.rounded-flutter-window {
+      background-color: transparent;
+      border-radius: 8px;
+    }
+    window.rounded-flutter-window decoration {
+      border-radius: 8px;
+      border: none;
+      box-shadow: none;
+      background-color: transparent;
+    }
+    window.rounded-flutter-window.maximized,
+    window.rounded-flutter-window.fullscreen,
+    window.rounded-flutter-window.maximized decoration,
+    window.rounded-flutter-window.fullscreen decoration {
+      border-radius: 0;
+    }
+  )css", -1, nullptr);
+  // The decoration CSS node has its own style context, so a provider on only
+  // GtkWindow's context does not reach it. Scope the screen provider by class.
+  gtk_style_context_add_provider_for_screen(
+      gtk_widget_get_screen(GTK_WIDGET(window)), GTK_STYLE_PROVIDER(provider),
+      GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+}
+
 #ifdef GDK_WINDOWING_X11
 void apply_x11_rounded_shape(GdkWindow* gdk_window) {
   int width = gdk_window_get_width(gdk_window);
@@ -89,26 +116,28 @@ void apply_rounded_window_shape(GtkWindow* window) {
 #ifdef GDK_WINDOWING_X11
   GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(window));
   if (gdk_window != nullptr && GDK_IS_X11_WINDOW(gdk_window)) {
-    apply_x11_rounded_shape(gdk_window);
-    return;
+    const GdkWindowState state = gdk_window_get_state(gdk_window);
+    if (state & (GDK_WINDOW_STATE_FULLSCREEN | GDK_WINDOW_STATE_MAXIMIZED)) {
+      // Remove the previous bounding shape, including on same-size state
+      // transitions for which GTK need not emit a configure event.
+      gdk_window_shape_combine_region(gdk_window, nullptr, 0, 0);
+    } else {
+      apply_x11_rounded_shape(gdk_window);
+    }
   }
 #endif
-
-  GtkCssProvider* provider = gtk_css_provider_new();
-  gtk_css_provider_load_from_data(
-      provider,
-      "window { border-radius: 8px; }",
-      -1, nullptr);
-  gtk_style_context_add_provider(
-      gtk_widget_get_style_context(GTK_WIDGET(window)),
-      GTK_STYLE_PROVIDER(provider),
-      GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-  g_object_unref(provider);
 }
 
 gboolean on_window_configure_event(GtkWidget* widget,
                                    GdkEventConfigure* event,
                                    gpointer user_data) {
+  apply_rounded_window_shape(GTK_WINDOW(widget));
+  return FALSE;
+}
+
+gboolean on_window_state_event(GtkWidget* widget,
+                                GdkEventWindowState* event,
+                                gpointer user_data) {
   apply_rounded_window_shape(GTK_WINDOW(widget));
   return FALSE;
 }
@@ -287,6 +316,14 @@ static void my_application_activate(GApplication* application) {
   }
 
   gtk_window_set_default_size(window, 1280, 720);
+  // Select an alpha-capable visual before realization so clipped Flutter
+  // corners expose the desktop, not an opaque native backing surface.
+  GdkVisual* visual =
+      gdk_screen_get_rgba_visual(gtk_widget_get_screen(GTK_WIDGET(window)));
+  if (visual != nullptr) {
+    gtk_widget_set_visual(GTK_WIDGET(window), visual);
+  }
+  configure_window_style(window);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -313,6 +350,8 @@ static void my_application_activate(GApplication* application) {
   apply_rounded_window_shape(window);
   g_signal_connect(window, "configure-event",
                    G_CALLBACK(on_window_configure_event), nullptr);
+  g_signal_connect(window, "window-state-event",
+                   G_CALLBACK(on_window_state_event), nullptr);
 
   // Expose the full monitor frame so Dart can build non-exclusive fullscreen.
   FlBinaryMessenger* messenger =
