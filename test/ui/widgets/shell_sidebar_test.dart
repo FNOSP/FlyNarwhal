@@ -1,4 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:fly_narwhal/data/storage/preferences_manager.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/ui/features/layout/main_layout.dart';
 import 'package:fly_narwhal/ui/features/layout/shell_sidebar.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test(
@@ -140,6 +142,74 @@ void main() {
     expect(tester.getSize(sidebar).width, 180);
   });
 
+  testWidgets('drag saves and restores each account width on switch', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'alice::sidebar_width': 300.0,
+      'bob::sidebar_width': 220.0,
+    });
+    final preferences = PreferencesManager(
+      await SharedPreferences.getInstance(),
+    );
+    Future<void>? saving;
+
+    Widget accountSidebar(String guid) => _host(
+      collapsed: false,
+      onSettings: () {},
+      sidebarKey: ValueKey(guid),
+      initialWidth: preferences.getSidebarWidth(userGuid: guid),
+      onWidthChanged: (width) {
+        saving = preferences.saveSidebarWidth(width, userGuid: guid);
+      },
+    );
+
+    await tester.pumpWidget(accountSidebar('alice'));
+    expect(tester.getSize(find.byType(ShellSidebar)).width, 300);
+    await tester.drag(
+      find.byKey(const ValueKey('sidebar-resize-handle')),
+      const Offset(35, 0),
+    );
+    await tester.pumpAndSettle();
+    await saving;
+    expect(preferences.getSidebarWidth(userGuid: 'alice'), 335);
+
+    await tester.pumpWidget(accountSidebar('bob'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(ShellSidebar)).width, 220);
+    await tester.drag(
+      find.byKey(const ValueKey('sidebar-resize-handle')),
+      const Offset(30, 0),
+    );
+    await tester.pumpAndSettle();
+    await saving;
+    expect(preferences.getSidebarWidth(userGuid: 'bob'), 250);
+
+    await tester.pumpWidget(accountSidebar('alice'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(ShellSidebar)).width, 335);
+    expect(preferences.getSidebarWidth(userGuid: 'bob'), 250);
+  });
+
+  testWidgets('restored width respects window and absolute bounds', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(600, 600);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      _host(collapsed: false, onSettings: () {}, initialWidth: 900),
+    );
+    expect(tester.getSize(find.byType(ShellSidebar)).width, 280);
+    await tester.drag(
+      find.byKey(const ValueKey('sidebar-resize-handle')),
+      const Offset(200, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(ShellSidebar)).width, 280);
+  });
+
   testWidgets('compact shell opens a library flyout that Escape closes', (
     tester,
   ) async {
@@ -163,7 +233,13 @@ void main() {
   });
 }
 
-Widget _host({required bool collapsed, required VoidCallback onSettings}) =>
+Widget _host({
+  required bool collapsed,
+  Key? sidebarKey,
+  double initialWidth = 272,
+  ValueChanged<double>? onWidthChanged,
+  required VoidCallback onSettings,
+}) =>
     FluentApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -171,6 +247,9 @@ Widget _host({required bool collapsed, required VoidCallback onSettings}) =>
         content: Align(
           alignment: Alignment.centerLeft,
           child: ShellSidebar(
+            key: sidebarKey,
+            initialWidth: initialWidth,
+            onWidthChanged: onWidthChanged,
             collapsed: collapsed,
             selectedKey: 'nav-home',
             primary: [
