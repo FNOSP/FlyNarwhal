@@ -4306,5 +4306,41 @@
   "settingsPrivacyProxyInvalidUrl": "Enter a valid HTTPS proxy address",
   "@settingsPrivacyProxyInvalidUrl": {
     "description": "Inline validation message shown for an invalid proxy URL."
+  },
+  "settingsGroupNativeComposition": "Native composition",
+  "@settingsGroupNativeComposition": {
+    "description": "Settings group title for the native composition controls."
+  },
+  "settingsNativeCompositionTitle": "Native HDR composition",
+  "@settingsNativeCompositionTitle": {
+    "description": "Row heading for the native HDR composition mode."
+  },
+  "settingsNativeCompositionCaption": "Render video, subtitles and danmaku through the macOS native composition host (macOS only; other platforms always use the texture output)",
+  "@settingsNativeCompositionCaption": {
+    "description": "Caption for the native composition mode row."
+  },
+  "settingsNativeCompositionModeOff": "Off",
+  "@settingsNativeCompositionModeOff": {
+    "description": "Native composition mode: disabled."
+  },
+  "settingsNativeCompositionModeProbe": "Probe",
+  "@settingsNativeCompositionModeProbe": {
+    "description": "Native composition mode: probe only."
+  },
+  "settingsNativeCompositionModeAuto": "Auto",
+  "@settingsNativeCompositionModeAuto": {
+    "description": "Native composition mode: auto."
+  },
+  "settingsNativeCompositionEffective": "Effective: {effective} (build default: {buildDefault})",
+  "@settingsNativeCompositionEffective": {
+    "description": "Shows the effective mode and build default.",
+    "placeholders": {
+      "effective": {
+        "type": "String"
+      },
+      "buildDefault": {
+        "type": "String"
+      }
+    }
   }
 }

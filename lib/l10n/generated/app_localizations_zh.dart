@@ -4259,6 +4259,33 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsPrivacyProxyInvalidUrl => '请输入有效的 HTTPS 代理地址';
+
+  @override
+  String get settingsGroupNativeComposition => '原生合成';
+
+  @override
+  String get settingsNativeCompositionTitle => '原生 HDR 合成';
+
+  @override
+  String get settingsNativeCompositionCaption =>
+      '使用 macOS 原生合成输出视频、字幕与弹幕（仅 macOS 生效，其他平台始终走纹理输出）';
+
+  @override
+  String get settingsNativeCompositionModeOff => '关闭';
+
+  @override
+  String get settingsNativeCompositionModeProbe => '探测';
+
+  @override
+  String get settingsNativeCompositionModeAuto => '自动';
+
+  @override
+  String settingsNativeCompositionEffective(
+    String effective,
+    String buildDefault,
+  ) {
+    return '当前生效：$effective（构建默认：$buildDefault）';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -8514,4 +8541,31 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsPrivacyProxyInvalidUrl => '請輸入有效的 HTTPS 代理位址';
+
+  @override
+  String get settingsGroupNativeComposition => '原生合成';
+
+  @override
+  String get settingsNativeCompositionTitle => '原生 HDR 合成';
+
+  @override
+  String get settingsNativeCompositionCaption =>
+      '使用 macOS 原生合成輸出影片、字幕與彈幕（僅 macOS 生效，其他平台始終走紋理輸出）';
+
+  @override
+  String get settingsNativeCompositionModeOff => '關閉';
+
+  @override
+  String get settingsNativeCompositionModeProbe => '探測';
+
+  @override
+  String get settingsNativeCompositionModeAuto => '自動';
+
+  @override
+  String settingsNativeCompositionEffective(
+    String effective,
+    String buildDefault,
+  ) {
+    return '目前生效：$effective（建置預設：$buildDefault）';
+  }
 }

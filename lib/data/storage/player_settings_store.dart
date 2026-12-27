@@ -37,6 +37,10 @@ class PlayerSettingsStore {
   static const String _keyAudioPassthrough = 'player_audio_passthrough';
   // Selected mpv audio output device name ('auto' = follow system default).
   static const String _keyAudioOutputDevice = 'player_audio_output_device';
+  // Native composition mode: 'off' | 'probe' | 'auto'. Null means "follow the
+  // build-time NATIVE_COMPOSITION default" (see native_composition_config.dart).
+  static const String _keyNativeCompositionMode =
+      'player_native_composition_mode';
   // Window geometry is persisted as geometric center + size (see
   // CenteredWindowBoundsCodec); legacy top-left keys under the same prefixes
   // are mirrored on write for downgrade compatibility.
@@ -384,6 +388,32 @@ class PlayerSettingsManager {
       _readStringScoped(PlayerSettingsStore._keyAudioOutputDevice, 'auto');
   Future<void> setAudioOutputDevice(String name) =>
       _writeStringScoped(PlayerSettingsStore._keyAudioOutputDevice, name);
+
+  /// Per-user native composition preference; null adapts to the build-time
+  /// `NATIVE_COMPOSITION` default. Unknown stored strings are ignored.
+  String? getNativeCompositionModeRaw() {
+    final guid = _userGuid;
+    if (guid == null) {
+      return _prefs.getString(PlayerSettingsStore._keyNativeCompositionMode);
+    }
+    return _prefs.getString(
+      '$guid::${PlayerSettingsStore._keyNativeCompositionMode}',
+    );
+  }
+
+  Future<void> setNativeCompositionMode(String mode) =>
+      _writeStringScoped(PlayerSettingsStore._keyNativeCompositionMode, mode);
+
+  Future<void> clearNativeCompositionMode() async {
+    final guid = _userGuid;
+    if (guid == null) {
+      await _prefs.remove(PlayerSettingsStore._keyNativeCompositionMode);
+      return;
+    }
+    await _prefs.remove(
+      '$guid::${PlayerSettingsStore._keyNativeCompositionMode}',
+    );
+  }
 
   /// Defaults to on: the CDN range proxy is the current Quark direct-play path.
   bool getDirectLinkCdnRange() =>

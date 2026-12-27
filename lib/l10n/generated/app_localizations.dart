@@ -7867,6 +7867,51 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'请输入有效的 HTTPS 代理地址'**
   String get settingsPrivacyProxyInvalidUrl;
+
+  /// Settings group title for the native composition controls.
+  ///
+  /// In zh, this message translates to:
+  /// **'原生合成'**
+  String get settingsGroupNativeComposition;
+
+  /// Row heading for the native HDR composition mode.
+  ///
+  /// In zh, this message translates to:
+  /// **'原生 HDR 合成'**
+  String get settingsNativeCompositionTitle;
+
+  /// Caption for the native composition mode row.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用 macOS 原生合成输出视频、字幕与弹幕（仅 macOS 生效，其他平台始终走纹理输出）'**
+  String get settingsNativeCompositionCaption;
+
+  /// Native composition mode: disabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get settingsNativeCompositionModeOff;
+
+  /// Native composition mode: probe only.
+  ///
+  /// In zh, this message translates to:
+  /// **'探测'**
+  String get settingsNativeCompositionModeProbe;
+
+  /// Native composition mode: auto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动'**
+  String get settingsNativeCompositionModeAuto;
+
+  /// Shows the effective mode and build default.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前生效：{effective}（构建默认：{buildDefault}）'**
+  String settingsNativeCompositionEffective(
+    String effective,
+    String buildDefault,
+  );
 }
 
 class _AppLocalizationsDelegate

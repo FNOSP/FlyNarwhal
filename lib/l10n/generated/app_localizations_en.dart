@@ -4413,4 +4413,31 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsPrivacyProxyInvalidUrl =>
       'Enter a valid HTTPS proxy address';
+
+  @override
+  String get settingsGroupNativeComposition => 'Native composition';
+
+  @override
+  String get settingsNativeCompositionTitle => 'Native HDR composition';
+
+  @override
+  String get settingsNativeCompositionCaption =>
+      'Render video, subtitles and danmaku through the macOS native composition host (macOS only; other platforms always use the texture output)';
+
+  @override
+  String get settingsNativeCompositionModeOff => 'Off';
+
+  @override
+  String get settingsNativeCompositionModeProbe => 'Probe';
+
+  @override
+  String get settingsNativeCompositionModeAuto => 'Auto';
+
+  @override
+  String settingsNativeCompositionEffective(
+    String effective,
+    String buildDefault,
+  ) {
+    return 'Effective: $effective (build default: $buildDefault)';
+  }
 }
