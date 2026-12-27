@@ -10,6 +10,7 @@ import 'package:media_kit/media_kit.dart';
 abstract final class PlayerShutdown {
   static final _active = Set<Player>.identity();
   static final _releases = Expando<Future<void>>();
+  static final _hooks = Expando<List<Future<void> Function()>>();
   static Future<void>? _draining;
   static bool get _enabled => !kIsWeb && Platform.isMacOS;
 
@@ -37,11 +38,37 @@ abstract final class PlayerShutdown {
     return player;
   }
 
+  /// Registers an asynchronous release hook for [player].
+  ///
+  /// Hooks run before [Player.dispose] so a plugin can drain in-flight native
+  /// work (for example the macOS native composition host) while the mpv
+  /// handle is still valid. Hooks must not call `player.dispose()` or wait on
+  /// player initialization; a failure is isolated so one hook cannot block
+  /// shutdown. Hooks run at most once per player.
+  static void addReleaseHook(Player player, Future<void> Function() hook) {
+    if (!_enabled) return;
+    (_hooks[player] ??= <Future<void> Function()>[]).add(hook);
+  }
+
   static Future<void> release(Player? player) {
     if (player == null) return Future.value();
     if (!_enabled) return player.dispose();
-    return _releases[player] ??= Future<void>.microtask(player.dispose)
-        .then((_) {
+    return _releases[player] ??=
+        Future<void>.microtask(() async {
+          final hooks = _hooks[player];
+          if (hooks != null) {
+            for (final hook in hooks) {
+              try {
+                await hook();
+              } catch (error, stack) {
+                FlutterError.reportError(
+                  FlutterErrorDetails(exception: error, stack: stack),
+                );
+              }
+            }
+          }
+          await player.dispose();
+        }).then((_) {
           _active.remove(player);
         });
   }

@@ -14,11 +14,14 @@ import 'package:go_router/go_router.dart';
 import '../../../domain/entities/media_type.dart';
 import '../../shared/common/app_loading_progress_ring.dart';
 import '../../shared/dialogs/app_dialog.dart';
+
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:path/path.dart' as p;
 import 'package:window_manager/window_manager.dart' hide DragToMoveArea;
+
 import '../../../core/window/player_shutdown.dart';
+import '../../../core/config/native_composition_config.dart';
 import '../../../core/network/api_result.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../../core/constants/app_constants.dart';
@@ -71,6 +74,10 @@ import 'controllers/playback_cache_budget.dart';
 import 'controllers/strm_playback.dart';
 import 'controllers/playback_source_controller.dart';
 import 'services/player_service.dart';
+import 'services/native_composition_options.dart';
+import 'services/playback_composition_session.dart';
+import 'services/playback_overlay_bridge.dart';
+import 'widgets/player_video_surface.dart';
 import 'utils/player_volume_helper.dart';
 import 'viewmodels/player_view_model.dart';
 import 'widgets/episode_selection_flyout.dart';
@@ -139,13 +146,13 @@ class PlayerScreen extends ConsumerStatefulWidget {
     this.mediaGuid,
     String? danmakuFile,
     String? danmakuRequestJson,
-  })  : guid = itemGuid ?? 'local',
-        audioGuid = null,
-        subtitleGuid = null,
-        initialPositionMs = null,
-        localPath = path,
-        localDanmakuFile = danmakuFile,
-        localDanmakuRequestJson = danmakuRequestJson;
+  }) : guid = itemGuid ?? 'local',
+       audioGuid = null,
+       subtitleGuid = null,
+       initialPositionMs = null,
+       localPath = path,
+       localDanmakuFile = danmakuFile,
+       localDanmakuRequestJson = danmakuRequestJson;
 
   @override
   ConsumerState<PlayerScreen> createState() => _PlayerScreenState();
@@ -157,15 +164,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   static const int _controlFlyoutOffset = 15;
   static const double _trailingControlSpacing = 12;
-  static const Duration _playbackIndicatorVisibleDuration =
-      Duration(milliseconds: 200);
-  static const Duration _playbackIndicatorExitDuration =
-      Duration(milliseconds: 300);
+  static const Duration _playbackIndicatorVisibleDuration = Duration(
+    milliseconds: 200,
+  );
+  static const Duration _playbackIndicatorExitDuration = Duration(
+    milliseconds: 300,
+  );
   static const Duration _hlsSubtitleInitTimeout = Duration(seconds: 5);
-  static const Duration _directLinkEmbeddedSubtitleTracksTimeout =
-      Duration(seconds: 3);
-  static const Duration _directLinkEmbeddedAudioTracksTimeout =
-      Duration(seconds: 3);
+  static const Duration _directLinkEmbeddedSubtitleTracksTimeout = Duration(
+    seconds: 3,
+  );
+  static const Duration _directLinkEmbeddedAudioTracksTimeout = Duration(
+    seconds: 3,
+  );
   static const String _defaultMpvSubtitleFontSize = '60';
   // Subtitles used to sit 22/720 of the screen height above the bottom edge
   // (mpv's default converted-subtitle margin). Margins are now cleared so the
@@ -197,15 +208,41 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   int _hwdecProbeGeneration = 0;
   late final PlaybackSourceController _playbackSources =
       PlaybackSourceController(
-    createProxy: ({onError}) =>
-        ref.read(quarkCdnRangeServiceFactoryProvider)(onError: onError),
-    onInvalidate: () => ++_hwdecProbeGeneration,
-    releaseConsumers: _releaseHwdecProbe,
-  );
+        createProxy: ({onError}) =>
+            ref.read(quarkCdnRangeServiceFactoryProvider)(onError: onError),
+        onInvalidate: () => ++_hwdecProbeGeneration,
+        releaseConsumers: _releaseHwdecProbe,
+      );
   VideoController? _videoController;
   bool _isInitialized = false;
   bool _isLoading = true;
   bool _isPlaying = false;
+
+  /// Plugin composition controller chosen for this session; null keeps the
+  /// legacy texture path and never mounts a native host.
+  NativeCompositionController? _compositionController;
+
+  /// Media-generation / first-frame coordinator for the native host.
+  PlaybackCompositionSession? _compositionSession;
+
+  /// Subtitle and danmaku dispatcher for the native host.
+  PlaybackOverlayBridge? _overlayBridge;
+
+  /// Whether a valid first frame has been submitted for the current media
+  /// generation. The placeholder covers the surface until this flips.
+  bool _nativeFirstFrameReady = false;
+
+  /// Latest color intent pushed to the host; compared to skip redundant
+  /// native commands.
+  ColorIntent? _lastPushedColorIntent;
+
+  /// Latest danmaku options pushed to the host.
+  CompositionOverlayOptions? _lastPushedOverlayOptions;
+
+  /// When the last clock anchor was pushed; the position stream ticks much
+  /// faster than the native overlay needs, so pushes are throttled to 250 ms
+  /// (state changes and resets force an immediate push).
+  DateTime? _lastNativeClockPushAt;
   // Cached at init so dispose() can flush the watch session without touching
   // `ref` — Riverpod forbids ref access once unmount has started.
   late final WatchTimeTracker _watchTimeTracker;
@@ -227,8 +264,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   DateTime? _keySeekBurstStartedAt;
   static const Duration _keySeekQuietWindow = Duration(milliseconds: 220);
   static const Duration _keySeekReleaseDelay = Duration(milliseconds: 600);
-  static const Duration _seekConvergenceCheckDelay =
-      Duration(milliseconds: 700);
+  static const Duration _seekConvergenceCheckDelay = Duration(
+    milliseconds: 700,
+  );
   int _seekConvergenceToken = 0;
   int _duration = 0;
   double _volume = 1.0;
@@ -288,8 +326,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   VoidCallback? _hlsSubtitleTextsListener;
   final ValueNotifier<List<String>> _hlsSubtitleTexts =
       ValueNotifier<List<String>>(const []);
-  final ValueNotifier<Duration> _danmakuPosition =
-      ValueNotifier<Duration>(Duration.zero);
+  final ValueNotifier<Duration> _danmakuPosition = ValueNotifier<Duration>(
+    Duration.zero,
+  );
   int _danmakuResetGeneration = 0;
   bool _useHlsSubtitleOverlay = false;
   // True when the active external subtitle uses absolute positioning
@@ -446,50 +485,55 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     // Start with an empty list until device-level hwdec support is resolved.
     _availableHwdec = const [];
     // Subtitle language labels are language-dependent; reload them on a switch.
-    ref.listenManual(
-      settingsProvider.select((s) => s.language),
-      (previous, next) {
-        if (previous != next) {
-          unawaited(_ensureSubtitleLanguageMapsLoaded(force: true));
-          // Re-push the mpv subtitle font so an open session picks up the new
-          // script's font family instead of keeping the old one.
-          unawaited(_applySubtitleSettingsToMpv(
-            ref.read(subtitleSettingsProvider),
-          ));
-        }
-      },
+    ref.listenManual(settingsProvider.select((s) => s.language), (
+      previous,
+      next,
+    ) {
+      if (previous != next) {
+        unawaited(_ensureSubtitleLanguageMapsLoaded(force: true));
+        // Re-push the mpv subtitle font so an open session picks up the new
+        // script's font family instead of keeping the old one.
+        unawaited(
+          _applySubtitleSettingsToMpv(ref.read(subtitleSettingsProvider)),
+        );
+      }
+    });
+    _episodeAnalysisController = ref.read(
+      episodeAnalysisControllerProvider.notifier,
     );
-    _episodeAnalysisController =
-        ref.read(episodeAnalysisControllerProvider.notifier);
     _introSkipController = IntroSkipController();
     _removeIntroSkipStateListener = _introSkipController.addListener((state) {
       _introSkipState = state;
       if (mounted) setState(() {});
     });
-    _skipActionSubscription =
-        _introSkipController.actions.listen(_handleSkipAction);
+    _skipActionSubscription = _introSkipController.actions.listen(
+      _handleSkipAction,
+    );
     _seekExecutor = _createSeekExecutor();
     if (_isDesktopPlatform()) {
       windowManager.addListener(this);
       unawaited(_syncFullscreenState());
       unawaited(_captureWindowSession());
     }
-    _playbackIndicatorExitController = AnimationController(
-      vsync: this,
-      duration: _playbackIndicatorExitDuration,
-    )..addStatusListener((status) {
-        if (status != AnimationStatus.completed || !mounted) {
-          return;
-        }
-        setState(() => _isPlaybackIndicatorVisible = false);
-        _playbackIndicatorExitController.value = 0;
-      });
+    _playbackIndicatorExitController =
+        AnimationController(
+          vsync: this,
+          duration: _playbackIndicatorExitDuration,
+        )..addStatusListener((status) {
+          if (status != AnimationStatus.completed || !mounted) {
+            return;
+          }
+          setState(() => _isPlaybackIndicatorVisible = false);
+          _playbackIndicatorExitController.value = 0;
+        });
     _syncPlaybackTargetsFromWidget();
     _restoreAutoPlaySetting();
-    _windowAspectRatio =
-        ref.read(playerSettingsManagerProvider).getWindowAspectRatio();
-    _videoFillMode =
-        ref.read(playerSettingsManagerProvider).getVideoFillMode(widget.guid);
+    _windowAspectRatio = ref
+        .read(playerSettingsManagerProvider)
+        .getWindowAspectRatio();
+    _videoFillMode = ref
+        .read(playerSettingsManagerProvider)
+        .getVideoFillMode(widget.guid);
     final settingsManager = ref.read(playerSettingsManagerProvider);
     _isForceH264 = settingsManager.getForceH264();
     _isForceSdrColor = settingsManager.getForceSdrColor();
@@ -507,42 +551,46 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (!mounted || !_isMacOS) {
         return;
       }
-      final overlayVisible =
-          ref.read(playerOverlayControllerProvider).isUiVisible;
-      _scheduleMacOSWindowButtonsSync(
-        visible: overlayVisible,
-        force: true,
-      );
+      final overlayVisible = ref
+          .read(playerOverlayControllerProvider)
+          .isUiVisible;
+      _scheduleMacOSWindowButtonsSync(visible: overlayVisible, force: true);
     });
   }
 
   @override
   void didUpdateWidget(covariant PlayerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final routeArgsChanged = oldWidget.guid != widget.guid ||
+    final routeArgsChanged =
+        oldWidget.guid != widget.guid ||
         oldWidget.mediaGuid != widget.mediaGuid ||
         oldWidget.audioGuid != widget.audioGuid ||
         oldWidget.subtitleGuid != widget.subtitleGuid ||
         oldWidget.initialPositionMs != widget.initialPositionMs;
     if (!routeArgsChanged) return;
 
-    final shouldReload = widget.guid != _currentItemGuid ||
+    final shouldReload =
+        widget.guid != _currentItemGuid ||
         widget.mediaGuid != _currentMediaGuid ||
         widget.audioGuid != _requestedAudioGuid ||
         widget.subtitleGuid != _requestedSubtitleGuid;
     if (!shouldReload) return;
 
-    unawaited(_switchPlaybackTarget(
-      guid: widget.guid,
-      mediaGuid: widget.mediaGuid,
-      audioGuid: widget.audioGuid,
-      subtitleGuid: widget.subtitleGuid,
-    ));
+    unawaited(
+      _switchPlaybackTarget(
+        guid: widget.guid,
+        mediaGuid: widget.mediaGuid,
+        audioGuid: widget.audioGuid,
+        subtitleGuid: widget.subtitleGuid,
+      ),
+    );
   }
 
   Future<void> _initializePlayer() async {
     if (!mounted) return;
-    final player = PlayerShutdown.create(const PlayerConfiguration(libass: true));
+    final player = PlayerShutdown.create(
+      const PlayerConfiguration(libass: true),
+    );
     if (player == null) return;
     _player = player;
     try {
@@ -557,7 +605,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (!mounted || !identical(_player, player)) return;
     await _applyAudioOutputDevice(player);
     if (!mounted || !identical(_player, player)) return;
-    _videoController = VideoController(player);
+    _prepareNativeComposition(player);
+    _videoController =
+        _compositionController?.videoController ?? VideoController(player);
     if (useBlendedPlaybackDetailsGlass) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !identical(_player, player)) return;
@@ -595,6 +645,286 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     await _initializePlayer();
   }
 
+  /// Chooses the video output host for this player session.
+  ///
+  /// The decision is made once per player, before any media is opened and
+  /// before the shared [VideoController] starts its texture output, so one
+  /// Player never drives two renderers. Unsupported platforms and `off` leave
+  /// the composition fields null and keep the existing texture path untouched.
+  void _prepareNativeComposition(Player player) {
+    final rawPref = ref
+        .read(playerSettingsManagerProvider)
+        .getNativeCompositionModeRaw();
+    final runtimeMode = NativeCompositionMode.tryParse(rawPref);
+    final mode = resolveNativeCompositionMode(runtimePreference: runtimeMode);
+    if (mode == NativeCompositionMode.off) {
+      // Texture path only: no composition controller, session, bridge, or
+      // native host.
+      return;
+    }
+    final NativeCompositionController controller;
+    try {
+      // Creates the single VideoController for this player and starts the
+      // `prepare` handshake synchronously; the native host owns the only
+      // video output.
+      controller = NativeCompositionController.create(
+        player,
+        options: optionsForNativeCompositionMode(mode),
+      );
+    } catch (error, stackTrace) {
+      AppTalker.warning(
+        'Player',
+        'native composition controller unavailable: $error',
+      );
+      AppTalker.instance.handle(error, stackTrace);
+      return;
+    }
+    _compositionController = controller;
+    final session = PlaybackCompositionSession(controller: controller);
+    _compositionSession = session;
+    _overlayBridge = PlaybackOverlayBridge(
+      controller: controller,
+      resetTimeline: (reason, {required int targetUs}) =>
+          session.resetTimeline(reason, targetUs: targetUs),
+    );
+    // Release is registered before any media open so an exit while the host
+    // is still preparing drains the native binding with the Player. Capture
+    // the session instance: dispose() clears the field before the hook may
+    // run, and the hook must still drain the same session.
+    PlayerShutdown.addReleaseHook(player, session.dispose);
+    session.events.listen(_onCompositionSessionEvent);
+    _pushNativeColorIntent();
+    AppTalker.info(
+      'Player',
+      'native composition enabled: mode=${mode.name} host=${controller.hostId}',
+    );
+  }
+
+  void _onCompositionSessionEvent(PlaybackCompositionSessionEvent event) {
+    if (!mounted) return;
+    final status = event.status;
+    if (status != null) {
+      final requested = status.requestedRenderer ?? '-';
+      final active = status.activeRenderer ?? '-';
+      AppTalker.info(
+        'Player',
+        'native composition status=${status.state.name} '
+            'native=${status.nativeReady} '
+            'renderer=$requested->$active '
+            'fallback=${status.fallbackReason ?? '-'}',
+      );
+      return;
+    }
+    final result = event.result;
+    if (result == null) return;
+    AppTalker.info(
+      'Player',
+      'native first frame: gen=${result.generation} '
+          'outcome=${result.firstFrame.outcome.name} '
+          'evidence=${result.firstFrame.evidence.name} '
+          'current=${result.isCurrentGeneration}',
+    );
+  }
+
+  /// Whether the native composition controller owns video output for this
+  /// session.
+  bool get _isNativeCompositionActive => _compositionController != null;
+
+  /// Starts a composition media generation for the media about to be loaded.
+  ///
+  /// No-op for the texture path: the legacy overlays and first-frame
+  /// behavior stay exactly as they were.
+  void _beginCompositionMedia({
+    required int requestToken,
+    bool openPaused = false,
+  }) {
+    final session = _compositionSession;
+    if (session == null || !_isNativeCompositionActive) return;
+    final generation = session.beginMedia(
+      PlaybackCompositionMediaRequest(
+        requestToken: requestToken,
+        openPaused: openPaused,
+      ),
+    );
+    _nativeFirstFrameReady = false;
+    if (mounted) setState(() {});
+    // Reveal the surface as soon as this generation's first frame is
+    // submitted. The initial-load flow also awaits this same one-shot result
+    // to decide when to resume playback; other flows (quality switches,
+    // reopens) rely on this watcher alone.
+    unawaited(_revealNativeFirstFrame(session, generation));
+  }
+
+  Future<void> _revealNativeFirstFrame(
+    PlaybackCompositionSession session,
+    int generation,
+  ) async {
+    // If the host is not native-ready (texture fallback / unavailable), the
+    // legacy texture path takes over: never cover it with the placeholder.
+    final ready = await session.waitForReady();
+    if (!mounted || !identical(session, _compositionSession)) return;
+    if (!ready.isNativeReady) {
+      if (!session.isCurrentGeneration(generation)) return;
+      if (_nativeFirstFrameReady) return;
+      setState(() => _nativeFirstFrameReady = true);
+      return;
+    }
+    final result = await session.waitForFirstFrame(generation);
+    if (!mounted || !identical(session, _compositionSession)) return;
+    if (!session.isCurrentGeneration(generation)) return;
+    if (result.firstFrame.outcome !=
+        NativeCompositionFirstFrameOutcome.submitted) {
+      return;
+    }
+    if (_nativeFirstFrameReady) return;
+    setState(() => _nativeFirstFrameReady = true);
+    _pushNativeSubtitleSnapshot();
+  }
+
+  /// Waits for one first frame of the current native media generation and
+  /// reveals the surface only on a submitted frame from the current request.
+  ///
+  /// Returns null when the host is not native-ready (texture fallback,
+  /// unavailable, or a readiness timeout); the legacy texture path then runs
+  /// unchanged and never waits on a native host that will not produce a frame.
+  Future<PlaybackCompositionSessionResult?>
+  _waitForNativeFirstFrameIfActive() async {
+    final session = _compositionSession;
+    if (session == null || !_isNativeCompositionActive) return null;
+    final ready = await session.waitForReady();
+    if (!mounted) return null;
+    if (!ready.isNativeReady) {
+      AppTalker.warning(
+        'Player',
+        'native composition not ready (${ready.outcome.name}): '
+            '${ready.reason ?? 'unknown'}',
+      );
+      return null;
+    }
+    final generation = session.mediaGeneration;
+    final result = await session.waitForFirstFrame(generation);
+    if (!mounted || !session.isCurrentGeneration(generation)) return null;
+    if (result.firstFrame.outcome !=
+        NativeCompositionFirstFrameOutcome.submitted) {
+      AppTalker.warning(
+        'Player',
+        'native first frame not submitted: '
+            '${result.firstFrame.outcome.name} '
+            '${result.firstFrame.reason ?? ''}',
+      );
+      return result;
+    }
+    _nativeFirstFrameReady = true;
+    if (mounted) setState(() {});
+    return result;
+  }
+
+  /// Pushes the current color intent (force SDR, PiP, display policy) to the
+  /// host. PiP v1 always forces SDR.
+  void _pushNativeColorIntent() {
+    final controller = _compositionController;
+    if (controller == null) return;
+    final forceSdr = _isForceSdrColor || _isPipMode;
+    final intent = ColorIntent(
+      range: forceSdr
+          ? NativeCompositionColorRange.forceSdr
+          : NativeCompositionColorRange.auto,
+      forceSdr: forceSdr,
+    );
+    if (intent == _lastPushedColorIntent) return;
+    _lastPushedColorIntent = intent;
+    controller.setColorIntent(intent);
+  }
+
+  /// Pushes a subtitle snapshot to the native text layer.
+  ///
+  /// Called from the existing subtitle consumers (HLS visibleTexts listener,
+  /// subtitle settings change, media load) so the native overlay and the
+  /// Flutter overlay never both draw the same lines.
+  void _pushNativeSubtitleSnapshot() {
+    final bridge = _overlayBridge;
+    if (bridge == null || !_isNativeCompositionActive) return;
+    final subtitleSettings = ref.read(subtitleSettingsProvider);
+    final fontFamily = AppFonts.primaryFor(
+      ref.read(settingsProvider.select((s) => s.language)),
+    );
+    final screenHeight = mounted ? MediaQuery.sizeOf(context).height : 720.0;
+    final owner = resolveNativeSubtitleOwner(
+      useHlsSubtitleOverlay: _useHlsSubtitleOverlay,
+      isNativeHost: true,
+      visible: _isInitialized,
+    );
+    final lines = _hlsSubtitleTexts.value;
+    bridge.pushSubtitle(
+      owner: owner,
+      lines: lines,
+      settings: subtitleSettings,
+      screenHeight: screenHeight,
+      fontFamily: fontFamily,
+    );
+  }
+
+  /// Pushes overlay options and the current danmaku window to the host.
+  void _pushNativeDanmakuProgress(Duration position) {
+    final bridge = _overlayBridge;
+    if (bridge == null || !_isNativeCompositionActive) return;
+    final state = ref.read(danmakuControllerProvider);
+    final fontFamily = AppFonts.primaryFor(
+      ref.read(settingsProvider.select((s) => s.language)),
+    );
+    final options = overlayOptionsForDanmakuSettings(
+      settings: state.settings,
+      fontFamily: fontFamily,
+      playbackRate: _speed,
+    );
+    if (options != _lastPushedOverlayOptions) {
+      _lastPushedOverlayOptions = options;
+      bridge.pushOptions(
+        settings: state.settings,
+        fontFamily: fontFamily,
+        playbackRate: _speed,
+      );
+    }
+    bridge.pushNextDanmakuBatch(
+      position: position,
+      visible: state.isVisible && _isInitialized,
+    );
+  }
+
+  /// Pushes the current clock anchor to the native overlay timeline.
+  void _pushNativeClock(Duration position, {bool force = false}) {
+    final bridge = _overlayBridge;
+    if (bridge == null || !_isNativeCompositionActive) return;
+    final now = DateTime.now();
+    if (!force &&
+        _lastNativeClockPushAt != null &&
+        now.difference(_lastNativeClockPushAt!) <
+            const Duration(milliseconds: 250)) {
+      return;
+    }
+    _lastNativeClockPushAt = now;
+    final player = _player;
+    bridge.pushClock(
+      position: position,
+      rate: _speed,
+      playing: player?.state.playing ?? _isPlaying,
+      buffering: player?.state.buffering ?? false,
+    );
+  }
+
+  /// Resets the native subtitle/danmaku timeline after a seek or media switch.
+  ///
+  /// The native plugin drops stale scheduled cues and restarts its overlay
+  /// timeline at [targetUs] (or the current position when null), without
+  /// rebuilding the renderer.
+  void _resetNativeTimeline({required int? targetUs, String reason = 'seek'}) {
+    final bridge = _overlayBridge;
+    if (bridge == null || !_isNativeCompositionActive) return;
+    final target = targetUs ?? _danmakuPosition.value.inMicroseconds;
+    bridge.onTimelineReset(targetUs: target, reason: reason);
+    _pushNativeClock(Duration(microseconds: target), force: true);
+  }
+
   // Keep the settings menu and persisted decode mode aligned with the current
   // machine's confirmed hardware/runtime support.
   Future<void> _restoreSupportedHwdecState() async {
@@ -611,8 +941,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             .map((api) => HwdecOption(api: api, label: _hwdecApiLabel(api)))
             .toList(),
       );
-      final sanitizedDecodeMode =
-          sanitizePlayerDecodeMode(savedDecodeMode, supportedApis);
+      final sanitizedDecodeMode = sanitizePlayerDecodeMode(
+        savedDecodeMode,
+        supportedApis,
+      );
 
       if (mounted) {
         setState(() {
@@ -645,10 +977,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       return;
     }
 
-    await platform.setProperty(
-      'sub-font-size',
-      _defaultMpvSubtitleFontSize,
-    );
+    await platform.setProperty('sub-font-size', _defaultMpvSubtitleFontSize);
     if (!mounted || !identical(_player, player)) return;
     // mpv anchors text subtitles above a bottom baseline: `sub-margin-y`
     // (22/720 by default) for converted tracks and the ASS style's MarginV for
@@ -710,9 +1039,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final gap = value <= defaultPosition
           ? defaultGap * value / defaultPosition
           : defaultGap +
-              (1 - defaultGap) *
-                  (value - defaultPosition) /
-                  (1 - defaultPosition);
+                (1 - defaultGap) *
+                    (value - defaultPosition) /
+                    (1 - defaultPosition);
       percent = 100 - 100 * (gap - margin);
     }
     final max = isBitmap ? 150 : 100;
@@ -783,8 +1112,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final resolved = (requested.isEmpty || requested == 'auto')
         ? 'auto'
         : (devices.any((device) => device.name == requested)
-            ? requested
-            : 'auto');
+              ? requested
+              : 'auto');
     if (resolved != requested) {
       _audioOutputDeviceName = resolved;
       unawaited(
@@ -951,8 +1280,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final activePlatform = activePlayer?.platform;
       if (activePlatform is NativePlayer) {
         try {
-          final activeCurrent =
-              await activePlatform.getProperty('hwdec-current');
+          final activeCurrent = await activePlatform.getProperty(
+            'hwdec-current',
+          );
           if (activeCurrent.isNotEmpty &&
               activeCurrent != 'no' &&
               activeCurrent != 'auto' &&
@@ -1055,20 +1385,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm == true;
 
   List<AudioStream> get _localAudioPanelStreams => <AudioStream>[
-        _localTrackService.autoAudioStream(),
-        ..._localEmbeddedAudioStreams,
-      ];
+    _localTrackService.autoAudioStream(),
+    ..._localEmbeddedAudioStreams,
+  ];
 
   List<SubtitleStream> get _localSubtitlePanelStreams => <SubtitleStream>[
-        ..._localEmbeddedSubtitleStreams,
-        ..._localSidecarSubtitleStreams,
-        ..._localServerExternalSubtitles,
-      ];
+    ..._localEmbeddedSubtitleStreams,
+    ..._localSidecarSubtitleStreams,
+    ..._localServerExternalSubtitles,
+  ];
 
   bool _isLocalEmbeddedSubtitleStream(SubtitleStream? subtitle) {
     return _isLocalMode &&
         _localTrackService.isLocalEmbeddedSubtitle(subtitle) &&
-        _localEmbeddedSubtitleStreams.any((stream) => stream.guid == subtitle!.guid);
+        _localEmbeddedSubtitleStreams.any(
+          (stream) => stream.guid == subtitle!.guid,
+        );
   }
 
   bool _isLocalSidecarSubtitleStream(SubtitleStream? subtitle) {
@@ -1076,18 +1408,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   String _cacheBudget(PlaybackSourceLease source) => playbackCacheBytes(
-        baseUrl: ref.read(preferencesManagerProvider).getBaseUrl(),
-        playUri: source.playUri,
-        session: _playingInfoCache,
-      ).toString();
+    baseUrl: ref.read(preferencesManagerProvider).getBaseUrl(),
+    playUri: source.playUri,
+    session: _playingInfoCache,
+  ).toString();
 
   Future<void> _refreshCacheBudget() async {
     final source = _playbackSources.active;
     final platform = _player?.platform;
     if (source == null || platform is! NativePlayer) return;
     try {
-      await platform.setProperty('demuxer-max-bytes', _cacheBudget(source),
-          waitForInitialization: false);
+      await platform.setProperty(
+        'demuxer-max-bytes',
+        _cacheBudget(source),
+        waitForInitialization: false,
+      );
     } catch (error) {
       if (mounted && source.isCurrent) {
         AppTalker.warning('Player', 'Cache budget update failed: $error');
@@ -1096,25 +1431,24 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   Future<void> _applyDirectLinkCachePolicy(
-      Player player, PlaybackSourceLease source) async {
+    Player player,
+    PlaybackSourceLease source,
+  ) async {
     final platform = player.platform;
     if (platform is! NativePlayer) {
       return;
     }
 
     final isDirectLink = _playingInfoCache?.isUseDirectLink == true;
-    final cachePauseWait =
-        isDirectLink ? _directLinkMpvCachePauseWait : _defaultMpvCachePauseWait;
+    final cachePauseWait = isDirectLink
+        ? _directLinkMpvCachePauseWait
+        : _defaultMpvCachePauseWait;
     final readAheadSeconds = isDirectLink
         ? _directLinkMpvReadAheadSeconds
         : _defaultMpvReadAheadSeconds;
     final demuxerMaxBytes = _cacheBudget(source);
     source.ensureCurrent(isConsumerCurrent: () => mounted);
-    await platform.setProperty(
-      'cache',
-      'yes',
-      waitForInitialization: false,
-    );
+    await platform.setProperty('cache', 'yes', waitForInitialization: false);
     source.ensureCurrent(isConsumerCurrent: () => mounted);
     await platform.setProperty(
       'demuxer-readahead-secs',
@@ -1210,8 +1544,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _strmStartupTimer?.cancel();
     _strmStartupTimer = Timer(_cloudDirectVerifyTimeout, () {
       final player = _player;
-      if (!mounted || !source.isCurrent || _visibleVideoSource == source ||
-          player == null || !player.state.playing) {
+      if (!mounted ||
+          !source.isCurrent ||
+          _visibleVideoSource == source ||
+          player == null ||
+          !player.state.playing) {
         return;
       }
       unawaited(player.pause());
@@ -1226,7 +1563,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   PlaybackSourceLease? _visibleVideoSource;
   PlaybackSourceLease? _checkingVideoSource;
 
-  Future<void> _checkVideoOutput(Player player, PlaybackSourceLease source) async {
+  Future<void> _checkVideoOutput(
+    Player player,
+    PlaybackSourceLease source,
+  ) async {
     if (_checkingVideoSource == source || _visibleVideoSource == source) return;
     _checkingVideoSource = source;
     try {
@@ -1239,8 +1579,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (mounted && source.isCurrent && player.state.playing) {
         _strmStartupTimer?.cancel();
         if (_isStrmDirect) {
-          AppTalker.info('Player',
-              'STRM video output ready at ${player.state.position.inMilliseconds}ms');
+          AppTalker.info(
+            'Player',
+            'STRM video output ready at ${player.state.position.inMilliseconds}ms',
+          );
         }
         setState(() => _visibleVideoSource = source);
       }
@@ -1276,6 +1618,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       );
       _hlsSubtitleRepository?.onPlaybackPosition(positionMilliseconds);
       _danmakuPosition.value = position;
+      _pushNativeClock(position);
+      _pushNativeDanmakuProgress(position);
       _introSkipController.dispatch(PositionChanged(positionMilliseconds));
       unawaited(_updateAdaptiveCachePausePolicy());
     });
@@ -1453,8 +1797,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     for (final device in _audioDevices) {
       // mpv may also list its own "auto" pseudo-device; collapse it onto ours.
       if (device.name == 'auto') continue;
-      final label =
-          device.description.isNotEmpty ? device.description : device.name;
+      final label = device.description.isNotEmpty
+          ? device.description
+          : device.name;
       options.add(AudioOutputOption(name: device.name, label: label));
     }
     return options;
@@ -1482,8 +1827,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   void _syncEmbeddedSubtitleTracks(Tracks tracks) {
-    _embeddedSubtitleTracks =
-        _directLinkSubtitleTrackResolver.embeddedTracksOf(tracks.subtitle);
+    _embeddedSubtitleTracks = _directLinkSubtitleTrackResolver.embeddedTracksOf(
+      tracks.subtitle,
+    );
   }
 
   void _setupDirectLinkEmbeddedSubtitleTracking(PlaybackSourceLease source) {
@@ -1510,9 +1856,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (pendingGuid == null || pendingGuid != currentSubtitleGuid) {
         return;
       }
-      unawaited(_tryApplyPendingDirectLinkEmbeddedSubtitleSwitch(
-        requestToken: _embeddedSubtitleSwitchToken,
-      ));
+      unawaited(
+        _tryApplyPendingDirectLinkEmbeddedSubtitleSwitch(
+          requestToken: _embeddedSubtitleSwitchToken,
+        ),
+      );
     });
   }
 
@@ -1547,35 +1895,40 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       }
     });
 
-    subscription = player.stream.tracks.listen((tracks) {
-      if (!source.isCurrent ||
-          !mounted ||
-          loadToken != _loadRequestToken ||
-          !identical(player, _player)) {
-        cleanup();
-        if (!completer.isCompleted) completer.complete(false);
-        return;
-      }
-      final embeddedTracks =
-          _directLinkSubtitleTrackResolver.embeddedTracksOf(tracks.subtitle);
-      if (embeddedTracks.isNotEmpty) {
+    subscription = player.stream.tracks.listen(
+      (tracks) {
+        if (!source.isCurrent ||
+            !mounted ||
+            loadToken != _loadRequestToken ||
+            !identical(player, _player)) {
+          cleanup();
+          if (!completer.isCompleted) completer.complete(false);
+          return;
+        }
+        final embeddedTracks = _directLinkSubtitleTrackResolver
+            .embeddedTracksOf(tracks.subtitle);
+        if (embeddedTracks.isNotEmpty) {
+          cleanup();
+          if (!completer.isCompleted) {
+            _syncEmbeddedSubtitleTracks(tracks);
+            completer.complete(true);
+          }
+        }
+      },
+      onError: (_) {
         cleanup();
         if (!completer.isCompleted) {
-          _syncEmbeddedSubtitleTracks(tracks);
-          completer.complete(true);
+          completer.complete(false);
         }
-      }
-    }, onError: (_) {
-      cleanup();
-      if (!completer.isCompleted) {
-        completer.complete(false);
-      }
-    });
+      },
+    );
 
     final bool result;
     try {
-      result = await source.guard(() => completer.future,
-          isConsumerCurrent: () => mounted && loadToken == _loadRequestToken);
+      result = await source.guard(
+        () => completer.future,
+        isConsumerCurrent: () => mounted && loadToken == _loadRequestToken,
+      );
     } finally {
       cleanup();
     }
@@ -1611,63 +1964,62 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (!mounted || _hasSetupProviderListeners) return;
     _hasSetupProviderListeners = true;
 
-    ref.listenManual<MediaPState>(
-      mediaPViewModelProvider,
-      (previous, next) {
-        if (!mounted) return;
+    ref.listenManual<MediaPState>(mediaPViewModelProvider, (previous, next) {
+      if (!mounted) return;
 
-        final previousError = previous?.error;
-        final nextError = next.error;
-        if (nextError != null &&
-            nextError.isNotEmpty &&
-            nextError != previousError) {
-          AppTalker.warning('Player', 'mediaP state error: $nextError');
-        }
+      final previousError = previous?.error;
+      final nextError = next.error;
+      if (nextError != null &&
+          nextError.isNotEmpty &&
+          nextError != previousError) {
+        AppTalker.warning('Player', 'mediaP state error: $nextError');
+      }
 
-        final previousQuitReqId = previous?.quitResponse?.reqId;
-        final nextQuitResponse = next.quitResponse;
-        if (nextQuitResponse != null &&
-            nextQuitResponse.reqId != previousQuitReqId) {
-          unawaited(_handleQuitSuccess(nextQuitResponse));
-        }
+      final previousQuitReqId = previous?.quitResponse?.reqId;
+      final nextQuitResponse = next.quitResponse;
+      if (nextQuitResponse != null &&
+          nextQuitResponse.reqId != previousQuitReqId) {
+        unawaited(_handleQuitSuccess(nextQuitResponse));
+      }
 
-        final previousResetQualityReqId = previous?.resetQualityResponse?.reqId;
-        final nextResetQualityResponse = next.resetQualityResponse;
-        if (nextResetQualityResponse != null &&
-            nextResetQualityResponse.reqId != previousResetQualityReqId) {
-          _handleResetQualitySuccess(nextResetQualityResponse);
-        }
+      final previousResetQualityReqId = previous?.resetQualityResponse?.reqId;
+      final nextResetQualityResponse = next.resetQualityResponse;
+      if (nextResetQualityResponse != null &&
+          nextResetQualityResponse.reqId != previousResetQualityReqId) {
+        _handleResetQualitySuccess(nextResetQualityResponse);
+      }
 
-        final previousResetAudioReqId = previous?.resetAudioResponse?.reqId;
-        final nextResetAudioResponse = next.resetAudioResponse;
-        if (nextResetAudioResponse != null &&
-            nextResetAudioResponse.reqId != previousResetAudioReqId) {
-          _handleResetAudioSuccess(nextResetAudioResponse);
-        }
+      final previousResetAudioReqId = previous?.resetAudioResponse?.reqId;
+      final nextResetAudioResponse = next.resetAudioResponse;
+      if (nextResetAudioResponse != null &&
+          nextResetAudioResponse.reqId != previousResetAudioReqId) {
+        _handleResetAudioSuccess(nextResetAudioResponse);
+      }
 
-        final previousResetSubtitleReqId =
-            previous?.resetSubtitleResponse?.reqId;
-        final nextResetSubtitleResponse = next.resetSubtitleResponse;
-        if (nextResetSubtitleResponse != null &&
-            nextResetSubtitleResponse.reqId != previousResetSubtitleReqId) {
-          unawaited(_handleResetSubtitleSuccess(nextResetSubtitleResponse));
-        }
-      },
-    );
+      final previousResetSubtitleReqId = previous?.resetSubtitleResponse?.reqId;
+      final nextResetSubtitleResponse = next.resetSubtitleResponse;
+      if (nextResetSubtitleResponse != null &&
+          nextResetSubtitleResponse.reqId != previousResetSubtitleReqId) {
+        unawaited(_handleResetSubtitleSuccess(nextResetSubtitleResponse));
+      }
+    });
 
-    ref.listenManual<SubtitleSettings>(
-      subtitleSettingsProvider,
-      (previous, next) {
-        if (!mounted || _areSubtitleSettingsEqual(previous, next)) return;
-        if (_isCurrentSubtitleMpvAdjustable) {
-          unawaited(_applySubtitleSettingsToMpv(next));
-          return;
-        }
-        if (previous?.offsetSeconds != next.offsetSeconds) {
-          _syncSubtitleOffsetToHlsRepository(next);
-        }
-      },
-    );
+    ref.listenManual<SubtitleSettings>(subtitleSettingsProvider, (
+      previous,
+      next,
+    ) {
+      if (!mounted || _areSubtitleSettingsEqual(previous, next)) return;
+      // Native text layer needs the latest font size / vertical position
+      // even when mpv owns the subtitle track.
+      _pushNativeSubtitleSnapshot();
+      if (_isCurrentSubtitleMpvAdjustable) {
+        unawaited(_applySubtitleSettingsToMpv(next));
+        return;
+      }
+      if (previous?.offsetSeconds != next.offsetSeconds) {
+        _syncSubtitleOffsetToHlsRepository(next);
+      }
+    });
 
     ref.listenManual<SettingsState>(settingsProvider, (previous, next) {
       if (!mounted ||
@@ -1693,46 +2045,47 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       },
     );
 
-    ref.listenManual<SkipSwitchesState>(
-      skipSwitchesControllerProvider,
-      (previous, next) {
-        if (!mounted) return;
-        if (previous?.skipIntro == next.skipIntro &&
-            previous?.skipCredits == next.skipCredits &&
-            previous?.skipRecap == next.skipRecap &&
-            previous?.skipPreview == next.skipPreview &&
-            previous?.skipCommercial == next.skipCommercial) {
-          return;
-        }
-        _resolveAndDispatchSkipSegments();
-        setState(() {});
-      },
-    );
+    ref.listenManual<SkipSwitchesState>(skipSwitchesControllerProvider, (
+      previous,
+      next,
+    ) {
+      if (!mounted) return;
+      if (previous?.skipIntro == next.skipIntro &&
+          previous?.skipCredits == next.skipCredits &&
+          previous?.skipRecap == next.skipRecap &&
+          previous?.skipPreview == next.skipPreview &&
+          previous?.skipCommercial == next.skipCommercial) {
+        return;
+      }
+      _resolveAndDispatchSkipSegments();
+      setState(() {});
+    });
 
-    ref.listenManual<EpisodeAnalysisState>(
-      episodeAnalysisControllerProvider,
-      (previous, next) {
-        if (!mounted) return;
-        // When the intro/outro analysis request fails, temporarily disable the
-        // smart skip switch for this session.
-        final analysisFailed = next.errorMessage != null &&
-            !next.isPolling &&
-            next.smartSegments == null;
-        if (analysisFailed && !_sessionSmartSkipDisabled) {
-          _sessionSmartSkipDisabled = true;
-        }
-        if (previous?.smartSegments == next.smartSegments &&
-            previous?.errorMessage == next.errorMessage &&
-            previous?.isPolling == next.isPolling &&
-            previous?.status == next.status &&
-            previous?.episodeGuid == next.episodeGuid &&
-            !analysisFailed) {
-          return;
-        }
-        _resolveAndDispatchSkipSegments();
-        setState(() {});
-      },
-    );
+    ref.listenManual<EpisodeAnalysisState>(episodeAnalysisControllerProvider, (
+      previous,
+      next,
+    ) {
+      if (!mounted) return;
+      // When the intro/outro analysis request fails, temporarily disable the
+      // smart skip switch for this session.
+      final analysisFailed =
+          next.errorMessage != null &&
+          !next.isPolling &&
+          next.smartSegments == null;
+      if (analysisFailed && !_sessionSmartSkipDisabled) {
+        _sessionSmartSkipDisabled = true;
+      }
+      if (previous?.smartSegments == next.smartSegments &&
+          previous?.errorMessage == next.errorMessage &&
+          previous?.isPolling == next.isPolling &&
+          previous?.status == next.status &&
+          previous?.episodeGuid == next.episodeGuid &&
+          !analysisFailed) {
+        return;
+      }
+      _resolveAndDispatchSkipSegments();
+      setState(() {});
+    });
   }
 
   /// Whether the active session plays netdisk (网盘) or STRM media. The server
@@ -1776,8 +2129,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final playConfig = cache?.playConfig;
     final smartSkipEnabled = _effectiveSmartSkipEnabled();
     final analysisState = ref.read(episodeAnalysisControllerProvider);
-    final smartSegments =
-        smartSkipEnabled ? analysisState.smartSegments : null;
+    final smartSegments = smartSkipEnabled ? analysisState.smartSegments : null;
     // While the server's intro analysis is still expected to report for this
     // episode, hold back the manual intro fallback. The manual intro starts
     // at 0, so the controller skips it as soon as playback advances inside it
@@ -1785,9 +2137,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     // real (usually shorter) intro. Once the analysis settles (segments
     // arrive, it fails, or there is nothing to analyze), this re-resolves and
     // the manual fallback becomes eligible again.
-    final isEpisode = cache?.isEpisode == true ||
+    final isEpisode =
+        cache?.isEpisode == true ||
         MediaType.tryParse(cache?.item?.type) == MediaType.episode;
-    final smartIntroPending = isEpisode &&
+    final smartIntroPending =
+        isEpisode &&
         smartSkipEnabled &&
         analysisState.smartSegments == null &&
         analysisState.errorMessage == null &&
@@ -1798,8 +2152,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _resolvedSkipSegments = _skipSegmentResolver.resolve(
       episodeGuid: cache?.itemGuid ?? _currentItemGuid,
       smartSegments: smartSegments,
-      manualSkipOpeningSeconds:
-          smartIntroPending ? 0 : (playConfig?.skipOpening ?? 0),
+      manualSkipOpeningSeconds: smartIntroPending
+          ? 0
+          : (playConfig?.skipOpening ?? 0),
       manualSkipEndingSeconds: playConfig?.skipEnding ?? 0,
       durationMilliseconds: _duration > 0 ? _duration : null,
       switches: SkipSwitches(
@@ -1817,7 +2172,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final cache = _playingInfoCache;
     if (_isLocalMode && !_localServerMetadataAvailable) {
       unawaited(
-        ref.read(episodeAnalysisControllerProvider.notifier).updateContext(
+        ref
+            .read(episodeAnalysisControllerProvider.notifier)
+            .updateContext(
               isEpisode: false,
               serviceEnabled: false,
               smartSkipEnabled: false,
@@ -1830,8 +2187,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final settings = ref.read(settingsProvider);
     final smartSkipSettings = ref.read(smartSkipSettingsControllerProvider);
     unawaited(
-      ref.read(episodeAnalysisControllerProvider.notifier).updateContext(
-            isEpisode: cache?.isEpisode == true ||
+      ref
+          .read(episodeAnalysisControllerProvider.notifier)
+          .updateContext(
+            isEpisode:
+                cache?.isEpisode == true ||
                 MediaType.tryParse(cache?.item?.type) == MediaType.episode,
             serviceEnabled: settings.flyNarwhalServerEnabled,
             // Netdisk/STRM sources cannot be analyzed server-side; skip the
@@ -1847,7 +2207,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   PlayerThumbnailController? _watchThumbnails() {
     final cache = _playingInfoCache;
     final guid = cache?.currentVideoStream?.mediaGuid;
-    if (!_isInitialized || guid == null || guid.isEmpty ||
+    if (!_isInitialized ||
+        guid == null ||
+        guid.isEmpty ||
         cache?.isEpisode == true ||
         MediaType.tryParse(cache?.item?.type) == MediaType.episode) {
       return null;
@@ -1896,8 +2258,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final phase = _nextEpisode != null
         ? NextEpisodeLoadPhase.available
         : _nextEpisodeLoadPhase == NextEpisodeLoadPhase.loading
-            ? NextEpisodeLoadPhase.failed
-            : _nextEpisodeLoadPhase;
+        ? NextEpisodeLoadPhase.failed
+        : _nextEpisodeLoadPhase;
     _introSkipController.dispatch(
       NextEpisodeWaitCompleted(
         sessionGeneration: action.sessionGeneration,
@@ -1959,7 +2321,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (_showSubtitleSearchDialog) return;
     final currentFile = _playingInfoCache?.currentFileStream;
     if (currentFile == null || currentFile.guid.isEmpty) {
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerInfoMissingSearchSubtitle,
             style: ToastStyle.liquidGlass,
             type: ToastType.info,
@@ -1984,20 +2348,25 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 subtitle.trimId: subtitle.guid,
           },
           onSearch: (language) {
-            return ref.read(fileRepositoryProvider).searchSubtitles(
+            return ref
+                .read(fileRepositoryProvider)
+                .searchSubtitles(
                   mediaGuid: currentFile.guid,
                   language: language,
                 );
           },
           onDownload: (item) async {
             try {
-              final subtitleStream =
-                  await ref.read(fileRepositoryProvider).downloadSubtitle(
-                        mediaGuid: currentFile.guid,
-                        trimId: item.trimId,
-                      );
+              final subtitleStream = await ref
+                  .read(fileRepositoryProvider)
+                  .downloadSubtitle(
+                    mediaGuid: currentFile.guid,
+                    trimId: item.trimId,
+                  );
               if (!mounted) return subtitleStream.guid;
-              ref.read(toastManagerProvider.notifier).showToast(
+              ref
+                  .read(toastManagerProvider.notifier)
+                  .showToast(
                     _l10n.playerSubtitleDownloadSuccess,
                     style: ToastStyle.liquidGlass,
                     type: ToastType.success,
@@ -2007,7 +2376,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               return subtitleStream.guid;
             } catch (error) {
               if (mounted) {
-                ref.read(toastManagerProvider.notifier).showToast(
+                ref
+                    .read(toastManagerProvider.notifier)
+                    .showToast(
                       _l10n.playerSubtitleDownloadFailed('$error'),
                       style: ToastStyle.liquidGlass,
                       type: ToastType.failed,
@@ -2019,12 +2390,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           },
           onDownloadSimilar: (item, subtitleGuid) async {
             try {
-              await ref.read(fileRepositoryProvider).predownloadSimilarSubtitle(
+              await ref
+                  .read(fileRepositoryProvider)
+                  .predownloadSimilarSubtitle(
                     mediaGuid: currentFile.guid,
                     subtitleGuid: subtitleGuid,
                   );
               if (!mounted) return;
-              ref.read(toastManagerProvider.notifier).showToast(
+              ref
+                  .read(toastManagerProvider.notifier)
+                  .showToast(
                     _l10n.playerSubtitleTaskCreated,
                     style: ToastStyle.liquidGlass,
                     type: ToastType.success,
@@ -2032,7 +2407,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   );
             } catch (error) {
               if (mounted) {
-                ref.read(toastManagerProvider.notifier).showToast(
+                ref
+                    .read(toastManagerProvider.notifier)
+                    .showToast(
                       _l10n.playerSubtitleTaskFailed,
                       style: ToastStyle.liquidGlass,
                       type: ToastType.failed,
@@ -2077,7 +2454,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     try {
       await ref.read(fileRepositoryProvider).deleteSubtitle(subtitle.guid);
       if (!mounted) return;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerSubtitleDeleteSuccess,
             style: ToastStyle.liquidGlass,
             type: ToastType.success,
@@ -2086,7 +2465,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       unawaited(_refreshSubtitleStreams());
     } catch (error) {
       if (!mounted) return;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerSubtitleDeleteFailed('$error'),
             style: ToastStyle.liquidGlass,
             type: ToastType.failed,
@@ -2102,12 +2483,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (mediaGuid == null || mediaGuid.isEmpty) return;
 
     try {
-      await ref.read(fileRepositoryProvider).predownloadSimilarSubtitle(
+      await ref
+          .read(fileRepositoryProvider)
+          .predownloadSimilarSubtitle(
             mediaGuid: mediaGuid,
             subtitleGuid: subtitle.guid,
           );
       if (!mounted) return;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerSubtitleTaskCreated,
             style: ToastStyle.liquidGlass,
             type: ToastType.success,
@@ -2115,7 +2500,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           );
     } catch (error) {
       if (!mounted) return;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerSubtitleTaskFailed,
             style: ToastStyle.liquidGlass,
             type: ToastType.failed,
@@ -2128,7 +2515,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (_showAddNasSubtitleDialog) return;
     final mediaGuid = _playingInfoCache?.currentFileStream?.guid ?? '';
     if (mediaGuid.isEmpty) {
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerInfoMissingAddNasSubtitle,
             style: ToastStyle.liquidGlass,
             type: ToastType.info,
@@ -2151,7 +2540,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   .read(fileRepositoryProvider)
                   .markSubtitle(mediaGuid, paths);
               if (!mounted) return;
-              ref.read(toastManagerProvider.notifier).showToast(
+              ref
+                  .read(toastManagerProvider.notifier)
+                  .showToast(
                     _l10n.playerSubtitleAddNasSuccess,
                     style: ToastStyle.liquidGlass,
                     type: ToastType.success,
@@ -2170,7 +2561,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               // mark API is always the target. Prefer the entry from the
               // refreshed stream list; fall back to the API-provided object
               // when it is not listed yet.
-              final targetSubtitle = _streamInfo?.subtitleStreams
+              final targetSubtitle =
+                  _streamInfo?.subtitleStreams
                       ?.where((s) => s.guid == markResult.guid)
                       .firstOrNull ??
                   markResult.toSubtitleStream();
@@ -2207,11 +2599,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   Future<void> _pickAndUploadLocalSubtitle() async {
     if (_isUploadingLocalSubtitle) return;
-    final mediaGuid = _playInfo?.mediaGuid ??
+    final mediaGuid =
+        _playInfo?.mediaGuid ??
         _playingInfoCache?.currentFileStream?.guid ??
         '';
     if (mediaGuid.isEmpty) {
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerInfoMissingUploadSubtitle,
             style: ToastStyle.liquidGlass,
             type: ToastType.info,
@@ -2257,7 +2652,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
     if (!mounted) return;
 
-    final target = _streamInfo?.subtitleStreams
+    final target =
+        _streamInfo?.subtitleStreams
             ?.where((s) => s.guid == uploaded.guid)
             .firstOrNull ??
         uploaded;
@@ -2284,7 +2680,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
     if (!mounted) return;
 
-    final target = _streamInfo?.subtitleStreams
+    final target =
+        _streamInfo?.subtitleStreams
             ?.where((s) => s.guid == downloaded.guid)
             .firstOrNull ??
         downloaded;
@@ -2306,6 +2703,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     ref.read(danmakuControllerProvider.notifier).clear();
     _danmakuPosition.value = Duration.zero;
     _danmakuResetGeneration++;
+    _resetNativeTimeline(targetUs: 0, reason: 'mediaSwitch');
     _disposeHlsSubtitleSession();
     _resetDirectLinkEmbeddedSubtitleState();
     _playRecordTimer?.cancel();
@@ -2346,10 +2744,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     unawaited(() async {
       try {
-        await ref.read(mediaPViewModelProvider.notifier).quit(
-              MediaPRequest(playLink: playLink),
-              updateState: false,
-            );
+        await ref
+            .read(mediaPViewModelProvider.notifier)
+            .quit(MediaPRequest(playLink: playLink), updateState: false);
       } catch (e) {
         AppTalker.warning('Player', 'quit media failed: $e');
       }
@@ -2362,7 +2759,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     String? audioGuid,
     String? subtitleGuid,
   }) async {
-    final isSameTarget = guid == _currentItemGuid &&
+    final isSameTarget =
+        guid == _currentItemGuid &&
         mediaGuid == _currentMediaGuid &&
         audioGuid == _requestedAudioGuid &&
         subtitleGuid == _requestedSubtitleGuid;
@@ -2397,7 +2795,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         !_isNasHostedUrl(playUri)) {
       return strmPlaybackHeaders(cloudHeader);
     }
-    final isNasProxy = playUri.contains('/v/api/v1/media/range') ||
+    final isNasProxy =
+        playUri.contains('/v/api/v1/media/range') ||
         playUri.contains('/v/api/v1/wp/m3u8') ||
         _isNasHostedUrl(playUri);
 
@@ -2460,10 +2859,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     try {
       await _closePlaybackSource();
     } catch (error, stackTrace) {
-      AppTalker.error('Player',
-          error: error,
-          stackTrace: stackTrace,
-          message: 'failed playback source cleanup failed');
+      AppTalker.error(
+        'Player',
+        error: error,
+        stackTrace: stackTrace,
+        message: 'failed playback source cleanup failed',
+      );
     }
   }
 
@@ -2511,8 +2912,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _decodedVideoWidth = 0;
       _decodedVideoHeight = 0;
       _resetDirectLinkEmbeddedSubtitleState();
-      await source.guard(() => _applyDirectLinkCachePolicy(player, source),
-          isConsumerCurrent: isCurrent);
+      await source.guard(
+        () => _applyDirectLinkCachePolicy(player, source),
+        isConsumerCurrent: isCurrent,
+      );
 
       // STRM uses the file-scoped start option. A corrective seek during
       // remote index loading can discard the first range before it decodes.
@@ -2522,76 +2925,110 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final platform = player.platform;
       if (platform is NativePlayer) {
         await source.guard(
-            () => platform.setProperty(
-                'start',
-                startPositionMs > 0 && fileStart == null
-                    ? (startPositionMs / 1000).toStringAsFixed(3)
-                    : 'none'),
-            isConsumerCurrent: isCurrent);
+          () => platform.setProperty(
+            'start',
+            startPositionMs > 0 && fileStart == null
+                ? (startPositionMs / 1000).toStringAsFixed(3)
+                : 'none',
+          ),
+          isConsumerCurrent: isCurrent,
+        );
       }
       await openPlaybackSource(
         source: source,
         configureSsl: (uri) => applySslTrustToPlayer(player, uri),
         isConsumerCurrent: isCurrent,
-        open: () => player.open(
-          Media(source.playUri,
+        // Tell the composition host a new media generation starts before mpv
+        // is actually asked to load, so stale frames from the previous
+        // generation cannot be mistaken for this one's first frame.
+        open: () {
+          _beginCompositionMedia(
+            requestToken: _loadRequestToken,
+            // The initial load opens paused and resumes after the surface
+            // mounts; the native path resumes only after a submitted frame
+            // for the current generation (see PlaybackCompositionSession).
+            openPaused: !resumeWhenReady,
+          );
+          return player.open(
+            Media(
+              source.playUri,
               start: fileStart,
-              httpHeaders:
-                  source.playerHeaders.isEmpty ? null : source.playerHeaders),
-          // Opening with `play: true` lets mpv emit audio the instant it
-          // decodes, which happens before the Flutter video surface is in the
-          // tree - the source of the "sound first, picture later" start. The
-          // initial load opens paused and resumes after the surface mounts;
-          // later opens (quality switches, reopens) have a surface already and
-          // may start immediately.
-          play: resumeWhenReady,
-        ),
+              httpHeaders: source.playerHeaders.isEmpty
+                  ? null
+                  : source.playerHeaders,
+            ),
+            // Opening with `play: true` lets mpv emit audio the instant it
+            // decodes, which happens before the Flutter video surface is in the
+            // tree - the source of the "sound first, picture later" start. The
+            // initial load opens paused and resumes after the surface mounts;
+            // later opens (quality switches, reopens) have a surface already and
+            // may start immediately.
+            play: resumeWhenReady,
+          );
+        },
       );
       _setupDirectLinkEmbeddedSubtitleTracking(source);
       // mpv consumes `start` when the media loads, so the write above is lost
       // whenever the previous source left a position behind - playback then
       // starts at 0 and only the correction seek catches up, which shows a
       // flash of the opening. Re-applying it after open guarantees the target.
-      if (platform is NativePlayer && startPositionMs > 0 && fileStart == null) {
+      if (platform is NativePlayer &&
+          startPositionMs > 0 &&
+          fileStart == null) {
         await source.guard(
-            () => platform.setProperty(
-                'start', (startPositionMs / 1000).toStringAsFixed(3)),
-            isConsumerCurrent: isCurrent);
+          () => platform.setProperty(
+            'start',
+            (startPositionMs / 1000).toStringAsFixed(3),
+          ),
+          isConsumerCurrent: isCurrent,
+        );
       }
       final deferAudio = _isStrmDirect && !resumeWhenReady;
       if (_playingInfoCache?.isUseDirectLink == true && !deferAudio) {
         await source.guard(
-            () => _applyInitialDirectLinkAudioTrack(source: source),
-            isConsumerCurrent: isCurrent);
+          () => _applyInitialDirectLinkAudioTrack(source: source),
+          isConsumerCurrent: isCurrent,
+        );
       }
 
       if (_isSupportedExternalSubtitle(currentSubtitleStream)) {
-        _applyExternalSubtitleAsync(currentSubtitleStream!, _loadRequestToken,
-            source: source);
+        _applyExternalSubtitleAsync(
+          currentSubtitleStream!,
+          _loadRequestToken,
+          source: source,
+        );
       } else if (_isDirectLinkEmbeddedSubtitle(currentSubtitleStream)) {
         final tracksReady = await source.guard(
-            () => _waitForDirectLinkEmbeddedSubtitleTracks(
-                subtitleStream: currentSubtitleStream,
-                loadToken: _loadRequestToken,
-                source: source),
-            isConsumerCurrent: isCurrent);
+          () => _waitForDirectLinkEmbeddedSubtitleTracks(
+            subtitleStream: currentSubtitleStream,
+            loadToken: _loadRequestToken,
+            source: source,
+          ),
+          isConsumerCurrent: isCurrent,
+        );
         if (tracksReady) {
           await source.guard(
-              () => _applyCurrentSubtitleTrack(currentSubtitleStream,
-                  source: source),
-              isConsumerCurrent: isCurrent);
+            () => _applyCurrentSubtitleTrack(
+              currentSubtitleStream,
+              source: source,
+            ),
+            isConsumerCurrent: isCurrent,
+          );
         } else {
           _pendingEmbeddedSubtitleGuid = currentSubtitleStream!.guid;
         }
       } else {
         await source.guard(
-            () => _applyCurrentSubtitleTrack(currentSubtitleStream,
-                source: source),
-            isConsumerCurrent: isCurrent);
+          () =>
+              _applyCurrentSubtitleTrack(currentSubtitleStream, source: source),
+          isConsumerCurrent: isCurrent,
+        );
       }
       if (fileStart == null) {
-        await source.guard(() => _verifyAndCorrectResume(startPositionMs, source),
-            isConsumerCurrent: isCurrent);
+        await source.guard(
+          () => _verifyAndCorrectResume(startPositionMs, source),
+          isConsumerCurrent: isCurrent,
+        );
       }
       // The initial load opens paused (see [resumeWhenReady]); its caller
       // resumes once the video surface is mounted and painted. Every other
@@ -2640,8 +3077,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
-  void _queuePlayRecordUpdate(
-      {int? positionMs, PlayingInfoCache? cacheOverride}) {
+  void _queuePlayRecordUpdate({
+    int? positionMs,
+    PlayingInfoCache? cacheOverride,
+  }) {
     if (!_isInitialized) return;
     if (_isLocalMode && !_localServerMetadataAvailable) return;
 
@@ -2655,8 +3094,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     unawaited(() async {
       try {
         // Resolve the current instance metadata right before sending play/record.
-        final instanceContext =
-            await ref.read(playerInstanceContextServiceProvider).loadContext();
+        final instanceContext = await ref
+            .read(playerInstanceContextServiceProvider)
+            .loadContext();
         final request = _buildPlayRecordRequest(
           positionSeconds: targetMs ~/ 1000,
           instanceId: instanceContext.instanceId,
@@ -2734,8 +3174,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       qualities: directQualities,
       cloudStorageType: cloudStorageType,
     );
-    final visibleQualities =
-        filtered.qualities.isNotEmpty ? filtered.qualities : directQualities;
+    final visibleQualities = filtered.qualities.isNotEmpty
+        ? filtered.qualities
+        : directQualities;
     final visibleOriginalIndices = filtered.originalIndices.isNotEmpty
         ? filtered.originalIndices
         : List<int>.generate(directQualities.length, (i) => i);
@@ -2754,13 +3195,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         : null;
     _playingInfoCache = cache.copyWith(
       playLink: null,
-      playRecordLink:
-          _sessionCoordinator.ensureDirectPlayRecordLink(cache.playRecordLink),
+      playRecordLink: _sessionCoordinator.ensureDirectPlayRecordLink(
+        cache.playRecordLink,
+      ),
       isUseDirectLink: true,
       directLinkQualityIndex: originalIndex,
       currentQualities: convertedQualities ?? cache.currentQualities,
-      currentQuality:
-          isCloud ? convertedQualities!.first : cache.currentQuality,
+      currentQuality: isCloud
+          ? convertedQualities!.first
+          : cache.currentQuality,
     );
     ref
         .read(playerViewModelProvider.notifier)
@@ -2796,9 +3239,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
-  Future<void> _handleQuitSuccess(
-    MediaResetQualityResponse response,
-  ) async {
+  Future<void> _handleQuitSuccess(MediaResetQualityResponse response) async {
     ref.read(mediaPViewModelProvider.notifier).clearQuitResponse();
     if (response.result != 'succ' || _player == null) {
       return;
@@ -2806,8 +3247,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     try {
       final startPositionMs = _player!.state.position.inMilliseconds;
-      final source =
-          await _reopenPlaybackWithDirectLink(startPositionMs: startPositionMs);
+      final source = await _reopenPlaybackWithDirectLink(
+        startPositionMs: startPositionMs,
+      );
 
       if (source == null) return;
       final verified = await _verifyPlaybackStarted(
@@ -2835,7 +3277,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (e is PlaybackSourceSuperseded) return;
       AppTalker.warning('Player', 'handle quit success failed: $e');
       if (mounted) {
-        ref.read(toastManagerProvider.notifier).showToast(
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
               _l10n.playerSwitchOriginalQualityFailed('$e'),
               style: ToastStyle.liquidGlass,
               type: ToastType.failed,
@@ -2922,15 +3366,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       }
       final dio = ref.read(dioClientProvider).dio;
       final baseUrl = ref.read(preferencesManagerProvider).getBaseUrl() ?? '';
-      final subtitlePlaylistUrl = cache.playLink != null &&
+      final subtitlePlaylistUrl =
+          cache.playLink != null &&
               baseUrl.isNotEmpty &&
               _sessionCoordinator.looksLikeM3u8(cache.playLink!)
           ? (await _sessionCoordinator.preparePlaySourceForMediaKit(
-              playUri:
-                  _sessionCoordinator.absolutePlayUrl(baseUrl, cache.playLink!),
+              playUri: _sessionCoordinator.absolutePlayUrl(
+                baseUrl,
+                cache.playLink!,
+              ),
               currentSubtitleStream: cache.currentSubtitleStream,
-            ))
-              .subtitlePlaylistUrl
+            )).subtitlePlaylistUrl
           : null;
       final startPositionMs = _player?.state.position.inMilliseconds ?? 0;
       _prepareHlsSubtitleOverlayMode(
@@ -2947,7 +3393,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           loadToken: _loadRequestToken,
         );
         _applyExternalSubtitleAsync(
-            cache.currentSubtitleStream!, _loadRequestToken);
+          cache.currentSubtitleStream!,
+          _loadRequestToken,
+        );
         if (mounted) {
           setState(() {
             _isSubtitleSwitching = false;
@@ -2976,12 +3424,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         }
       }
     } catch (e) {
-      AppTalker.warning(
-        'Player',
-        'handle reset subtitle success failed: $e',
-      );
+      AppTalker.warning('Player', 'handle reset subtitle success failed: $e');
       if (mounted) {
-        ref.read(toastManagerProvider.notifier).showToast(
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
               _l10n.playerSubtitleSwitchFailed('$e'),
               style: ToastStyle.liquidGlass,
               type: ToastType.failed,
@@ -3014,6 +3461,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       resetDanmaku: () => _danmakuResetGeneration++,
       updateDanmakuPosition: (targetMilliseconds) {
         _danmakuPosition.value = Duration(milliseconds: targetMilliseconds);
+        _resetNativeTimeline(targetUs: targetMilliseconds * 1000);
       },
       updatePlayRecord: (targetMilliseconds) {
         _queuePlayRecordUpdate(
@@ -3031,7 +3479,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   Future<void> _verifyAndCorrectResume(
-      int startPositionMs, PlaybackSourceLease source) async {
+    int startPositionMs,
+    PlaybackSourceLease source,
+  ) async {
     final player = _player;
     if (player == null || startPositionMs <= 0) return;
 
@@ -3130,7 +3580,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (!_isDirectLinkTranscodePlayback) return all;
     return all
         .where(
-            (subtitle) => subtitle.isExternal == 1 || subtitle.extraFile == 1)
+          (subtitle) => subtitle.isExternal == 1 || subtitle.extraFile == 1,
+        )
         .toList();
   }
 
@@ -3197,8 +3648,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         _isDirectLinkEmbeddedSubtitle(subtitleStream);
   }
 
-  Future<void> _applySubtitleSettingsToMpv(SubtitleSettings settings,
-      {PlaybackSourceLease? source}) async {
+  Future<void> _applySubtitleSettingsToMpv(
+    SubtitleSettings settings, {
+    PlaybackSourceLease? source,
+  }) async {
     final player = _player;
     if (player == null || !_isCurrentSubtitleMpvAdjustable) {
       return;
@@ -3221,7 +3674,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       );
       source?.ensureCurrent(isConsumerCurrent: () => mounted);
       await platform.setProperty(
-          'sub-scale', settings.fontScale.toStringAsFixed(3));
+        'sub-scale',
+        settings.fontScale.toStringAsFixed(3),
+      );
       source?.ensureCurrent(isConsumerCurrent: () => mounted);
       await platform.setProperty(
         'sub-font',
@@ -3275,8 +3730,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         await player.setSubtitleTrack(
           SubtitleTrack.data(
             content,
-            title:
-                subtitleStream.title.isNotEmpty ? subtitleStream.title : null,
+            title: subtitleStream.title.isNotEmpty
+                ? subtitleStream.title
+                : null,
             language: subtitleStream.language.isNotEmpty
                 ? subtitleStream.language
                 : null,
@@ -3284,8 +3740,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         );
         source?.ensureCurrent(isConsumerCurrent: () => mounted);
         _updatePositionLockedSubtitle(content, subtitleStream.format);
-        await _applySubtitleSettingsToMpv(ref.read(subtitleSettingsProvider),
-            source: source);
+        await _applySubtitleSettingsToMpv(
+          ref.read(subtitleSettingsProvider),
+          source: source,
+        );
       } catch (e) {
         if (e is PlaybackSourceSuperseded || source?.isCurrent == false) return;
         AppTalker.warning('Player', 'apply external subtitle async failed: $e');
@@ -3294,7 +3752,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   SubtitleTrack? _resolveDirectLinkSubtitleTrack(
-      SubtitleStream subtitleStream) {
+    SubtitleStream subtitleStream,
+  ) {
     final cache = _playingInfoCache;
     if (cache == null) {
       return null;
@@ -3347,8 +3806,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     source?.ensureCurrent(isConsumerCurrent: () => mounted);
     _pendingEmbeddedSubtitleGuid = null;
-    await _applySubtitleSettingsToMpv(ref.read(subtitleSettingsProvider),
-        source: source);
+    await _applySubtitleSettingsToMpv(
+      ref.read(subtitleSettingsProvider),
+      source: source,
+    );
     return true;
   }
 
@@ -3383,7 +3844,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _selectedSubtitleGuid = previousSubtitle?.guid;
       return;
     }
-    ref.read(toastManagerProvider.notifier).showToast(
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
           _l10n.playerSubtitleSwitchFailed('$error'),
           style: ToastStyle.liquidGlass,
           type: ToastType.failed,
@@ -3411,8 +3874,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
 
     try {
-      final applied =
-          await _applyDirectLinkEmbeddedSubtitleTrack(targetSubtitle);
+      final applied = await _applyDirectLinkEmbeddedSubtitleTrack(
+        targetSubtitle,
+      );
       if (!applied || requestToken != _embeddedSubtitleSwitchToken) {
         return;
       }
@@ -3438,9 +3902,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final requestToken = ++_embeddedSubtitleSwitchToken;
     _pendingEmbeddedSubtitleGuid = targetSubtitle.guid;
     _pendingEmbeddedSubtitlePrevious = previousSubtitle;
-    unawaited(_tryApplyPendingDirectLinkEmbeddedSubtitleSwitch(
-      requestToken: requestToken,
-    ));
+    unawaited(
+      _tryApplyPendingDirectLinkEmbeddedSubtitleSwitch(
+        requestToken: requestToken,
+      ),
+    );
   }
 
   Future<void> _applyCurrentSubtitleTrack(
@@ -3466,7 +3932,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         final error = StateError(
           'Unable to resolve embedded subtitle track for ${subtitleStream.guid}',
         );
-        AppTalker.warning('Player', 'apply local embedded subtitle failed: $error');
+        AppTalker.warning(
+          'Player',
+          'apply local embedded subtitle failed: $error',
+        );
         if (strict) {
           throw error;
         }
@@ -3479,7 +3948,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       try {
         await _applyLocalSidecarSubtitle(subtitleStream);
       } catch (error) {
-        AppTalker.warning('Player', 'apply local sidecar subtitle failed: $error');
+        AppTalker.warning(
+          'Player',
+          'apply local sidecar subtitle failed: $error',
+        );
         if (strict) rethrow;
       }
       return;
@@ -3500,8 +3972,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       }
 
       final applied = await _applyDirectLinkEmbeddedSubtitleTrack(
-          subtitleStream,
-          source: source);
+        subtitleStream,
+        source: source,
+      );
       if (!applied) {
         final error = StateError(
           'Unable to resolve embedded subtitle track for ${subtitleStream.guid}',
@@ -3547,8 +4020,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       );
       source?.ensureCurrent(isConsumerCurrent: () => mounted);
       _updatePositionLockedSubtitle(content, subtitleStream.format);
-      await _applySubtitleSettingsToMpv(ref.read(subtitleSettingsProvider),
-          source: source);
+      await _applySubtitleSettingsToMpv(
+        ref.read(subtitleSettingsProvider),
+        source: source,
+      );
     } catch (e) {
       source?.ensureCurrent(isConsumerCurrent: () => mounted);
       AppTalker.warning('Player', 'apply external subtitle failed: $e');
@@ -3574,6 +4049,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _hlsSubtitleTextsListener = null;
     _hlsSubtitleTexts.value = const [];
     _useHlsSubtitleOverlay = false;
+    _pushNativeSubtitleSnapshot();
   }
 
   void _prepareHlsSubtitleOverlayMode({
@@ -3581,7 +4057,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     required String? subtitlePlaylistUrl,
   }) {
     _disposeHlsSubtitleSession();
-    final shouldUseOverlay = subtitleStream != null &&
+    final shouldUseOverlay =
+        subtitleStream != null &&
         subtitleStream.isExternal != 1 &&
         subtitlePlaylistUrl != null &&
         subtitlePlaylistUrl.isNotEmpty;
@@ -3611,14 +4088,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       return;
     }
     final sessionToken = ++_hlsSessionToken;
-    unawaited(_configureHlsSubtitleSession(
-      dio: dio,
-      subtitleStream: subtitleStream,
-      subtitlePlaylistUrl: subtitlePlaylistUrl,
-      startPositionMs: startPositionMs,
-      sessionToken: sessionToken,
-      loadToken: loadToken,
-    ));
+    unawaited(
+      _configureHlsSubtitleSession(
+        dio: dio,
+        subtitleStream: subtitleStream,
+        subtitlePlaylistUrl: subtitlePlaylistUrl,
+        startPositionMs: startPositionMs,
+        sessionToken: sessionToken,
+        loadToken: loadToken,
+      ),
+    );
   }
 
   Future<void> _configureHlsSubtitleSession({
@@ -3650,7 +4129,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       await repository
           .initialize(startPositionMs: startPositionMs)
           .timeout(_hlsSubtitleInitTimeout);
-      final isStaleSession = !mounted ||
+      final isStaleSession =
+          !mounted ||
           _hlsSessionToken != sessionToken ||
           (loadToken != null && loadToken != _loadRequestToken);
       if (isStaleSession) {
@@ -3663,6 +4143,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           return;
         }
         _hlsSubtitleTexts.value = repository.visibleTexts.value;
+        _pushNativeSubtitleSnapshot();
       }
 
       repository.visibleTexts.addListener(listener);
@@ -3670,19 +4151,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _hlsSubtitleTextsListener = listener;
       _hlsSubtitleTexts.value = repository.visibleTexts.value;
       _useHlsSubtitleOverlay = true;
+      _pushNativeSubtitleSnapshot();
       AppTalker.info(
         'Player',
         'hls subtitle overlay enabled: playlist=$subtitlePlaylistUrl',
       );
     } catch (e) {
       repository.dispose();
-      AppTalker.warning(
-        'Player',
-        'hls subtitle overlay init failed: $e',
-      );
+      AppTalker.warning('Player', 'hls subtitle overlay init failed: $e');
       if (_hlsSessionToken == sessionToken) {
         _hlsSubtitleTexts.value = const [];
         _useHlsSubtitleOverlay = false;
+        _pushNativeSubtitleSnapshot();
       }
     }
   }
@@ -3877,7 +4357,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           progressAnchorMs = stopwatch.elapsedMilliseconds;
         }
         lastPositionMs = positionMs;
-        final isStalledOpen = state.duration.inMilliseconds > 0 &&
+        final isStalledOpen =
+            state.duration.inMilliseconds > 0 &&
             decodedWidth <= 0 &&
             !state.playing &&
             state.buffer.inMilliseconds <= 0;
@@ -3938,7 +4419,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final fileStream = cache?.currentFileStream;
     if (cache == null || videoStream == null || fileStream == null) return null;
 
-    final audioGuid = cache.currentAudioStream?.guid ??
+    final audioGuid =
+        cache.currentAudioStream?.guid ??
         _selectedAudioGuid ??
         _requestedAudioGuid ??
         _playInfo?.audioGuid ??
@@ -3976,8 +4458,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   DanmakuRequest _buildDanmakuRequest(PlayInfoResponse playInfo) {
     final item = playInfo.item;
     final isSeason = MediaType.tryParse(playInfo.type) != MediaType.movie;
-    final parentGuid =
-        item.parentGuid.isNotEmpty ? item.parentGuid : playInfo.parentGuid;
+    final parentGuid = item.parentGuid.isNotEmpty
+        ? item.parentGuid
+        : playInfo.parentGuid;
     return DanmakuRequest(
       doubanId: item.imdbId ?? '',
       episodeNumber: item.episodeNumber,
@@ -3991,21 +4474,24 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   void _captureLocalEmbeddedTracks(Tracks tracks, {bool notify = false}) {
-    final audioTracks =
-        _directLinkAudioTrackResolver.embeddedTracksOf(tracks.audio);
-    final subtitleTracks =
-        _directLinkSubtitleTrackResolver.embeddedTracksOf(tracks.subtitle);
+    final audioTracks = _directLinkAudioTrackResolver.embeddedTracksOf(
+      tracks.audio,
+    );
+    final subtitleTracks = _directLinkSubtitleTrackResolver.embeddedTracksOf(
+      tracks.subtitle,
+    );
     if (audioTracks.isNotEmpty || _localEmbeddedAudioTrackIds == null) {
-      _localEmbeddedAudioTrackIds =
-          audioTracks.map((track) => track.id).toSet();
+      _localEmbeddedAudioTrackIds = audioTracks
+          .map((track) => track.id)
+          .toSet();
       if (audioTracks.isNotEmpty) {
         _localCapturedAudioTracks = audioTracks;
       }
     }
-    if (subtitleTracks.isNotEmpty ||
-        _localEmbeddedSubtitleTrackIds == null) {
-      _localEmbeddedSubtitleTrackIds =
-          subtitleTracks.map((track) => track.id).toSet();
+    if (subtitleTracks.isNotEmpty || _localEmbeddedSubtitleTrackIds == null) {
+      _localEmbeddedSubtitleTrackIds = subtitleTracks
+          .map((track) => track.id)
+          .toSet();
       if (subtitleTracks.isNotEmpty) {
         _localCapturedSubtitleTracks = subtitleTracks;
       }
@@ -4014,25 +4500,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   void _applyLocalTrackSnapshot(Tracks tracks, {bool notify = true}) {
-    final audioTracks =
-        _directLinkAudioTrackResolver.embeddedTracksOf(tracks.audio);
-    final subtitleTracks =
-        _directLinkSubtitleTrackResolver.embeddedTracksOf(tracks.subtitle);
+    final audioTracks = _directLinkAudioTrackResolver.embeddedTracksOf(
+      tracks.audio,
+    );
+    final subtitleTracks = _directLinkSubtitleTrackResolver.embeddedTracksOf(
+      tracks.subtitle,
+    );
     // Until an explicitly added sidecar/server subtitle enters mpv's track
     // list, keep absorbing the real embedded tracks: mpv can publish them in
     // more than one track-list update, and at EOF it reports an empty list
     // that must not wipe out the tracks already discovered.
     if (!_localTrackCaptureSealed) {
       if (audioTracks.isNotEmpty) {
-        _localEmbeddedAudioTrackIds =
-            audioTracks.map((track) => track.id).toSet();
+        _localEmbeddedAudioTrackIds = audioTracks
+            .map((track) => track.id)
+            .toSet();
         _localCapturedAudioTracks = audioTracks;
       } else {
         _localEmbeddedAudioTrackIds ??= <String>{};
       }
       if (subtitleTracks.isNotEmpty) {
-        _localEmbeddedSubtitleTrackIds =
-            subtitleTracks.map((track) => track.id).toSet();
+        _localEmbeddedSubtitleTrackIds = subtitleTracks
+            .map((track) => track.id)
+            .toSet();
         _localCapturedSubtitleTracks = subtitleTracks;
       } else {
         _localEmbeddedSubtitleTrackIds ??= <String>{};
@@ -4040,33 +4530,37 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
     final capturedAudioIds = _localEmbeddedAudioTrackIds;
     final capturedSubtitleIds = _localEmbeddedSubtitleTrackIds;
-    final visibleAudioTracks =
-        audioTracks.isNotEmpty ? audioTracks : _localCapturedAudioTracks;
+    final visibleAudioTracks = audioTracks.isNotEmpty
+        ? audioTracks
+        : _localCapturedAudioTracks;
     final visibleSubtitleTracks = subtitleTracks.isNotEmpty
         ? subtitleTracks
         : _localCapturedSubtitleTracks;
     _embeddedAudioTracks = capturedAudioIds == null
         ? const <AudioTrack>[]
         : visibleAudioTracks
-            .where((track) => capturedAudioIds.contains(track.id))
-            .toList(growable: false);
+              .where((track) => capturedAudioIds.contains(track.id))
+              .toList(growable: false);
     _embeddedSubtitleTracks = capturedSubtitleIds == null
         ? const <SubtitleTrack>[]
         : visibleSubtitleTracks
-            .where((track) => capturedSubtitleIds.contains(track.id))
-            .toList(growable: false);
-    _localEmbeddedAudioStreams =
-        _localTrackService.audioStreamsFromTracks(_embeddedAudioTracks);
-    _localEmbeddedSubtitleStreams =
-        _localTrackService.subtitleStreamsFromTracks(_embeddedSubtitleTracks);
+              .where((track) => capturedSubtitleIds.contains(track.id))
+              .toList(growable: false);
+    _localEmbeddedAudioStreams = _localTrackService.audioStreamsFromTracks(
+      _embeddedAudioTracks,
+    );
+    _localEmbeddedSubtitleStreams = _localTrackService
+        .subtitleStreamsFromTracks(_embeddedSubtitleTracks);
     if (_selectedAudioGuid == null ||
-        !_localAudioPanelStreams
-            .any((audio) => audio.guid == _selectedAudioGuid)) {
+        !_localAudioPanelStreams.any(
+          (audio) => audio.guid == _selectedAudioGuid,
+        )) {
       _selectedAudioGuid = LocalPlaybackTrackService.audioAutoGuid;
     }
     if (_selectedSubtitleGuid != null &&
-        !_localSubtitlePanelStreams
-            .any((subtitle) => subtitle.guid == _selectedSubtitleGuid)) {
+        !_localSubtitlePanelStreams.any(
+          (subtitle) => subtitle.guid == _selectedSubtitleGuid,
+        )) {
       _selectedSubtitleGuid = null;
       _requestedSubtitleGuid = null;
     }
@@ -4110,18 +4604,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final audioTracks = _directLinkAudioTrackResolver.embeddedTracksOf(
         tracks.audio,
       );
-      final subtitleTracks =
-          _directLinkSubtitleTrackResolver.embeddedTracksOf(tracks.subtitle);
+      final subtitleTracks = _directLinkSubtitleTrackResolver.embeddedTracksOf(
+        tracks.subtitle,
+      );
       if (audioTracks.isNotEmpty) {
-        _localEmbeddedAudioTrackIds =
-            audioTracks.map((track) => track.id).toSet();
+        _localEmbeddedAudioTrackIds = audioTracks
+            .map((track) => track.id)
+            .toSet();
         _localCapturedAudioTracks = audioTracks;
       } else {
         _localEmbeddedAudioTrackIds ??= <String>{};
       }
       if (subtitleTracks.isNotEmpty) {
-        _localEmbeddedSubtitleTrackIds =
-            subtitleTracks.map((track) => track.id).toSet();
+        _localEmbeddedSubtitleTrackIds = subtitleTracks
+            .map((track) => track.id)
+            .toSet();
         _localCapturedSubtitleTracks = subtitleTracks;
       } else {
         _localEmbeddedSubtitleTrackIds ??= <String>{};
@@ -4157,7 +4654,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final playInfo = _playInfo;
     final item = playInfo?.item ?? existing?.item;
     final audioList = _localAudioPanelStreams;
-    final selectedAudio = audioList
+    final selectedAudio =
+        audioList
             .where((audio) => audio.guid == _selectedAudioGuid)
             .firstOrNull ??
         audioList.first;
@@ -4165,9 +4663,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final selectedSubtitle = _selectedSubtitleGuid == null
         ? null
         : subtitleList
-            .where((subtitle) => subtitle.guid == _selectedSubtitleGuid)
-            .firstOrNull;
-    final itemGuid = playInfo?.item.guid ??
+              .where((subtitle) => subtitle.guid == _selectedSubtitleGuid)
+              .firstOrNull;
+    final itemGuid =
+        playInfo?.item.guid ??
         (widget.guid.isNotEmpty && widget.guid != 'local'
             ? widget.guid
             : existing?.itemGuid);
@@ -4177,8 +4676,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       itemGuid: itemGuid,
       parentGuid: playInfo?.parentGuid ?? existing?.parentGuid,
       item: item,
-      currentFileStream:
-          _streamInfo?.fileStream ?? existing?.currentFileStream,
+      currentFileStream: _streamInfo?.fileStream ?? existing?.currentFileStream,
       currentVideoStream:
           _streamInfo?.videoStream ?? existing?.currentVideoStream,
       currentAudioStream: selectedAudio,
@@ -4188,7 +4686,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       currentAudioStreamList: audioList,
       currentSubtitleStreamList: subtitleList,
       playLink: null,
-      playRecordLink: existing?.playRecordLink ??
+      playRecordLink:
+          existing?.playRecordLink ??
           _sessionCoordinator.ensureDirectPlayRecordLink(null),
       isUseDirectLink: true,
       playConfig: playInfo?.playConfig ?? existing?.playConfig,
@@ -4223,8 +4722,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               .where((subtitle) => subtitle.guid == _selectedSubtitleGuid)
               .firstOrNull,
         ) &&
-        !_localSidecarSubtitleStreams
-            .any((subtitle) => subtitle.guid == _selectedSubtitleGuid)) {
+        !_localSidecarSubtitleStreams.any(
+          (subtitle) => subtitle.guid == _selectedSubtitleGuid,
+        )) {
       _selectedSubtitleGuid = null;
     }
     _rebuildLocalPlayingInfoCache();
@@ -4244,8 +4744,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   Future<void> _loadLocalDanmaku({required int requestToken}) async {
     final controller = ref.read(danmakuControllerProvider.notifier);
-    final savedVisible =
-        ref.read(playerSettingsManagerProvider).getDanmakuVisible();
+    final savedVisible = ref
+        .read(playerSettingsManagerProvider)
+        .getDanmakuVisible();
 
     Future<bool> applyLocalDanmaku(List<Danmaku> list) async {
       if (!mounted || requestToken != _loadRequestToken || !_isLocalMode) {
@@ -4270,7 +4771,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final cacheGuid = widget.guid;
     if (cacheGuid.isNotEmpty && cacheGuid != 'local') {
       try {
-        final cached = await ref.read(danmakuCacheStoreProvider).load(cacheGuid);
+        final cached = await ref
+            .read(danmakuCacheStoreProvider)
+            .load(cacheGuid);
         if (!mounted || requestToken != _loadRequestToken) return;
         if (cached != null && cached.isNotEmpty) {
           if (await applyLocalDanmaku(cached)) return;
@@ -4293,8 +4796,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (_localDanmakuServerLoading) return false;
     _localDanmakuServerLoading = true;
     final controller = ref.read(danmakuControllerProvider.notifier);
-    final savedVisible =
-        ref.read(playerSettingsManagerProvider).getDanmakuVisible();
+    final savedVisible = ref
+        .read(playerSettingsManagerProvider)
+        .getDanmakuVisible();
 
     void markUnavailable() {
       if (!mounted || requestToken != _loadRequestToken) return;
@@ -4306,7 +4810,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     try {
       final settings = ref.read(settingsProvider);
-      final request = _parseLocalDanmakuRequest() ??
+      final request =
+          _parseLocalDanmakuRequest() ??
           (playInfo != null ? _buildDanmakuRequest(playInfo) : null);
       if (!settings.isFlyNarwhalServerAvailable ||
           ref.read(legacyAuthRestrictedProvider) ||
@@ -4326,7 +4831,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (mounted) setState(() {});
       return loaded;
     } catch (error) {
-      AppTalker.warning('Player', 'local danmaku server fallback failed: $error');
+      AppTalker.warning(
+        'Player',
+        'local danmaku server fallback failed: $error',
+      );
       markUnavailable();
       return false;
     } finally {
@@ -4346,9 +4854,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final playInfo = await service
           .getPlayInfo(itemGuid, mediaGuid: widget.mediaGuid)
           .timeout(const Duration(seconds: 12));
-      if (!mounted ||
-          requestToken != _loadRequestToken ||
-          !_isLocalMode) {
+      if (!mounted || requestToken != _loadRequestToken || !_isLocalMode) {
         return;
       }
       final mediaGuid = playInfo.mediaGuid.isNotEmpty
@@ -4360,9 +4866,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final streamInfo = await service
           .getStreamInfo(mediaGuid, ip: service.getIpHash(token))
           .timeout(const Duration(seconds: 12));
-      if (!mounted ||
-          requestToken != _loadRequestToken ||
-          !_isLocalMode) {
+      if (!mounted || requestToken != _loadRequestToken || !_isLocalMode) {
         return;
       }
       _playInfo = playInfo;
@@ -4417,7 +4921,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
   }
 
-  Future<void> _applyLocalMetadataResumeIfNeeded(PlayInfoResponse playInfo) async {
+  Future<void> _applyLocalMetadataResumeIfNeeded(
+    PlayInfoResponse playInfo,
+  ) async {
     if (_localMetadataResumeApplied || _localUserSeeked) return;
     final player = _player;
     if (player == null) return;
@@ -4436,13 +4942,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _lastCommandedSeekTarget = target;
       _timeline.value = (position: target, buffered: _bufferedPosition);
       _danmakuPosition.value = Duration(milliseconds: target);
+      _resetNativeTimeline(targetUs: target * 1000);
     } catch (error) {
       AppTalker.warning('Player', 'local resume seek failed: $error');
     }
   }
 
   Future<void> _refreshLocalServerExternalSubtitles() async {
-    final mediaGuid = _playInfo?.mediaGuid ??
+    final mediaGuid =
+        _playInfo?.mediaGuid ??
         _playingInfoCache?.currentVideoStream?.mediaGuid ??
         '';
     if (mediaGuid.isEmpty) return;
@@ -4457,14 +4965,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _localServerExternalSubtitles =
         (streamInfo.subtitleStreams ?? const <SubtitleStream>[])
             .where(
-              (subtitle) =>
-                  subtitle.isExternal == 1 || subtitle.extraFile == 1,
+              (subtitle) => subtitle.isExternal == 1 || subtitle.extraFile == 1,
             )
             .toList();
     _localServerMetadataAvailable = true;
     if (_selectedSubtitleGuid != null &&
-        !_localSubtitlePanelStreams
-            .any((subtitle) => subtitle.guid == _selectedSubtitleGuid)) {
+        !_localSubtitlePanelStreams.any(
+          (subtitle) => subtitle.guid == _selectedSubtitleGuid,
+        )) {
       _selectedSubtitleGuid = null;
       _requestedSubtitleGuid = null;
     }
@@ -4476,10 +4984,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   ) async {
     final player = _player;
     if (player == null) return false;
-    final trackId =
-        _localTrackService.embeddedSubtitleTrackId(subtitleStream);
-    final currentTracks =
-        _directLinkSubtitleTrackResolver.embeddedTracksOf(
+    final trackId = _localTrackService.embeddedSubtitleTrackId(subtitleStream);
+    final currentTracks = _directLinkSubtitleTrackResolver.embeddedTracksOf(
       player.state.tracks.subtitle,
     );
     if (currentTracks.isNotEmpty) {
@@ -4487,8 +4993,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _embeddedSubtitleTracks = capturedIds == null
           ? currentTracks
           : currentTracks
-              .where((track) => capturedIds.contains(track.id))
-              .toList(growable: false);
+                .where((track) => capturedIds.contains(track.id))
+                .toList(growable: false);
     }
     var targetTrack = _embeddedSubtitleTracks
         .where((track) => track.id == trackId)
@@ -4526,9 +5032,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     return true;
   }
 
-  Future<void> _applyLocalSidecarSubtitle(
-    SubtitleStream subtitleStream,
-  ) async {
+  Future<void> _applyLocalSidecarSubtitle(SubtitleStream subtitleStream) async {
     final player = _player;
     if (player == null) return;
     final path = _localTrackService.sidecarFilePath(subtitleStream);
@@ -4543,8 +5047,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     await player.setSubtitleTrack(
       SubtitleTrack.data(
         content,
-        title:
-            subtitleStream.title.isNotEmpty ? subtitleStream.title : null,
+        title: subtitleStream.title.isNotEmpty ? subtitleStream.title : null,
         language: subtitleStream.language.isNotEmpty
             ? subtitleStream.language
             : null,
@@ -4564,7 +5067,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final previousCache = _playingInfoCache;
     final previousSubtitle = previousCache?.currentSubtitleStream;
     if (subtitle != null && subtitle.guid != previousSubtitle?.guid) {
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _subtitleSwitchToastText(subtitle),
             style: ToastStyle.liquidGlass,
             type: ToastType.info,
@@ -4573,8 +5078,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
     _clearPendingEmbeddedSubtitleSwitch(advanceToken: true);
     if (subtitle != null &&
-        !_localSubtitlePanelStreams
-            .any((item) => item.guid == subtitle.guid) &&
+        !_localSubtitlePanelStreams.any((item) => item.guid == subtitle.guid) &&
         !_isLocalEmbeddedSubtitleStream(subtitle) &&
         !_isLocalSidecarSubtitleStream(subtitle)) {
       _localServerExternalSubtitles = [
@@ -4614,7 +5118,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             .updatePlayingInfo(previousCache);
       }
       AppTalker.warning('Player', 'local switch subtitle failed: $error');
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerSubtitleSwitchFailed('$error'),
             style: ToastStyle.liquidGlass,
             type: ToastType.failed,
@@ -4643,8 +5149,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _requestedAudioGuid = audio.guid;
     setState(() => _isLoading = true);
     try {
-      final currentAudioTracks =
-          _directLinkAudioTrackResolver.embeddedTracksOf(
+      final currentAudioTracks = _directLinkAudioTrackResolver.embeddedTracksOf(
         player.state.tracks.audio,
       );
       if (currentAudioTracks.isNotEmpty) {
@@ -4652,8 +5157,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         _embeddedAudioTracks = capturedIds == null
             ? currentAudioTracks
             : currentAudioTracks
-                .where((track) => capturedIds.contains(track.id))
-                .toList(growable: false);
+                  .where((track) => capturedIds.contains(track.id))
+                  .toList(growable: false);
       }
       if (!_isCurrentAudioSwitch(switchToken)) return;
       if (_localTrackService.isAutoAudio(audio) || audio.guid.isEmpty) {
@@ -4711,7 +5216,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     } catch (error, stackTrace) {
       if (_isCurrentAudioSwitch(switchToken)) {
         _requestedAudioGuid = null;
-        ref.read(toastManagerProvider.notifier).showToast(
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
               _l10n.playerSwitchAudioFailed('$error'),
               style: ToastStyle.liquidGlass,
               type: ToastType.failed,
@@ -4809,6 +5316,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         } catch (_) {}
       }
       _attachLocalTrackTracking(player);
+      _beginCompositionMedia(requestToken: requestToken, openPaused: true);
       await player.open(Media(localPath), play: false);
       if (!mounted || !isCurrent() || !identical(player, _player)) return;
       await _captureInitialLocalTracks(player);
@@ -4850,11 +5358,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _introSkipController.dispatch(
         EpisodeSessionStarted(
           episodeGuid: _currentItemGuid,
-          effectiveStartPositionMilliseconds:
-              fromBeginning ? 0 : (widget.initialPositionMs ?? 0),
+          effectiveStartPositionMilliseconds: fromBeginning
+              ? 0
+              : (widget.initialPositionMs ?? 0),
           segments: _resolvedSkipSegments,
-          isAutoPlayEnabled:
-              ref.read(playerOverlayControllerProvider).isAutoPlayEnabled,
+          isAutoPlayEnabled: ref
+              .read(playerOverlayControllerProvider)
+              .isAutoPlayEnabled,
           nextEpisodeLoadPhase: _nextEpisodeLoadPhase,
         ),
       );
@@ -4876,7 +5386,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         stackTrace: stackTrace,
         message: 'Error loading local media: $localPath',
       );
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerLoadFailed('$error'),
             style: ToastStyle.liquidGlass,
             type: ToastType.failed,
@@ -4948,7 +5460,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           return;
         }
         unawaited(
-          ref.read(danmakuControllerProvider.notifier).loadDanmaku(
+          ref
+              .read(danmakuControllerProvider.notifier)
+              .loadDanmaku(
                 _buildDanmakuRequest(result.playInfo),
                 allowLegacyKeyFallback: !capabilities.supportsModernContract,
               ),
@@ -5007,7 +5521,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           // transcode never produced frames (common when the NAS cannot proxy
           // a huge cloud file), show the same error guard the web player does
           // so the user can retry or switch to 网盘直连播放.
-          final isCloudProxy = !result.playingInfoCache.isUseDirectLink &&
+          final isCloudProxy =
+              !result.playingInfoCache.isUseDirectLink &&
               (result.playingInfoCache.streamInfo?.isCloudDirectMedia ?? false);
           if (isCloudProxy) {
             final verified = await _verifyPlaybackStarted(
@@ -5047,7 +5562,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       }
       _startHlsSubtitleSessionAsync(
         dio: dio,
-        subtitleStream: _playingInfoCache?.currentSubtitleStream ??
+        subtitleStream:
+            _playingInfoCache?.currentSubtitleStream ??
             result.playingInfoCache.currentSubtitleStream,
         subtitlePlaylistUrl: result.preparedPlaySource.subtitlePlaylistUrl,
         startPositionMs: startMs,
@@ -5072,8 +5588,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         final playerDuration = _player?.state.duration.inMilliseconds ?? 0;
         final serviceDuration =
             result.playingInfoCache.currentVideoStream!.duration > 0
-                ? result.playingInfoCache.currentVideoStream!.duration * 1000
-                : result.playInfo.item.duration * 1000;
+            ? result.playingInfoCache.currentVideoStream!.duration * 1000
+            : result.playInfo.item.duration * 1000;
         _duration = playerDuration > 0 ? playerDuration : serviceDuration;
         _currentResolution = _currentQuality?.resolution ?? '';
         _currentBitrate = _currentQuality?.bitrate;
@@ -5085,8 +5601,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         _nextEpisodeLoadPhase = result.nextEpisode != null
             ? NextEpisodeLoadPhase.available
             : result.playInfo.item.type == MediaType.episode.value
-                ? NextEpisodeLoadPhase.loading
-                : NextEpisodeLoadPhase.unavailable;
+            ? NextEpisodeLoadPhase.loading
+            : NextEpisodeLoadPhase.unavailable;
       });
       // The media was opened paused so mpv could not emit audio while the
       // opening awaits ran. Now that the surface is mounted, wait for one
@@ -5104,8 +5620,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           episodeGuid: _currentItemGuid,
           effectiveStartPositionMilliseconds: startMs,
           segments: _resolvedSkipSegments,
-          isAutoPlayEnabled:
-              ref.read(playerOverlayControllerProvider).isAutoPlayEnabled,
+          isAutoPlayEnabled: ref
+              .read(playerOverlayControllerProvider)
+              .isAutoPlayEnabled,
           nextEpisodeLoadPhase: _nextEpisodeLoadPhase,
         ),
       );
@@ -5125,7 +5642,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       // Probe which hardware decoders actually work for this file (in the
       // background, without touching the active player) so the
       // 指定硬件解码器 menu can list them.
-      if (source != null && source.isCurrent && !_cloudPlaybackErrorVisible &&
+      if (source != null &&
+          source.isCurrent &&
+          !_cloudPlaybackErrorVisible &&
           allowsDecoderProbe(
             result.playingInfoCache.streamInfo,
             candidateCount: _availableHwdec.length,
@@ -5153,7 +5672,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         stackTrace: st,
         message: 'Error loading media',
       );
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerLoadFailed('$e'),
             style: ToastStyle.liquidGlass,
             type: ToastType.failed,
@@ -5183,6 +5704,33 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   ) async {
     final player = _player;
     if (player == null) return;
+    if (_isNativeCompositionActive) {
+      final session = _compositionSession;
+      await session?.waitForReady();
+      final nativeResult = await _waitForNativeFirstFrameIfActive();
+      if (!mounted || !isCurrent() || !identical(player, _player)) return;
+      if (nativeResult != null) {
+        final ready = await session?.waitForReady();
+        if (!mounted || !isCurrent() || !identical(player, _player)) return;
+        if (ready?.isNativeReady == true) {
+          if (session != null &&
+              session.shouldResumeAfterFirstFrame(nativeResult)) {
+            _pushNativeSubtitleSnapshot();
+          } else {
+            AppTalker.warning(
+              'Player',
+              'native composition did not resume playback: '
+                  'outcome=${nativeResult.firstFrame.outcome.name} '
+                  'current=${nativeResult.isCurrentGeneration} '
+                  'openedPaused=${nativeResult.wasOpenedPaused}',
+            );
+            return;
+          }
+        }
+      }
+      // The host is not native-ready (texture fallback): run the legacy
+      // two-frame resume below.
+    }
     await WidgetsBinding.instance.endOfFrame;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || !isCurrent() || !identical(player, _player)) return;
@@ -5313,10 +5861,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (!mounted || pendingVisibility == null) {
         return;
       }
-      unawaited(_syncMacOSWindowButtonsVisibility(
-        visible: pendingVisibility,
-        force: pendingForce,
-      ));
+      unawaited(
+        _syncMacOSWindowButtonsVisibility(
+          visible: pendingVisibility,
+          force: pendingForce,
+        ),
+      );
     });
   }
 
@@ -5357,6 +5907,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       setState(() => _isPlaying = isPlaying);
     } else {
       _isPlaying = isPlaying;
+    }
+    if (wasPlaying != isPlaying) {
+      // State changes must reach the native timeline immediately (no throttle).
+      _pushNativeClock(_danmakuPosition.value, force: true);
     }
 
     // In PiP, keep controls pinned while paused; resume the idle timer on play.
@@ -5442,10 +5996,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   void _seekRelative(int milliseconds) {
     if (_player == null) return;
-    final target =
-        (_resolveRelativeSeekBase() + milliseconds).clamp(0, _duration).toInt();
-    final origin =
-        _isPipMode ? PlayerSeekOrigin.pipShortcut : PlayerSeekOrigin.keyboard;
+    final target = (_resolveRelativeSeekBase() + milliseconds)
+        .clamp(0, _duration)
+        .toInt();
+    final origin = _isPipMode
+        ? PlayerSeekOrigin.pipShortcut
+        : PlayerSeekOrigin.keyboard;
     _scheduleCoalescedSeek(target, origin);
   }
 
@@ -5562,12 +6118,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (player == null) return;
     final base = _resolveRelativeSeekBase();
     final target = (base + milliseconds).clamp(0, _duration).toInt();
-    final origin =
-        _isPipMode ? PlayerSeekOrigin.pipShortcut : PlayerSeekOrigin.keyboard;
+    final origin = _isPipMode
+        ? PlayerSeekOrigin.pipShortcut
+        : PlayerSeekOrigin.keyboard;
     _scheduleCoalescedSeek(target, origin);
-    final label =
-        milliseconds < 0 ? _l10n.playerSeekRewindTo : _l10n.playerSeekForwardTo;
-    ref.read(toastManagerProvider.notifier).showToast(
+    final label = milliseconds < 0
+        ? _l10n.playerSeekRewindTo
+        : _l10n.playerSeekForwardTo;
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
           _l10n.playerSeekTimeToast(label, formatDurationToDateTime(target)),
           style: ToastStyle.liquidGlass,
           type: ToastType.info,
@@ -5602,8 +6162,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       return;
     }
     final remaining = _keySeekReleaseDelay - heldFor;
-    final delay =
-        remaining < _keySeekQuietWindow ? remaining : _keySeekQuietWindow;
+    final delay = remaining < _keySeekQuietWindow
+        ? remaining
+        : _keySeekQuietWindow;
     _keySeekDebounceTimer = Timer(delay, _flushCoalescedSeek);
   }
 
@@ -5649,7 +6210,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       // Converge only on mpv's completed-seek reading. The reported position is
       // the optimistic echo and always equals the target right after a seek, so
       // treating it as confirmation makes this check a no-op.
-      final converged = completedSeekMs != null &&
+      final converged =
+          completedSeekMs != null &&
           (completedSeekMs - target).abs() <= toleranceMs;
       if (converged) {
         return;
@@ -5685,8 +6247,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       }
       final start = index + marker.length;
       final end = text.indexOf(',', start);
-      final slice =
-          end < 0 ? text.substring(start) : text.substring(start, end);
+      final slice = end < 0
+          ? text.substring(start)
+          : text.substring(start, end);
       final seconds = double.tryParse(slice);
       if (seconds == null) {
         return null;
@@ -5702,7 +6265,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final clampedVolume = newVolume.clamp(0.0, 1.0).toDouble();
     _setVolume(clampedVolume);
     _lastVolumeBeforeMute = 0.0;
-    ref.read(toastManagerProvider.notifier).showToast(
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
           _l10n.playerVolumeLabel('${(clampedVolume * 100).toInt()}'),
           style: ToastStyle.liquidGlass,
           type: ToastType.info,
@@ -5716,7 +6281,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (_volume > 0) {
       _lastVolumeBeforeMute = _volume;
       _setVolume(0.0);
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerVolumeMute,
             style: ToastStyle.liquidGlass,
             type: ToastType.info,
@@ -5724,10 +6291,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             coalesce: true,
           );
     } else {
-      final restoreVolume =
-          _lastVolumeBeforeMute > 0 ? _lastVolumeBeforeMute : 0.05;
+      final restoreVolume = _lastVolumeBeforeMute > 0
+          ? _lastVolumeBeforeMute
+          : 0.05;
       _setVolume(restoreVolume);
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerVolumeUnmuteLabel('${(restoreVolume * 100).toInt()}'),
             style: ToastStyle.liquidGlass,
             type: ToastType.info,
@@ -5756,10 +6326,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         message: 'toggle fullscreen failed',
       );
       if (mounted) {
-        ref.read(toastManagerProvider.notifier).showToast(
-            _l10n.playerToggleFullscreenFailed('$error'),
-            style: ToastStyle.liquidGlass,
-            type: ToastType.failed);
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
+              _l10n.playerToggleFullscreenFailed('$error'),
+              style: ToastStyle.liquidGlass,
+              type: ToastType.failed,
+            );
       }
     }
   }
@@ -5912,6 +6485,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     unawaited(
       ref.read(playerSettingsManagerProvider).setForceSdrColor(enabled),
     );
+    _pushNativeColorIntent();
     unawaited(_restartPlaybackForTranscodeSettings());
   }
 
@@ -5928,12 +6502,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (enabled == _isDirectLinkCdnRange) return;
     setState(() => _isDirectLinkCdnRange = enabled);
     unawaited(
-        ref.read(playerSettingsManagerProvider).setDirectLinkCdnRange(enabled));
+      ref.read(playerSettingsManagerProvider).setDirectLinkCdnRange(enabled),
+    );
     final player = _player;
     if (player == null) return;
-    unawaited(_reopenPlaybackWithDirectLink(
-      startPositionMs: player.state.position.inMilliseconds,
-    ));
+    unawaited(
+      _reopenPlaybackWithDirectLink(
+        startPositionMs: player.state.position.inMilliseconds,
+      ),
+    );
   }
 
   void _onDecodeModeChanged(String mode) {
@@ -5950,7 +6527,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (enabled == _isAudioPassthrough) return;
     setState(() => _isAudioPassthrough = enabled);
     unawaited(
-        ref.read(playerSettingsManagerProvider).setAudioPassthrough(enabled));
+      ref.read(playerSettingsManagerProvider).setAudioPassthrough(enabled),
+    );
     final player = _player;
     if (player != null) {
       unawaited(_applyAudioPassthrough(player));
@@ -5961,7 +6539,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (name == _audioOutputDeviceName) return;
     setState(() => _audioOutputDeviceName = name);
     unawaited(
-        ref.read(playerSettingsManagerProvider).setAudioOutputDevice(name));
+      ref.read(playerSettingsManagerProvider).setAudioOutputDevice(name),
+    );
     final player = _player;
     if (player != null) {
       unawaited(_applyAudioOutputDevice(player));
@@ -5990,13 +6569,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       setState(() => _isLoading = true);
       final currentPosition = player.state.position.inMilliseconds;
       final currentPlayLink = cache.playLink;
-      final hasTranscodeSession = !cache.isUseDirectLink &&
+      final hasTranscodeSession =
+          !cache.isUseDirectLink &&
           currentPlayLink != null &&
           currentPlayLink.isNotEmpty;
       // Direct link is only available for the original quality (and never
       // for Dolby Vision profile 5, which must stay on HLS), so restoring it
       // must not silently change a quality the user picked while forcing.
-      final restoreDirectLink = !_sessionCoordinator.transcodeForced &&
+      final restoreDirectLink =
+          !_sessionCoordinator.transcodeForced &&
           hasTranscodeSession &&
           _sessionCoordinator.supportsDirectLink(
             videoStream,
@@ -6007,13 +6588,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         // updateState: false — this flow drives the direct-link restore
         // itself, so the quit-response listener must not reopen the direct
         // link in parallel.
-        await ref.read(mediaPViewModelProvider.notifier).quit(
-              MediaPRequest(playLink: currentPlayLink),
-              updateState: false,
-            );
+        await ref
+            .read(mediaPViewModelProvider.notifier)
+            .quit(MediaPRequest(playLink: currentPlayLink), updateState: false);
         _ensurePlaybackOperation(isCurrent);
         final source = await _reopenPlaybackWithDirectLink(
-            startPositionMs: currentPosition);
+          startPositionMs: currentPosition,
+        );
         if (source == null) return;
         final verified = await _verifyPlaybackStarted(
           source: source,
@@ -6040,13 +6621,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           // updateState: false — this flow reopens playback itself via
           // play/play below, so the quit-response listener must not reopen
           // the direct link in parallel.
-          await ref.read(mediaPViewModelProvider.notifier).quit(
+          await ref
+              .read(mediaPViewModelProvider.notifier)
+              .quit(
                 MediaPRequest(playLink: currentPlayLink),
                 updateState: false,
               );
         }
         _ensurePlaybackOperation(isCurrent);
-        final audioGuid = cache.currentAudioStream?.guid ??
+        final audioGuid =
+            cache.currentAudioStream?.guid ??
             _selectedAudioGuid ??
             _requestedAudioGuid ??
             _playInfo?.audioGuid ??
@@ -6057,7 +6641,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           audioGuid: audioGuid,
           subtitleGuid: cache.currentSubtitleStream?.guid,
         );
-        final response = await ref.read(playerServiceProvider).playVideo(
+        final response = await ref
+            .read(playerServiceProvider)
+            .playVideo(
               PlayPlayRequest(
                 mediaGuid: playRequest.mediaGuid,
                 videoGuid: playRequest.videoGuid,
@@ -6075,8 +6661,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               ),
             );
         _ensurePlaybackOperation(isCurrent);
-        await _handlePlayPlaySuccess(response,
-            startPositionMs: currentPosition);
+        await _handlePlayPlaySuccess(
+          response,
+          startPositionMs: currentPosition,
+        );
       }
       _ensurePlaybackOperation(isCurrent);
       if (mounted) setState(() => _isLoading = false);
@@ -6088,7 +6676,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (e is PlaybackSourceSuperseded || !isCurrent()) return;
       AppTalker.warning('Player', 'restart for transcode settings failed: $e');
       if (mounted) {
-        ref.read(toastManagerProvider.notifier).showToast(
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
               _l10n.playerSwitchPlaybackSettingsFailed('$e'),
               style: ToastStyle.liquidGlass,
               type: ToastType.failed,
@@ -6098,9 +6688,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
   }
 
-  Widget _buildVideoView() {
-    final controller = _videoController!;
-    final ratio = _isPipMode ? null : _videoFillModeRatio;
+  Widget _buildLegacyVideoView(VideoController controller, double? ratio) {
     if (ratio == null) {
       return Video(
         controller: controller,
@@ -6137,6 +6725,35 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
+  Widget _buildVideoView() {
+    final compositionController = _compositionController;
+    final ratio = _isPipMode ? null : _videoFillModeRatio;
+    if (compositionController == null) {
+      // Legacy texture path keeps the original layout: Video fills the
+      // available space or a centered box with the requested fill ratio.
+      return _buildLegacyVideoView(_videoController!, ratio);
+    }
+    // The composition surface is kept in the tree for the whole player
+    // session so the platform view (native host or texture fallback) never
+    // tears down mid-session. The placeholder is drawn over it until a valid
+    // first frame arrives.
+    final surface = PlayerVideoSurface(
+      key: const ValueKey('player-video-surface'),
+      controller: compositionController,
+      fillRatio: ratio,
+      isPipMode: _isPipMode,
+      onSurfaceReady: _pushNativeColorIntent,
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        surface,
+        if (!_nativeFirstFrameReady)
+          const PlayerVideoPlaceholder(visible: true),
+      ],
+    );
+  }
+
   /// Fullscreen owns the window shape: release the ratio lock while in it,
   /// re-apply the setting once back in windowed mode.
   void _syncWindowAspectRatioWithFullscreen(bool isFullscreen) {
@@ -6163,8 +6780,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     final player = _player;
     if (player == null || !_isInitialized) {
-      ref.read(toastManagerProvider.notifier).showToast(_l10n.playerNotReady,
-          style: ToastStyle.liquidGlass, type: ToastType.info);
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
+            _l10n.playerNotReady,
+            style: ToastStyle.liquidGlass,
+            type: ToastType.info,
+          );
       return;
     }
 
@@ -6177,6 +6799,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         _isPipMode = true;
         _isPipHovered = true;
       });
+      // PiP v1 forces SDR output on the native host as well.
+      _pushNativeColorIntent();
       // Reveal controls on entry, then let the idle timer hide them.
       _restartPipIdleTimer();
       _dismissTransientPlayerUiBeforeExit();
@@ -6206,12 +6830,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       } catch (_) {}
       if (mounted) {
         setState(() => _isPipMode = false);
+        _pushNativeColorIntent();
         // PiP exit cleared the ratio lock; restore the player's setting.
         unawaited(_applyWindowAspectRatio());
-        ref.read(toastManagerProvider.notifier).showToast(
-            _l10n.playerEnterPipFailed('$error'),
-            style: ToastStyle.liquidGlass,
-            type: ToastType.failed);
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
+              _l10n.playerEnterPipFailed('$error'),
+              style: ToastStyle.liquidGlass,
+              type: ToastType.failed,
+            );
       }
     } finally {
       _isPipTransitioning = false;
@@ -6237,6 +6865,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         _isPipMode = false;
         _isPipHovered = false;
       });
+      _pushNativeColorIntent();
       _scheduleMacOSWindowButtonsSync(
         visible: ref.read(playerOverlayControllerProvider).isUiVisible,
         force: true,
@@ -6251,10 +6880,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         message: 'exit PiP failed',
       );
       if (mounted) {
-        ref.read(toastManagerProvider.notifier).showToast(
-            _l10n.playerExitPipFailed('$error'),
-            style: ToastStyle.liquidGlass,
-            type: ToastType.failed);
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
+              _l10n.playerExitPipFailed('$error'),
+              style: ToastStyle.liquidGlass,
+              type: ToastType.failed,
+            );
       }
     } finally {
       _isPipTransitioning = false;
@@ -6311,7 +6943,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
 
     unawaited(
-      ref.read(playerSettingsManagerProvider).setNetdiskQuality(
+      ref
+          .read(playerSettingsManagerProvider)
+          .setNetdiskQuality(
             quality.resolution,
             userGuid: ref.read(userInfoProvider).valueOrNull?.guid,
           ),
@@ -6339,8 +6973,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _playingInfoCache = cache.copyWith(
         currentQuality: quality,
         directLinkQualityIndex: targetIndex,
-        playRecordLink: _sessionCoordinator
-            .ensureDirectPlayRecordLink(cache.playRecordLink),
+        playRecordLink: _sessionCoordinator.ensureDirectPlayRecordLink(
+          cache.playRecordLink,
+        ),
       );
       ref
           .read(playerViewModelProvider.notifier)
@@ -6388,10 +7023,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (e is PlaybackSourceSuperseded || !isCurrent()) return;
       AppTalker.warning('Player', 'cloud direct quality switch failed: $e');
       if (mounted && _isCurrentCloudSwitch(switchToken)) {
-        ref.read(toastManagerProvider.notifier).showToast(
-            _l10n.playerSwitchQualityFailed('$e'),
-            style: ToastStyle.liquidGlass,
-            type: ToastType.failed);
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
+              _l10n.playerSwitchQualityFailed('$e'),
+              style: ToastStyle.liquidGlass,
+              type: ToastType.failed,
+            );
         setState(() => _isLoading = false);
       }
     }
@@ -6429,7 +7067,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final resolution = cache.currentQuality?.resolution;
       if (resolution != null && resolution.isNotEmpty) {
         unawaited(
-          ref.read(playerSettingsManagerProvider).setNetdiskQuality(
+          ref
+              .read(playerSettingsManagerProvider)
+              .setNetdiskQuality(
                 resolution,
                 userGuid: ref.read(userInfoProvider).valueOrNull?.guid,
               ),
@@ -6455,7 +7095,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       (q) => q.resolution == labels.first && !q.isM3u8,
     );
     unawaited(
-      ref.read(playerSettingsManagerProvider).setNetdiskQuality(
+      ref
+          .read(playerSettingsManagerProvider)
+          .setNetdiskQuality(
             target.resolution,
             userGuid: ref.read(userInfoProvider).valueOrNull?.guid,
           ),
@@ -6480,7 +7122,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Future<void> _persistCloudPlayMode(String mode) async {
     final cloudType =
         _playingInfoCache?.streamInfo?.cloudStorageInfo?.cloudStorageType;
-    await ref.read(playerSettingsManagerProvider).setCloudPlayMode(
+    await ref
+        .read(playerSettingsManagerProvider)
+        .setCloudPlayMode(
           cloudType,
           mode,
           userGuid: ref.read(userInfoProvider).valueOrNull?.guid,
@@ -6500,7 +7144,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     final cloudType = streamInfo.cloudStorageInfo?.cloudStorageType;
     final userGuid = ref.read(userInfoProvider).valueOrNull?.guid;
-    final alreadyInMode = (mode == CloudPlayMode.direct) ==
+    final alreadyInMode =
+        (mode == CloudPlayMode.direct) ==
         (cache.isUseDirectLink && cache.directLinkQualityIndex != null);
     if (alreadyInMode) return;
 
@@ -6512,10 +7157,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final label = mode == CloudPlayMode.direct
         ? _l10n.playerCloudModeDirect
         : _l10n.playerCloudModeNasProxy;
-    ref.read(toastManagerProvider.notifier).showToast(
-        _l10n.playerCloudModeSwitchedToast(label),
-        style: ToastStyle.liquidGlass,
-        type: ToastType.success);
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
+          _l10n.playerCloudModeSwitchedToast(label),
+          style: ToastStyle.liquidGlass,
+          type: ToastType.success,
+        );
 
     final switchToken = ++_cloudSwitchToken;
     final isCurrent = _capturePlaybackOperation();
@@ -6549,7 +7197,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             transcodeQualities,
             userGuid: userGuid,
           );
-          final audioGuid = cache.currentAudioStream?.guid ??
+          final audioGuid =
+              cache.currentAudioStream?.guid ??
               _selectedAudioGuid ??
               _requestedAudioGuid ??
               _playInfo?.audioGuid ??
@@ -6569,8 +7218,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           dio.options.receiveTimeout = const Duration(seconds: 60);
           PlayPlayResponse response;
           try {
-            response =
-                await ref.read(playerServiceProvider).playVideo(playRequest);
+            response = await ref
+                .read(playerServiceProvider)
+                .playVideo(playRequest);
           } finally {
             dio.options.receiveTimeout = previousReceiveTimeout;
           }
@@ -6594,8 +7244,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             _currentResolution = quality?.resolution ?? '';
             _currentBitrate = quality?.bitrate;
           });
-          final source = await _handlePlayPlaySuccess(response,
-              startPositionMs: currentPosition);
+          final source = await _handlePlayPlaySuccess(
+            response,
+            startPositionMs: currentPosition,
+          );
           if (!_isCurrentCloudSwitch(switchToken)) return;
 
           if (source == null) return;
@@ -6617,10 +7269,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             'Player',
             'NAS proxy play mode failed, falling back to direct: $e',
           );
-          ref.read(toastManagerProvider.notifier).showToast(
-              _l10n.playerCloudProxyFailedFallbackDirect,
-              style: ToastStyle.liquidGlass,
-              type: ToastType.info);
+          ref
+              .read(toastManagerProvider.notifier)
+              .showToast(
+                _l10n.playerCloudProxyFailedFallbackDirect,
+                style: ToastStyle.liquidGlass,
+                type: ToastType.info,
+              );
           if (!_isCurrentCloudSwitch(switchToken)) return;
           final directEntered = await _enterCloudDirectMode(
             switchToken: switchToken,
@@ -6654,10 +7309,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         message: 'cloud play mode switch failed',
       );
       if (mounted && _isCurrentCloudSwitch(switchToken)) {
-        ref.read(toastManagerProvider.notifier).showToast(
-            _l10n.playerSwitchPlayModeFailed('$e'),
-            style: ToastStyle.liquidGlass,
-            type: ToastType.failed);
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
+              _l10n.playerSwitchPlayModeFailed('$e'),
+              style: ToastStyle.liquidGlass,
+              type: ToastType.failed,
+            );
         setState(() => _isLoading = false);
       }
     }
@@ -6690,8 +7348,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       qualities: directQualities,
       cloudStorageType: cloudStorageType,
     );
-    final visibleQualities =
-        filtered.qualities.isNotEmpty ? filtered.qualities : directQualities;
+    final visibleQualities = filtered.qualities.isNotEmpty
+        ? filtered.qualities
+        : directQualities;
     final visibleOriginalIndices = filtered.originalIndices.isNotEmpty
         ? filtered.originalIndices
         : List<int>.generate(directQualities.length, (i) => i);
@@ -6711,13 +7370,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _ensurePlaybackOperation(isCurrent);
     if (!_isCurrentCloudSwitch(switchToken)) return false;
 
-    final convertedQualities =
-        visibleQualities.map((q) => q.toQualityResponse()).toList();
+    final convertedQualities = visibleQualities
+        .map((q) => q.toQualityResponse())
+        .toList();
     _playingInfoCache = cache.copyWith(
       isUseDirectLink: true,
       playLink: null,
-      playRecordLink:
-          _sessionCoordinator.ensureDirectPlayRecordLink(cache.playRecordLink),
+      playRecordLink: _sessionCoordinator.ensureDirectPlayRecordLink(
+        cache.playRecordLink,
+      ),
       directLinkQualityIndex: originalIndex,
       currentQualities: convertedQualities,
       currentQuality: convertedQualities[visibleIndex],
@@ -6732,7 +7393,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _currentBitrate = convertedQualities[visibleIndex].bitrate;
     });
     unawaited(
-      ref.read(playerSettingsManagerProvider).setCloudPlayMode(
+      ref
+          .read(playerSettingsManagerProvider)
+          .setCloudPlayMode(
             cache.streamInfo?.cloudStorageInfo?.cloudStorageType,
             CloudPlayMode.direct,
             userGuid: userGuid,
@@ -6766,13 +7429,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Future<void> _onSubtitleSelected(String? subtitleGuid) async {
     final stream = _isLocalMode
         ? (subtitleGuid == null
-            ? null
-            : _localSubtitlePanelStreams
-                .where((item) => item.guid == subtitleGuid)
-                .firstOrNull)
+              ? null
+              : _localSubtitlePanelStreams
+                    .where((item) => item.guid == subtitleGuid)
+                    .firstOrNull)
         : _streamInfo?.subtitleStreams
-            ?.where((item) => item.guid == subtitleGuid)
-            .firstOrNull;
+              ?.where((item) => item.guid == subtitleGuid)
+              .firstOrNull;
     await _switchSubtitleWithSessionFlow(stream);
   }
 
@@ -6789,7 +7452,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (videoStream == null || fileStream == null) return;
     // Persist the selected quality so the next playback session can restore it.
     unawaited(
-      ref.read(playerSettingsManagerProvider).setQuality(
+      ref
+          .read(playerSettingsManagerProvider)
+          .setQuality(
             quality.resolution,
             quality.bitrate,
             userGuid: ref.read(userInfoProvider).valueOrNull?.guid,
@@ -6826,7 +7491,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       }
       // resetQuality updates the current NAS session without opening media;
       // keep its lease until an operation actually replaces the playback source.
-      final resetsCurrentSession = !isTargetDirectLink &&
+      final resetsCurrentSession =
+          !isTargetDirectLink &&
           !cache.isUseDirectLink &&
           currentPlayLink != null;
       if (!resetsCurrentSession) {
@@ -6851,11 +7517,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (isTargetDirectLink &&
           !cache.isUseDirectLink &&
           currentPlayLink != null) {
-        await ref.read(mediaPViewModelProvider.notifier).quit(
-              MediaPRequest(playLink: currentPlayLink),
-            );
+        await ref
+            .read(mediaPViewModelProvider.notifier)
+            .quit(MediaPRequest(playLink: currentPlayLink));
       } else if (!cache.isUseDirectLink && currentPlayLink != null) {
-        await ref.read(mediaPViewModelProvider.notifier).resetQuality(
+        await ref
+            .read(mediaPViewModelProvider.notifier)
+            .resetQuality(
               MediaPRequest(
                 playLink: currentPlayLink,
                 quality: MediaPQuality(
@@ -6867,7 +7535,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               ),
             );
       } else {
-        final audioGuid = currentAudio?.guid ??
+        final audioGuid =
+            currentAudio?.guid ??
             _selectedAudioGuid ??
             _requestedAudioGuid ??
             _playInfo?.audioGuid ??
@@ -6895,8 +7564,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           ),
         );
         _ensurePlaybackOperation(isCurrent);
-        await _handlePlayPlaySuccess(response,
-            startPositionMs: currentPosition);
+        await _handlePlayPlaySuccess(
+          response,
+          startPositionMs: currentPosition,
+        );
       }
 
       _ensurePlaybackOperation(isCurrent);
@@ -6915,10 +7586,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _playingInfoCache = cache;
       ref.read(playerViewModelProvider.notifier).updatePlayingInfo(cache);
       AppTalker.warning('Player', 'switch quality failed: $e');
-      ref.read(toastManagerProvider.notifier).showToast(
-          _l10n.playerSwitchQualityFailed('$e'),
-          style: ToastStyle.liquidGlass,
-          type: ToastType.failed);
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
+            _l10n.playerSwitchQualityFailed('$e'),
+            style: ToastStyle.liquidGlass,
+            type: ToastType.failed,
+          );
       setState(() => _isLoading = false);
     }
   }
@@ -6991,7 +7665,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     } catch (error, stackTrace) {
       if (_isCurrentAudioSwitch(switchToken)) {
         _requestedAudioGuid = null;
-        ref.read(toastManagerProvider.notifier).showToast(
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
               _l10n.playerSwitchAudioFailed('$error'),
               style: ToastStyle.liquidGlass,
               type: ToastType.failed,
@@ -7044,25 +7720,31 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         completer.completeError(StateError('等待音频轨道超时'));
       }
     });
-    subscription = player.stream.tracks.listen((tracks) {
-      if (source != null && !source.isCurrent) return;
-      _embeddedAudioTracks =
-          _directLinkAudioTrackResolver.embeddedTracksOf(tracks.audio);
-      final resolvedTrack = resolveCurrentTracks();
-      if (resolvedTrack != null && !completer.isCompleted) {
-        completer.complete(resolvedTrack);
-      }
-    }, onError: (Object error) {
-      if (!completer.isCompleted) {
-        completer.completeError(error);
-      }
-    });
+    subscription = player.stream.tracks.listen(
+      (tracks) {
+        if (source != null && !source.isCurrent) return;
+        _embeddedAudioTracks = _directLinkAudioTrackResolver.embeddedTracksOf(
+          tracks.audio,
+        );
+        final resolvedTrack = resolveCurrentTracks();
+        if (resolvedTrack != null && !completer.isCompleted) {
+          completer.complete(resolvedTrack);
+        }
+      },
+      onError: (Object error) {
+        if (!completer.isCompleted) {
+          completer.completeError(error);
+        }
+      },
+    );
 
     try {
       final resolvedTrack = source == null
           ? await completer.future
-          : await source.guard(() => completer.future,
-              isConsumerCurrent: () => _isCurrentAudioSwitch(switchToken));
+          : await source.guard(
+              () => completer.future,
+              isConsumerCurrent: () => _isCurrentAudioSwitch(switchToken),
+            );
       if (!_isCurrentAudioSwitch(switchToken)) {
         throw StateError('音频切换请求已过期');
       }
@@ -7073,8 +7755,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
   }
 
-  Future<void> _applyInitialDirectLinkAudioTrack(
-      {PlaybackSourceLease? source}) async {
+  Future<void> _applyInitialDirectLinkAudioTrack({
+    PlaybackSourceLease? source,
+  }) async {
     final targetAudio = _playingInfoCache?.currentAudioStream;
     if (targetAudio == null) {
       return;
@@ -7106,8 +7789,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
   }
 
-  Future<void> _applyDirectLinkAudioTrack(AudioTrack audioTrack,
-      {PlaybackSourceLease? source}) async {
+  Future<void> _applyDirectLinkAudioTrack(
+    AudioTrack audioTrack, {
+    PlaybackSourceLease? source,
+  }) async {
     source?.ensureCurrent(isConsumerCurrent: () => mounted);
     final player = _player;
     if (player == null) {
@@ -7160,14 +7845,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     // never on switch-off, never on the initial restore, and not when
     // re-selecting the already-active track.
     if (subtitle != null && subtitle.guid != previousSubtitle?.guid) {
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _subtitleSwitchToastText(subtitle),
             style: ToastStyle.liquidGlass,
             type: ToastType.info,
             category: 'subtitle-switch',
           );
     }
-    final isDirectLinkEmbeddedSwitch = subtitle != null &&
+    final isDirectLinkEmbeddedSwitch =
+        subtitle != null &&
         subtitle.isExternal != 1 &&
         cache.isUseDirectLink &&
         !_useHlsSubtitleOverlay;
@@ -7177,8 +7865,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final subtitleIndex = subtitle == null
         ? null
         : subtitle.isExternal == 1
-            ? -1
-            : subtitle.index;
+        ? -1
+        : subtitle.index;
 
     try {
       setState(() {
@@ -7207,7 +7895,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final currentPlayLink = updatedCache.playLink;
       final resetPlayLink = currentPlayLink ?? initialPlayLink;
       if (resetPlayLink != null && resetPlayLink.isNotEmpty) {
-        await ref.read(mediaPViewModelProvider.notifier).resetSubtitle(
+        await ref
+            .read(mediaPViewModelProvider.notifier)
+            .resetSubtitle(
               MediaPRequest(
                 playLink: resetPlayLink,
                 subtitleIndex: subtitleIndex,
@@ -7248,10 +7938,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           .read(playerViewModelProvider.notifier)
           .updatePlayingInfo(_playingInfoCache);
       AppTalker.warning('Player', 'switch subtitle failed: $e');
-      ref.read(toastManagerProvider.notifier).showToast(
-          _l10n.playerSubtitleSwitchFailed('$e'),
-          style: ToastStyle.liquidGlass,
-          type: ToastType.failed);
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
+            _l10n.playerSubtitleSwitchFailed('$e'),
+            style: ToastStyle.liquidGlass,
+            type: ToastType.failed,
+          );
       if (mounted) {
         setState(() {
           _isSubtitleSwitching = false;
@@ -7271,8 +7964,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _iso6391Map,
       _iso6392Map,
     );
-    final format =
-        subtitle.format.isNotEmpty ? subtitle.format.toUpperCase() : '';
+    final format = subtitle.format.isNotEmpty
+        ? subtitle.format.toUpperCase()
+        : '';
     return format.isEmpty
         ? _l10n.playerSubtitleSwitchingTo(languageName)
         : _l10n.playerSubtitleSwitchingToFormat(languageName, format);
@@ -7334,6 +8028,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void dispose() {
     _watchTimeTracker.stopSession();
     unawaited(_closePlaybackSource());
+    final compositionSession = _compositionSession;
+    final compositionController = _compositionController;
+    _compositionSession = null;
+    _compositionController = null;
+    _overlayBridge = null;
+    if (compositionController != null) {
+      // PlayerShutdown.release drains the hook registered in
+      // _prepareNativeComposition before the Player disposes; disposing the
+      // session here too is idempotent (the plugin controller's dispose and
+      // PlaybackCompositionSession.dispose both share one in-flight future).
+      unawaited(compositionSession?.dispose());
+    }
     if (_isDesktopPlatform()) {
       windowManager.removeListener(this);
       unawaited(_windowAspectRatioController.release());
@@ -7390,13 +8096,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final playerFontFamily = AppFonts.primaryFor(
       ref.watch(settingsProvider.select((s) => s.language)),
     );
-    _scheduleMacOSWindowButtonsSync(
-      visible: overlayState.isUiVisible,
-    );
+    _scheduleMacOSWindowButtonsSync(visible: overlayState.isUiVisible);
     final playerCursor =
         _isInitialized && !_isPipMode && !overlayState.isUiVisible
-            ? SystemMouseCursors.none
-            : SystemMouseCursors.click;
+        ? SystemMouseCursors.none
+        : SystemMouseCursors.click;
 
     final playerStack = MouseRegion(
       cursor: playerCursor,
@@ -7412,7 +8116,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             onDoubleTap: _handleVideoDoubleTap,
             child: Container(
               color: Colors.black,
-              child: _isInitialized && _videoController != null
+              // Native composition mounts its stable host as soon as the
+              // controller exists (the surface is covered by the placeholder
+              // until a valid first frame) so it never waits on _isInitialized.
+              // The texture path keeps its original mount condition.
+              child:
+                  _videoController != null &&
+                      (_isInitialized || _isNativeCompositionActive)
                   ? _buildVideoView()
                   : const SizedBox.expand(),
             ),
@@ -7423,7 +8133,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 valueListenable: _danmakuPosition,
                 builder: (context, position, _) {
                   if (!_isInitialized ||
-                      (_visibleVideoSource?.isCurrent != true && !_isLocalMode)) {
+                      (_visibleVideoSource?.isCurrent != true &&
+                          !_isLocalMode)) {
+                    return const SizedBox.shrink();
+                  }
+                  // When native composition is active the host draws danmaku
+                  // itself; the Flutter overlay would double-render, so it
+                  // stays out of the tree until native is turned off.
+                  if (_isNativeCompositionActive) {
                     return const SizedBox.shrink();
                   }
                   return PlayerDanmakuOverlay(
@@ -7449,9 +8166,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             child: ValueListenableBuilder<List<String>>(
               valueListenable: _hlsSubtitleTexts,
               builder: (context, lines, _) {
+                // Native composition owns HLS subtitle text when it is
+                // active; hide the Flutter layer so text never draws twice.
+                final nativeSubtitleVisible =
+                    _isNativeCompositionActive &&
+                    _useHlsSubtitleOverlay &&
+                    lines.isNotEmpty;
                 return PlayerSubtitleOverlay(
                   lines: lines,
-                  visible: _useHlsSubtitleOverlay,
+                  visible: _useHlsSubtitleOverlay && !nativeSubtitleVisible,
                   settings: subtitleSettings,
                   fontFamily: playerFontFamily,
                 );
@@ -7472,7 +8195,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               !_missingStrmLink)
             ListenableBuilder(
               listenable: _timeline,
-              builder: (_, _) => StrmStallIndicator(positionMs: _currentPosition),
+              builder: (_, _) =>
+                  StrmStallIndicator(positionMs: _currentPosition),
             ),
           // The normal top bar (and its back button) is only rendered once the
           // player is initialized. Show a standalone back button during the
@@ -7486,9 +8210,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ),
           Positioned.fill(
             child: IgnorePointer(
-              child: Center(
-                child: _buildPlaybackIndicator(),
-              ),
+              child: Center(child: _buildPlaybackIndicator()),
             ),
           ),
           if (_isInitialized && !_isPipMode)
@@ -7610,7 +8332,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                         transcodeStatus: _playbackDetailsTranscodeStatus,
                         bufferedSeconds: _isInitialized
                             ? ((_bufferedPosition - _currentPosition) / 1000)
-                                .clamp(0.0, double.infinity)
+                                  .clamp(0.0, double.infinity)
                             : null,
                         onClose: _closePlaybackDetails,
                         closeTooltip: _l10n.playerClose,
@@ -7661,7 +8383,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                         transcodeStatus: _playbackDetailsTranscodeStatus,
                         bufferedSeconds: _isInitialized
                             ? ((_bufferedPosition - _currentPosition) / 1000)
-                                .clamp(0.0, double.infinity)
+                                  .clamp(0.0, double.infinity)
                             : null,
                       ),
                     ),
@@ -7670,17 +8392,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               ),
             ),
           if (_isInitialized && _isPipMode) _buildPipOverlay(),
-          if (_missingStrmLink || (_cloudPlaybackErrorVisible &&
-              (_playingInfoCache?.streamInfo?.isCloudDirectMedia ?? false)))
+          if (_missingStrmLink ||
+              (_cloudPlaybackErrorVisible &&
+                  (_playingInfoCache?.streamInfo?.isCloudDirectMedia ?? false)))
             CloudPlaybackErrorDialog(
               key: const ValueKey('player-cloud-playback-error'),
               isProxyMode: !_missingStrmLink && _cloudPlaybackErrorIsProxy,
-              isStrm: _missingStrmLink ||
-                  (_playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm ?? false),
+              isStrm:
+                  _missingStrmLink ||
+                  (_playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm ??
+                      false),
               onRestart: _canRestartStrm
                   ? () => _loadAndPlayMedia(fromBeginning: true)
                   : null,
-              onRetry: _missingStrmLink ? _loadAndPlayMedia : _retryCloudPlaybackWithReload,
+              onRetry: _missingStrmLink
+                  ? _loadAndPlayMedia
+                  : _retryCloudPlaybackWithReload,
               onSwitchQuality: _switchCloudAlternativeQualityWithReload,
               onSwitchProxy: _switchCloudPlayModeWithReloadToProxy,
               onSwitchDirect: _switchCloudPlayModeWithReloadToDirect,
@@ -7706,7 +8433,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   List<Widget> _buildSkipAndEndOverlays() {
     final state = _introSkipState;
     final activeOutro = state.activeOutroSegment;
-    final hasContentAfterCredits = activeOutro != null &&
+    final hasContentAfterCredits =
+        activeOutro != null &&
         state.durationMilliseconds != null &&
         activeOutro.endMilliseconds < state.durationMilliseconds! - 1000;
     final item = _playInfo?.item ?? _playingInfoCache?.item;
@@ -7720,10 +8448,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           message: _l10n.playerSkipAutoSkipped(
             state.lastSkippedIntroSegment == null
                 ? _l10n.playerSkipSegmentIntro
-                : skipSegmentLabel(
-                    _l10n,
-                    state.lastSkippedIntroSegment!.kinds,
-                  ),
+                : skipSegmentLabel(_l10n, state.lastSkippedIntroSegment!.kinds),
           ),
           onUndo: () {
             _introSkipController.dispatch(const IntroUndoRequested());
@@ -7772,8 +8497,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final smartSkipEnabled = _effectiveSmartSkipEnabled();
     final manualIntroEnd =
         _resolvedSkipSegments.introSource == SkipSegmentSource.manual
-            ? _resolvedSkipSegments.introSegment?.endMilliseconds ?? 0
-            : 0;
+        ? _resolvedSkipSegments.introSegment?.endMilliseconds ?? 0
+        : 0;
     final replayTarget = smartSkipEnabled ? 0 : manualIntroEnd;
     _introSkipController.dispatch(const SessionDisposed());
     _resolveAndDispatchSkipSegments();
@@ -7782,8 +8507,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         episodeGuid: _currentItemGuid,
         effectiveStartPositionMilliseconds: replayTarget,
         segments: _resolvedSkipSegments,
-        isAutoPlayEnabled:
-            ref.read(playerOverlayControllerProvider).isAutoPlayEnabled,
+        isAutoPlayEnabled: ref
+            .read(playerOverlayControllerProvider)
+            .isAutoPlayEnabled,
         nextEpisodeLoadPhase: _nextEpisodeLoadPhase,
       ),
     );
@@ -8020,13 +8746,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _resolveAndDispatchSkipSegments();
 
     try {
-      await ref.read(playerServiceProvider).setSkipConfig(
+      await ref
+          .read(playerServiceProvider)
+          .setSkipConfig(
             guid: configGuid,
             skipOpening: optimisticConfig.skipOpening ?? 0,
             skipEnding: optimisticConfig.skipEnding ?? 0,
           );
       if (!mounted) return;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerSkipConfigSaved,
             style: ToastStyle.liquidGlass,
             type: ToastType.success,
@@ -8041,7 +8771,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           .read(playerViewModelProvider.notifier)
           .updatePlayingInfo(_playingInfoCache);
       _resolveAndDispatchSkipSegments();
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerSkipConfigSaveFailed('$error'),
             style: ToastStyle.liquidGlass,
             type: ToastType.failed,
@@ -8056,7 +8788,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final danmakuState = ref.read(danmakuControllerProvider);
     if (_isLocalMode) {
       if (!_localDanmakuAvailable) {
-        ref.read(toastManagerProvider.notifier).showToast(
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
               _l10n.localPlayerDanmakuUnavailable,
               style: ToastStyle.liquidGlass,
               type: ToastType.warning,
@@ -8079,7 +8813,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     // Guard: require full FlyNarwhal config before enabling danmaku.
     final fnSettings = ref.read(settingsProvider);
     if (!fnSettings.isFlyNarwhalServerAvailable) {
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             buildFlyNarwhalConfigWarning(
               AppLocalizations.of(context),
               missingUrl: fnSettings.flyNarwhalServerBaseUrl.isEmpty,
@@ -8094,7 +8830,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
     final controller = ref.read(danmakuControllerProvider.notifier);
     final playInfo = _playInfo;
-    final shouldReload = danmakuState.loadStatus == DanmakuLoadStatus.failure ||
+    final shouldReload =
+        danmakuState.loadStatus == DanmakuLoadStatus.failure ||
         danmakuState.loadStatus == DanmakuLoadStatus.idle;
     if (shouldReload) {
       if (playInfo == null) {
@@ -8111,7 +8848,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (loaded) {
         controller.setUserVisibility(true);
       } else {
-        ref.read(toastManagerProvider.notifier).showToast(
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
               _l10n.playerDanmakuRequestFailed,
               style: ToastStyle.liquidGlass,
               type: ToastType.failed,
@@ -8131,7 +8870,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final fnSettings = ref.read(settingsProvider);
       if (!fnSettings.isFlyNarwhalServerAvailable) {
         if (!mounted) return false;
-        ref.read(toastManagerProvider.notifier).showToast(
+        ref
+            .read(toastManagerProvider.notifier)
+            .showToast(
               buildFlyNarwhalConfigWarning(
                 AppLocalizations.of(context),
                 missingUrl: fnSettings.flyNarwhalServerBaseUrl.isEmpty,
@@ -8148,7 +8889,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         final succeeded = await _retrySmartSkipAnalysis();
         if (!mounted) return false;
         if (!succeeded) {
-          ref.read(toastManagerProvider.notifier).showToast(
+          ref
+              .read(toastManagerProvider.notifier)
+              .showToast(
                 _l10n.playerSmartSkipRequestFailed,
                 style: ToastStyle.liquidGlass,
                 type: ToastType.failed,
@@ -8167,7 +8910,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       }
     } catch (error) {
       if (!mounted) return false;
-      ref.read(toastManagerProvider.notifier).showToast(
+      ref
+          .read(toastManagerProvider.notifier)
+          .showToast(
             _l10n.playerSkipConfigSaveFailed('$error'),
             style: ToastStyle.liquidGlass,
             type: ToastType.failed,
@@ -8191,7 +8936,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (mediaGuid == null) return false;
 
     await controller.updateContext(
-      isEpisode: cache?.isEpisode == true ||
+      isEpisode:
+          cache?.isEpisode == true ||
           MediaType.tryParse(cache?.item?.type) == MediaType.episode,
       serviceEnabled: true,
       smartSkipEnabled: true,
@@ -8227,331 +8973,370 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         final controls = Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-        PlayerActionButton.svg(
-          key: const ValueKey('player-play-pause'),
-          svgAssetPath:
-              _isPlaying ? 'assets/images/pause.svg' : 'assets/images/play.svg',
-          onPressed: _togglePlayPause,
-          tooltip: _l10n.playerPlayPause,
-          size: 34,
-          iconSize: 22,
-        ),
-        const SizedBox(width: 28),
-        PlayerActionButton.svg(
-          svgAssetPath: 'assets/images/back10s.svg',
-          onPressed: () => _seekRelative(-10000),
-          tooltip: _l10n.playerRewindTenSeconds,
-          size: 30,
-          iconSize: 20,
-        ),
-        const SizedBox(width: 28),
-        PlayerActionButton.svg(
-          svgAssetPath: 'assets/images/forward10s.svg',
-          onPressed: () => _seekRelative(10000),
-          tooltip: _l10n.playerForwardTenSeconds,
-          size: 30,
-          iconSize: 20,
-        ),
-        if (_nextEpisode != null) ...[
-          const SizedBox(width: 12),
-          NextEpisodePreviewFlyout(
-            nextEpisode: _nextEpisode!,
-            baseUrl: baseUrl,
-            httpHeaders: httpHeaders,
-            cacheManager: cacheManager,
-            isActiveControl:
-                overlayState.activeFlyout == PlayerFlyoutType.nextEpisode,
-            onClick: () => _openEpisode(_nextEpisode!),
-            onHoverStateChanged: _handleNextEpisodeHoverStateChanged,
-          ),
-        ],
-        const SizedBox(width: 16),
-        ListenableBuilder(
-          listenable: _timeline,
-          builder: (_, _) => _buildPlaybackTimeText(),
-        ),
-        const Spacer(),
-        // Cloud-storage media shows the account chip (网盘直连/NAS 代理 selector)
-        // ahead of the trailing control cluster, mirroring the web player.
-        // STRM files instead show a plain cloud icon with a static
-        // 「正在直连播放 STRM 文件」hover tip (no direct/proxy switch, like web).
-        if (!_isLocalMode &&
-            (_playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm ??
-                false)) ...[
-          StrmPlayTipsFlyout(
-            key: const ValueKey('player-strm-play-tips'),
-            yOffset: _controlFlyoutOffset,
-            isActiveControl:
-                overlayState.activeFlyout == PlayerFlyoutType.strmDirectPlay,
-            onHoverStateChanged: (hovered) => _handleFlyoutHoverStateChanged(
-                PlayerFlyoutType.strmDirectPlay, hovered),
-          ),
-          const SizedBox(width: _trailingControlSpacing),
-        ] else if (!_isLocalMode &&
-            (_playingInfoCache?.streamInfo?.isCloudDirectMedia ??
-                false)) ...[
-          CloudAccountChip(
-            key: const ValueKey('player-cloud-account-chip'),
-            cloudStorageInfo: _playingInfoCache!.streamInfo!.cloudStorageInfo!,
-            isDirectLink: _playingInfoCache!.isUseDirectLink,
-            yOffset: _controlFlyoutOffset,
-            isActiveControl:
-                overlayState.activeFlyout == PlayerFlyoutType.cloudPlayMode,
-            onHoverStateChanged: (hovered) => _handleFlyoutHoverStateChanged(
-                PlayerFlyoutType.cloudPlayMode, hovered),
-            onPlayModeSelected: _switchCloudPlayMode,
-          ),
-          const SizedBox(width: _trailingControlSpacing),
-        ],
-        // Keep the trailing control cluster visually consistent.
-        SpeedControlFlyout(
-          key: const ValueKey('player-speed-control'),
-          defaultSpeed: _speed,
-          yOffset: _controlFlyoutOffset,
-          isActiveControl: overlayState.activeFlyout == PlayerFlyoutType.speed,
-          onHoverStateChanged: (hovered) =>
-              _handleFlyoutHoverStateChanged(PlayerFlyoutType.speed, hovered),
-          onSpeedSelected: (speed) => _setSpeed(speed.value),
-        ),
-        const SizedBox(width: _trailingControlSpacing),
-        if (_episodeList.isNotEmpty && _displaySubhead.isNotEmpty) ...[
-          EpisodeSelectionFlyout(
-            episodes: _episodeList,
-            currentEpisodeGuid: _currentItemGuid,
-            parentTitle: _episodeFlyoutTitle,
-            baseUrl: baseUrl,
-            httpHeaders: httpHeaders,
-            cacheManager: cacheManager,
-            yOffset: _controlFlyoutOffset,
-            isActiveControl:
-                overlayState.activeFlyout == PlayerFlyoutType.episode,
-            onHoverStateChanged: (hovered) => _handleFlyoutHoverStateChanged(
-                PlayerFlyoutType.episode, hovered),
-            onEpisodeSelected: _openEpisode,
-          ),
-          const SizedBox(width: _trailingControlSpacing),
-        ],
-        if (!_isLocalMode &&
-            _qualities.isNotEmpty &&
-            _currentResolution.isNotEmpty)
-          QualityControlFlyout(
-            qualities: _qualities,
-            currentResolution: _currentResolution,
-            currentBitrate: _currentBitrate,
-            cloudMode: _isCloudDirectSession,
-            isStrm: _playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm ??
-                false,
-            yOffset: _controlFlyoutOffset,
-            isActiveControl:
-                overlayState.activeFlyout == PlayerFlyoutType.quality,
-            onHoverStateChanged: (hovered) => _handleFlyoutHoverStateChanged(
-                PlayerFlyoutType.quality, hovered),
-            onQualitySelected: _onQualitySelected,
-          ),
-        const SizedBox(width: _trailingControlSpacing),
-        if (settings.flyNarwhalServerEnabled || _isLocalMode) ...[
-          MouseRegion(
-            onEnter: (_) => _overlayController.setHovered(
-                PlayerHoverZone.danmakuControl, true),
-            onExit: (_) => _overlayController.setHovered(
-              PlayerHoverZone.danmakuControl,
-              false,
+            PlayerActionButton.svg(
+              key: const ValueKey('player-play-pause'),
+              svgAssetPath: _isPlaying
+                  ? 'assets/images/pause.svg'
+                  : 'assets/images/play.svg',
+              onPressed: _togglePlayPause,
+              tooltip: _l10n.playerPlayPause,
+              size: 34,
+              iconSize: 22,
             ),
-            child: PlayerActionButton.svg(
-              key: const ValueKey('player-danmaku-toggle'),
-              svgAssetPath: danmakuState.isVisible
-                  ? 'assets/images/danmu_open.svg'
-                  : 'assets/images/danmu_close.svg',
-              onPressed: _isLocalMode
-                  ? (_localDanmakuAvailable
-                      ? () => unawaited(_onDanmakuTogglePressed())
-                      : null)
-                  : () => unawaited(_onDanmakuTogglePressed()),
-              tooltip: _isLocalMode && !_localDanmakuAvailable
-                  ? _l10n.localPlayerDanmakuUnavailable
-                  : danmakuState.isVisible
+            const SizedBox(width: 28),
+            PlayerActionButton.svg(
+              svgAssetPath: 'assets/images/back10s.svg',
+              onPressed: () => _seekRelative(-10000),
+              tooltip: _l10n.playerRewindTenSeconds,
+              size: 30,
+              iconSize: 20,
+            ),
+            const SizedBox(width: 28),
+            PlayerActionButton.svg(
+              svgAssetPath: 'assets/images/forward10s.svg',
+              onPressed: () => _seekRelative(10000),
+              tooltip: _l10n.playerForwardTenSeconds,
+              size: 30,
+              iconSize: 20,
+            ),
+            if (_nextEpisode != null) ...[
+              const SizedBox(width: 12),
+              NextEpisodePreviewFlyout(
+                nextEpisode: _nextEpisode!,
+                baseUrl: baseUrl,
+                httpHeaders: httpHeaders,
+                cacheManager: cacheManager,
+                isActiveControl:
+                    overlayState.activeFlyout == PlayerFlyoutType.nextEpisode,
+                onClick: () => _openEpisode(_nextEpisode!),
+                onHoverStateChanged: _handleNextEpisodeHoverStateChanged,
+              ),
+            ],
+            const SizedBox(width: 16),
+            ListenableBuilder(
+              listenable: _timeline,
+              builder: (_, _) => _buildPlaybackTimeText(),
+            ),
+            const Spacer(),
+            // Cloud-storage media shows the account chip (网盘直连/NAS 代理 selector)
+            // ahead of the trailing control cluster, mirroring the web player.
+            // STRM files instead show a plain cloud icon with a static
+            // 「正在直连播放 STRM 文件」hover tip (no direct/proxy switch, like web).
+            if (!_isLocalMode &&
+                (_playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm ??
+                    false)) ...[
+              StrmPlayTipsFlyout(
+                key: const ValueKey('player-strm-play-tips'),
+                yOffset: _controlFlyoutOffset,
+                isActiveControl:
+                    overlayState.activeFlyout ==
+                    PlayerFlyoutType.strmDirectPlay,
+                onHoverStateChanged: (hovered) =>
+                    _handleFlyoutHoverStateChanged(
+                      PlayerFlyoutType.strmDirectPlay,
+                      hovered,
+                    ),
+              ),
+              const SizedBox(width: _trailingControlSpacing),
+            ] else if (!_isLocalMode &&
+                (_playingInfoCache?.streamInfo?.isCloudDirectMedia ??
+                    false)) ...[
+              CloudAccountChip(
+                key: const ValueKey('player-cloud-account-chip'),
+                cloudStorageInfo:
+                    _playingInfoCache!.streamInfo!.cloudStorageInfo!,
+                isDirectLink: _playingInfoCache!.isUseDirectLink,
+                yOffset: _controlFlyoutOffset,
+                isActiveControl:
+                    overlayState.activeFlyout == PlayerFlyoutType.cloudPlayMode,
+                onHoverStateChanged: (hovered) =>
+                    _handleFlyoutHoverStateChanged(
+                      PlayerFlyoutType.cloudPlayMode,
+                      hovered,
+                    ),
+                onPlayModeSelected: _switchCloudPlayMode,
+              ),
+              const SizedBox(width: _trailingControlSpacing),
+            ],
+            // Keep the trailing control cluster visually consistent.
+            SpeedControlFlyout(
+              key: const ValueKey('player-speed-control'),
+              defaultSpeed: _speed,
+              yOffset: _controlFlyoutOffset,
+              isActiveControl:
+                  overlayState.activeFlyout == PlayerFlyoutType.speed,
+              onHoverStateChanged: (hovered) => _handleFlyoutHoverStateChanged(
+                PlayerFlyoutType.speed,
+                hovered,
+              ),
+              onSpeedSelected: (speed) => _setSpeed(speed.value),
+            ),
+            const SizedBox(width: _trailingControlSpacing),
+            if (_episodeList.isNotEmpty && _displaySubhead.isNotEmpty) ...[
+              EpisodeSelectionFlyout(
+                episodes: _episodeList,
+                currentEpisodeGuid: _currentItemGuid,
+                parentTitle: _episodeFlyoutTitle,
+                baseUrl: baseUrl,
+                httpHeaders: httpHeaders,
+                cacheManager: cacheManager,
+                yOffset: _controlFlyoutOffset,
+                isActiveControl:
+                    overlayState.activeFlyout == PlayerFlyoutType.episode,
+                onHoverStateChanged: (hovered) =>
+                    _handleFlyoutHoverStateChanged(
+                      PlayerFlyoutType.episode,
+                      hovered,
+                    ),
+                onEpisodeSelected: _openEpisode,
+              ),
+              const SizedBox(width: _trailingControlSpacing),
+            ],
+            if (!_isLocalMode &&
+                _qualities.isNotEmpty &&
+                _currentResolution.isNotEmpty)
+              QualityControlFlyout(
+                qualities: _qualities,
+                currentResolution: _currentResolution,
+                currentBitrate: _currentBitrate,
+                cloudMode: _isCloudDirectSession,
+                isStrm:
+                    _playingInfoCache?.streamInfo?.cloudStorageInfo?.isStrm ??
+                    false,
+                yOffset: _controlFlyoutOffset,
+                isActiveControl:
+                    overlayState.activeFlyout == PlayerFlyoutType.quality,
+                onHoverStateChanged: (hovered) =>
+                    _handleFlyoutHoverStateChanged(
+                      PlayerFlyoutType.quality,
+                      hovered,
+                    ),
+                onQualitySelected: _onQualitySelected,
+              ),
+            const SizedBox(width: _trailingControlSpacing),
+            if (settings.flyNarwhalServerEnabled || _isLocalMode) ...[
+              MouseRegion(
+                onEnter: (_) => _overlayController.setHovered(
+                  PlayerHoverZone.danmakuControl,
+                  true,
+                ),
+                onExit: (_) => _overlayController.setHovered(
+                  PlayerHoverZone.danmakuControl,
+                  false,
+                ),
+                child: PlayerActionButton.svg(
+                  key: const ValueKey('player-danmaku-toggle'),
+                  svgAssetPath: danmakuState.isVisible
+                      ? 'assets/images/danmu_open.svg'
+                      : 'assets/images/danmu_close.svg',
+                  onPressed: _isLocalMode
+                      ? (_localDanmakuAvailable
+                            ? () => unawaited(_onDanmakuTogglePressed())
+                            : null)
+                      : () => unawaited(_onDanmakuTogglePressed()),
+                  tooltip: _isLocalMode && !_localDanmakuAvailable
+                      ? _l10n.localPlayerDanmakuUnavailable
+                      : danmakuState.isVisible
                       ? _l10n.playerDanmakuClose
                       : _l10n.playerDanmakuOpen,
-              size: 34,
-              iconSize: 24,
-            ),
-          ),
-          const SizedBox(width: _trailingControlSpacing),
-          DanmakuSettingsFlyout(
-            settings: danmakuState.settings,
-            loadStatus: danmakuState.loadStatus,
-            isVisible: danmakuState.isVisible,
-            popupBottomOffset: _controlFlyoutOffset.toDouble(),
-            isActiveControl:
-                overlayState.activeFlyout == PlayerFlyoutType.danmaku,
-            onAreaChanged:
-                ref.read(danmakuControllerProvider.notifier).updateArea,
-            onOpacityChanged:
-                ref.read(danmakuControllerProvider.notifier).updateOpacity,
-            onFontSizeScaleChanged: ref
-                .read(danmakuControllerProvider.notifier)
-                .updateFontSizeScale,
-            onSpeedChanged:
-                ref.read(danmakuControllerProvider.notifier).updateSpeed,
-            onSyncPlaybackSpeedChanged: ref
-                .read(danmakuControllerProvider.notifier)
-                .updateSyncPlaybackSpeed,
-            onDebugEnabledChanged:
-                ref.read(danmakuControllerProvider.notifier).updateDebugEnabled,
-            onHoverStateChanged: (hovered) => _handleFlyoutHoverStateChanged(
-              PlayerFlyoutType.danmaku,
-              hovered,
-            ),
-          ),
-          const SizedBox(width: _trailingControlSpacing),
-        ],
-        SubtitleControlFlyout(
-          subtitles: _subtitleStreamsForPanel,
-          selectedSubtitleGuid: _selectedSubtitleGuid,
-          iso6391Map: _iso6391Map,
-          iso6392Map: _iso6392Map,
-          subtitleSettings: subtitleSettings,
-          canAdjustSubtitle: _canAdjustSubtitle,
-          isPositionLocked: _isPositionLockedSubtitle,
-          yOffset: _controlFlyoutOffset,
-          isActiveControl:
-              overlayState.activeFlyout == PlayerFlyoutType.subtitle,
-          showDirectLinkSubtitleHint: _isDirectLinkTranscodePlayback,
-          onHoverStateChanged: (hovered) => _handleFlyoutHoverStateChanged(
-              PlayerFlyoutType.subtitle, hovered),
-          onSubtitleSettingsChanged: (settings) =>
-              ref.read(subtitleSettingsProvider.notifier).state = settings,
-          onSubtitleSelected: _onSubtitleSelected,
-          onOpenSubtitleSearch:
-              _isLocalMode && !_localServerMetadataAvailable
+                  size: 34,
+                  iconSize: 24,
+                ),
+              ),
+              const SizedBox(width: _trailingControlSpacing),
+              DanmakuSettingsFlyout(
+                settings: danmakuState.settings,
+                loadStatus: danmakuState.loadStatus,
+                isVisible: danmakuState.isVisible,
+                popupBottomOffset: _controlFlyoutOffset.toDouble(),
+                isActiveControl:
+                    overlayState.activeFlyout == PlayerFlyoutType.danmaku,
+                onAreaChanged: ref
+                    .read(danmakuControllerProvider.notifier)
+                    .updateArea,
+                onOpacityChanged: ref
+                    .read(danmakuControllerProvider.notifier)
+                    .updateOpacity,
+                onFontSizeScaleChanged: ref
+                    .read(danmakuControllerProvider.notifier)
+                    .updateFontSizeScale,
+                onSpeedChanged: ref
+                    .read(danmakuControllerProvider.notifier)
+                    .updateSpeed,
+                onSyncPlaybackSpeedChanged: ref
+                    .read(danmakuControllerProvider.notifier)
+                    .updateSyncPlaybackSpeed,
+                onDebugEnabledChanged: ref
+                    .read(danmakuControllerProvider.notifier)
+                    .updateDebugEnabled,
+                onHoverStateChanged: (hovered) =>
+                    _handleFlyoutHoverStateChanged(
+                      PlayerFlyoutType.danmaku,
+                      hovered,
+                    ),
+              ),
+              const SizedBox(width: _trailingControlSpacing),
+            ],
+            SubtitleControlFlyout(
+              subtitles: _subtitleStreamsForPanel,
+              selectedSubtitleGuid: _selectedSubtitleGuid,
+              iso6391Map: _iso6391Map,
+              iso6392Map: _iso6392Map,
+              subtitleSettings: subtitleSettings,
+              canAdjustSubtitle: _canAdjustSubtitle,
+              isPositionLocked: _isPositionLockedSubtitle,
+              yOffset: _controlFlyoutOffset,
+              isActiveControl:
+                  overlayState.activeFlyout == PlayerFlyoutType.subtitle,
+              showDirectLinkSubtitleHint: _isDirectLinkTranscodePlayback,
+              onHoverStateChanged: (hovered) => _handleFlyoutHoverStateChanged(
+                PlayerFlyoutType.subtitle,
+                hovered,
+              ),
+              onSubtitleSettingsChanged: (settings) =>
+                  ref.read(subtitleSettingsProvider.notifier).state = settings,
+              onSubtitleSelected: _onSubtitleSelected,
+              onOpenSubtitleSearch:
+                  _isLocalMode && !_localServerMetadataAvailable
                   ? null
                   : _openSubtitleSearchDialog,
-          onOpenAddNasSubtitle:
-              _isLocalMode && !_localServerMetadataAvailable
+              onOpenAddNasSubtitle:
+                  _isLocalMode && !_localServerMetadataAvailable
                   ? null
                   : _openAddNasSubtitleDialog,
-          onOpenAddLocalSubtitle:
-              _isLocalMode && !_localServerMetadataAvailable
+              onOpenAddLocalSubtitle:
+                  _isLocalMode && !_localServerMetadataAvailable
                   ? null
                   : _pickAndUploadLocalSubtitle,
-          onRequestDelete: _handleRequestDeleteSubtitle,
-          onPredownloadSimilar: _isLocalMode && !_localServerMetadataAvailable
-              ? null
-              : _handlePredownloadSimilarSubtitle,
-          canDeleteSubtitle: _isLocalMode
-              ? (subtitle) =>
-                  !_isLocalEmbeddedSubtitleStream(subtitle) &&
-                  !_isLocalSidecarSubtitleStream(subtitle)
-              : null,
-          isEpisode: _isPlayingEpisode,
-        ),
-        const SizedBox(width: _trailingControlSpacing),
-        ListenableBuilder(
-          listenable: _timeline,
-          builder: (_, _) => PlayerSettingsMenu(
-            playingInfoCache: _playingInfoCache,
-            localPlaybackMode: _isLocalMode,
-            iso6391Map: _iso6391Map,
-            iso6392Map: _iso6392Map,
-            currentPositionMillis: _currentPosition,
-            totalDurationMillis: _duration,
-            popupBottomOffset: _controlFlyoutOffset.toDouble(),
-            smartSkipEnabled: _effectiveSmartSkipEnabled(),
-            // Netdisk/STRM sources cannot be analyzed server-side, so present
-            // smart skip as unavailable there: the toggle, the config entry and
-            // the "智能跳过" value text all follow this flag.
-            isSmartAnalysisGloballyEnabled:
-                settings.flyNarwhalServerEnabled && !_isCloudOrStrmPlayback,
-            // Smart skip itself works on every server that serves
-            // /api/analysis/segments; only the config endpoint is newer. The flag
-            // below drives the config entry alone, so an old server keeps the
-            // toggle but loses the config page.
-            isSmartSkipConfigAvailable: skipConfigAvailable,
-            isSavingSkipConfig: _isSavingSkipConfig,
-            onSmartSkipEnabledChanged: _setSmartSkipEnabled,
-            isFlyNarwhalServerAvailable: settings.isFlyNarwhalServerAvailable,
-            onFlyNarwhalConfigMissing: () {
-              ref.read(toastManagerProvider.notifier).showToast(
-                    buildFlyNarwhalConfigWarning(
-                      AppLocalizations.of(context),
-                      missingUrl: settings.flyNarwhalServerBaseUrl.isEmpty,
-                      missingAuthCode: !settings.hasFlyNarwhalAuthCode,
-                    ),
-                    style: ToastStyle.liquidGlass,
-                    type: ToastType.warning,
-                    category: 'fly-narwhal-config',
-                  );
-            },
-            isAutoPlay: overlayState.isAutoPlayEnabled,
-            onAutoPlayChanged: _onAutoPlayChanged,
-            isActiveControl:
-                overlayState.activeFlyout == PlayerFlyoutType.settingsMenu,
-            onHoverStateChanged: (hovered) => _handleFlyoutHoverStateChanged(
-              PlayerFlyoutType.settingsMenu,
-              hovered,
+              onRequestDelete: _handleRequestDeleteSubtitle,
+              onPredownloadSimilar:
+                  _isLocalMode && !_localServerMetadataAvailable
+                  ? null
+                  : _handlePredownloadSimilarSubtitle,
+              canDeleteSubtitle: _isLocalMode
+                  ? (subtitle) =>
+                        !_isLocalEmbeddedSubtitleStream(subtitle) &&
+                        !_isLocalSidecarSubtitleStream(subtitle)
+                  : null,
+              isEpisode: _isPlayingEpisode,
             ),
-            onAudioSelected: _onAudioSelected,
-            windowAspectRatio: _windowAspectRatio,
-            onWindowAspectRatioChanged: _onWindowAspectRatioChanged,
-            videoFillMode: _videoFillMode,
-            onVideoFillModeChanged: _onVideoFillModeChanged,
-            forceH264: _isForceH264,
-            onForceH264Changed:
-                _forceH264DisabledReason == null ? _onForceH264Changed : null,
-            forceH264DisabledReason: _forceH264DisabledReason,
-            forceSdrColor: _isForceSdrColor,
-            onForceSdrColorChanged:
-                _forceSdrDisabledReason == null ? _onForceSdrColorChanged : null,
-            forceSdrDisabledReason: _forceSdrDisabledReason,
-            directLinkCdnRange: _isDirectLinkCdnRange,
-            onDirectLinkCdnRangeChanged: _onDirectLinkCdnRangeChanged,
-            directLinkCdnRangeVisible:
-                !_isLocalMode && _showDirectLinkCdnRange,
-            decodeMode: _decodeMode,
-            onDecodeModeChanged: _onDecodeModeChanged,
-            audioPassthrough: _isAudioPassthrough,
-            onAudioPassthroughChanged: _onAudioPassthroughChanged,
-            audioOutputDevices: _audioOutputOptions,
-            audioOutputDeviceName: _audioOutputDeviceName,
-            onAudioOutputDeviceChanged: _onAudioOutputDeviceChanged,
-            availableHwdec: _availableHwdec,
-            onSkipConfigChanged: (skipOpening, skipEnding) {
-              unawaited(_saveSkipConfig(skipOpening, skipEnding));
-            },
-          ),
-        ),
-        const SizedBox(width: _trailingControlSpacing),
-        VolumeControl(
-          key: const ValueKey('player-volume-control'),
-          volume: _volume,
-          popupBottomOffset: _controlFlyoutOffset.toDouble(),
-          onHoverStateChanged: (hovered) => _overlayController.setHovered(
-            PlayerHoverZone.volumeControl,
-            hovered,
-          ),
-          onVolumeChange: _setVolume,
-        ),
-        const SizedBox(width: _trailingControlSpacing),
-        MouseRegion(
-          onEnter: (_) =>
-              _overlayController.setHovered(PlayerHoverZone.pipControl, true),
-          onExit: (_) =>
-              _overlayController.setHovered(PlayerHoverZone.pipControl, false),
-          child: PlayerActionButton.lottie(
-            key: const ValueKey('player-enter-pip'),
-            lottieAssetPath: 'assets/lottie/to_pip.json',
-            onPressed: () => unawaited(_enterPipMode()),
-            tooltip: _l10n.playerPip,
-            size: 30,
-            iconSize: 22,
-          ),
-        ),
-        const SizedBox(width: _trailingControlSpacing),
-        FullScreenControl(
-          isFullScreen: _isFullscreen,
-          onClick: _toggleFullscreen,
-        ),
-      ],
+            const SizedBox(width: _trailingControlSpacing),
+            ListenableBuilder(
+              listenable: _timeline,
+              builder: (_, _) => PlayerSettingsMenu(
+                playingInfoCache: _playingInfoCache,
+                localPlaybackMode: _isLocalMode,
+                iso6391Map: _iso6391Map,
+                iso6392Map: _iso6392Map,
+                currentPositionMillis: _currentPosition,
+                totalDurationMillis: _duration,
+                popupBottomOffset: _controlFlyoutOffset.toDouble(),
+                smartSkipEnabled: _effectiveSmartSkipEnabled(),
+                // Netdisk/STRM sources cannot be analyzed server-side, so present
+                // smart skip as unavailable there: the toggle, the config entry and
+                // the "智能跳过" value text all follow this flag.
+                isSmartAnalysisGloballyEnabled:
+                    settings.flyNarwhalServerEnabled && !_isCloudOrStrmPlayback,
+                // Smart skip itself works on every server that serves
+                // /api/analysis/segments; only the config endpoint is newer. The flag
+                // below drives the config entry alone, so an old server keeps the
+                // toggle but loses the config page.
+                isSmartSkipConfigAvailable: skipConfigAvailable,
+                isSavingSkipConfig: _isSavingSkipConfig,
+                onSmartSkipEnabledChanged: _setSmartSkipEnabled,
+                isFlyNarwhalServerAvailable:
+                    settings.isFlyNarwhalServerAvailable,
+                onFlyNarwhalConfigMissing: () {
+                  ref
+                      .read(toastManagerProvider.notifier)
+                      .showToast(
+                        buildFlyNarwhalConfigWarning(
+                          AppLocalizations.of(context),
+                          missingUrl: settings.flyNarwhalServerBaseUrl.isEmpty,
+                          missingAuthCode: !settings.hasFlyNarwhalAuthCode,
+                        ),
+                        style: ToastStyle.liquidGlass,
+                        type: ToastType.warning,
+                        category: 'fly-narwhal-config',
+                      );
+                },
+                isAutoPlay: overlayState.isAutoPlayEnabled,
+                onAutoPlayChanged: _onAutoPlayChanged,
+                isActiveControl:
+                    overlayState.activeFlyout == PlayerFlyoutType.settingsMenu,
+                onHoverStateChanged: (hovered) =>
+                    _handleFlyoutHoverStateChanged(
+                      PlayerFlyoutType.settingsMenu,
+                      hovered,
+                    ),
+                onAudioSelected: _onAudioSelected,
+                windowAspectRatio: _windowAspectRatio,
+                onWindowAspectRatioChanged: _onWindowAspectRatioChanged,
+                videoFillMode: _videoFillMode,
+                onVideoFillModeChanged: _onVideoFillModeChanged,
+                forceH264: _isForceH264,
+                onForceH264Changed: _forceH264DisabledReason == null
+                    ? _onForceH264Changed
+                    : null,
+                forceH264DisabledReason: _forceH264DisabledReason,
+                forceSdrColor: _isForceSdrColor,
+                onForceSdrColorChanged: _forceSdrDisabledReason == null
+                    ? _onForceSdrColorChanged
+                    : null,
+                forceSdrDisabledReason: _forceSdrDisabledReason,
+                directLinkCdnRange: _isDirectLinkCdnRange,
+                onDirectLinkCdnRangeChanged: _onDirectLinkCdnRangeChanged,
+                directLinkCdnRangeVisible:
+                    !_isLocalMode && _showDirectLinkCdnRange,
+                decodeMode: _decodeMode,
+                onDecodeModeChanged: _onDecodeModeChanged,
+                audioPassthrough: _isAudioPassthrough,
+                onAudioPassthroughChanged: _onAudioPassthroughChanged,
+                audioOutputDevices: _audioOutputOptions,
+                audioOutputDeviceName: _audioOutputDeviceName,
+                onAudioOutputDeviceChanged: _onAudioOutputDeviceChanged,
+                availableHwdec: _availableHwdec,
+                onSkipConfigChanged: (skipOpening, skipEnding) {
+                  unawaited(_saveSkipConfig(skipOpening, skipEnding));
+                },
+              ),
+            ),
+            const SizedBox(width: _trailingControlSpacing),
+            VolumeControl(
+              key: const ValueKey('player-volume-control'),
+              volume: _volume,
+              popupBottomOffset: _controlFlyoutOffset.toDouble(),
+              onHoverStateChanged: (hovered) => _overlayController.setHovered(
+                PlayerHoverZone.volumeControl,
+                hovered,
+              ),
+              onVolumeChange: _setVolume,
+            ),
+            const SizedBox(width: _trailingControlSpacing),
+            MouseRegion(
+              onEnter: (_) => _overlayController.setHovered(
+                PlayerHoverZone.pipControl,
+                true,
+              ),
+              onExit: (_) => _overlayController.setHovered(
+                PlayerHoverZone.pipControl,
+                false,
+              ),
+              child: PlayerActionButton.lottie(
+                key: const ValueKey('player-enter-pip'),
+                lottieAssetPath: 'assets/lottie/to_pip.json',
+                onPressed: () => unawaited(_enterPipMode()),
+                tooltip: _l10n.playerPip,
+                size: 30,
+                iconSize: 22,
+              ),
+            ),
+            const SizedBox(width: _trailingControlSpacing),
+            FullScreenControl(
+              isFullScreen: _isFullscreen,
+              onClick: _toggleFullscreen,
+            ),
+          ],
         );
         if (!maxWidth.isFinite || maxWidth <= 0) {
           return controls;
@@ -8651,7 +9436,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Future<void> _refreshPlaybackDetailsTranscodeStatus() async {
     final cache = _playingInfoCache;
     final playLink = cache?.playLink;
-    final hasNoTranscodeSession = cache == null ||
+    final hasNoTranscodeSession =
+        cache == null ||
         cache.isUseDirectLink ||
         playLink == null ||
         playLink.isEmpty;
@@ -8715,7 +9501,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     // Size the strip for the taller windowed layout so the back button is
     // never clipped while [_needsTrafficLightInset] swaps.
     final topBarDragHeight = (_isMacOS ? 12.0 : 6.0) + topBarContentHeight;
-    final isWindowsStyle = !kIsWeb &&
+    final isWindowsStyle =
+        !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.windows ||
             defaultTargetPlatform == TargetPlatform.linux);
 
@@ -8725,9 +9512,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         child: Stack(
           children: [
             const Positioned.fill(
-              child: DragToMoveArea(
-                child: SizedBox.expand(),
-              ),
+              child: DragToMoveArea(child: SizedBox.expand()),
             ),
             Positioned(
               top: topPadding,
@@ -9075,8 +9860,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (!_isDesktopPlatform()) return;
     if (_isPipMode || _pipController.isPipMode) return;
     _playerWindowSizeSaveTimer?.cancel();
-    _playerWindowSizeSaveTimer =
-        Timer(const Duration(milliseconds: 500), () async {
+    _playerWindowSizeSaveTimer = Timer(const Duration(milliseconds: 500), () async {
       if (!mounted) return;
       if (_isPipMode || _pipController.isPipMode) return;
       try {
@@ -9176,9 +9960,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (!wasFullScreen) {
         // Native fullscreen exits animate; wait for the window to settle
         // before restoring the captured bounds.
-        for (var attempt = 0;
-            attempt < 15 && await windowManager.isFullScreen();
-            attempt++) {
+        for (
+          var attempt = 0;
+          attempt < 15 && await windowManager.isFullScreen();
+          attempt++
+        ) {
           await Future<void>.delayed(const Duration(milliseconds: 100));
         }
       }
@@ -9322,8 +10108,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     // the maximized one — that would restore the next video maximized
     // instead of fullscreen.
     unawaited(() async {
-      final fullscreen =
-          ref.read(playerSettingsManagerProvider).getPlayerWindowFullscreen();
+      final fullscreen = ref
+          .read(playerSettingsManagerProvider)
+          .getPlayerWindowFullscreen();
       if (fullscreen || await windowManager.isFullScreen()) {
         return;
       }
@@ -9442,9 +10229,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   void _showFeatureComingSoon(String feature) {
-    ref.read(toastManagerProvider.notifier).showToast(
-        _l10n.playerFeatureComingSoon(feature),
-        style: ToastStyle.liquidGlass,
-        type: ToastType.info);
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
+          _l10n.playerFeatureComingSoon(feature),
+          style: ToastStyle.liquidGlass,
+          type: ToastType.info,
+        );
   }
 }

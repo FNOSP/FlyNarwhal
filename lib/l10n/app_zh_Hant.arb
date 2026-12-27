@@ -4268,5 +4268,41 @@
   "settingsPrivacyProxyInvalidUrl": "請輸入有效的 HTTPS 代理位址",
   "@settingsPrivacyProxyInvalidUrl": {
     "description": "Inline validation message shown for an invalid proxy URL."
+  },
+  "settingsGroupNativeComposition": "原生合成",
+  "@settingsGroupNativeComposition": {
+    "description": "Settings group title for the native composition controls."
+  },
+  "settingsNativeCompositionTitle": "原生 HDR 合成",
+  "@settingsNativeCompositionTitle": {
+    "description": "Row heading for the native HDR composition mode."
+  },
+  "settingsNativeCompositionCaption": "使用 macOS 原生合成輸出影片、字幕與彈幕（僅 macOS 生效，其他平台始終走紋理輸出）",
+  "@settingsNativeCompositionCaption": {
+    "description": "Caption for the native composition mode row."
+  },
+  "settingsNativeCompositionModeOff": "關閉",
+  "@settingsNativeCompositionModeOff": {
+    "description": "Native composition mode: disabled."
+  },
+  "settingsNativeCompositionModeProbe": "探測",
+  "@settingsNativeCompositionModeProbe": {
+    "description": "Native composition mode: probe only."
+  },
+  "settingsNativeCompositionModeAuto": "自動",
+  "@settingsNativeCompositionModeAuto": {
+    "description": "Native composition mode: auto."
+  },
+  "settingsNativeCompositionEffective": "目前生效：{effective}（建置預設：{buildDefault}）",
+  "@settingsNativeCompositionEffective": {
+    "description": "Shows the effective mode and build default.",
+    "placeholders": {
+      "effective": {
+        "type": "String"
+      },
+      "buildDefault": {
+        "type": "String"
+      }
+    }
   }
 }
