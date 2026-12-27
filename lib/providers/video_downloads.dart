@@ -30,6 +30,8 @@ final videoDownloadsProvider = ChangeNotifierProvider<VideoDownloads>((ref) {
 /// Lifecycle of a local download, including server-side preparation.
 enum VideoStatus {
   preparing,
+  waitingForTranscode,
+  transcoding,
   downloading,
   paused,
   completed,
@@ -149,9 +151,20 @@ class VideoTask {
   VideoStatus get status => _status;
   VideoStatus _status = VideoStatus.preparing;
 
+  /// Server-side transcoding percentage, separate from file transfer progress.
+  ///
+  /// Null while creating the task or after the prepared file becomes available.
+  double? get transcodePercent => _transcodePercent;
+  double? _transcodePercent;
+
   /// Whether the transfer can still be cancelled.
-  bool get active =>
-      status == VideoStatus.preparing || status == VideoStatus.downloading;
+  bool get active => switch (status) {
+    VideoStatus.preparing ||
+    VideoStatus.waitingForTranscode ||
+    VideoStatus.transcoding ||
+    VideoStatus.downloading => true,
+    _ => false,
+  };
 
   /// Whether the final file was published into the download directory.
   bool _published = false;
@@ -432,6 +445,7 @@ class VideoDownloads extends ChangeNotifier {
       return;
     }
     task._token = CancelToken();
+    task._transcodePercent = null;
     task._status = task.received > 0
         ? VideoStatus.downloading
         : VideoStatus.preparing;
@@ -569,6 +583,19 @@ class VideoDownloads extends ChangeNotifier {
           checkpoint: task._checkpoint,
           cancelToken: task._token,
           onProgress: task._progress,
+          onPreparationProgress: (progress) {
+            if (_disposed || task._token.isCancelled || !task.active) return;
+            // A resumed byte transfer already has its own progress and must
+            // not jump back to a server-side transcoding state.
+            if (task.received > 0) return;
+            task._transcodePercent = progress.isReady ? null : progress.percent;
+            task._status = progress.isReady
+                ? VideoStatus.preparing
+                : progress.percent > 0
+                ? VideoStatus.transcoding
+                : VideoStatus.waitingForTranscode;
+            notifyListeners();
+          },
         )).getOrThrow();
       }
       if (task._token.isCancelled) return;

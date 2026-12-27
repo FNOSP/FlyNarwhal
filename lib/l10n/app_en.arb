@@ -28,6 +28,8 @@
   "videoDownloadEmpty": "No downloads in progress",
   "videoDownloadEmptyCompleted": "No completed downloads",
   "videoDownloadPreparing": "Preparing",
+  "videoDownloadWaitingForTranscode": "Waiting to transcode",
+  "videoDownloadTranscoding": "Transcoding {percent}%",
   "videoDownloadFailed": "Download failed",
   "videoDownloadCancelled": "Cancelled",
   "videoDownloadRemove": "Delete task",

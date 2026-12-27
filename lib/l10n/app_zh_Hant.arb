@@ -28,6 +28,8 @@
   "videoDownloadEmpty": "暫無下載任務",
   "videoDownloadEmptyCompleted": "暫無已下載的影片",
   "videoDownloadPreparing": "準備中",
+  "videoDownloadWaitingForTranscode": "等待轉碼",
+  "videoDownloadTranscoding": "轉碼中 {percent}%",
   "videoDownloadFailed": "下載失敗",
   "videoDownloadCancelled": "已取消",
   "videoDownloadRemove": "刪除任務",

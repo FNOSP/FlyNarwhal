@@ -264,6 +264,18 @@ abstract class AppLocalizations {
   /// **'准备中'**
   String get videoDownloadPreparing;
 
+  /// No description provided for @videoDownloadWaitingForTranscode.
+  ///
+  /// In zh, this message translates to:
+  /// **'等待转码'**
+  String get videoDownloadWaitingForTranscode;
+
+  /// Server-side transcoding progress, separate from download progress.
+  ///
+  /// In zh, this message translates to:
+  /// **'转码中 {percent}%'**
+  String videoDownloadTranscoding(int percent);
+
   /// No description provided for @videoDownloadFailed.
   ///
   /// In zh, this message translates to:

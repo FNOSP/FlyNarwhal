@@ -13,6 +13,10 @@ class _Remote implements VideoDownloadRemoteDataSource {
   Completer<void> started = Completer<void>();
   Completer<void> finish = Completer<void>();
   int expected = 3;
+  bool holdPreparation = false;
+  final preparationStarted = Completer<void>();
+  final preparationFinished = Completer<void>();
+  void Function(DownloadPreparationProgress)? reportPreparation;
 
   @override
   Future<ApiResult<List<String>>> qualities(
@@ -29,7 +33,14 @@ class _Remote implements VideoDownloadRemoteDataSource {
     DownloadCheckpoint? checkpoint,
     required CancelToken cancelToken,
     required void Function(int, int) onProgress,
+    void Function(DownloadPreparationProgress)? onPreparationProgress,
   }) async {
+    reportPreparation = onPreparationProgress;
+    if (holdPreparation) {
+      preparationStarted.complete();
+      await Future.any([preparationFinished.future, cancelToken.whenCancel]);
+      if (cancelToken.isCancelled) return const Success<void>(null);
+    }
     await File(path).writeAsBytes([1, 2, 3]);
     onProgress(3, expected);
     if (!started.isCompleted) started.complete();
@@ -107,6 +118,67 @@ void main() {
       expect(await File(task.path).exists(), isTrue);
     },
   );
+
+  test('separates waiting and transcoding from downloaded bytes', () async {
+    remote.holdPreparation = true;
+    start('720p');
+    final task = jobs.tasks.single;
+    await remote.preparationStarted.future;
+    var notifications = 0;
+    jobs.addListener(() => notifications++);
+
+    remote.reportPreparation!(
+      const DownloadPreparationProgress(isReady: false, percent: 0),
+    );
+    expect(task.status, VideoStatus.waitingForTranscode);
+    expect(task.active, isTrue);
+    expect(task.transcodePercent, 0);
+    expect(start('720p'), isFalse);
+
+    remote.reportPreparation!(
+      const DownloadPreparationProgress(isReady: false, percent: 42),
+    );
+    expect(task.status, VideoStatus.transcoding);
+    expect(task.active, isTrue);
+    expect(task.transcodePercent, 42);
+    expect(task.received, 0);
+    expect(task.total, -1);
+    expect(task.speed, 0);
+    expect(notifications, 2);
+
+    remote.reportPreparation!(
+      const DownloadPreparationProgress(isReady: true, percent: 100),
+    );
+    expect(task.status, VideoStatus.preparing);
+    expect(task.transcodePercent, isNull);
+    remote.preparationFinished.complete();
+    await remote.started.future;
+    expect(task.status, VideoStatus.downloading);
+    jobs.cancel(task);
+    await until(() => !task.active);
+  });
+
+  for (final percent in [0.0, 35.0]) {
+    test('can pause and cancel during preparation at $percent%', () async {
+      remote.holdPreparation = true;
+      start('720p');
+      final task = jobs.tasks.single;
+      await remote.preparationStarted.future;
+      remote.reportPreparation!(
+        DownloadPreparationProgress(isReady: false, percent: percent),
+      );
+      await jobs.pause(task);
+      expect(task.status, VideoStatus.paused);
+      expect(task.received, 0);
+      // A late response after cancellation must not reactivate the task.
+      remote.reportPreparation!(
+        const DownloadPreparationProgress(isReady: false, percent: 50),
+      );
+      expect(task.status, VideoStatus.paused);
+      jobs.cancel(task);
+      expect(task.status, VideoStatus.cancelled);
+    });
+  }
 
   test('tracks throughput and cancellation cleans up partial file', () async {
     expect(start('1080p'), isTrue);
@@ -741,6 +813,7 @@ class _ResumeRemote implements VideoDownloadRemoteDataSource {
     DownloadCheckpoint? checkpoint,
     required CancelToken cancelToken,
     required void Function(int, int) onProgress,
+    void Function(DownloadPreparationProgress)? onPreparationProgress,
   }) async {
     final file = File(path);
     final offset = await file.exists() ? await file.length() : 0;

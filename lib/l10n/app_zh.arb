@@ -28,6 +28,16 @@
   "videoDownloadEmpty": "暂无下载任务",
   "videoDownloadEmptyCompleted": "暂无已下载的视频",
   "videoDownloadPreparing": "准备中",
+  "videoDownloadWaitingForTranscode": "等待转码",
+  "videoDownloadTranscoding": "转码中 {percent}%",
+  "@videoDownloadTranscoding": {
+    "description": "Server-side transcoding progress, separate from download progress.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "videoDownloadFailed": "下载失败",
   "videoDownloadCancelled": "已取消",
   "videoDownloadRemove": "删除任务",

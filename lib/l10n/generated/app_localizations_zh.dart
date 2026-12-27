@@ -95,6 +95,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoDownloadPreparing => '准备中';
 
   @override
+  String get videoDownloadWaitingForTranscode => '等待转码';
+
+  @override
+  String videoDownloadTranscoding(int percent) {
+    return '转码中 $percent%';
+  }
+
+  @override
   String get videoDownloadFailed => '下载失败';
 
   @override
@@ -4341,6 +4349,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get videoDownloadPreparing => '準備中';
+
+  @override
+  String get videoDownloadWaitingForTranscode => '等待轉碼';
+
+  @override
+  String videoDownloadTranscoding(int percent) {
+    return '轉碼中 $percent%';
+  }
 
   @override
   String get videoDownloadFailed => '下載失敗';

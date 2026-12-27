@@ -26,15 +26,22 @@ class _Task extends Fake implements VideoTask {
   @override
   VideoStatus status;
   @override
-  bool get active => status == VideoStatus.downloading;
+  bool get active => const {
+    VideoStatus.preparing,
+    VideoStatus.waitingForTranscode,
+    VideoStatus.transcoding,
+    VideoStatus.downloading,
+  }.contains(status);
+  @override
+  double? transcodePercent;
   @override
   String get path => '/Downloads/$title.mkv';
   @override
   String get quality => '4k';
   @override
-  int get received => 1024;
+  int received = 1024;
   @override
-  int get total => 2048;
+  int total = 2048;
   @override
   int get speed => 1024;
   @override
@@ -78,6 +85,12 @@ class _Manager extends ChangeNotifier implements VideoDownloads {
   void remove(VideoTask task, {bool deleteFiles = false}) {
     removeCalls.add((task, deleteFiles));
     tasks.remove(task);
+    notifyListeners();
+  }
+
+  void updateTask(_Task task, VideoStatus status, {double? percent}) {
+    task.status = status;
+    task.transcodePercent = percent;
     notifyListeners();
   }
 
@@ -654,6 +667,51 @@ void main() {
       expect(find.byKey(const ValueKey('downloads-badge')), findsNothing);
     },
   );
+
+  for (final brightness in Brightness.values) {
+    testWidgets('transcoding keeps an indeterminate bar in $brightness', (
+      tester,
+    ) async {
+      final task = _Task('Transcoding film', VideoStatus.preparing)
+        ..received = 0
+        ..total = -1;
+      final manager = _Manager(tasks: [task]);
+      await pump(tester, manager: manager, brightness: brightness);
+      await tester.tap(find.byType(DownloadsButton));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      ProgressBar bar() => tester.widget<ProgressBar>(
+        find.byKey(const ValueKey('downloads-progress-0')),
+      );
+      expect(find.text('4k  ·  准备中'), findsOneWidget);
+      expect(bar().value, isNull);
+      manager.updateTask(task, VideoStatus.waitingForTranscode, percent: 0);
+      await tester.pump();
+      expect(find.text('4k  ·  等待转码'), findsOneWidget);
+      expect(bar().value, isNull);
+      expect(find.byKey(const ValueKey('downloads-pause-0')), findsOneWidget);
+
+      manager.updateTask(task, VideoStatus.transcoding, percent: 37.8);
+      await tester.pump();
+      expect(find.text('4k  ·  转码中 37%'), findsOneWidget);
+      expect(find.textContaining('/s'), findsNothing);
+      expect(bar().value, isNull);
+      await manager.pause(task);
+      await tester.pump();
+      expect(find.text('4k  ·  已暂停'), findsOneWidget);
+      expect(bar().value, 0);
+
+      task.received = 1024;
+      task.total = 2048;
+      manager.updateTask(task, VideoStatus.downloading);
+      await tester.pump();
+      expect(find.textContaining('转码'), findsNothing);
+      expect(bar().value, 50);
+      expect(find.textContaining('50.0%'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('delete asks for confirmation and cancel keeps the task', (
     tester,

@@ -99,6 +99,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoDownloadPreparing => 'Preparing';
 
   @override
+  String get videoDownloadWaitingForTranscode => 'Waiting to transcode';
+
+  @override
+  String videoDownloadTranscoding(int percent) {
+    return 'Transcoding $percent%';
+  }
+
+  @override
   String get videoDownloadFailed => 'Download failed';
 
   @override

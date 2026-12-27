@@ -19,6 +19,8 @@ void main() {
   late String contentRange;
   late List<String?> ranges;
   late DownloadCheckpoint checkpoint;
+  late List<Map<String, num>> preparations;
+  late List<DownloadPreparationProgress> observedPreparations;
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('video-api-test-');
     output = File('${directory.path}/video.part');
@@ -27,6 +29,8 @@ void main() {
     contentRange = 'bytes 2-3/4';
     ranges = [];
     checkpoint = DownloadCheckpoint();
+    preparations = [];
+    observedPreparations = [];
     state = 1;
     polls = 0;
     mime = 'application/octet-stream';
@@ -58,10 +62,12 @@ void main() {
           data = 'test-guid';
         } else if (path == 'taskProgress') {
           polls++;
-          data = {
-            'status': polls == 1 ? 0 : state,
-            'percents': polls == 1 ? 0 : 100,
-          };
+          data = preparations.isNotEmpty
+              ? preparations.removeAt(0)
+              : {
+                  'status': polls == 1 ? 0 : state,
+                  'percents': polls == 1 ? 0 : 100,
+                };
         } else {
           data = ['4k', '1080p', '720p', '480p', '360p'];
         }
@@ -91,6 +97,7 @@ void main() {
     path: output.path,
     checkpoint: checkpoint,
     cancelToken: CancelToken(),
+    onPreparationProgress: observedPreparations.add,
     onProgress: (received, total) {
       expect(total, 4);
       expect(received, lessThanOrEqualTo(total));
@@ -114,6 +121,37 @@ void main() {
     ]);
     expect(await output.readAsBytes(), [1, 2, 3, 4]);
   });
+  test(
+    'reports NAS transcoding percentages while status remains zero',
+    () async {
+      preparations = [
+        {'status': 0, 'percents': 0},
+        {'status': 0, 'percents': 1},
+        {'status': 0, 'percents': 42.5},
+        {'status': 0, 'percents': 100},
+        {'status': 1, 'percents': 100},
+      ];
+      expect(await transfer(), isTrue);
+      expect(observedPreparations.map((p) => p.percent), [
+        0,
+        1,
+        42.5,
+        100,
+        100,
+      ]);
+      expect(observedPreparations.map((p) => p.isReady), [
+        false,
+        false,
+        false,
+        false,
+        true,
+      ]);
+      expect(polls, 5);
+      expect(requests.last, 'GET /v/api/v1/download/task/test-guid');
+      expect(await output.readAsBytes(), [1, 2, 3, 4]);
+    },
+  );
+
   test('does not open the file on an unknown terminal state', () async {
     polls = 1;
     state = -1;
