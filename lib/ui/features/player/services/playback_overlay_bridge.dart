@@ -274,6 +274,25 @@ class PlaybackOverlayBridge {
         settings: settings,
         fontFamily: fontFamily,
         playbackRate: playbackRate,
+        visible: settings.opacity > 0,
+      ),
+    );
+  }
+
+  /// Pushes the current overlay options with an explicit visibility flag so a
+  /// hidden danmaku switch is represented by opacity 0 on the native host.
+  NativeCompositionAck pushOptionsForState({
+    required DanmakuSettings settings,
+    required String fontFamily,
+    required double playbackRate,
+    required bool visible,
+  }) {
+    return controller.setOptions(
+      overlayOptionsForDanmakuSettings(
+        settings: settings,
+        fontFamily: fontFamily,
+        playbackRate: playbackRate,
+        visible: visible,
       ),
     );
   }
@@ -316,6 +335,7 @@ CompositionOverlayOptions overlayOptionsForDanmakuSettings({
   required DanmakuSettings settings,
   required String fontFamily,
   required double playbackRate,
+  bool visible = true,
 }) {
   final effectivePlaybackRate = playbackRate.clamp(0.5, 16.0);
   final effectiveSpeed = settings.syncPlaybackSpeed
@@ -327,7 +347,7 @@ CompositionOverlayOptions overlayOptionsForDanmakuSettings({
       : 5.0;
   return CompositionOverlayOptions(
     area: settings.area,
-    opacity: settings.opacity,
+    opacity: visible ? settings.opacity : 0,
     fontFamily: fontFamily,
     fontSize: 20.0 * settings.fontSizeScale,
     durationUs: (durationSeconds * 1000000).round(),

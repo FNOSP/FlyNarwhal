@@ -747,6 +747,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       ),
     );
     _nativeFirstFrameReady = false;
+    _invalidateNativeDanmakuListCache();
+    _lastPushedOverlayOptions = null;
     if (mounted) setState(() {});
     // Reveal the surface as soon as this generation's first frame is
     // submitted. The initial-load flow also awaits this same one-shot result
@@ -872,23 +874,47 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final fontFamily = AppFonts.primaryFor(
       ref.read(settingsProvider.select((s) => s.language)),
     );
+    _syncNativeDanmakuListIfChanged(bridge, state.danmakuList, position);
     final options = overlayOptionsForDanmakuSettings(
       settings: state.settings,
       fontFamily: fontFamily,
       playbackRate: _speed,
+      visible: state.isVisible,
     );
     if (options != _lastPushedOverlayOptions) {
       _lastPushedOverlayOptions = options;
-      bridge.pushOptions(
+      bridge.pushOptionsForState(
         settings: state.settings,
         fontFamily: fontFamily,
         playbackRate: _speed,
+        visible: state.isVisible,
       );
     }
     bridge.pushNextDanmakuBatch(
       position: position,
       visible: state.isVisible && _isInitialized,
     );
+  }
+
+  List<Danmaku>? _lastNativeDanmakuList;
+
+  /// Feeds the danmaku list into the native window source whenever the
+  /// controller publishes a new list (load, local file/cache, clear, switch).
+  void _syncNativeDanmakuListIfChanged(
+    PlaybackOverlayBridge bridge,
+    List<Danmaku> list,
+    Duration position,
+  ) {
+    if (identical(list, _lastNativeDanmakuList) &&
+        list.length == bridge.danmakuSource.length) {
+      return;
+    }
+    _lastNativeDanmakuList = list;
+    bridge.setDanmakuList(list, positionUs: position.inMicroseconds);
+  }
+
+  void _invalidateNativeDanmakuListCache() {
+    _lastNativeDanmakuList = null;
   }
 
   /// Pushes the current clock anchor to the native overlay timeline.
@@ -922,6 +948,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (bridge == null || !_isNativeCompositionActive) return;
     final target = targetUs ?? _danmakuPosition.value.inMicroseconds;
     bridge.onTimelineReset(targetUs: target, reason: reason);
+    _invalidateNativeDanmakuListCache();
     _pushNativeClock(Duration(microseconds: target), force: true);
   }
 
