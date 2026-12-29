@@ -4261,31 +4261,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPrivacyProxyInvalidUrl => '请输入有效的 HTTPS 代理地址';
 
   @override
-  String get settingsGroupNativeComposition => '原生合成';
+  String get settingsPlaybackTitle => '播放';
 
   @override
-  String get settingsNativeCompositionTitle => '原生 HDR 合成';
+  String get settingsPlaybackHdrTitle => 'HDR 渲染';
 
   @override
-  String get settingsNativeCompositionCaption =>
-      '使用 macOS 原生合成输出视频、字幕与弹幕（仅 macOS 生效，其他平台始终走纹理输出）';
-
-  @override
-  String get settingsNativeCompositionModeOff => '关闭';
-
-  @override
-  String get settingsNativeCompositionModeProbe => '探测';
-
-  @override
-  String get settingsNativeCompositionModeAuto => '自动';
-
-  @override
-  String settingsNativeCompositionEffective(
-    String effective,
-    String buildDefault,
-  ) {
-    return '当前生效：$effective（构建默认：$buildDefault）';
-  }
+  String get settingsPlaybackHdrCaption =>
+      '开启后使用 macOS 原生合成输出画面，HDR 内容以 PQ 直通显示；关闭后使用纹理方式渲染。更改将在下次打开视频时生效。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -8543,29 +8526,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settingsPrivacyProxyInvalidUrl => '請輸入有效的 HTTPS 代理位址';
 
   @override
-  String get settingsGroupNativeComposition => '原生合成';
+  String get settingsPlaybackTitle => '播放';
 
   @override
-  String get settingsNativeCompositionTitle => '原生 HDR 合成';
+  String get settingsPlaybackHdrTitle => 'HDR 渲染';
 
   @override
-  String get settingsNativeCompositionCaption =>
-      '使用 macOS 原生合成輸出影片、字幕與彈幕（僅 macOS 生效，其他平台始終走紋理輸出）';
-
-  @override
-  String get settingsNativeCompositionModeOff => '關閉';
-
-  @override
-  String get settingsNativeCompositionModeProbe => '探測';
-
-  @override
-  String get settingsNativeCompositionModeAuto => '自動';
-
-  @override
-  String settingsNativeCompositionEffective(
-    String effective,
-    String buildDefault,
-  ) {
-    return '目前生效：$effective（建置預設：$buildDefault）';
-  }
+  String get settingsPlaybackHdrCaption =>
+      '開啟後使用 macOS 原生合成輸出畫面，HDR 內容以 PQ 直通顯示；關閉後使用紋理方式渲染。更改將在下次開啟影片時生效。';
 }

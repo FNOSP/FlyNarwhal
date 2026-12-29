@@ -12,6 +12,7 @@ enum SettingsSection {
   account,
   general,
   appearance,
+  playback,
   server,
   privacy,
   about;
@@ -22,6 +23,7 @@ enum SettingsSection {
     account => l10n.settingsSectionAccount,
     appearance => l10n.settingsSectionAppearance,
     general => l10n.settingsSectionGeneral,
+    playback => l10n.settingsPlaybackTitle,
     server => l10n.settingsSectionServer,
     privacy => l10n.settingsSectionPrivacy,
     about => l10n.settingsSectionAbout,
@@ -31,6 +33,7 @@ enum SettingsSection {
     account => FluentIcons.contact,
     appearance => FluentIcons.color,
     general => FluentIcons.settings,
+    playback => FluentIcons.play,
     server => FluentIcons.server,
     privacy => FluentIcons.lock,
     about => FluentIcons.info,

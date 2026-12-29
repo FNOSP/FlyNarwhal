@@ -4610,40 +4610,16 @@
   "@settingsPrivacyProxyInvalidUrl": {
     "description": "Inline validation message shown for an invalid proxy URL."
   },
-  "settingsGroupNativeComposition": "原生合成",
-  "@settingsGroupNativeComposition": {
-    "description": "Settings group title for the native composition controls."
+  "settingsPlaybackTitle": "播放",
+  "@settingsPlaybackTitle": {
+    "description": "Playback settings menu and page title."
   },
-  "settingsNativeCompositionTitle": "原生 HDR 合成",
-  "@settingsNativeCompositionTitle": {
-    "description": "Row heading for the native HDR composition mode."
+  "settingsPlaybackHdrTitle": "HDR 渲染",
+  "@settingsPlaybackHdrTitle": {
+    "description": "Row heading for the HDR rendering switch."
   },
-  "settingsNativeCompositionCaption": "使用 macOS 原生合成输出视频、字幕与弹幕（仅 macOS 生效，其他平台始终走纹理输出）",
-  "@settingsNativeCompositionCaption": {
-    "description": "Caption for the native composition mode row."
-  },
-  "settingsNativeCompositionModeOff": "关闭",
-  "@settingsNativeCompositionModeOff": {
-    "description": "Native composition mode: disabled."
-  },
-  "settingsNativeCompositionModeProbe": "探测",
-  "@settingsNativeCompositionModeProbe": {
-    "description": "Native composition mode: probe only."
-  },
-  "settingsNativeCompositionModeAuto": "自动",
-  "@settingsNativeCompositionModeAuto": {
-    "description": "Native composition mode: auto."
-  },
-  "settingsNativeCompositionEffective": "当前生效：{effective}（构建默认：{buildDefault}）",
-  "@settingsNativeCompositionEffective": {
-    "description": "Shows the effective mode and build default.",
-    "placeholders": {
-      "effective": {
-        "type": "String"
-      },
-      "buildDefault": {
-        "type": "String"
-      }
-    }
+  "settingsPlaybackHdrCaption": "开启后使用 macOS 原生合成输出画面，HDR 内容以 PQ 直通显示；关闭后使用纹理方式渲染。更改将在下次打开视频时生效。",
+  "@settingsPlaybackHdrCaption": {
+    "description": "Caption for the HDR rendering switch."
   }
 }

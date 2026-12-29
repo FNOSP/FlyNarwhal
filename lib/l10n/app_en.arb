@@ -4307,40 +4307,16 @@
   "@settingsPrivacyProxyInvalidUrl": {
     "description": "Inline validation message shown for an invalid proxy URL."
   },
-  "settingsGroupNativeComposition": "Native composition",
-  "@settingsGroupNativeComposition": {
-    "description": "Settings group title for the native composition controls."
+  "settingsPlaybackTitle": "Playback",
+  "@settingsPlaybackTitle": {
+    "description": "Playback settings menu and page title."
   },
-  "settingsNativeCompositionTitle": "Native HDR composition",
-  "@settingsNativeCompositionTitle": {
-    "description": "Row heading for the native HDR composition mode."
+  "settingsPlaybackHdrTitle": "HDR rendering",
+  "@settingsPlaybackHdrTitle": {
+    "description": "Row heading for the HDR rendering switch."
   },
-  "settingsNativeCompositionCaption": "Render video, subtitles and danmaku through the macOS native composition host (macOS only; other platforms always use the texture output)",
-  "@settingsNativeCompositionCaption": {
-    "description": "Caption for the native composition mode row."
-  },
-  "settingsNativeCompositionModeOff": "Off",
-  "@settingsNativeCompositionModeOff": {
-    "description": "Native composition mode: disabled."
-  },
-  "settingsNativeCompositionModeProbe": "Probe",
-  "@settingsNativeCompositionModeProbe": {
-    "description": "Native composition mode: probe only."
-  },
-  "settingsNativeCompositionModeAuto": "Auto",
-  "@settingsNativeCompositionModeAuto": {
-    "description": "Native composition mode: auto."
-  },
-  "settingsNativeCompositionEffective": "Effective: {effective} (build default: {buildDefault})",
-  "@settingsNativeCompositionEffective": {
-    "description": "Shows the effective mode and build default.",
-    "placeholders": {
-      "effective": {
-        "type": "String"
-      },
-      "buildDefault": {
-        "type": "String"
-      }
-    }
+  "settingsPlaybackHdrCaption": "When on, macOS native composition renders the video and HDR content is shown with PQ passthrough; when off, the Flutter texture renderer is used. Changes apply the next time a video is opened.",
+  "@settingsPlaybackHdrCaption": {
+    "description": "Caption for the HDR rendering switch."
   }
 }

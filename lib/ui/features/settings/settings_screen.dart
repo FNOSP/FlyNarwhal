@@ -12,7 +12,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/network/fly_narwhal_client_code.dart';
-import '../../../core/config/native_composition_config.dart';
 import '../../../data/models/fly_narwhal/index.dart';
 import '../../../data/storage/update_settings_store.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -35,6 +34,7 @@ import '../../shared/hover_tip.dart';
 import '../../shared/tip_box.dart';
 import '../../shared/dialogs/app_dialog.dart';
 import 'widgets/card_expander_item.dart';
+import 'widgets/playback_settings.dart';
 import 'widgets/segmented_slider.dart';
 import 'widgets/support_author_item.dart';
 import 'widgets/cron/cron_description.dart';
@@ -78,10 +78,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   bool _isExportingLogs = false;
   String? _logExportErrorMessage;
   bool _isResettingImageCache = false;
-
-  /// Last native composition mode picked in the settings UI, so the segmented
-  /// slider reflects it without waiting for a rebuild from the store.
-  NativeCompositionMode? _nativeCompositionModeDraft;
 
   /// 「字体大小」所在的行。改字号会让它上方所有行重新排版，用这个 key
   /// 量出该行的位置，把滚动偏移补偿回去，避免它从指针下方跑掉。
@@ -542,62 +538,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     } finally {
       _savingFlyNarwhalAuthCode = false;
     }
-  }
-
-  /// Settings row for the macOS native HDR composition host.
-  ///
-  /// Persisted per user GUID in [PlayerSettingsManager] (the `<guid>::<key>`
-  /// namespace used by the rest of the player settings). A runtime choice
-  /// overrides the build-time `NATIVE_COMPOSITION` default; the build default
-  /// shows as the effective state when nothing has been stored yet.
-  Widget _buildNativeCompositionRow(AppLocalizations l10n) {
-    final manager = ref.watch(playerSettingsManagerProvider);
-    final buildMode = resolveNativeCompositionBuildMode();
-    // The draft mirrors the last value the user picked in this screen life so
-    // the slider reflects the selection immediately; it falls back to the
-    // persisted value (or the build default) when nothing was picked yet.
-    final storedMode = NativeCompositionMode.tryParse(
-      manager.getNativeCompositionModeRaw(),
-    );
-    final effectiveMode =
-        _nativeCompositionModeDraft ?? storedMode ?? buildMode;
-    return CardExpanderItem(
-      key: const ValueKey('settings-native-composition-row'),
-      icon: const Icon(FluentIcons.video),
-      heading: Text(l10n.settingsNativeCompositionTitle),
-      caption: Text(l10n.settingsNativeCompositionCaption),
-      trailing: SegmentedSlider<NativeCompositionMode>(
-        key: const ValueKey('settings-native-composition-slider'),
-        values: NativeCompositionMode.values,
-        selected: effectiveMode,
-        labelBuilder: (value) => _nativeCompositionModeLabel(l10n, value),
-        onChanged: (value) {
-          setState(() => _nativeCompositionModeDraft = value);
-          unawaited(manager.setNativeCompositionMode(value.value));
-        },
-      ),
-      details: Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Text(
-          l10n.settingsNativeCompositionEffective(
-            _nativeCompositionModeLabel(l10n, effectiveMode),
-            _nativeCompositionModeLabel(l10n, buildMode),
-          ),
-          style: FluentTheme.of(context).typography.caption,
-        ),
-      ),
-    );
-  }
-
-  String _nativeCompositionModeLabel(
-    AppLocalizations l10n,
-    NativeCompositionMode mode,
-  ) {
-    return switch (mode) {
-      NativeCompositionMode.off => l10n.settingsNativeCompositionModeOff,
-      NativeCompositionMode.probe => l10n.settingsNativeCompositionModeProbe,
-      NativeCompositionMode.auto => l10n.settingsNativeCompositionModeAuto,
-    };
   }
 
   Future<void> _resetImageCache() async {
@@ -1221,13 +1161,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 16),
-                                  GroupedSettingsRows(
-                                    title: l10n.settingsGroupNativeComposition,
-                                    children: [
-                                      _buildNativeCompositionRow(l10n),
-                                    ],
-                                  ),
+                                ],
+                                if (widget.section ==
+                                    SettingsSection.playback) ...[
+                                  const PlaybackSettingsView(),
                                 ],
                                 if (widget.section ==
                                     SettingsSection.server) ...[
