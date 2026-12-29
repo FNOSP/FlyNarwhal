@@ -4415,29 +4415,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter a valid HTTPS proxy address';
 
   @override
-  String get settingsGroupNativeComposition => 'Native composition';
+  String get settingsPlaybackTitle => 'Playback';
 
   @override
-  String get settingsNativeCompositionTitle => 'Native HDR composition';
+  String get settingsPlaybackHdrTitle => 'HDR rendering';
 
   @override
-  String get settingsNativeCompositionCaption =>
-      'Render video, subtitles and danmaku through the macOS native composition host (macOS only; other platforms always use the texture output)';
-
-  @override
-  String get settingsNativeCompositionModeOff => 'Off';
-
-  @override
-  String get settingsNativeCompositionModeProbe => 'Probe';
-
-  @override
-  String get settingsNativeCompositionModeAuto => 'Auto';
-
-  @override
-  String settingsNativeCompositionEffective(
-    String effective,
-    String buildDefault,
-  ) {
-    return 'Effective: $effective (build default: $buildDefault)';
-  }
+  String get settingsPlaybackHdrCaption =>
+      'When on, macOS native composition renders the video and HDR content is shown with PQ passthrough; when off, the Flutter texture renderer is used. Changes apply the next time a video is opened.';
 }

@@ -281,6 +281,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               path: section.path,
               builder: (context, state) => SettingsScreen(section: section),
               routes: [
+                if (section == SettingsSection.general)
+                  GoRoute(
+                    path: 'playback',
+                    redirect: (context, state) => SettingsSection.playback.path,
+                  ),
                 for (final page in SettingsPage.values)
                   if (page.section == section && page.parent == null)
                     _settingsPageRoute(page),

@@ -54,6 +54,21 @@ void main() {
       SettingsPage.values.map((page) => page.path).toSet(),
       hasLength(SettingsPage.values.length),
     );
+    expect(SettingsSection.playback.path, '/settings/playback');
+    expect(
+      SettingsSection.fromUri(Uri.parse('/settings/playback')),
+      SettingsSection.playback,
+    );
+    expect(
+      SettingsSection.fromUri(Uri.parse('/settings?section=playback')),
+      SettingsSection.playback,
+    );
+    expect(
+      SettingsPage.values.any(
+        (page) => page.path == '/settings/general/playback',
+      ),
+      isFalse,
+    );
     expect(
       SettingsSection.fromUri(Uri.parse('/settings/unknown')),
       SettingsSection.account,
@@ -239,65 +254,64 @@ Widget _host({
   double initialWidth = 272,
   ValueChanged<double>? onWidthChanged,
   required VoidCallback onSettings,
-}) =>
-    FluentApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: ScaffoldPage(
-        content: Align(
-          alignment: Alignment.centerLeft,
-          child: ShellSidebar(
-            key: sidebarKey,
-            initialWidth: initialWidth,
-            onWidthChanged: onWidthChanged,
-            collapsed: collapsed,
-            selectedKey: 'nav-home',
-            primary: [
+}) => FluentApp(
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: ScaffoldPage(
+    content: Align(
+      alignment: Alignment.centerLeft,
+      child: ShellSidebar(
+        key: sidebarKey,
+        initialWidth: initialWidth,
+        onWidthChanged: onWidthChanged,
+        collapsed: collapsed,
+        selectedKey: 'nav-home',
+        primary: [
+          PaneItem(
+            key: const ValueKey('nav-home'),
+            icon: const Icon(FluentIcons.home),
+            title: const Text('Home'),
+            body: const SizedBox(),
+            onTap: () {},
+          ),
+        ],
+        groups: [
+          PaneItemExpander(
+            icon: const Icon(FluentIcons.folder),
+            title: const Text('Libraries'),
+            body: const SizedBox(),
+            items: [
+              for (var index = 0; index < 25; index++)
+                PaneItem(
+                  icon: const Icon(FluentIcons.folder),
+                  title: Text('Library $index'),
+                  trailing: const Text('123456'),
+                  body: const SizedBox(),
+                  onTap: () {},
+                ),
+            ],
+          ),
+          PaneItemExpander(
+            icon: const Icon(FluentIcons.video),
+            title: const Text('Categories'),
+            body: const SizedBox(),
+            items: [
               PaneItem(
-                key: const ValueKey('nav-home'),
-                icon: const Icon(FluentIcons.home),
-                title: const Text('Home'),
+                title: const Text('Films'),
                 body: const SizedBox(),
                 onTap: () {},
               ),
             ],
-            groups: [
-              PaneItemExpander(
-                icon: const Icon(FluentIcons.folder),
-                title: const Text('Libraries'),
-                body: const SizedBox(),
-                items: [
-                  for (var index = 0; index < 25; index++)
-                    PaneItem(
-                      icon: const Icon(FluentIcons.folder),
-                      title: Text('Library $index'),
-                      trailing: const Text('123456'),
-                      body: const SizedBox(),
-                      onTap: () {},
-                    ),
-                ],
-              ),
-              PaneItemExpander(
-                icon: const Icon(FluentIcons.video),
-                title: const Text('Categories'),
-                body: const SizedBox(),
-                items: [
-                  PaneItem(
-                    title: const Text('Films'),
-                    body: const SizedBox(),
-                    onTap: () {},
-                  ),
-                ],
-              ),
-            ],
-            footer: PaneItem(
-              key: const ValueKey('nav-settings'),
-              icon: const Icon(FluentIcons.settings),
-              title: const Text('Settings'),
-              body: const SizedBox(),
-              onTap: onSettings,
-            ),
           ),
+        ],
+        footer: PaneItem(
+          key: const ValueKey('nav-settings'),
+          icon: const Icon(FluentIcons.settings),
+          title: const Text('Settings'),
+          body: const SizedBox(),
+          onTap: onSettings,
         ),
       ),
-    );
+    ),
+  ),
+);

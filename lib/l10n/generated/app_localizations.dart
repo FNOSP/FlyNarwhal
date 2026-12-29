@@ -7868,50 +7868,23 @@ abstract class AppLocalizations {
   /// **'请输入有效的 HTTPS 代理地址'**
   String get settingsPrivacyProxyInvalidUrl;
 
-  /// Settings group title for the native composition controls.
+  /// Playback settings menu and page title.
   ///
   /// In zh, this message translates to:
-  /// **'原生合成'**
-  String get settingsGroupNativeComposition;
+  /// **'播放'**
+  String get settingsPlaybackTitle;
 
-  /// Row heading for the native HDR composition mode.
+  /// Row heading for the HDR rendering switch.
   ///
   /// In zh, this message translates to:
-  /// **'原生 HDR 合成'**
-  String get settingsNativeCompositionTitle;
+  /// **'HDR 渲染'**
+  String get settingsPlaybackHdrTitle;
 
-  /// Caption for the native composition mode row.
+  /// Caption for the HDR rendering switch.
   ///
   /// In zh, this message translates to:
-  /// **'使用 macOS 原生合成输出视频、字幕与弹幕（仅 macOS 生效，其他平台始终走纹理输出）'**
-  String get settingsNativeCompositionCaption;
-
-  /// Native composition mode: disabled.
-  ///
-  /// In zh, this message translates to:
-  /// **'关闭'**
-  String get settingsNativeCompositionModeOff;
-
-  /// Native composition mode: probe only.
-  ///
-  /// In zh, this message translates to:
-  /// **'探测'**
-  String get settingsNativeCompositionModeProbe;
-
-  /// Native composition mode: auto.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动'**
-  String get settingsNativeCompositionModeAuto;
-
-  /// Shows the effective mode and build default.
-  ///
-  /// In zh, this message translates to:
-  /// **'当前生效：{effective}（构建默认：{buildDefault}）'**
-  String settingsNativeCompositionEffective(
-    String effective,
-    String buildDefault,
-  );
+  /// **'开启后使用 macOS 原生合成输出画面，HDR 内容以 PQ 直通显示；关闭后使用纹理方式渲染。更改将在下次打开视频时生效。'**
+  String get settingsPlaybackHdrCaption;
 }
 
 class _AppLocalizationsDelegate
