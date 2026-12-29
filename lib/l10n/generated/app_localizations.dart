@@ -7883,7 +7883,7 @@ abstract class AppLocalizations {
   /// Caption for the HDR rendering switch.
   ///
   /// In zh, this message translates to:
-  /// **'开启后使用 macOS 原生合成输出画面，HDR 内容以 PQ 直通显示；关闭后使用纹理方式渲染。更改将在下次打开视频时生效。'**
+  /// **'开启后启用 HDR 渲染，画面更明亮清晰。更改将在下次打开视频时生效。'**
   String get settingsPlaybackHdrCaption;
 }
 

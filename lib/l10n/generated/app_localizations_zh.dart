@@ -4268,7 +4268,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsPlaybackHdrCaption =>
-      '开启后使用 macOS 原生合成输出画面，HDR 内容以 PQ 直通显示；关闭后使用纹理方式渲染。更改将在下次打开视频时生效。';
+      '开启后启用 HDR 渲染，画面更明亮清晰。更改将在下次打开视频时生效。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -8533,5 +8533,5 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsPlaybackHdrCaption =>
-      '開啟後使用 macOS 原生合成輸出畫面，HDR 內容以 PQ 直通顯示；關閉後使用紋理方式渲染。更改將在下次開啟影片時生效。';
+      '開啟後啟用 HDR 渲染，畫面更明亮清晰。更改將在下次開啟影片時生效。';
 }

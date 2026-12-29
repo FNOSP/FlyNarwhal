@@ -4422,5 +4422,5 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsPlaybackHdrCaption =>
-      'When on, macOS native composition renders the video and HDR content is shown with PQ passthrough; when off, the Flutter texture renderer is used. Changes apply the next time a video is opened.';
+      'Turn on to render in HDR for brighter, clearer picture. Changes apply the next time a video is opened.';
 }
