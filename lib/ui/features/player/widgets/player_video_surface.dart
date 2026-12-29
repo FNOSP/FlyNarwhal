@@ -10,7 +10,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 /// session; the player covers it with an opaque placeholder until a valid
 /// first frame arrives instead of removing it, because removing it would
 /// tear down the platform view.
-class PlayerVideoSurface extends StatelessWidget {
+class PlayerVideoSurface extends StatefulWidget {
   /// The plugin composition controller that owns the single video output.
   final NativeCompositionController controller;
 
@@ -37,15 +37,37 @@ class PlayerVideoSurface extends StatelessWidget {
   });
 
   @override
+  State<PlayerVideoSurface> createState() => _PlayerVideoSurfaceState();
+}
+
+class _PlayerVideoSurfaceState extends State<PlayerVideoSurface> {
+  bool _surfaceReadyNotified = false;
+  bool _surfaceReadyScheduled = false;
+
+  void _notifySurfaceReadyOnce() {
+    if (_surfaceReadyNotified ||
+        _surfaceReadyScheduled ||
+        widget.onSurfaceReady == null) {
+      return;
+    }
+    _surfaceReadyScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _surfaceReadyNotified = true;
+      if (mounted) {
+        widget.onSurfaceReady?.call();
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final ratio = isPipMode ? null : fillRatio;
+    final isPipMode = widget.isPipMode;
+    final ratio = isPipMode ? null : widget.fillRatio;
+    final controller = widget.controller;
+    final controls = widget.controls;
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (onSurfaceReady != null) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            onSurfaceReady!();
-          });
-        }
+        _notifySurfaceReadyOnce();
         double width = constraints.maxWidth;
         double height = constraints.maxHeight;
         double? aspectOverride = ratio;

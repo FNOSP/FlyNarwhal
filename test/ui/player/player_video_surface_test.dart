@@ -173,5 +173,45 @@ void main() {
         expect(viewport['aspectOverride'], isNull);
       });
     });
+
+    testWidgets('onSurfaceReady is called once across parent rebuilds', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final commands = FakeCompositionCommands();
+        final events = FakeCompositionEvents();
+        final controller = await readyController(commands, events);
+
+        var readyCalls = 0;
+        Widget buildTree(Color color) {
+          return Directionality(
+            textDirection: TextDirection.ltr,
+            child: ColoredBox(
+              color: color,
+              child: SizedBox(
+                width: 800,
+                height: 600,
+                child: PlayerVideoSurface(
+                  controller: controller,
+                  onSurfaceReady: () => readyCalls++,
+                ),
+              ),
+            ),
+          );
+        }
+
+        await tester.pumpWidget(buildTree(const Color(0xFF000000)));
+        await tester.pump();
+        await Future<void>.delayed(Duration.zero);
+        expect(readyCalls, 1);
+
+        for (var i = 0; i < 5; i++) {
+          await tester.pumpWidget(buildTree(const Color(0xFF000001)));
+          await tester.pump();
+        }
+        await Future<void>.delayed(Duration.zero);
+        expect(readyCalls, 1);
+      });
+    });
   });
 }

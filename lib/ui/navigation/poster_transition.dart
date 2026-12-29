@@ -108,7 +108,17 @@ Page<void> playerPage({
       final value = MediaQuery.disableAnimationsOf(context)
           ? 1.0
           : animation.value;
-      final t = reversing
+      // Once the expand transition settles, drop every clip and scale mutator
+      // without changing the widget types above `player` (which would remount
+      // PlayerScreen). Keeping ClipRRect/FittedBox active at rest leaves a
+      // non-empty mutatorStack on AppKitView, making Flutter's macOS platform
+      // view presenter re-parent the native container on every commit and
+      // detach/reattach its GL layer from the window (flicker).
+      final settled =
+          !reversing && animation.status == AnimationStatus.completed && value >= 1.0;
+      final t = settled
+          ? 1.0
+          : reversing
           ? 1 - collapse.transform(1 - value)
           : expand.transform(value);
       // Track the source control's live bounds in both directions. Opening the
@@ -154,7 +164,7 @@ Page<void> playerPage({
         builder: (context, constraints) {
           final size = constraints.biggest;
           final screen = Offset.zero & size;
-          final rect = Rect.lerp(start, screen, t)!;
+          final rect = settled ? screen : Rect.lerp(start, screen, t)!;
           final opacity =
               1 -
               const Interval(
@@ -169,7 +179,10 @@ Page<void> playerPage({
               Positioned.fromRect(
                 rect: rect,
                 child: G2ClipRRect(
-                  borderRadius: BorderRadius.circular(origin._radius * (1 - t)),
+                  clipBehavior: settled ? Clip.none : Clip.antiAlias,
+                  borderRadius: BorderRadius.circular(
+                    settled ? 0 : origin._radius * (1 - t),
+                  ),
                   child: FittedBox(
                     fit: BoxFit.cover,
                     child: SizedBox.fromSize(size: size, child: player),
