@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../core/config/native_composition_config.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -48,7 +49,30 @@ class _PlaybackSettingsViewState extends ConsumerState<PlaybackSettingsView> {
       children: [
         CardExpanderItem(
           key: const ValueKey('settings-playback-hdr-row'),
-          icon: const Icon(FluentIcons.video),
+          icon: Builder(
+            builder: (context) {
+              final iconColor = IconTheme.of(context).color;
+              // Draw the glyph larger to match sibling 16px Fluent glyphs
+              // that read as ~20px visual boxes, while keeping the 16px layout
+              // footprint so the title column does not shift right.
+              return SizedBox(
+                width: 16,
+                height: 16,
+                child: OverflowBox(
+                  maxWidth: 20,
+                  maxHeight: 20,
+                  child: SvgPicture.asset(
+                    'assets/icons/fluent/hdr.svg',
+                    width: 20,
+                    height: 20,
+                    colorFilter: iconColor == null
+                        ? null
+                        : ColorFilter.mode(iconColor, BlendMode.srcIn),
+                  ),
+                ),
+              );
+            },
+          ),
           heading: Text(l10n.settingsPlaybackHdrTitle),
           caption: Text(l10n.settingsPlaybackHdrCaption),
           trailing: SettingsGlassSwitch(

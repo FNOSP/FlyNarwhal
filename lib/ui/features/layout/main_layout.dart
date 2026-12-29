@@ -763,7 +763,11 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                             for (final section in SettingsSection.values)
                               PaneItem(
                                 key: ValueKey('settings-${section.name}'),
-                                icon: Icon(section.icon, size: 16),
+                                icon: section == SettingsSection.playback
+                                    ? buildNavigationAssetIcon(
+                                        'assets/icons/fluent/playback.svg',
+                                      )
+                                    : Icon(section.icon, size: 16),
                                 title: Text(section.label(l10n)),
                                 body: const SizedBox.shrink(),
                                 onTap: () => context.go(section.path),
