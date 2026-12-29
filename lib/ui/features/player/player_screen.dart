@@ -8118,6 +8118,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final thumbnails = _watchThumbnails();
     final subtitleSettings = ref.watch(subtitleSettingsProvider);
     final danmakuState = ref.watch(danmakuControllerProvider);
+    // Native composition draws danmaku on the host, where progress pushes are
+    // driven by position ticks. Push on state changes too so toggling the
+    // switch or editing settings applies immediately while paused.
+    ref.listen<DanmakuState>(danmakuControllerProvider, (_, _) {
+      if (!_isNativeCompositionActive) return;
+      _pushNativeDanmakuProgress(_danmakuPosition.value);
+    });
     final overlayState = ref.watch(playerOverlayControllerProvider);
     // 字幕与弹幕跟界面语言使用同一字体族（繁体需要 TC 字形）。
     final playerFontFamily = AppFonts.primaryFor(
