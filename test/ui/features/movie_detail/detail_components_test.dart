@@ -211,4 +211,60 @@ void main() {
       expect(controller.offset, 0);
     },
   );
+
+  for (final palette in <PaintingGlass?>[null, PaintingGlass.rhone]) {
+    testWidgets('selector pills stay compact in an aligned wrap '
+        '(${palette == null ? 'fluent' : 'glass'})', (tester) async {
+      await tester.pumpWidget(
+        FluentApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: OverlayGlass(
+            palette: palette,
+            child: ScaffoldPage(
+              content: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      SubtitleStreamSelector(
+                        selectedLabel: '中文字幕',
+                        subtitles: [_subtitle('sub-1'), _subtitle('sub-2')],
+                        selectedSubtitleGuid: 'sub-1',
+                        iso6391Map: const {},
+                        iso6392Map: const {},
+                        onChanged: (_) {},
+                      ),
+                      StreamSelector<String>(
+                        selectedLabel: '英语音频',
+                        selectedValue: 'a1',
+                        items: [
+                          StreamOptionItem(title: '英语', value: 'a1'),
+                          StreamOptionItem(title: '中文', value: 'a2'),
+                        ],
+                        onChanged: (_) {},
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final subtitle = tester.getRect(find.byType(SubtitleStreamSelector));
+      final audio = tester.getRect(find.byType(StreamSelector<String>));
+      expect(subtitle.width, lessThan(160));
+      expect(audio.width, lessThan(160));
+      expect(tester.getSize(find.byType(Wrap)).width, lessThan(320));
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
