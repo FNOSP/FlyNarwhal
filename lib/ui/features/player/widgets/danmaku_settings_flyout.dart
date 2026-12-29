@@ -9,10 +9,7 @@ import 'player_action_button.dart';
 import 'player_settings_components.dart';
 import '../../../shared/g2_corner.dart';
 
-enum DanmakuSettingsPage {
-  main,
-  advanced,
-}
+enum DanmakuSettingsPage { main, advanced }
 
 const Color _flyoutBackgroundColor = Color(0xCC000000);
 const Color _flyoutBorderColor = Color(0x33FFFFFF);
@@ -123,7 +120,8 @@ class _DanmakuSettingsFlyoutState extends State<DanmakuSettingsFlyout>
       if (!mounted) return;
       final overlayEntry = _overlayEntry;
       final buttonRenderObject = _buttonKey.currentContext?.findRenderObject();
-      final canRebuild = overlayEntry != null &&
+      final canRebuild =
+          overlayEntry != null &&
           buttonRenderObject is RenderBox &&
           buttonRenderObject.attached &&
           buttonRenderObject.hasSize;
@@ -189,8 +187,10 @@ class _DanmakuSettingsFlyoutState extends State<DanmakuSettingsFlyout>
             .clamp(8.0, overlaySize.width - _flyoutWidth - 8.0);
         final bridgeWidth = _calculateBridgeWidth(buttonSize);
         final buttonCenterX = buttonOffset.dx + (buttonSize.width / 2) - left;
-        final bridgeLeft = (buttonCenterX - bridgeWidth / 2)
-            .clamp(0.0, _flyoutWidth - bridgeWidth);
+        final bridgeLeft = (buttonCenterX - bridgeWidth / 2).clamp(
+          0.0,
+          _flyoutWidth - bridgeWidth,
+        );
 
         _updateFlyoutSizeAfterFrame();
 
@@ -509,7 +509,7 @@ class _DanmakuSettingsFlyoutContentState
       key: const ValueKey('player-danmaku-settings-flyout'),
       width: _flyoutWidth,
       height: _flyoutHeight,
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+      padding: const EdgeInsets.only(top: 10, bottom: 18),
       decoration: g2Decoration(
         color: _flyoutBackgroundColor,
         borderRadius: BorderRadius.circular(10),
@@ -534,60 +534,74 @@ class _DanmakuSettingsFlyoutContentState
             widget.onPageChanged(DanmakuSettingsPage.advanced);
           },
         ),
-        const SizedBox(height: 18),
-        _buildSlider(
-          key: const ValueKey('player-danmaku-area-control'),
-          label: l10n.playerDanmakuDisplayArea('${(_area * 100).round()}'),
-          value: _area,
-          minimum: DanmakuSettings.minimumArea,
-          maximum: DanmakuSettings.maximumArea,
-          divisions: _areaSteps.length - 1,
-          onChanged: (value) {
-            final nearestArea = _areaSteps.reduce((current, candidate) {
-              return (candidate - value).abs() < (current - value).abs()
-                  ? candidate
-                  : current;
-            });
-            setState(() => _area = nearestArea);
-            widget.onAreaChanged(nearestArea);
-          },
-        ),
-        _buildSlider(
-          key: const ValueKey('player-danmaku-opacity-slider'),
-          label: l10n.playerDanmakuOpacity('${(_opacity * 100).round()}'),
-          value: _opacity,
-          minimum: 0,
-          maximum: 1,
-          onChanged: (value) {
-            setState(() => _opacity = value);
-            widget.onOpacityChanged(value);
-          },
-        ),
-        _buildSlider(
-          key: const ValueKey('player-danmaku-font-size-slider'),
-          label:
-              l10n.playerDanmakuFontSize('${(_fontSizeScale * 100).round()}'),
-          value: _fontSizeScale,
-          minimum: 0.5,
-          maximum: 1.7,
-          onChanged: (value) {
-            setState(() => _fontSizeScale = value);
-            widget.onFontSizeScaleChanged(value);
-          },
-        ),
-        _buildSlider(
-          key: const ValueKey('player-danmaku-speed-slider'),
-          label: l10n.playerDanmakuSpeed(_speedLabel(l10n, _speed)),
-          value: _nearestSpeedIndex(_speed).toDouble(),
-          minimum: 0,
-          maximum: (_speedSteps.length - 1).toDouble(),
-          divisions: _speedSteps.length - 1,
-          onChanged: (value) {
-            final speedIndex = value.round().clamp(0, _speedSteps.length - 1);
-            final selectedSpeed = _speedSteps[speedIndex];
-            setState(() => _speed = selectedSpeed);
-            widget.onSpeedChanged(selectedSpeed);
-          },
+        const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildSlider(
+                key: const ValueKey('player-danmaku-area-control'),
+                label: l10n.playerDanmakuDisplayArea(
+                  '${(_area * 100).round()}',
+                ),
+                value: _area,
+                minimum: DanmakuSettings.minimumArea,
+                maximum: DanmakuSettings.maximumArea,
+                divisions: _areaSteps.length - 1,
+                onChanged: (value) {
+                  final nearestArea = _areaSteps.reduce((current, candidate) {
+                    return (candidate - value).abs() < (current - value).abs()
+                        ? candidate
+                        : current;
+                  });
+                  setState(() => _area = nearestArea);
+                  widget.onAreaChanged(nearestArea);
+                },
+              ),
+              _buildSlider(
+                key: const ValueKey('player-danmaku-opacity-slider'),
+                label: l10n.playerDanmakuOpacity('${(_opacity * 100).round()}'),
+                value: _opacity,
+                minimum: 0,
+                maximum: 1,
+                onChanged: (value) {
+                  setState(() => _opacity = value);
+                  widget.onOpacityChanged(value);
+                },
+              ),
+              _buildSlider(
+                key: const ValueKey('player-danmaku-font-size-slider'),
+                label: l10n.playerDanmakuFontSize(
+                  '${(_fontSizeScale * 100).round()}',
+                ),
+                value: _fontSizeScale,
+                minimum: 0.5,
+                maximum: 1.7,
+                onChanged: (value) {
+                  setState(() => _fontSizeScale = value);
+                  widget.onFontSizeScaleChanged(value);
+                },
+              ),
+              _buildSlider(
+                key: const ValueKey('player-danmaku-speed-slider'),
+                label: l10n.playerDanmakuSpeed(_speedLabel(l10n, _speed)),
+                value: _nearestSpeedIndex(_speed).toDouble(),
+                minimum: 0,
+                maximum: (_speedSteps.length - 1).toDouble(),
+                divisions: _speedSteps.length - 1,
+                onChanged: (value) {
+                  final speedIndex = value.round().clamp(
+                    0,
+                    _speedSteps.length - 1,
+                  );
+                  final selectedSpeed = _speedSteps[speedIndex];
+                  setState(() => _speed = selectedSpeed);
+                  widget.onSpeedChanged(selectedSpeed);
+                },
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 4),
       ],
@@ -606,27 +620,35 @@ class _DanmakuSettingsFlyoutContentState
             widget.onPageChanged(DanmakuSettingsPage.main);
           },
         ),
-        const SizedBox(height: 14),
-        PlayerSettingsToggleRow(
-          key: const ValueKey('player-danmaku-sync-speed-switch'),
-          checked: _syncPlaybackSpeed,
-          onChanged: (value) {
-            setState(() => _syncPlaybackSpeed = value);
-            widget.onSyncPlaybackSpeedChanged(value);
-          },
-          title: l10n.playerDanmakuSyncPlaybackSpeed,
-          padding: EdgeInsets.zero,
-        ),
-        const SizedBox(height: 8),
-        PlayerSettingsToggleRow(
-          key: const ValueKey('player-danmaku-debug-switch'),
-          checked: _debugEnabled,
-          onChanged: (value) {
-            setState(() => _debugEnabled = value);
-            widget.onDebugEnabledChanged(value);
-          },
-          title: l10n.playerDanmakuShowDebugInfo,
-          padding: EdgeInsets.zero,
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PlayerSettingsToggleRow(
+                key: const ValueKey('player-danmaku-sync-speed-switch'),
+                checked: _syncPlaybackSpeed,
+                onChanged: (value) {
+                  setState(() => _syncPlaybackSpeed = value);
+                  widget.onSyncPlaybackSpeedChanged(value);
+                },
+                title: l10n.playerDanmakuSyncPlaybackSpeed,
+                padding: EdgeInsets.zero,
+              ),
+              const SizedBox(height: 8),
+              PlayerSettingsToggleRow(
+                key: const ValueKey('player-danmaku-debug-switch'),
+                checked: _debugEnabled,
+                onChanged: (value) {
+                  setState(() => _debugEnabled = value);
+                  widget.onDebugEnabledChanged(value);
+                },
+                title: l10n.playerDanmakuShowDebugInfo,
+                padding: EdgeInsets.zero,
+              ),
+            ],
+          ),
         ),
       ],
     );
