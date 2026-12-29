@@ -8125,14 +8125,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (!_isNativeCompositionActive) return;
       _pushNativeDanmakuProgress(_danmakuPosition.value);
     });
-    final overlayState = ref.watch(playerOverlayControllerProvider);
+    // Watch only visibility at the root so hover-zone/flyout transitions do
+    // not rebuild the video surface subtree (and platform view layer).
+    final isOverlayUiVisible = ref.watch(
+      playerOverlayControllerProvider.select((s) => s.isUiVisible),
+    );
     // 字幕与弹幕跟界面语言使用同一字体族（繁体需要 TC 字形）。
     final playerFontFamily = AppFonts.primaryFor(
       ref.watch(settingsProvider.select((s) => s.language)),
     );
-    _scheduleMacOSWindowButtonsSync(visible: overlayState.isUiVisible);
+    _scheduleMacOSWindowButtonsSync(visible: isOverlayUiVisible);
     final playerCursor =
-        _isInitialized && !_isPipMode && !overlayState.isUiVisible
+        _isInitialized && !_isPipMode && !isOverlayUiVisible
         ? SystemMouseCursors.none
         : SystemMouseCursors.click;
 
@@ -8254,7 +8258,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             // inside the top bar.
             Positioned.fill(
               child: AnimatedOpacity(
-                opacity: overlayState.isUiVisible ? 1.0 : 0.0,
+                opacity: isOverlayUiVisible ? 1.0 : 0.0,
                 duration: const Duration(milliseconds: 200),
                 child: Stack(
                   children: [
@@ -8324,10 +8328,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               children: [
                                 _buildProgressBar(thumbnails),
                                 const SizedBox(height: 12),
-                                _buildControlButtons(
-                                  overlayState: overlayState,
-                                  subtitleSettings: subtitleSettings,
-                                  danmakuState: danmakuState,
+                                Consumer(
+                                  builder: (context, ref, _) {
+                                    final overlayState = ref.watch(
+                                      playerOverlayControllerProvider,
+                                    );
+                                    return _buildControlButtons(
+                                      overlayState: overlayState,
+                                      subtitleSettings: subtitleSettings,
+                                      danmakuState: danmakuState,
+                                    );
+                                  },
                                 ),
                               ],
                             ),

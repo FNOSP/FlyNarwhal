@@ -45,4 +45,37 @@ void main() {
 
     controller.dispose();
   });
+
+  test('redundant hover updates do not notify and flyout updates emit once', () {
+    final controller = PlayerOverlayController();
+    addTearDown(controller.dispose);
+
+    var notifications = 0;
+    controller.addListener((_) => notifications++, fireImmediately: false);
+
+    controller.setHovered(PlayerHoverZone.bottomControls, false);
+    expect(notifications, 0);
+
+    controller.setHovered(PlayerHoverZone.bottomControls, true);
+    controller.setHovered(PlayerHoverZone.bottomControls, true);
+    expect(notifications, 1);
+
+    notifications = 0;
+    controller.setFlyoutHovered(PlayerFlyoutType.subtitle, true);
+    expect(controller.state.activeFlyout, PlayerFlyoutType.subtitle);
+    expect(
+      controller.state.hoveredZones.contains(PlayerHoverZone.subtitleControl),
+      isTrue,
+    );
+    expect(notifications, 1);
+
+    notifications = 0;
+    controller.setFlyoutHovered(PlayerFlyoutType.subtitle, true);
+    expect(notifications, 0);
+
+    controller.dismissTransientUi();
+    notifications = 0;
+    controller.dismissTransientUi();
+    expect(notifications, 0);
+  });
 }

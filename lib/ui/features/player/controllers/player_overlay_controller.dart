@@ -112,6 +112,8 @@ class PlayerOverlayController extends StateNotifier<PlayerOverlayState> {
   }
 
   void setHovered(PlayerHoverZone zone, bool hovered) {
+    final alreadyHovered = state.hoveredZones.contains(zone);
+    if (alreadyHovered == hovered) return;
     final nextHoveredZones = {...state.hoveredZones};
     if (hovered) {
       nextHoveredZones.add(zone);
@@ -122,11 +124,24 @@ class PlayerOverlayController extends StateNotifier<PlayerOverlayState> {
   }
 
   void setFlyoutHovered(PlayerFlyoutType type, bool hovered) {
-    setHovered(_hoverZoneForFlyout(type), hovered);
+    final zone = _hoverZoneForFlyout(type);
+    final alreadyHovered = state.hoveredZones.contains(zone);
+    final nextActiveFlyout = hovered
+        ? type
+        : (state.activeFlyout == type ? null : state.activeFlyout);
+    final nextHoveredZones = <PlayerHoverZone>{...state.hoveredZones};
+    if (hovered) {
+      nextHoveredZones.add(zone);
+    } else {
+      nextHoveredZones.remove(zone);
+    }
+    final flyoutChanged = state.activeFlyout != nextActiveFlyout;
+    if (!flyoutChanged && alreadyHovered == hovered) return;
+    // Publish the zone and flyout transition atomically so listeners rebuild
+    // at most once per hover change.
     state = state.copyWith(
-      activeFlyout: hovered
-          ? type
-          : (state.activeFlyout == type ? null : state.activeFlyout),
+      hoveredZones: nextHoveredZones,
+      activeFlyout: nextActiveFlyout,
     );
   }
 
@@ -137,6 +152,7 @@ class PlayerOverlayController extends StateNotifier<PlayerOverlayState> {
 
   void dismissTransientUi() {
     _cancelHide();
+    if (state.hoveredZones.isEmpty && state.activeFlyout == null) return;
     state = state.copyWith(
       hoveredZones: const <PlayerHoverZone>{},
       activeFlyout: null,
