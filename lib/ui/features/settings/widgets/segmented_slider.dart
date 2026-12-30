@@ -1,10 +1,16 @@
 import 'dart:math' as math;
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'settings_glass_controls.dart';
+
+// Windows keeps the lighter standard glass tier on the settings page;
+// every other platform keeps the premium tier unchanged.
+bool get _isWindows =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
 /// A glass segmented control for an ordered set of localized setting values.
 class SegmentedSlider<T> extends StatefulWidget {
@@ -151,7 +157,7 @@ class _SegmentedSliderState<T> extends State<SegmentedSlider<T>> {
             selectedTextStyle: selectedStyle,
             unselectedTextStyle: labelStyle,
             useOwnLayer: true,
-            quality: GlassQuality.premium,
+            quality: _isWindows ? GlassQuality.standard : GlassQuality.premium,
             indicatorPinchStrength: 0.72,
             indicatorSettings: const LiquidGlassSettings(
               blur: 0,
