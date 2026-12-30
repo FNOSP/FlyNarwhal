@@ -1,6 +1,11 @@
 class EpisodeSegmentsResponse {
   final EpisodeSegment? intro;
   final EpisodeSegment? credits;
+
+  /// Independent credits ranges, preserving any intervening story.
+  ///
+  /// Valid ranges take precedence over the legacy single [credits] range.
+  final List<EpisodeSegment> creditsSegments;
   final EpisodeSegment? recap;
   final EpisodeSegment? preview;
 
@@ -10,6 +15,7 @@ class EpisodeSegmentsResponse {
   const EpisodeSegmentsResponse({
     this.intro,
     this.credits,
+    this.creditsSegments = const <EpisodeSegment>[],
     this.recap,
     this.preview,
     this.commercials = const <EpisodeSegment>[],
@@ -19,6 +25,7 @@ class EpisodeSegmentsResponse {
     return EpisodeSegmentsResponse(
       intro: _readSegment(json['intro']),
       credits: _readSegment(json['credits']),
+      creditsSegments: _readSegmentList(json['creditsSegments']),
       recap: _readSegment(json['recap']),
       preview: _readSegment(json['preview']),
       commercials: _readSegmentList(json['commercials'] ?? json['commercial']),
@@ -29,10 +36,12 @@ class EpisodeSegmentsResponse {
     return <String, dynamic>{
       'intro': intro?.toJson(),
       'credits': credits?.toJson(),
+      'creditsSegments': creditsSegments
+          .map((segment) => segment.toJson())
+          .toList(),
       'recap': recap?.toJson(),
       'preview': preview?.toJson(),
-      'commercials':
-          commercials.map((segment) => segment.toJson()).toList(),
+      'commercials': commercials.map((segment) => segment.toJson()).toList(),
     };
   }
 
@@ -77,11 +86,7 @@ class EpisodeSegment {
   }
 
   Map<String, dynamic> toJson() {
-    return <String, dynamic>{
-      'start': start,
-      'end': end,
-      'valid': valid,
-    };
+    return <String, dynamic>{'start': start, 'end': end, 'valid': valid};
   }
 }
 

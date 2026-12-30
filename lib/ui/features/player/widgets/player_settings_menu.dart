@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,7 +35,6 @@ const double _settingsFlyoutBridgeHorizontalPadding = 12;
 const double _estimatedSettingsFlyoutHeight = 300;
 // Keep the audio flyout no taller than the subtitle selection panel; the
 // track list scrolls once its items exceed the remaining space.
-const double _audioPanelHeaderHeight = 46;
 const double _audioPanelMaxListHeight = 330;
 // Scrollable lists reserve this much on the right and the scrollbar thumb is
 // nudged into that gutter (a negative cross-axis margin shifts it right), so
@@ -142,16 +142,10 @@ String _getPlayerAudioLanguageName(
 }
 
 String _buildPlayerAudioReadableTitle(String languageName, AudioStream audio) {
-  final readableProfile = _joinAudioParts([
-    audio.profile,
-    audio.channelLayout,
-  ]);
+  final readableProfile = _joinAudioParts([audio.profile, audio.channelLayout]);
   final trailing = readableProfile.isNotEmpty
       ? readableProfile
-      : _joinAudioParts([
-          audio.audioType,
-          audio.channelLayout,
-        ]);
+      : _joinAudioParts([audio.audioType, audio.channelLayout]);
 
   if (trailing.isEmpty) {
     return languageName;
@@ -872,11 +866,9 @@ class _SettingsFlyoutContent extends StatelessWidget {
         side: BorderSide(color: _flyoutBorderColor),
       ),
       child: Padding(
-        padding: const EdgeInsets.only(left: 8, top: 16, bottom: 16, right: 8),
+        padding: const EdgeInsets.only(top: 10, bottom: 12),
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: minContentHeight ?? 0,
-          ),
+          constraints: BoxConstraints(minHeight: minContentHeight ?? 0),
           child: _buildCurrentScreen(),
         ),
       ),
@@ -1045,8 +1037,8 @@ class _MainSettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final currentAudio = playingInfoCache?.currentAudioStream;
-    final audioDisplayTexts = currentAudio?.guid ==
-            LocalPlaybackTrackService.audioAutoGuid
+    final audioDisplayTexts =
+        currentAudio?.guid == LocalPlaybackTrackService.audioAutoGuid
         ? PlayerAudioDisplayTexts(
             summaryText: l10n.localPlayerTrackAuto,
             primaryText: l10n.localPlayerTrackAuto,
@@ -1066,57 +1058,64 @@ class _MainSettingsScreen extends StatelessWidget {
       children: [
         PlayerSettingsHeader(
           title: l10n.settingsTitle,
-          actionLabel:
-              localPlaybackMode ? null : l10n.playerSettingsAdvanced,
+          actionLabel: localPlaybackMode ? null : l10n.playerSettingsAdvanced,
           onAction: localPlaybackMode ? null : onNavigateToAdvanced,
         ),
-        const SizedBox(height: 8),
-        if (!localPlaybackMode)
-          PlayerSettingsToggleRow(
-            key: const ValueKey('player-settings-autoplay-toggle'),
-            title: l10n.playerSettingsAutoNext,
-            checked: isAutoPlay,
-            onChanged: onAutoPlayChanged,
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!localPlaybackMode)
+                PlayerSettingsToggleRow(
+                  key: const ValueKey('player-settings-autoplay-toggle'),
+                  title: l10n.playerSettingsAutoNext,
+                  checked: isAutoPlay,
+                  onChanged: onAutoPlayChanged,
+                ),
+              // Skip config for episodes
+              if (playingInfoCache?.isEpisode == true ||
+                  MediaType.tryParse(playingInfoCache?.item?.type) ==
+                      MediaType.episode)
+                _SettingsMenuItem(
+                  key: const ValueKey('player-settings-skip-config'),
+                  title: l10n.playerSettingsSkipIntroOutro,
+                  value: _getSkipText(l10n, playingInfoCache?.playConfig),
+                  onClick: onNavigateToSkipConfig,
+                ),
+              _SettingsMenuItem(
+                key: const ValueKey('player-settings-window-ratio'),
+                title: l10n.playerSettingsWindowRatio,
+                value: switch (windowAspectRatio) {
+                  'AUTO' => l10n.playerSettingsWindowAspectRatioFollowVideo,
+                  'FREE' => l10n.playerSettingsWindowAspectRatioFree,
+                  _ => windowAspectRatio,
+                },
+                onClick: onNavigateToWindowAspectRatio,
+              ),
+              _SettingsMenuItem(
+                key: const ValueKey('player-settings-video-fill-mode'),
+                title: l10n.playerSettingsAspectRatio,
+                value: videoFillMode == 'default'
+                    ? l10n.playerSettingsAspectRatioDefault
+                    : videoFillMode,
+                onClick: onNavigateToVideoFillMode,
+              ),
+              _SettingsMenuItem(
+                key: const ValueKey('player-settings-decode-mode'),
+                title: l10n.playerSettingsClientDecodeMode,
+                value: decodeModeLabel(l10n, decodeMode, availableHwdec),
+                onClick: onNavigateToDecodeMode,
+              ),
+              _SettingsMenuItem(
+                key: const ValueKey('player-settings-audio'),
+                title: l10n.playerSettingsAudio,
+                value: audioDisplayTexts.summaryText,
+                onClick: onNavigateToAudio,
+              ),
+            ],
           ),
-        // Skip config for episodes
-        if (playingInfoCache?.isEpisode == true ||
-            MediaType.tryParse(playingInfoCache?.item?.type) ==
-                MediaType.episode)
-          _SettingsMenuItem(
-            key: const ValueKey('player-settings-skip-config'),
-            title: l10n.playerSettingsSkipIntroOutro,
-            value: _getSkipText(l10n, playingInfoCache?.playConfig),
-            onClick: onNavigateToSkipConfig,
-          ),
-        _SettingsMenuItem(
-          key: const ValueKey('player-settings-window-ratio'),
-          title: l10n.playerSettingsWindowRatio,
-          value: switch (windowAspectRatio) {
-            'AUTO' => l10n.playerSettingsWindowAspectRatioFollowVideo,
-            'FREE' => l10n.playerSettingsWindowAspectRatioFree,
-            _ => windowAspectRatio,
-          },
-          onClick: onNavigateToWindowAspectRatio,
-        ),
-        _SettingsMenuItem(
-          key: const ValueKey('player-settings-video-fill-mode'),
-          title: l10n.playerSettingsAspectRatio,
-          value: videoFillMode == 'default'
-              ? l10n.playerSettingsAspectRatioDefault
-              : videoFillMode,
-          onClick: onNavigateToVideoFillMode,
-        ),
-        _SettingsMenuItem(
-          key: const ValueKey('player-settings-decode-mode'),
-          title: l10n.playerSettingsClientDecodeMode,
-          value: decodeModeLabel(l10n, decodeMode, availableHwdec),
-          onClick: onNavigateToDecodeMode,
-        ),
-        _SettingsMenuItem(
-          key: const ValueKey('player-settings-audio'),
-          title: l10n.playerSettingsAudio,
-          value: audioDisplayTexts.summaryText,
-          onClick: onNavigateToAudio,
         ),
       ],
     );
@@ -1177,31 +1176,39 @@ class _AdvancedSettingsScreen extends StatelessWidget {
           title: l10n.playerSettingsAdvancedTitle,
           onBack: onBack,
         ),
-        const SizedBox(height: 8),
-        PlayerSettingsToggleRow(
-          key: const ValueKey('player-advanced-force-h264'),
-          title: l10n.playerSettingsHevcToH264,
-          description: l10n.playerSettingsHevcToH264Description,
-          checked: forceH264,
-          onChanged: onForceH264Changed,
-          disabledReason: forceH264DisabledReason,
-        ),
-        PlayerSettingsToggleRow(
-          key: const ValueKey('player-advanced-force-sdr'),
-          title: l10n.playerSettingsForceSdr,
-          description: l10n.playerSettingsForceSdrDescription,
-          checked: forceSdrColor,
-          onChanged: onForceSdrColorChanged,
-          disabledReason: forceSdrDisabledReason,
-        ),
-        if (directLinkCdnRangeVisible)
-          PlayerSettingsToggleRow(
-            key: const ValueKey('player-advanced-direct-link-cdn-range'),
-            title: l10n.playerSettingsQuarkCdnSegment,
-            description: l10n.playerSettingsQuarkCdnSegmentDescription,
-            checked: directLinkCdnRange,
-            onChanged: onDirectLinkCdnRangeChanged,
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PlayerSettingsToggleRow(
+                key: const ValueKey('player-advanced-force-h264'),
+                title: l10n.playerSettingsHevcToH264,
+                description: l10n.playerSettingsHevcToH264Description,
+                checked: forceH264,
+                onChanged: onForceH264Changed,
+                disabledReason: forceH264DisabledReason,
+              ),
+              PlayerSettingsToggleRow(
+                key: const ValueKey('player-advanced-force-sdr'),
+                title: l10n.playerSettingsForceSdr,
+                description: l10n.playerSettingsForceSdrDescription,
+                checked: forceSdrColor,
+                onChanged: onForceSdrColorChanged,
+                disabledReason: forceSdrDisabledReason,
+              ),
+              if (directLinkCdnRangeVisible)
+                PlayerSettingsToggleRow(
+                  key: const ValueKey('player-advanced-direct-link-cdn-range'),
+                  title: l10n.playerSettingsQuarkCdnSegment,
+                  description: l10n.playerSettingsQuarkCdnSegmentDescription,
+                  checked: directLinkCdnRange,
+                  onChanged: onDirectLinkCdnRangeChanged,
+                ),
+            ],
           ),
+        ),
       ],
     );
   }
@@ -1232,8 +1239,9 @@ class _SettingsMenuItemState extends State<_SettingsMenuItem> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onClick != null;
-    final textColor =
-        enabled ? _defaultTextColor : _defaultTextColor.withValues(alpha: 0.4);
+    final textColor = enabled
+        ? _defaultTextColor
+        : _defaultTextColor.withValues(alpha: 0.4);
 
     return MouseRegion(
       cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
@@ -1269,10 +1277,7 @@ class _SettingsMenuItemState extends State<_SettingsMenuItem> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.end,
-                            style: TextStyle(
-                              color: textColor,
-                              fontSize: 14,
-                            ),
+                            style: TextStyle(color: textColor, fontSize: 14),
                           ),
                         ),
                       const SizedBox(width: 4),
@@ -1354,81 +1359,19 @@ class _AudioSettingsScreenState extends State<_AudioSettingsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          height: _audioPanelHeaderHeight,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: widget.onBack,
-                      child: Row(
-                        children: [
-                          const Icon(
-                            FluentIcons.chevron_left,
-                            size: 12,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            l10n.playerSettingsAudio,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      key: const ValueKey('player-audio-passthrough-entry'),
-                      onTap: widget.onNavigateToPassthrough,
-                      behavior: HitTestBehavior.opaque,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              l10n.playerSettingsAudioOutputDevice,
-                              style: const TextStyle(
-                                color: _defaultTextColor,
-                                fontSize: 15,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            const Icon(
-                              FluentIcons.chevron_right,
-                              size: 12,
-                              color: _defaultTextColor,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const Divider(),
-              const SizedBox(height: 10),
-            ],
-          ),
+        PlayerSettingsHeader(
+          title: l10n.playerSettingsAudio,
+          onBack: widget.onBack,
+          actionLabel: l10n.playerSettingsAudioOutputDevice,
+          onAction: widget.onNavigateToPassthrough,
         ),
         ConstrainedBox(
-          constraints:
-              const BoxConstraints(maxHeight: _audioPanelMaxListHeight),
+          constraints: const BoxConstraints(
+            maxHeight: _audioPanelMaxListHeight,
+          ),
           child: ScrollConfiguration(
-            behavior:
-                ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            behavior: ScrollConfiguration.of(context)
+                .copyWith(scrollbars: false),
             child: Scrollbar(
               controller: _scrollController,
               thumbVisibility: true,
@@ -1440,13 +1383,18 @@ class _AudioSettingsScreenState extends State<_AudioSettingsScreen> {
                 key: const ValueKey('player-audio-list'),
                 controller: _scrollController,
                 shrinkWrap: true,
-                padding: const EdgeInsets.only(right: _listScrollbarOffset),
+                padding: const EdgeInsets.only(
+                  left: 12,
+                  right: _listScrollbarOffset,
+                ),
                 children: [
                   ...audioList.map((audio) {
-                    final isSelected =
-                        _isSameAudioStream(currentAudioStream, audio);
-                    final audioDisplayTexts = audio.guid ==
-                            LocalPlaybackTrackService.audioAutoGuid
+                    final isSelected = _isSameAudioStream(
+                      currentAudioStream,
+                      audio,
+                    );
+                    final audioDisplayTexts =
+                        audio.guid == LocalPlaybackTrackService.audioAutoGuid
                         ? PlayerAudioDisplayTexts(
                             summaryText: l10n.localPlayerTrackAuto,
                             primaryText: l10n.localPlayerTrackAuto,
@@ -1458,8 +1406,8 @@ class _AudioSettingsScreenState extends State<_AudioSettingsScreen> {
                             widget.iso6391Map,
                             widget.iso6392Map,
                             unknownLabel: l10n.playerUnknown,
-                            defaultSuffixTemplate:
-                                l10n.playerAudioDefaultSuffix('{language}'),
+                            defaultSuffixTemplate: l10n
+                                .playerAudioDefaultSuffix('{language}'),
                           );
 
                     return KeyedSubtree(
@@ -1553,21 +1501,32 @@ class _AudioPassthroughSettingsScreen extends StatelessWidget {
           title: l10n.playerSettingsAudioOutputDevice,
           onBack: onBack,
         ),
-        const SizedBox(height: 8),
-        PlayerSettingsToggleRow(
-          key: const ValueKey('player-audio-passthrough-toggle'),
-          title: l10n.playerSettingsAudioPassthrough,
-          description: l10n.playerSettingsAudioPassthroughDescription,
-          checked: enabled,
-          onChanged: onChanged,
-        ),
         const SizedBox(height: 6),
-        _SettingsMenuItem(
-          key: const ValueKey('player-audio-device-entry'),
-          title: l10n.playerSettingsAudioOutputDevice,
-          value: _audioOutputLabel(
-              audioOutputDevices, audioOutputDeviceName, l10n),
-          onClick: onNavigateToDevice,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PlayerSettingsToggleRow(
+                key: const ValueKey('player-audio-passthrough-toggle'),
+                title: l10n.playerSettingsAudioPassthrough,
+                description: l10n.playerSettingsAudioPassthroughDescription,
+                checked: enabled,
+                onChanged: onChanged,
+              ),
+              const SizedBox(height: 6),
+              _SettingsMenuItem(
+                key: const ValueKey('player-audio-device-entry'),
+                title: l10n.playerSettingsAudioOutputDevice,
+                value: _audioOutputLabel(
+                  audioOutputDevices,
+                  audioOutputDeviceName,
+                  l10n,
+                ),
+                onClick: onNavigateToDevice,
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -1625,8 +1584,8 @@ class _AudioDeviceSettingsScreenState
             ),
           )
         : ScrollConfiguration(
-            behavior:
-                ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            behavior: ScrollConfiguration.of(context)
+                .copyWith(scrollbars: false),
             child: Scrollbar(
               controller: _scrollController,
               thumbVisibility: true,
@@ -1640,7 +1599,10 @@ class _AudioDeviceSettingsScreenState
                 // Inside a fixed panel the list takes the leftover height and
                 // scrolls; without a known panel height it sizes to its content.
                 shrinkWrap: panelHeight == null,
-                padding: const EdgeInsets.only(right: _listScrollbarOffset),
+                padding: const EdgeInsets.only(
+                  left: 12,
+                  right: _listScrollbarOffset,
+                ),
                 itemCount: devices.length,
                 itemBuilder: (context, index) {
                   final device = devices[index];
@@ -1648,8 +1610,9 @@ class _AudioDeviceSettingsScreenState
                     key: ValueKey('player-audio-device-${device.name}'),
                     child: _AudioItem(
                       primaryText: device.label,
-                      secondaryLeadingText:
-                          device.name == 'auto' ? '' : device.name,
+                      secondaryLeadingText: device.name == 'auto'
+                          ? ''
+                          : device.name,
                       secondaryTrailingText: '',
                       isSelected: device.name == widget.selectedName,
                       onClick: () => widget.onSelected?.call(device.name),
@@ -1667,11 +1630,12 @@ class _AudioDeviceSettingsScreenState
           title: l10n.playerSettingsAudioOutputDevice,
           onBack: widget.onBack,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         if (panelHeight == null)
           ConstrainedBox(
-            constraints:
-                const BoxConstraints(maxHeight: _audioPanelMaxListHeight),
+            constraints: const BoxConstraints(
+              maxHeight: _audioPanelMaxListHeight,
+            ),
             child: listArea,
           )
         else
@@ -1710,8 +1674,9 @@ class _AudioItemState extends State<_AudioItem> {
 
   @override
   Widget build(BuildContext context) {
-    final textColor =
-        widget.isSelected ? _selectedTextColor : _defaultTextColor;
+    final textColor = widget.isSelected
+        ? _selectedTextColor
+        : _defaultTextColor;
     final secondaryOpacity = widget.isSelected ? 1.0 : 0.82;
 
     return MouseRegion(
@@ -1810,42 +1775,28 @@ class _WindowAspectRatioSettingsScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: onBack,
-            child: Row(
-              children: [
-                const Icon(
-                  FluentIcons.chevron_left,
-                  size: 12,
-                  color: Colors.white,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  l10n.playerSettingsWindowRatio,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
+        PlayerSettingsHeader(
+          title: l10n.playerSettingsWindowRatio,
+          onBack: onBack,
+        ),
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ...options.map((option) {
+                final label = optionLabels[option] ?? option;
+                return _AspectRatioItem(
+                  key: ValueKey('player-window-ratio-$option'),
+                  label: label,
+                  isSelected: option == currentRatio,
+                  onClick: () => onAspectRatioSelected(option),
+                );
+              }),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        const Divider(),
-        const SizedBox(height: 8),
-        ...options.map((option) {
-          final label = optionLabels[option] ?? option;
-          return _AspectRatioItem(
-            key: ValueKey('player-window-ratio-$option'),
-            label: label,
-            isSelected: option == currentRatio,
-            onClick: () => onAspectRatioSelected(option),
-          );
-        }),
       ],
     );
   }
@@ -1876,42 +1827,28 @@ class _VideoFillModeSettingsScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: onBack,
-            child: Row(
-              children: [
-                const Icon(
-                  FluentIcons.chevron_left,
-                  size: 12,
-                  color: Colors.white,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  l10n.playerSettingsAspectRatio,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
+        PlayerSettingsHeader(
+          title: l10n.playerSettingsAspectRatio,
+          onBack: onBack,
+        ),
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ...options.map((option) {
+                final label = optionLabels[option] ?? option;
+                return _AspectRatioItem(
+                  key: ValueKey('player-video-fill-mode-$option'),
+                  label: label,
+                  isSelected: option == currentMode,
+                  onClick: () => onFillModeSelected(option),
+                );
+              }),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        const Divider(),
-        const SizedBox(height: 8),
-        ...options.map((option) {
-          final label = optionLabels[option] ?? option;
-          return _AspectRatioItem(
-            key: ValueKey('player-video-fill-mode-$option'),
-            label: label,
-            isSelected: option == currentMode,
-            onClick: () => onFillModeSelected(option),
-          );
-        }),
       ],
     );
   }
@@ -1949,7 +1886,8 @@ class _DecodeModeSettingsScreen extends StatelessWidget {
     };
     // A concrete hardware-decoder API from the probed list is stored in
     // decodeMode when 指定硬件解码器 is active.
-    final isSpecifySelected = currentMode != 'auto' &&
+    final isSpecifySelected =
+        currentMode != 'auto' &&
         currentMode != 'no' &&
         currentMode != 'auto-copy' &&
         currentMode != 'auto-unsafe';
@@ -1957,63 +1895,49 @@ class _DecodeModeSettingsScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: onBack,
-            child: Row(
-              children: [
-                const Icon(
-                  FluentIcons.chevron_left,
-                  size: 12,
-                  color: Colors.white,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  l10n.playerSettingsClientDecodeMode,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
+        PlayerSettingsHeader(
+          title: l10n.playerSettingsClientDecodeMode,
+          onBack: onBack,
         ),
-        const SizedBox(height: 12),
-        const Divider(),
-        const SizedBox(height: 8),
-        // Base modes: 自动 / 软件解码(回拷模式暂不展示).
-        ...baseOptions.map((option) {
-          final label = optionLabels[option] ?? option;
-          // Show a tips box briefly explaining the decode mode on hover.
-          return TipBox(
-            message: optionTips[option] ?? label,
-            // Anchor to the option row instead of the cursor, and float the
-            // tips box above it so the hovered option stays visible.
-            // verticalOffset is measured from the row center, so it must
-            // exceed half the row height (~18) to clear the row entirely.
-            verticalOffset: 28,
-            child: _AspectRatioItem(
-              key: ValueKey('player-decode-mode-$option'),
-              label: label,
-              isSelected: option == currentMode,
-              onClick: () => onDecodeModeSelected(option),
-            ),
-          );
-        }),
-        // 指定硬件解码器 opens a third-level list of probed APIs. It follows
-        // the "entry into a sub-menu" style (selected value + chevron); the
-        // value only shows the decoder picked inside that sub-menu and stays
-        // empty otherwise. Greyed out when no hardware decoder was probed.
-        _SettingsMenuItem(
-          key: const ValueKey('player-decode-mode-specify'),
-          title: l10n.playerSettingsSpecifyHwdec,
-          value: isSpecifySelected
-              ? decodeModeLabel(l10n, currentMode, availableHwdec)
-              : null,
-          onClick: availableHwdec.isEmpty ? null : onNavigateToSpecify,
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Base modes: 自动 / 软件解码(回拷模式暂不展示).
+              ...baseOptions.map((option) {
+                final label = optionLabels[option] ?? option;
+                // Show a tips box briefly explaining the decode mode on hover.
+                return TipBox(
+                  message: optionTips[option] ?? label,
+                  // Anchor to the option row instead of the cursor, and float the
+                  // tips box above it so the hovered option stays visible.
+                  // verticalOffset is measured from the row center, so it must
+                  // exceed half the row height (~18) to clear the row entirely.
+                  verticalOffset: 28,
+                  child: _AspectRatioItem(
+                    key: ValueKey('player-decode-mode-$option'),
+                    label: label,
+                    isSelected: option == currentMode,
+                    onClick: () => onDecodeModeSelected(option),
+                  ),
+                );
+              }),
+              // 指定硬件解码器 opens a third-level list of probed APIs. It follows
+              // the "entry into a sub-menu" style (selected value + chevron); the
+              // value only shows the decoder picked inside that sub-menu and stays
+              // empty otherwise. Greyed out when no hardware decoder was probed.
+              _SettingsMenuItem(
+                key: const ValueKey('player-decode-mode-specify'),
+                title: l10n.playerSettingsSpecifyHwdec,
+                value: isSpecifySelected
+                    ? decodeModeLabel(l10n, currentMode, availableHwdec)
+                    : null,
+                onClick: availableHwdec.isEmpty ? null : onNavigateToSpecify,
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -2039,50 +1963,42 @@ class _SpecifyDecodeScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: onBack,
-            child: Row(
-              children: [
-                const Icon(
-                  FluentIcons.chevron_left,
-                  size: 12,
-                  color: Colors.white,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  l10n.playerSettingsSpecifyHwdec,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
+        PlayerSettingsHeader(
+          title: l10n.playerSettingsSpecifyHwdec,
+          onBack: onBack,
+        ),
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (availableHwdec.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 8,
+                    horizontal: 4,
                   ),
-                ),
-              ],
-            ),
+                  child: Text(
+                    l10n.playerSettingsNoHwdecAvailable,
+                    style: const TextStyle(
+                      color: _defaultTextColor,
+                      fontSize: 14,
+                    ),
+                  ),
+                )
+              else
+                ...availableHwdec.map((option) {
+                  return _AspectRatioItem(
+                    key: ValueKey('player-decode-api-${option.api}'),
+                    label: option.label,
+                    isSelected: option.api == currentApi,
+                    onClick: () => onApiSelected(option.api),
+                  );
+                }),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        const Divider(),
-        const SizedBox(height: 8),
-        if (availableHwdec.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-            child: Text(
-              l10n.playerSettingsNoHwdecAvailable,
-              style: const TextStyle(color: _defaultTextColor, fontSize: 14),
-            ),
-          )
-        else
-          ...availableHwdec.map((option) {
-            return _AspectRatioItem(
-              key: ValueKey('player-decode-api-${option.api}'),
-              label: option.label,
-              isSelected: option.api == currentApi,
-              onClick: () => onApiSelected(option.api),
-            );
-          }),
       ],
     );
   }
@@ -2109,8 +2025,9 @@ class _AspectRatioItemState extends State<_AspectRatioItem> {
 
   @override
   Widget build(BuildContext context) {
-    final textColor =
-        widget.isSelected ? _selectedTextColor : _defaultTextColor;
+    final textColor = widget.isSelected
+        ? _selectedTextColor
+        : _defaultTextColor;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isHovered = true),
@@ -2238,183 +2155,189 @@ class _SkipConfigSettingsScreenState extends State<_SkipConfigSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final manualEnabled = !widget.isSavingSkipConfig &&
+    final manualEnabled =
+        !widget.isSavingSkipConfig &&
         (!widget.isSmartAnalysisGloballyEnabled || !_smartSkipEnabled);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: widget.onBack,
-                      child: Row(
-                        children: [
-                          const Icon(
-                            FluentIcons.chevron_left,
-                            size: 12,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            l10n.playerSettingsSkipIntroOutro,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+        PlayerSettingsHeader(
+          title: l10n.playerSettingsSkipIntroOutro,
+          onBack: widget.onBack,
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.playerSettingsSkipScope(
+                    widget.playingInfoCache?.item?.tvTitle ??
+                        l10n.playerUnknown,
+                    '${widget.playingInfoCache?.item?.seasonNumber ?? 0}',
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n.playerSettingsSkipScope(
-                      widget.playingInfoCache?.item?.tvTitle ??
-                          l10n.playerUnknown,
-                      '${widget.playingInfoCache?.item?.seasonNumber ?? 0}',
-                    ),
-                    style: const TextStyle(
-                      color: Color(0xCCFFFFFF),
-                      fontSize: 12,
-                    ),
+                  style: const TextStyle(
+                    color: Color(0xCCFFFFFF),
+                    fontSize: 12,
                   ),
-                ],
+                ),
               ),
-            ),
-            // Reset button
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                onTap: manualEnabled
-                    ? () {
-                        setState(() {
-                          _skipOpening = 0;
-                          _skipEnding = 0;
-                        });
-                        widget.onConfigChanged(0, 0);
-                      }
-                    : null,
-                child: Container(
-                  height: 28,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  alignment: Alignment.center,
-                  decoration: g2Decoration(
-                    side: BorderSide(
-                      color: manualEnabled
-                          ? _skipInputBorderColor
-                          : _skipInputBorderColor.withValues(alpha: 0.5),
+              // Reset button
+              MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: manualEnabled
+                      ? () {
+                          setState(() {
+                            _skipOpening = 0;
+                            _skipEnding = 0;
+                          });
+                          widget.onConfigChanged(0, 0);
+                        }
+                      : null,
+                  child: Container(
+                    height: 28,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
+                    decoration: g2Decoration(
+                      side: BorderSide(
+                        color: manualEnabled
+                            ? _skipInputBorderColor
+                            : _skipInputBorderColor.withValues(alpha: 0.5),
+                      ),
+                      borderRadius: BorderRadius.circular(9999),
                     ),
-                    borderRadius: BorderRadius.circular(9999),
-                  ),
-                  child: Text(
-                    l10n.filterReset,
-                    style: TextStyle(
-                      color: manualEnabled
-                          ? const Color(0xCCFFFFFF)
-                          : const Color(0x66FFFFFF),
-                      fontSize: 14,
+                    child: Text(
+                      l10n.filterReset,
+                      style: TextStyle(
+                        color: manualEnabled
+                            ? const Color(0xCCFFFFFF)
+                            : const Color(0x66FFFFFF),
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (widget.isSmartAnalysisGloballyEnabled)
+                PlayerSettingsToggleRow(
+                  key: const ValueKey('player-settings-smart-skip-toggle'),
+                  title: l10n.playerSettingsSmartSkipIntroOutro,
+                  checked: _smartSkipEnabled,
+                  padding: EdgeInsets.zero,
+                  onChanged:
+                      widget.isSavingSkipConfig ||
+                          widget.onSmartSkipEnabledChanged == null
+                      ? null
+                      : (value) {
+                          // Guard: block enabling smart skip when config is incomplete
+                          if (value && !widget.isFlyNarwhalServerAvailable) {
+                            widget.onFlyNarwhalConfigMissing?.call();
+                            return;
+                          }
+                          setState(() => _smartSkipEnabled = value);
+                          final onChanged = widget.onSmartSkipEnabledChanged;
+                          if (onChanged == null) return;
+                          // Roll back the local switch state when the requested enable
+                          // did not take effect (e.g. re-request failed). Without this,
+                          // the switch would stay ON while the feature is actually off,
+                          // until the screen is re-entered.
+                          unawaited(
+                            onChanged(value).then((ok) {
+                              if (!ok && mounted && value) {
+                                setState(() => _smartSkipEnabled = false);
+                              }
+                            }),
+                          );
+                        },
+                ),
+              if (widget.isSmartAnalysisGloballyEnabled &&
+                  widget.isSmartSkipConfigAvailable &&
+                  _smartSkipEnabled) ...[
+                const SizedBox(height: 4),
+                _SettingsMenuItem(
+                  key: const ValueKey(
+                    'player-settings-smart-skip-config-entry',
+                  ),
+                  title: l10n.playerSettingsSmartSkipConfig,
+                  onClick: widget.onNavigateToSmartSkipConfig,
+                ),
+              ],
+            ],
+          ),
         ),
         const SizedBox(height: 8),
-        if (widget.isSmartAnalysisGloballyEnabled)
-          PlayerSettingsToggleRow(
-            key: const ValueKey('player-settings-smart-skip-toggle'),
-            title: l10n.playerSettingsSmartSkipIntroOutro,
-            checked: _smartSkipEnabled,
-            onChanged: widget.isSavingSkipConfig ||
-                    widget.onSmartSkipEnabledChanged == null
-                ? null
-                : (value) {
-                    // Guard: block enabling smart skip when config is incomplete
-                    if (value && !widget.isFlyNarwhalServerAvailable) {
-                      widget.onFlyNarwhalConfigMissing?.call();
-                      return;
-                    }
-                    setState(() => _smartSkipEnabled = value);
-                    final onChanged = widget.onSmartSkipEnabledChanged;
-                    if (onChanged == null) return;
-                    // Roll back the local switch state when the requested enable
-                    // did not take effect (e.g. re-request failed). Without this,
-                    // the switch would stay ON while the feature is actually off,
-                    // until the screen is re-entered.
-                    unawaited(
-                      onChanged(value).then((ok) {
-                        if (!ok && mounted && value) {
-                          setState(() => _smartSkipEnabled = false);
-                        }
-                      }),
-                    );
-                  },
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Divider(),
+              const SizedBox(height: 8),
+              // Skip opening
+              _SkipSlider(
+                label: l10n.playerSettingsIntroDuration,
+                value: _skipOpening.toDouble(),
+                maxValue: 600,
+                enabled: manualEnabled,
+                isReverse: false,
+                setCurrentTimeSeconds: _openingShortcutVisible
+                    ? _openingShortcutSeconds
+                    : null,
+                onSetCurrentTime: () {
+                  setState(
+                    () => _skipOpening = _openingShortcutSeconds
+                        .clamp(0, 600)
+                        .toInt(),
+                  );
+                  widget.onConfigChanged(_skipOpening, _skipEnding);
+                },
+                onChanged: (value) {
+                  setState(() => _skipOpening = value.round());
+                },
+                onChangeEnd: (value) {
+                  widget.onConfigChanged(_skipOpening, _skipEnding);
+                },
+              ),
+              const SizedBox(height: 32),
+              // Skip ending
+              _SkipSlider(
+                label: l10n.playerSettingsOutroDuration,
+                value: _skipEnding.toDouble(),
+                maxValue: 600,
+                enabled: manualEnabled,
+                isReverse: true,
+                setCurrentTimeSeconds: _endingShortcutVisible
+                    ? _endingShortcutSeconds
+                    : null,
+                onSetCurrentTime: () {
+                  setState(
+                    () => _skipEnding = _endingShortcutSeconds
+                        .clamp(0, 600)
+                        .toInt(),
+                  );
+                  widget.onConfigChanged(_skipOpening, _skipEnding);
+                },
+                onChanged: (value) {
+                  setState(() => _skipEnding = value.round());
+                },
+                onChangeEnd: (value) {
+                  widget.onConfigChanged(_skipOpening, _skipEnding);
+                },
+              ),
+            ],
           ),
-        if (widget.isSmartAnalysisGloballyEnabled &&
-            widget.isSmartSkipConfigAvailable &&
-            _smartSkipEnabled) ...[
-          const SizedBox(height: 4),
-          _SettingsMenuItem(
-            key: const ValueKey('player-settings-smart-skip-config-entry'),
-            title: l10n.playerSettingsSmartSkipConfig,
-            onClick: widget.onNavigateToSmartSkipConfig,
-          ),
-        ],
-        const SizedBox(height: 8),
-        const Divider(),
-        const SizedBox(height: 8),
-        // Skip opening
-        _SkipSlider(
-          label: l10n.playerSettingsIntroDuration,
-          value: _skipOpening.toDouble(),
-          maxValue: 600,
-          enabled: manualEnabled,
-          isReverse: false,
-          setCurrentTimeSeconds:
-              _openingShortcutVisible ? _openingShortcutSeconds : null,
-          onSetCurrentTime: () {
-            setState(() =>
-                _skipOpening = _openingShortcutSeconds.clamp(0, 600).toInt());
-            widget.onConfigChanged(_skipOpening, _skipEnding);
-          },
-          onChanged: (value) {
-            setState(() => _skipOpening = value.round());
-          },
-          onChangeEnd: (value) {
-            widget.onConfigChanged(_skipOpening, _skipEnding);
-          },
-        ),
-        const SizedBox(height: 32),
-        // Skip ending
-        _SkipSlider(
-          label: l10n.playerSettingsOutroDuration,
-          value: _skipEnding.toDouble(),
-          maxValue: 600,
-          enabled: manualEnabled,
-          isReverse: true,
-          setCurrentTimeSeconds:
-              _endingShortcutVisible ? _endingShortcutSeconds : null,
-          onSetCurrentTime: () {
-            setState(() =>
-                _skipEnding = _endingShortcutSeconds.clamp(0, 600).toInt());
-            widget.onConfigChanged(_skipOpening, _skipEnding);
-          },
-          onChanged: (value) {
-            setState(() => _skipEnding = value.round());
-          },
-          onChangeEnd: (value) {
-            widget.onConfigChanged(_skipOpening, _skipEnding);
-          },
         ),
       ],
     );
@@ -2463,9 +2386,11 @@ class _SkipSlider extends StatelessWidget {
     final showShortcut = enabled && shortcutSeconds != null;
     final shortcutLabel = isReverse
         ? l10n.playerSettingsSetOutroToRemaining(
-            _formatDuration(shortcutSeconds ?? 0))
+            _formatDuration(shortcutSeconds ?? 0),
+          )
         : l10n.playerSettingsSetIntroToCurrent(
-            _formatDuration(shortcutSeconds ?? 0));
+            _formatDuration(shortcutSeconds ?? 0),
+          );
     return Opacity(
       opacity: enabled ? 1.0 : 0.5,
       child: Column(
@@ -2475,10 +2400,7 @@ class _SkipSlider extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                ),
+                style: const TextStyle(color: Colors.white, fontSize: 14),
               ),
               const SizedBox(width: 8),
               Container(
@@ -2492,18 +2414,17 @@ class _SkipSlider extends StatelessWidget {
                 ),
                 child: Text(
                   _formatDuration(value.round()),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                  ),
+                  style: const TextStyle(color: Colors.white, fontSize: 14),
                 ),
               ),
               if (showShortcut) ...[
                 const Spacer(),
                 _SetCurrentTimeButton(
-                  key: ValueKey(isReverse
-                      ? 'player-skip-set-ending'
-                      : 'player-skip-set-opening'),
+                  key: ValueKey(
+                    isReverse
+                        ? 'player-skip-set-ending'
+                        : 'player-skip-set-opening',
+                  ),
                   label: shortcutLabel,
                   onTap: onSetCurrentTime,
                 ),
@@ -2527,19 +2448,13 @@ class _SkipSlider extends StatelessWidget {
                 isReverse
                     ? l10n.playerSettingsTenMinutes
                     : l10n.playerSettingsSliderStart,
-                style: const TextStyle(
-                  color: _skipCaptionColor,
-                  fontSize: 12,
-                ),
+                style: const TextStyle(color: _skipCaptionColor, fontSize: 12),
               ),
               Text(
                 isReverse
                     ? l10n.playerSettingsSliderEnd
                     : l10n.playerSettingsTenMinutes,
-                style: const TextStyle(
-                  color: _skipCaptionColor,
-                  fontSize: 12,
-                ),
+                style: const TextStyle(color: _skipCaptionColor, fontSize: 12),
               ),
             ],
           ),
@@ -2643,12 +2558,14 @@ class _SkipSliderBar extends StatelessWidget {
                   }
                 : null,
             onHorizontalDragStart: enabled
-                ? (details) =>
-                    onChanged(_valueFromX(details.localPosition.dx, trackWidth))
+                ? (details) => onChanged(
+                    _valueFromX(details.localPosition.dx, trackWidth),
+                  )
                 : null,
             onHorizontalDragUpdate: enabled
-                ? (details) =>
-                    onChanged(_valueFromX(details.localPosition.dx, trackWidth))
+                ? (details) => onChanged(
+                    _valueFromX(details.localPosition.dx, trackWidth),
+                  )
                 : null,
             onHorizontalDragEnd: enabled ? (_) => onChangeEnd(value) : null,
             child: CustomPaint(
@@ -2698,7 +2615,11 @@ class _SkipSliderPainter extends CustomPainter {
     final activeBoundary = (isReverse ? 1 - fraction : fraction) * size.width;
     final activeRect = isReverse
         ? Rect.fromLTRB(
-            activeBoundary, trackRect.top, size.width, trackRect.bottom)
+            activeBoundary,
+            trackRect.top,
+            size.width,
+            trackRect.bottom,
+          )
         : Rect.fromLTRB(0, trackRect.top, activeBoundary, trackRect.bottom);
     canvas
       ..save()
@@ -2746,11 +2667,7 @@ class MeasureSize extends StatefulWidget {
   final Widget child;
   final void Function(Size size) onChange;
 
-  const MeasureSize({
-    super.key,
-    required this.child,
-    required this.onChange,
-  });
+  const MeasureSize({super.key, required this.child, required this.onChange});
 
   @override
   State<MeasureSize> createState() => _MeasureSizeState();
@@ -2813,51 +2730,46 @@ class _SmartSkipConfigSettingsScreenState
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            onTap: widget.onBack,
-            child: Row(
-              children: [
-                Icon(FluentIcons.chevron_left, size: 12, color: Colors.white),
-                SizedBox(width: 8),
-                Text(
-                  l10n.playerSettingsSmartSkipConfig,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
+        PlayerSettingsHeader(
+          title: l10n.playerSettingsSmartSkipConfig,
+          onBack: widget.onBack,
+        ),
+        const SizedBox(height: 6),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _switchRow(
+                title: l10n.playerSettingsSkipIntroOnly,
+                checked: state.skipIntro,
+                onChanged: (value) => _setSwitch(SkipSegmentKind.intro, value),
+              ),
+              _switchRow(
+                title: l10n.playerSettingsSkipOutroOnly,
+                checked: state.skipCredits,
+                onChanged: (value) =>
+                    _setSwitch(SkipSegmentKind.credits, value),
+              ),
+              _switchRow(
+                title: l10n.playerSettingsSkipRecap,
+                checked: state.skipRecap,
+                onChanged: (value) => _setSwitch(SkipSegmentKind.recap, value),
+              ),
+              _switchRow(
+                title: l10n.playerSettingsSkipPreview,
+                checked: state.skipPreview,
+                onChanged: (value) =>
+                    _setSwitch(SkipSegmentKind.preview, value),
+              ),
+              _switchRow(
+                title: l10n.playerSettingsSkipCommercial,
+                checked: state.skipCommercial,
+                onChanged: (value) =>
+                    _setSwitch(SkipSegmentKind.commercial, value),
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 12),
-        _switchRow(
-          title: l10n.playerSettingsSkipIntroOnly,
-          checked: state.skipIntro,
-          onChanged: (value) => _setSwitch(SkipSegmentKind.intro, value),
-        ),
-        _switchRow(
-          title: l10n.playerSettingsSkipOutroOnly,
-          checked: state.skipCredits,
-          onChanged: (value) => _setSwitch(SkipSegmentKind.credits, value),
-        ),
-        _switchRow(
-          title: l10n.playerSettingsSkipRecap,
-          checked: state.skipRecap,
-          onChanged: (value) => _setSwitch(SkipSegmentKind.recap, value),
-        ),
-        _switchRow(
-          title: l10n.playerSettingsSkipPreview,
-          checked: state.skipPreview,
-          onChanged: (value) => _setSwitch(SkipSegmentKind.preview, value),
-        ),
-        _switchRow(
-          title: l10n.playerSettingsSkipCommercial,
-          checked: state.skipCommercial,
-          onChanged: (value) => _setSwitch(SkipSegmentKind.commercial, value),
         ),
         const SizedBox(height: 8),
       ],

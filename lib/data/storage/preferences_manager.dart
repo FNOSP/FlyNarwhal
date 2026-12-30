@@ -4,6 +4,7 @@ import 'dart:ui' show Locale, PlatformDispatcher;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/config/appearance_theme.dart';
+import '../../core/config/sidebar_width.dart';
 import '../../ui/settings/app_language.dart';
 import '../models/login_history.dart';
 
@@ -45,6 +46,7 @@ class PreferencesManager {
       'donation_support_last_prompt_seconds';
 
   static const String _keyShellFrostedGlass = 'shell_frosted_glass';
+  static const String _keySidebarWidth = 'sidebar_width';
 
   final SharedPreferences _prefs;
 
@@ -158,6 +160,30 @@ class PreferencesManager {
 
   Future<void> savePlayerDetailsLiquidGlass(bool value, {String? userGuid}) {
     return _writeBoolScoped(_keyPlayerDetailsLiquidGlass, userGuid, value);
+  }
+
+  /// Sidebar width is account-scoped; never read the legacy/global namespace.
+  double getSidebarWidth({String? userGuid}) {
+    final guid = normalizeGuid(userGuid);
+    if (guid == null) return SidebarWidth.defaultValue;
+    try {
+      return SidebarWidth.normalize(
+        _prefs.getDouble('$guid::$_keySidebarWidth'),
+      );
+    } catch (_) {
+      // A corrupt or differently typed preference must not break the shell.
+      return SidebarWidth.defaultValue;
+    }
+  }
+
+  Future<void> saveSidebarWidth(double value, {String? userGuid}) async {
+    final guid = normalizeGuid(userGuid);
+    if (guid == null) return;
+    final saved = await _prefs.setDouble(
+      '$guid::$_keySidebarWidth',
+      SidebarWidth.normalize(value),
+    );
+    if (!saved) throw StateError('Failed to save sidebar width');
   }
 
   bool getShellFrostedGlass({String? userGuid}) {

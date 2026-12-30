@@ -7,6 +7,7 @@ import '../../../../data/models/movie_detail_models.dart';
 import '../../../../data/utils/fn_data_convertor.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import '../../../shared/g2_corner.dart';
+import 'player_settings_components.dart';
 
 const Color subtitleFlyoutBackgroundColor = Color(0xCC000000);
 const Color subtitleFlyoutBorderColor = Color(0x80808080);
@@ -137,13 +138,14 @@ class _SubtitleSelectionPanelState extends State<SubtitleSelectionPanel> {
   void _scheduleScrollToSelection() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;
-      final selectedIndex = widget.selectedSubtitleGuid == null ||
+      final selectedIndex =
+          widget.selectedSubtitleGuid == null ||
               widget.selectedSubtitleGuid!.isEmpty
           ? 0
           : widget.subtitles.indexWhere(
-                (subtitle) => subtitle.guid == widget.selectedSubtitleGuid,
-              ) +
-              1;
+                  (subtitle) => subtitle.guid == widget.selectedSubtitleGuid,
+                ) +
+                1;
       final safeIndex = selectedIndex < 0 ? 0 : selectedIndex;
       final key = _itemKeys.putIfAbsent(safeIndex, () => GlobalKey());
       final ctx = key.currentContext;
@@ -179,141 +181,153 @@ class _SubtitleSelectionPanelState extends State<SubtitleSelectionPanel> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final hasAddActions = widget.onOpenSubtitleSearch != null ||
+    final hasAddActions =
+        widget.onOpenSubtitleSearch != null ||
         widget.onOpenAddNasSubtitle != null ||
         widget.onOpenAddLocalSubtitle != null;
+
+    final headerTrailing = (widget.onAdjustmentClicked != null || hasAddActions)
+        ? Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.onAdjustmentClicked != null) ...[
+                  SubtitleHeaderPillButton(
+                    label: l10n.playerSubtitleAdjustButton,
+                    enabled: widget.canAdjustSubtitle,
+                    onPressed: widget.onAdjustmentClicked!,
+                  ),
+                  if (hasAddActions) const SizedBox(width: 8),
+                ],
+                if (hasAddActions)
+                  SubtitleHeaderPillButton(
+                    label: l10n.playerSubtitleAddButton,
+                    trailing: Icon(
+                      _isAddMenuExpanded
+                          ? FluentIcons.chevron_up_small
+                          : FluentIcons.chevron_down_small,
+                      size: 12,
+                      color: subtitleDefaultTextColor,
+                    ),
+                    // 展开状态由面板自身持有：flyout 内容构建在 overlay
+                    // 路由里，父组件 setState 不会重建 builder 内容，
+                    // 只有面板自己的 setState 才能刷新菜单。
+                    onPressed: () => setState(
+                      () => _isAddMenuExpanded = !_isAddMenuExpanded,
+                    ),
+                  ),
+              ],
+            ),
+          )
+        : null;
 
     final content = Stack(
       clipBehavior: Clip.none,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+          padding: const EdgeInsets.fromLTRB(0, 10, 0, 12),
           child: Column(
             mainAxisSize: MainAxisSize.max,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n.playerSubtitlePanelTitle,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                  if (widget.onAdjustmentClicked != null) ...[
-                    SubtitleHeaderPillButton(
-                      label: l10n.playerSubtitleAdjustButton,
-                      enabled: widget.canAdjustSubtitle,
-                      onPressed: widget.onAdjustmentClicked!,
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  if (hasAddActions)
-                    SubtitleHeaderPillButton(
-                      label: l10n.playerSubtitleAddButton,
-                      trailing: Icon(
-                        _isAddMenuExpanded
-                            ? FluentIcons.chevron_up_small
-                            : FluentIcons.chevron_down_small,
-                        size: 12,
-                        color: subtitleDefaultTextColor,
-                      ),
-                      // 展开状态由面板自身持有：flyout 内容构建在 overlay
-                      // 路由里，父组件 setState 不会重建 builder 内容，
-                      // 只有面板自己的 setState 才能刷新菜单。
-                      onPressed: () => setState(
-                        () => _isAddMenuExpanded = !_isAddMenuExpanded,
-                      ),
-                    ),
-                ],
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Divider(size: 1),
+              PlayerSettingsHeader(
+                title: l10n.playerSubtitlePanelTitle,
+                trailing: headerTrailing,
               ),
               Expanded(
                 child: widget.subtitles.isEmpty
                     ? const _SubtitleListEmptyState()
-                    : NotificationListener<ScrollUpdateNotification>(
-                        onNotification: (_) {
-                          _onScrollActivity();
-                          return false;
-                        },
-                        child: ScrollConfiguration(
-                          behavior: ScrollConfiguration.of(context)
-                              .copyWith(scrollbars: false),
-                          child: Scrollbar(
-                            controller: _scrollController,
-                            thumbVisibility: widget.autoHideScrollbar
-                                ? _scrollbarVisible
-                                : true,
-                            style: const ScrollbarThemeData(
-                              crossAxisMargin: -subtitleFlyoutScrollbarOffset,
-                              hoveringCrossAxisMargin:
-                                  -subtitleFlyoutScrollbarOffset,
-                            ),
-                            child: ListView.builder(
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: NotificationListener<ScrollUpdateNotification>(
+                          onNotification: (_) {
+                            _onScrollActivity();
+                            return false;
+                          },
+                          child: ScrollConfiguration(
+                            behavior: ScrollConfiguration.of(context)
+                                .copyWith(scrollbars: false),
+                            child: Scrollbar(
                               controller: _scrollController,
-                              padding: const EdgeInsets.only(
-                                right: subtitleFlyoutScrollbarOffset,
+                              thumbVisibility: widget.autoHideScrollbar
+                                  ? _scrollbarVisible
+                                  : true,
+                              style: const ScrollbarThemeData(
+                                crossAxisMargin: -subtitleFlyoutScrollbarOffset,
+                                hoveringCrossAxisMargin:
+                                    -subtitleFlyoutScrollbarOffset,
                               ),
-                              itemCount: widget.subtitles.length + 1,
-                              itemBuilder: (context, index) {
-                                final key = _itemKeys.putIfAbsent(
-                                  index,
-                                  () => GlobalKey(),
-                                );
-                                if (index == 0) {
+                              child: ListView.builder(
+                                controller: _scrollController,
+                                padding: const EdgeInsets.only(
+                                  right: subtitleFlyoutScrollbarOffset,
+                                ),
+                                itemCount: widget.subtitles.length + 1,
+                                itemBuilder: (context, index) {
+                                  final key = _itemKeys.putIfAbsent(
+                                    index,
+                                    () => GlobalKey(),
+                                  );
+                                  if (index == 0) {
+                                    return KeyedSubtree(
+                                      key: key,
+                                      child: _SubtitleItem(
+                                        key: const ValueKey(
+                                          'subtitle-item-off',
+                                        ),
+                                        title: l10n.playerSubtitleOff,
+                                        subtitle: '',
+                                        isSelected:
+                                            widget.selectedSubtitleGuid ==
+                                                null ||
+                                            widget
+                                                .selectedSubtitleGuid!
+                                                .isEmpty,
+                                        onTap: () =>
+                                            widget.onSubtitleSelected(null),
+                                      ),
+                                    );
+                                  }
+
+                                  final subtitle = widget.subtitles[index - 1];
+                                  final showPredownload = _hasPredownloadButton(
+                                    subtitle,
+                                  );
+                                  final canDelete =
+                                      widget.onRequestDelete != null &&
+                                      (widget.canDeleteSubtitle?.call(
+                                            subtitle,
+                                          ) ??
+                                          true);
                                   return KeyedSubtree(
                                     key: key,
                                     child: _SubtitleItem(
-                                      key: const ValueKey('subtitle-item-off'),
-                                      title: l10n.playerSubtitleOff,
-                                      subtitle: '',
-                                      isSelected: widget.selectedSubtitleGuid ==
-                                              null ||
-                                          widget.selectedSubtitleGuid!.isEmpty,
-                                      onTap: () =>
-                                          widget.onSubtitleSelected(null),
+                                      key: ValueKey(
+                                        'subtitle-item-${subtitle.guid}',
+                                      ),
+                                      title: _buildTitle(l10n, subtitle),
+                                      subtitle: _buildSubtitle(subtitle),
+                                      isSelected:
+                                          widget.selectedSubtitleGuid ==
+                                          subtitle.guid,
+                                      isExternal: subtitle.isExternal == 1,
+                                      showPredownloadSimilar: showPredownload,
+                                      onDelete: canDelete
+                                          ? () => widget.onRequestDelete!.call(
+                                              subtitle,
+                                            )
+                                          : null,
+                                      onPredownloadSimilar: showPredownload
+                                          ? () => widget.onPredownloadSimilar!
+                                                .call(subtitle)
+                                          : null,
+                                      onTap: () => widget.onSubtitleSelected(
+                                        subtitle.guid,
+                                      ),
                                     ),
                                   );
-                                }
-
-                                final subtitle = widget.subtitles[index - 1];
-                                final showPredownload =
-                                    _hasPredownloadButton(subtitle);
-                                final canDelete =
-                                    widget.onRequestDelete != null &&
-                                        (widget.canDeleteSubtitle
-                                                ?.call(subtitle) ??
-                                            true);
-                                return KeyedSubtree(
-                                  key: key,
-                                  child: _SubtitleItem(
-                                    key: ValueKey(
-                                        'subtitle-item-${subtitle.guid}'),
-                                    title: _buildTitle(l10n, subtitle),
-                                    subtitle: _buildSubtitle(subtitle),
-                                    isSelected: widget.selectedSubtitleGuid ==
-                                        subtitle.guid,
-                                    isExternal: subtitle.isExternal == 1,
-                                    showPredownloadSimilar: showPredownload,
-                                    onDelete: canDelete
-                                        ? () => widget.onRequestDelete!
-                                            .call(subtitle)
-                                        : null,
-                                    onPredownloadSimilar: showPredownload
-                                        ? () => widget.onPredownloadSimilar!
-                                            .call(subtitle)
-                                        : null,
-                                    onTap: () => widget
-                                        .onSubtitleSelected(subtitle.guid),
-                                  ),
-                                );
-                              },
+                                },
+                              ),
                             ),
                           ),
                         ),
@@ -322,8 +336,10 @@ class _SubtitleSelectionPanelState extends State<SubtitleSelectionPanel> {
               if (widget.showDirectLinkSubtitleHint) ...[
                 const Divider(size: 1),
                 Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   child: Row(
                     children: [
                       Text(
@@ -600,7 +616,9 @@ class _SubtitleAddMenuItemState extends State<_SubtitleAddMenuItem> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: g2Decoration(
-            color: _isHovered ? subtitleHoverBackgroundColor : Colors.transparent,
+            color: _isHovered
+                ? subtitleHoverBackgroundColor
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Row(
@@ -793,9 +811,11 @@ class _SubtitleItemState extends State<_SubtitleItem> {
                             style: TextStyle(
                               color: widget.isSelected
                                   ? subtitleSelectedTextColor.withValues(
-                                      alpha: 0.8)
+                                      alpha: 0.8,
+                                    )
                                   : subtitleDefaultTextColor.withValues(
-                                      alpha: 0.8),
+                                      alpha: 0.8,
+                                    ),
                               fontSize: 12,
                             ),
                           ),
@@ -888,7 +908,9 @@ class _PredownloadSimilarButton extends StatelessWidget {
           decoration: g2Decoration(
             borderRadius: BorderRadius.circular(16),
             side: BorderSide(color: subtitleFlyoutBorderColor),
-            color: isHovered ? subtitleHoverBackgroundColor : Colors.transparent,
+            color: isHovered
+                ? subtitleHoverBackgroundColor
+                : Colors.transparent,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

@@ -202,6 +202,8 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
     final mediaSumAsync = ref.watch(mediaSumNotifierProvider);
     final mediaSum = mediaSumAsync.asData?.value ?? const <String, int>{};
     final settings = ref.watch(settingsProvider);
+    final userGuid = ref.watch(currentUserGuidProvider);
+    final preferences = ref.watch(preferencesManagerProvider);
     final currentPath = widget.state.uri.toString();
     final currentRoutePath = widget.state.uri.path;
     final legacyAuthNotice = ref.watch(legacyAuthNoticeProvider);
@@ -725,6 +727,22 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WindowListener {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ShellSidebar(
+                    // Recreate the local resize state on account changes so
+                    // neither width nor an in-progress drag crosses users.
+                    key: ValueKey<String?>(userGuid),
+                    initialWidth: preferences.getSidebarWidth(
+                      userGuid: userGuid,
+                    ),
+                    onWidthChanged: (width) async {
+                      try {
+                        await preferences.saveSidebarWidth(
+                          width,
+                          userGuid: userGuid,
+                        );
+                      } catch (error) {
+                        debugPrint('Failed to save sidebar width: $error');
+                      }
+                    },
                     frosted: frosted,
                     useLegacyTint: frosted,
                     collapsed: _sidebarCollapsed,

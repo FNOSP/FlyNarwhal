@@ -13,9 +13,8 @@ typedef SkipTimerFactory = Timer Function(
 );
 
 class IntroSkipController extends StateNotifier<IntroSkipState> {
-  IntroSkipController({
-    this._timerFactory = _defaultTimerFactory,
-  })  : super(IntroSkipState.initial());
+  IntroSkipController({this._timerFactory = _defaultTimerFactory})
+    : super(IntroSkipState.initial());
 
   static const Duration introUndoDuration = Duration(seconds: 5);
   static const Duration outroCountdownDuration = Duration(seconds: 5);
@@ -198,9 +197,7 @@ class IntroSkipController extends StateNotifier<IntroSkipState> {
 
     final suppressionEnd = nextState.introSuppressedUntilMilliseconds;
     if (suppressionEnd != null && positionMilliseconds >= suppressionEnd) {
-      nextState = nextState.copyWith(
-        introSuppressedUntilMilliseconds: null,
-      );
+      nextState = nextState.copyWith(introSuppressedUntilMilliseconds: null);
     }
 
     nextState = _updateOutroRangeExit(nextState, positionMilliseconds);
@@ -209,7 +206,8 @@ class IntroSkipController extends StateNotifier<IntroSkipState> {
       return;
     }
 
-    final isNaturalPlayback = state.mediaOpened &&
+    final isNaturalPlayback =
+        state.mediaOpened &&
         state.isPlaying &&
         !state.isUserSeeking &&
         (previousPosition == null || positionMilliseconds >= previousPosition);
@@ -261,7 +259,9 @@ class IntroSkipController extends StateNotifier<IntroSkipState> {
     return currentState.copyWith(
       isOutroPromptVisible: false,
       outroRemainingSeconds: 0,
-      isOutroCancelled: isBeforeSegment ? false : currentState.isOutroCancelled,
+      // Cancellation applies only to the active range, not later credits.
+      isOutroCancelled: false,
+      activeOutroSegment: null,
     );
   }
 
@@ -288,8 +288,7 @@ class IntroSkipController extends StateNotifier<IntroSkipState> {
       // position ~0 (the mpv `start` property is ignored for HLS until the
       // correction seek applies), and the crossing detection below mistakes
       // that 0->small jump for natural playback crossing the segment start.
-      if (state.effectiveStartPositionMilliseconds >=
-          segment.endMilliseconds) {
+      if (state.effectiveStartPositionMilliseconds >= segment.endMilliseconds) {
         continue;
       }
       // A segment whose start is at or before the session's start position is
@@ -395,8 +394,8 @@ class IntroSkipController extends StateNotifier<IntroSkipState> {
     final startPosition = state.effectiveStartPositionMilliseconds;
     final undoTarget =
         startPosition > 0 && startPosition < skippedIntro.endMilliseconds
-            ? startPosition
-            : skippedIntro.startMilliseconds;
+        ? startPosition
+        : skippedIntro.startMilliseconds;
     _introUndoTimer?.cancel();
     state = state.copyWith(
       isIntroUndoVisible: false,
@@ -490,7 +489,8 @@ class IntroSkipController extends StateNotifier<IntroSkipState> {
     }
     final durationMilliseconds =
         state.durationMilliseconds ?? state.segments.durationMilliseconds;
-    final hasContentAfterCredits = durationMilliseconds == null ||
+    final hasContentAfterCredits =
+        durationMilliseconds == null ||
         outro.endMilliseconds <
             durationMilliseconds - contentAfterCreditsToleranceMilliseconds;
     if (!state.isAutoPlayEnabled || hasContentAfterCredits) {

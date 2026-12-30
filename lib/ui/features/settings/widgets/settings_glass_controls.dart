@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
@@ -9,6 +10,11 @@ import '../../../shared/overlay_glass.dart';
 import '../../../shared/painting_glass.dart';
 import 'card_expander_item.dart';
 import '../../../shared/g2_corner.dart';
+
+// Windows keeps the lighter standard glass tier on the settings page;
+// every other platform keeps the premium tier unchanged.
+bool get _isWindows =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
 /// Keeps Liquid Glass controls in sync with the app's Fluent appearance.
 class SettingsGlassTheme extends StatelessWidget {
@@ -82,7 +88,8 @@ class SettingsGlassSlider extends StatelessWidget {
       // same optical style as on a plain card.
       child: InheritedLiquidGlass(
         settings: inherited?.settings ?? pressedSettings,
-        quality: inherited?.quality ?? GlassQuality.premium,
+        quality: inherited?.quality ??
+            (_isWindows ? GlassQuality.standard : GlassQuality.premium),
         avoidsRefraction: false,
         hasExplicitSettings: inherited?.hasExplicitSettings ?? true,
         hasExplicitQuality: inherited?.hasExplicitQuality ?? true,
@@ -91,7 +98,7 @@ class SettingsGlassSlider extends StatelessWidget {
           label: semanticLabel,
           child: GlassSlider(
             useOwnLayer: true,
-            quality: GlassQuality.premium,
+            quality: _isWindows ? GlassQuality.standard : GlassQuality.premium,
             settings: pressedSettings,
             activeColor: FluentTheme.of(context).accentColor,
             semanticFormatterCallback: semanticFormatterCallback,
@@ -401,7 +408,7 @@ class SettingsGlassSwitch extends StatelessWidget {
       inactiveColor: paintTrack ? Colors.transparent : null,
       semanticLabel: semanticLabel,
       useOwnLayer: true,
-      quality: GlassQuality.premium,
+      quality: _isWindows ? GlassQuality.standard : GlassQuality.premium,
       settings: LiquidGlassSettings.ios26Indicator.copyWith(
         refractiveIndex: 1.45,
         lightIntensity: 1.65,

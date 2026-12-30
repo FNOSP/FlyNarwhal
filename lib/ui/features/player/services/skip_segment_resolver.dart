@@ -17,14 +17,14 @@ class SkipSegmentResolver {
   }) {
     final normalizedDuration =
         durationMilliseconds != null && durationMilliseconds > 0
-            ? durationMilliseconds
-            : null;
+        ? durationMilliseconds
+        : null;
     final smartIntro = _resolveSmartSegment(
       smartSegments?.intro,
       durationMilliseconds: normalizedDuration,
     );
-    final smartCredits = _resolveSmartSegment(
-      smartSegments?.credits,
+    final smartCredits = _resolveSmartCredits(
+      smartSegments,
       durationMilliseconds: normalizedDuration,
     );
     final smartRecap = _resolveSmartSegment(
@@ -63,7 +63,8 @@ class SkipSegmentResolver {
     // sort for the non-overlapping invariant on ResolvedSkipSegments.
     final deduplicated = _dropOverlapping(segments);
     deduplicated.sort(
-        (a, b) => a.startMilliseconds.compareTo(b.startMilliseconds));
+      (a, b) => a.startMilliseconds.compareTo(b.startMilliseconds),
+    );
 
     return ResolvedSkipSegments(
       episodeGuid: episodeGuid,
@@ -84,7 +85,8 @@ class SkipSegmentResolver {
   /// A cross-side overlap cannot collapse (the two need different prompts), so
   /// list order decides: the earlier segment wins and the later one is dropped.
   List<ResolvedSkipSegment> _dropOverlapping(
-      List<ResolvedSkipSegment> segments) {
+    List<ResolvedSkipSegment> segments,
+  ) {
     final result = <ResolvedSkipSegment>[];
     for (final segment in segments) {
       final sameSideIndex = result.indexWhere(
@@ -139,9 +141,8 @@ class SkipSegmentResolver {
     );
   }
 
-  /// Commercials are the only multi-segment mode: each ad break becomes its own
-  /// skip segment, and they never merge with each other or with an adjacent
-  /// intro/recap the way the single-segment kinds do.
+  /// Commercials are resolved individually, without merging across gaps into
+  /// an adjacent intro or recap.
   List<ResolvedSkipSegment> _resolveCommercial(
     List<EpisodeSegment>? commercials, {
     required SkipSwitches switches,
@@ -158,11 +159,13 @@ class SkipSegmentResolver {
         durationMilliseconds: durationMilliseconds,
       );
       if (segment == null) continue;
-      resolved.add(ResolvedSkipSegment(
-        segment: segment,
-        source: SkipSegmentSource.smart,
-        kinds: const {SkipSegmentKind.commercial},
-      ));
+      resolved.add(
+        ResolvedSkipSegment(
+          segment: segment,
+          source: SkipSegmentSource.smart,
+          kinds: const {SkipSegmentKind.commercial},
+        ),
+      );
     }
     return resolved;
   }
@@ -174,10 +177,8 @@ class SkipSegmentResolver {
     required int manualSkipOpeningSeconds,
     required int? durationMilliseconds,
   }) {
-    final enabledIntro =
-        switches.intro ? smartIntro : null;
-    final enabledRecap =
-        switches.recap ? smartRecap : null;
+    final enabledIntro = switches.intro ? smartIntro : null;
+    final enabledRecap = switches.recap ? smartRecap : null;
 
     final merged = _mergeAdjacentSmartSegments(
       earlier: enabledIntro,
@@ -191,11 +192,13 @@ class SkipSegmentResolver {
 
     final result = <ResolvedSkipSegment>[];
     if (enabledIntro != null) {
-      result.add(ResolvedSkipSegment(
-        segment: enabledIntro,
-        source: SkipSegmentSource.smart,
-        kinds: const {SkipSegmentKind.intro},
-      ));
+      result.add(
+        ResolvedSkipSegment(
+          segment: enabledIntro,
+          source: SkipSegmentSource.smart,
+          kinds: const {SkipSegmentKind.intro},
+        ),
+      );
     } else if (switches.intro) {
       // Fall back to the manual intro duration only when the intro switch is
       // on; turning the switch off must disable intro skipping entirely.
@@ -204,51 +207,83 @@ class SkipSegmentResolver {
         durationMilliseconds: durationMilliseconds,
       );
       if (manualIntro != null) {
-        result.add(ResolvedSkipSegment(
-          segment: manualIntro,
-          source: SkipSegmentSource.manual,
-          kinds: const {SkipSegmentKind.intro},
-        ));
+        result.add(
+          ResolvedSkipSegment(
+            segment: manualIntro,
+            source: SkipSegmentSource.manual,
+            kinds: const {SkipSegmentKind.intro},
+          ),
+        );
       }
     }
     if (enabledRecap != null) {
-      result.add(ResolvedSkipSegment(
-        segment: enabledRecap,
-        source: SkipSegmentSource.smart,
-        kinds: const {SkipSegmentKind.recap},
-      ));
+      result.add(
+        ResolvedSkipSegment(
+          segment: enabledRecap,
+          source: SkipSegmentSource.smart,
+          kinds: const {SkipSegmentKind.recap},
+        ),
+      );
     }
     return result;
   }
 
+  /// Resolves independent credits ranges before considering the legacy field.
+  /// Invalid or out-of-duration ranges do not prevent the legacy fallback.
+  List<SkipSegmentMillis> _resolveSmartCredits(
+    EpisodeSegmentsResponse? response, {
+    required int? durationMilliseconds,
+  }) {
+    final ranges = <SkipSegmentMillis>[];
+    for (final credits
+        in response?.creditsSegments ?? const <EpisodeSegment>[]) {
+      final range = _resolveSmartSegment(
+        credits,
+        durationMilliseconds: durationMilliseconds,
+      );
+      if (range != null) ranges.add(range);
+    }
+    if (ranges.isEmpty) {
+      final legacy = _resolveSmartSegment(
+        response?.credits,
+        durationMilliseconds: durationMilliseconds,
+      );
+      if (legacy != null) ranges.add(legacy);
+    }
+    ranges.sort((a, b) => a.startMilliseconds.compareTo(b.startMilliseconds));
+    return ranges;
+  }
+
   List<ResolvedSkipSegment> _resolveOutroSide({
-    required SkipSegmentMillis? smartCredits,
+    required List<SkipSegmentMillis> smartCredits,
     required SkipSegmentMillis? smartPreview,
     required SkipSwitches switches,
     required int manualSkipEndingSeconds,
     required int? durationMilliseconds,
   }) {
-    final enabledCredits = switches.credits ? smartCredits : null;
-    final enabledPreview = switches.preview ? smartPreview : null;
-
-    final merged = _mergeAdjacentSmartSegments(
-      earlier: enabledCredits,
-      later: enabledPreview,
-      earlierKind: SkipSegmentKind.credits,
-      laterKind: SkipSegmentKind.preview,
-    );
-    if (merged != null) {
-      return [merged];
-    }
-
+    final enabledCredits = switches.credits
+        ? smartCredits
+        : const <SkipSegmentMillis>[];
+    var remainingPreview = switches.preview ? smartPreview : null;
     final result = <ResolvedSkipSegment>[];
-    if (enabledCredits != null) {
-      result.add(ResolvedSkipSegment(
-        segment: enabledCredits,
-        source: SkipSegmentSource.smart,
-        kinds: const {SkipSegmentKind.credits},
-      ));
-    } else if (switches.credits) {
+    for (final credits in enabledCredits) {
+      final merged = _mergeAdjacentSmartSegments(
+        earlier: credits,
+        later: remainingPreview,
+        earlierKind: SkipSegmentKind.credits,
+        laterKind: SkipSegmentKind.preview,
+      );
+      result.add(
+        merged ??
+            ResolvedSkipSegment(
+              segment: credits,
+              source: SkipSegmentSource.smart,
+              kinds: const {SkipSegmentKind.credits},
+            ),
+      );
+      if (merged != null) remainingPreview = null;
+    }
+    if (enabledCredits.isEmpty && switches.credits) {
       // Fall back to the manual credits duration only when the credits switch
       // is on; turning the switch off must disable credits skipping entirely.
       final manualCredits = _resolveManualCredits(
@@ -256,19 +291,23 @@ class SkipSegmentResolver {
         durationMilliseconds: durationMilliseconds,
       );
       if (manualCredits != null) {
-        result.add(ResolvedSkipSegment(
-          segment: manualCredits,
-          source: SkipSegmentSource.manual,
-          kinds: const {SkipSegmentKind.credits},
-        ));
+        result.add(
+          ResolvedSkipSegment(
+            segment: manualCredits,
+            source: SkipSegmentSource.manual,
+            kinds: const {SkipSegmentKind.credits},
+          ),
+        );
       }
     }
-    if (enabledPreview != null) {
-      result.add(ResolvedSkipSegment(
-        segment: enabledPreview,
-        source: SkipSegmentSource.smart,
-        kinds: const {SkipSegmentKind.preview},
-      ));
+    if (remainingPreview != null) {
+      result.add(
+        ResolvedSkipSegment(
+          segment: remainingPreview,
+          source: SkipSegmentSource.smart,
+          kinds: const {SkipSegmentKind.preview},
+        ),
+      );
     }
     return result;
   }
@@ -290,10 +329,9 @@ class SkipSegmentResolver {
     }
     final mergedRange = SkipSegmentMillis(
       startMilliseconds: earlier.startMilliseconds,
-      endMilliseconds:
-          later.endMilliseconds > earlier.endMilliseconds
-              ? later.endMilliseconds
-              : earlier.endMilliseconds,
+      endMilliseconds: later.endMilliseconds > earlier.endMilliseconds
+          ? later.endMilliseconds
+          : earlier.endMilliseconds,
     );
     if (mergedRange.endMilliseconds <= mergedRange.startMilliseconds) {
       return null;
@@ -352,8 +390,10 @@ class SkipSegmentResolver {
     if (seconds <= 0 || durationMilliseconds == null) {
       return null;
     }
-    final startMilliseconds =
-        (durationMilliseconds - seconds * 1000).clamp(0, durationMilliseconds);
+    final startMilliseconds = (durationMilliseconds - seconds * 1000).clamp(
+      0,
+      durationMilliseconds,
+    );
     return _createSegment(startMilliseconds, durationMilliseconds);
   }
 

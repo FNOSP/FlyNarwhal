@@ -1,5 +1,5 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:fly_narwhal/ui/shared/app_button.dart';
+
 import '../../../shared/g2_corner.dart';
 
 // Soft blue for toggle default checked state
@@ -11,10 +11,10 @@ const Color playerSettingsHoverColor = Color(0x1AFFFFFF);
 const Color playerSettingsDividerColor = Color(0x33FFFFFF);
 
 class PlayerSettingsHeader extends StatelessWidget {
-  final String title;
-  final VoidCallback? onBack;
-  final String? actionLabel;
-  final VoidCallback? onAction;
+  static const double _lineHeight = 22;
+  static const double _horizontalInset = 12;
+  static const double _headerHeight = 28;
+  static const double _dividerGap = 4;
 
   const PlayerSettingsHeader({
     super.key,
@@ -22,77 +22,148 @@ class PlayerSettingsHeader extends StatelessWidget {
     this.onBack,
     this.actionLabel,
     this.onAction,
+    this.trailing,
   });
+
+  final String title;
+  final VoidCallback? onBack;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
+    final Widget? trailingContent =
+        trailing ??
+        (actionLabel != null
+            ? _HeaderAction(label: actionLabel!, onPressed: onAction)
+            : null);
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: 34,
-          child: Row(
-            children: [
-              if (onBack != null) ...[
-                AppIconButton(
-                  key: const ValueKey('player-settings-header-back'),
-                  icon: const Icon(FluentIcons.chevron_left, size: 12),
-                  onPressed: onBack,
-                ),
-                const SizedBox(width: 6),
-              ],
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              if (actionLabel != null)
-                MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: GestureDetector(
-                    key: const ValueKey('player-settings-header-action'),
-                    onTap: onAction,
-                    behavior: HitTestBehavior.opaque,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 5),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            actionLabel!,
-                            style: const TextStyle(
-                              color: playerSettingsTextColor,
-                              fontSize: 15,
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          const Icon(
-                            FluentIcons.chevron_right,
-                            size: 12,
-                            color: playerSettingsTextColor,
-                          ),
-                        ],
-                      ),
+          height: _headerHeight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: _horizontalInset),
+            child: Row(
+              children: [
+                if (onBack != null) ...[
+                  _BackButton(onPressed: onBack!),
+                  const SizedBox(width: 4),
+                ],
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: playerSettingsTextColor,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      height: _lineHeight / 15,
                     ),
                   ),
                 ),
-            ],
+                ?trailingContent,
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: 10),
-        const Divider(
-          key: ValueKey('player-settings-header-divider'),
-          style: DividerThemeData(
-            decoration: BoxDecoration(color: playerSettingsDividerColor),
+        const SizedBox(height: _dividerGap),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: _horizontalInset),
+          child: Divider(
+            key: const ValueKey('player-settings-header-divider'),
+            style: DividerThemeData(
+              decoration: const BoxDecoration(
+                color: playerSettingsDividerColor,
+              ),
+              horizontalMargin: EdgeInsets.zero,
+              verticalMargin: EdgeInsets.zero,
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _HeaderAction extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+
+  const _HeaderAction({required this.label, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        key: const ValueKey('player-settings-header-action'),
+        onTap: onPressed,
+        behavior: HitTestBehavior.opaque,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                color: playerSettingsTextColor,
+                fontSize: 14,
+                height: 22 / 14,
+              ),
+            ),
+            const Icon(
+              FluentIcons.chevron_right,
+              size: 12,
+              color: playerSettingsTextColor,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BackButton extends StatefulWidget {
+  final VoidCallback onPressed;
+
+  const _BackButton({required this.onPressed});
+
+  @override
+  State<_BackButton> createState() => _BackButtonState();
+}
+
+class _BackButtonState extends State<_BackButton> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        key: const ValueKey('player-settings-header-back'),
+        onTap: widget.onPressed,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          width: 18,
+          height: 22,
+          child: DecoratedBox(
+            decoration: g2Decoration(
+              color: _isHovered ? playerSettingsHoverColor : Colors.transparent,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: const Icon(
+              FluentIcons.chevron_left,
+              size: 12,
+              color: playerSettingsTextColor,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -169,37 +240,37 @@ class _PlayerSettingsToggleRowState extends State<PlayerSettingsToggleRow> {
   bool _isHovered = false;
 
   ToggleSwitchThemeData get _toggleStyle => ToggleSwitchThemeData(
-        // White knob for all states
-        checkedKnobDecoration: WidgetStateProperty.resolveWith((states) {
-          final knobColor = states.isDisabled
-              ? Colors.white.withValues(alpha: 0.6)
-              : Colors.white;
-          return g2Decoration(
-            color: knobColor,
-            borderRadius: BorderRadius.circular(100),
-          );
-        }),
-        checkedDecoration: WidgetStateProperty.resolveWith((states) {
-          // Use dimmed color when disabled
-          if (states.isDisabled) {
-            final color = playerSettingsAccentColor.withValues(alpha: 0.45);
-            return g2Decoration(
-              color: color,
-              side: BorderSide(color: color),
-              borderRadius: BorderRadius.circular(100),
-            );
-          }
-          // Use lighter blue when hovered
-          final color = states.isHovered
-              ? playerSettingsAccentHoverColor
-              : playerSettingsAccentColor;
-          return g2Decoration(
-            color: color,
-            side: BorderSide(color: color),
-            borderRadius: BorderRadius.circular(100),
-          );
-        }),
+    // White knob for all states
+    checkedKnobDecoration: WidgetStateProperty.resolveWith((states) {
+      final knobColor = states.isDisabled
+          ? Colors.white.withValues(alpha: 0.6)
+          : Colors.white;
+      return g2Decoration(
+        color: knobColor,
+        borderRadius: BorderRadius.circular(100),
       );
+    }),
+    checkedDecoration: WidgetStateProperty.resolveWith((states) {
+      // Use dimmed color when disabled
+      if (states.isDisabled) {
+        final color = playerSettingsAccentColor.withValues(alpha: 0.45);
+        return g2Decoration(
+          color: color,
+          side: BorderSide(color: color),
+          borderRadius: BorderRadius.circular(100),
+        );
+      }
+      // Use lighter blue when hovered
+      final color = states.isHovered
+          ? playerSettingsAccentHoverColor
+          : playerSettingsAccentColor;
+      return g2Decoration(
+        color: color,
+        side: BorderSide(color: color),
+        borderRadius: BorderRadius.circular(100),
+      );
+    }),
+  );
 
   void _changeValue(bool value) => widget.onChanged?.call(value);
 

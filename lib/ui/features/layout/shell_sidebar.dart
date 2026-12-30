@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/gestures.dart';
 
+import '../../../core/config/sidebar_width.dart';
 import '../../shared/app_button.dart';
 import '../../shared/g2_corner.dart';
 
@@ -79,6 +80,8 @@ class ShellSidebar extends StatefulWidget {
     this.settingsHeadings = const {},
     this.frosted = true,
     this.useLegacyTint = true,
+    this.initialWidth = SidebarWidth.defaultValue,
+    this.onWidthChanged,
   });
 
   final bool collapsed;
@@ -89,6 +92,8 @@ class ShellSidebar extends StatefulWidget {
   final Map<String, String> settingsHeadings;
   final bool useLegacyTint;
   final bool frosted;
+  final double initialWidth;
+  final ValueChanged<double>? onWidthChanged;
 
   @override
   State<ShellSidebar> createState() => _ShellSidebarState();
@@ -184,11 +189,13 @@ class _ShellSidebarState extends State<ShellSidebar>
     if (_showScrollbars) setState(() => _showScrollbars = false);
   }
 
-  double _expandedWidth = 272;
+  late double _expandedWidth = SidebarWidth.normalize(widget.initialWidth);
   bool _resizing = false;
 
   void _finishResize() {
-    if (_resizing) setState(() => _resizing = false);
+    if (!_resizing) return;
+    setState(() => _resizing = false);
+    widget.onWidthChanged?.call(_expandedWidth);
   }
 
   final _anchors = <int, GlobalKey<_CompactGroupState>>{};
@@ -309,12 +316,12 @@ class _ShellSidebarState extends State<ShellSidebar>
         );
 
     final maxWidth = (MediaQuery.sizeOf(context).width - 320).clamp(
-      180.0,
-      440.0,
+      SidebarWidth.min,
+      SidebarWidth.max,
     );
     final width = widget.collapsed
         ? 78.0
-        : _expandedWidth.clamp(180.0, maxWidth);
+        : _expandedWidth.clamp(SidebarWidth.min, maxWidth);
     return MouseRegion(
       onHover: _showScrollbarOnMove,
       onExit: (_) => _hideScrollbar(),
@@ -360,7 +367,7 @@ class _ShellSidebarState extends State<ShellSidebar>
                       }),
                       onHorizontalDragUpdate: (details) => setState(() {
                         _expandedWidth = (_expandedWidth + details.delta.dx)
-                            .clamp(180.0, maxWidth);
+                            .clamp(SidebarWidth.min, maxWidth);
                       }),
                       onHorizontalDragEnd: (_) => _finishResize(),
                       onHorizontalDragCancel: _finishResize,

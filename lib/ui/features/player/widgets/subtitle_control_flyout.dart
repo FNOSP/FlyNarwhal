@@ -7,8 +7,10 @@ import '../../../../data/models/movie_detail_models.dart';
 import '../../../../data/models/player_models.dart';
 import '../../../../l10n/generated/app_localizations.dart';
 import 'subtitle_selection_panel.dart';
-import 'package:fly_narwhal/ui/shared/app_button.dart';
+import 'player_settings_components.dart';
+
 import 'package:fly_narwhal/tooling/driver_test_mode.dart';
+
 import '../../../shared/g2_corner.dart';
 
 const int _subtitleHideDelayMs = 200;
@@ -125,7 +127,8 @@ class _SubtitleControlFlyoutState extends State<SubtitleControlFlyout>
       _liveSubtitleSettings = widget.subtitleSettings;
     }
 
-    final shouldRefreshOverlay = _overlayEntry != null &&
+    final shouldRefreshOverlay =
+        _overlayEntry != null &&
         _isExpanded &&
         (shouldSyncLiveSubtitleSettings &&
                 !_areSubtitleSettingsEqual(
@@ -245,8 +248,10 @@ class _SubtitleControlFlyoutState extends State<SubtitleControlFlyout>
             _flyoutSize?.height ?? _estimatedSubtitleFlyoutHeight;
         final bridgeHeight = widget.yOffset + _subtitleFlyoutBridgeOffset;
         final flyoutLeft = (buttonSize.width - subtitleFlyoutWidth) / 2;
-        final left = (buttonOffset.dx + flyoutLeft)
-            .clamp(8.0, overlaySize.width - subtitleFlyoutWidth - 8.0);
+        final left = (buttonOffset.dx + flyoutLeft).clamp(
+          8.0,
+          overlaySize.width - subtitleFlyoutWidth - 8.0,
+        );
         final bridgeWidth = _calculateBridgeWidth(buttonSize);
         final bridgeLeft = _calculateBridgeLeft(
           buttonSize,
@@ -460,7 +465,10 @@ class _SubtitleControlFlyoutState extends State<SubtitleControlFlyout>
               'assets/images/subtitle.svg',
               width: 22,
               height: 22,
-              colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+              colorFilter: const ColorFilter.mode(
+                Colors.white,
+                BlendMode.srcIn,
+              ),
             ),
           ),
         ),
@@ -553,98 +561,86 @@ class _SubtitleAdjustmentPanel extends StatelessWidget {
         side: BorderSide(color: subtitleFlyoutBorderColor),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+        padding: const EdgeInsets.fromLTRB(0, 10, 0, 14),
         child: Column(
           mainAxisSize: MainAxisSize.max,
           children: [
-            Row(
-              children: [
-                AppIconButton(
-                  icon: const Icon(FluentIcons.chevron_left, size: 12),
-                  onPressed: onBack,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    l10n.playerSubtitleAdjust,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-                SubtitleHeaderPillButton(
+            PlayerSettingsHeader(
+              title: l10n.playerSubtitleAdjust,
+              onBack: onBack,
+              trailing: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: SubtitleHeaderPillButton(
                   label: l10n.playerSubtitleReset,
                   onPressed: () => onSettingsChanged(const SubtitleSettings()),
                 ),
-              ],
+              ),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Divider(size: 1),
-            ),
+            const SizedBox(height: 8),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _AdjustmentSliderSection(
-                    title: l10n.playerSubtitleOffset,
-                    value: settings.offsetSeconds,
-                    min: -5,
-                    max: 5,
-                    leftLabel: l10n.playerSubtitleOffsetMin,
-                    rightLabel: l10n.playerSubtitleOffsetMax,
-                    suffix: l10n.playerSubtitleSecondsSuffix,
-                    showCenterMarker: true,
-                    snapToCenter: true,
-                    centerValue: 0,
-                    snapThreshold: _subtitleSliderCenterSnapThreshold,
-                    onChanged: (value) => onSettingsChanged(
-                      settings.copyWith(offsetSeconds: value),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  _AdjustmentSliderSection(
-                    title: l10n.playerSubtitlePosition,
-                    value: settings.verticalPosition,
-                    min: 0,
-                    max: 1,
-                    leftLabel: l10n.playerSubtitlePositionBottom,
-                    rightLabel: l10n.playerSubtitlePositionTop,
-                    enabled: !isPositionLocked,
-                    disabledHint: isPositionLocked
-                        ? l10n.playerSubtitlePositionLockedHint
-                        : null,
-                    showCenterMarker: true,
-                    snapToCenter: true,
-                    centerValue: 0.5,
-                    snapThreshold: 0.04,
-                    onChanged: (value) => onSettingsChanged(
-                      settings.copyWith(verticalPosition: value),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  _AdjustmentSliderSection(
-                    title: l10n.playerSubtitleFontSize,
-                    value: settings.fontScale,
-                    min: 0.5,
-                    max: 1.5,
-                    leftLabel: l10n.playerSubtitleFontSizeMin,
-                    rightLabel: l10n.playerSubtitleFontSizeMax,
-                    showCenterMarker: true,
-                    snapToCenter: true,
-                    centerValue: 1.0,
-                    snapThreshold: 0.04,
-                    onChanged: (value) => onSettingsChanged(
-                      settings.copyWith(
-                        fontScale: value,
-                        fontSize: 24.0 * value,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _AdjustmentSliderSection(
+                      title: l10n.playerSubtitleOffset,
+                      value: settings.offsetSeconds,
+                      min: -5,
+                      max: 5,
+                      leftLabel: l10n.playerSubtitleOffsetMin,
+                      rightLabel: l10n.playerSubtitleOffsetMax,
+                      suffix: l10n.playerSubtitleSecondsSuffix,
+                      showCenterMarker: true,
+                      snapToCenter: true,
+                      centerValue: 0,
+                      snapThreshold: _subtitleSliderCenterSnapThreshold,
+                      onChanged: (value) => onSettingsChanged(
+                        settings.copyWith(offsetSeconds: value),
                       ),
                     ),
-                  ),
-                  const Spacer(),
-                ],
+                    const SizedBox(height: 18),
+                    _AdjustmentSliderSection(
+                      title: l10n.playerSubtitlePosition,
+                      value: settings.verticalPosition,
+                      min: 0,
+                      max: 1,
+                      leftLabel: l10n.playerSubtitlePositionBottom,
+                      rightLabel: l10n.playerSubtitlePositionTop,
+                      enabled: !isPositionLocked,
+                      disabledHint: isPositionLocked
+                          ? l10n.playerSubtitlePositionLockedHint
+                          : null,
+                      showCenterMarker: true,
+                      snapToCenter: true,
+                      centerValue: 0.5,
+                      snapThreshold: 0.04,
+                      onChanged: (value) => onSettingsChanged(
+                        settings.copyWith(verticalPosition: value),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    _AdjustmentSliderSection(
+                      title: l10n.playerSubtitleFontSize,
+                      value: settings.fontScale,
+                      min: 0.5,
+                      max: 1.5,
+                      leftLabel: l10n.playerSubtitleFontSizeMin,
+                      rightLabel: l10n.playerSubtitleFontSizeMax,
+                      showCenterMarker: true,
+                      snapToCenter: true,
+                      centerValue: 1.0,
+                      snapThreshold: 0.04,
+                      onChanged: (value) => onSettingsChanged(
+                        settings.copyWith(
+                          fontScale: value,
+                          fontSize: 24.0 * value,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                  ],
+                ),
               ),
             ),
           ],
@@ -849,10 +845,7 @@ class _AdjustmentSliderSectionState extends State<_AdjustmentSliderSection> {
           const SizedBox(height: 6),
           Text(
             widget.disabledHint!,
-            style: const TextStyle(
-              color: Color(0x99FFFFFF),
-              fontSize: 11,
-            ),
+            style: const TextStyle(color: Color(0x99FFFFFF), fontSize: 11),
           ),
         ],
       ],

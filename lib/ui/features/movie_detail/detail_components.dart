@@ -1314,19 +1314,20 @@ Widget _buildSelectorEntryPill(
     );
   }
 
-  return AnimatedContainer(
-    duration: const Duration(milliseconds: 160),
-    height: 32,
-    padding: const EdgeInsets.only(left: 12, right: 8),
-    alignment: Alignment.center,
-    decoration: g2Decoration(
-      color: active ? textColor.withValues(alpha: 0.08) : Colors.transparent,
-      borderRadius: BorderRadius.circular(999),
-      side: BorderSide(
-        color: textColor.withValues(alpha: active ? 0.22 : 0.12),
+  return IntrinsicWidth(
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      height: 32,
+      padding: const EdgeInsets.only(left: 12, right: 8),
+      decoration: g2Decoration(
+        color: active ? textColor.withValues(alpha: 0.08) : Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
+        side: BorderSide(
+          color: textColor.withValues(alpha: active ? 0.22 : 0.12),
+        ),
       ),
+      child: content,
     ),
-    child: content,
   );
 }
 
