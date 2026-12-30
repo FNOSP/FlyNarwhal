@@ -38,6 +38,7 @@ import '../../../data/storage/shortcut_settings_store.dart';
 import '../../../data/utils/fn_data_convertor.dart';
 import '../../../core/utils/app_fonts.dart';
 import '../../../core/utils/log/app_talker.dart';
+import '../../../tooling/driver_test_mode.dart';
 import '../../../core/network/ssl/player_ssl_trust.dart';
 import '../../../providers/file_providers.dart';
 import '../../../providers/danmaku_controller.dart';
@@ -243,6 +244,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   /// faster than the native overlay needs, so pushes are throttled to 250 ms
   /// (state changes and resets force an immediate push).
   DateTime? _lastNativeClockPushAt;
+  NativeCompositionHost? _lastCompositionActiveHost;
   // Cached at init so dispose() can flush the watch session without touching
   // `ref` — Riverpod forbids ref access once unmount has started.
   late final WatchTimeTracker _watchTimeTracker;
@@ -283,6 +285,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   StreamSubscription<Duration>? _bufferSubscription;
   StreamSubscription<Duration>? _durationSubscription;
   StreamSubscription<bool>? _playingSubscription;
+  StreamSubscription<bool>? _bufferingSubscription;
+  StreamSubscription<double>? _rateSubscription;
   StreamSubscription<bool>? _completedSubscription;
   StreamSubscription<Tracks>? _tracksSubscription;
   StreamSubscription<PlayerSkipAction>? _skipActionSubscription;
@@ -617,6 +621,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _setupPlayerPlaybackListener();
     _setupPlayerPositionListener();
     _setupPlayerBufferListener();
+    _setupPlayerOverlaySyncListeners();
+    if (kDriverTestMode) {
+      driverProbeHandlers['nativeOverlay'] = _handleNativeOverlayProbe;
+    }
     _setupPlayerDurationListener();
     _setupPlayerCompletedListener();
     _setupVideoParamsListener();
@@ -693,6 +701,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     // run, and the hook must still drain the same session.
     PlayerShutdown.addReleaseHook(player, session.dispose);
     session.events.listen(_onCompositionSessionEvent);
+    _lastCompositionActiveHost = controller.activeHost;
+    controller.status.addListener(_onNativeCompositionStatusChanged);
     _pushNativeColorIntent();
     AppTalker.info(
       'Player',
@@ -729,6 +739,50 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   /// Whether the native composition controller owns video output for this
   /// session.
   bool get _isNativeCompositionActive => _compositionController != null;
+
+  /// Whether the native host currently owns overlay drawing (danmaku/subtitles).
+  /// False when there is no composition controller or it fell back to texture,
+  /// so the Flutter overlays must take over without double-drawing.
+  bool get _isNativeOverlayActive =>
+      _compositionController?.activeHost == NativeCompositionHost.native;
+
+  void _onNativeCompositionStatusChanged() {
+    final controller = _compositionController;
+    if (controller == null || !mounted) return;
+    final host = controller.activeHost;
+    if (host == _lastCompositionActiveHost) return;
+    final previous = _lastCompositionActiveHost;
+    _lastCompositionActiveHost = host;
+    setState(() => _danmakuResetGeneration++);
+    _pushNativeSubtitleSnapshot();
+    if (host == NativeCompositionHost.native) {
+      _lastPushedOverlayOptions = null;
+      final position = _currentClockPosition();
+      _resetNativeTimeline(
+        targetUs: position.inMicroseconds,
+        reason: 'hostSwitch',
+      );
+      _pushNativeDanmakuProgress(position);
+    } else if (previous == NativeCompositionHost.native) {
+      // Clear the native danmaku queue so it never draws over/under texture.
+      final bridge = _overlayBridge;
+      if (bridge != null) {
+        bridge.pushOptions(
+          settings: ref.read(danmakuControllerProvider).settings,
+          fontFamily: AppFonts.primaryFor(
+            ref.read(settingsProvider.select((s) => s.language)),
+          ),
+          playbackRate: _speed,
+          visible: false,
+        );
+      }
+      _lastPushedOverlayOptions = null;
+      _danmakuPosition.value = _currentClockPosition();
+    }
+  }
+
+  Duration _currentClockPosition() =>
+      _player?.state.position ?? _danmakuPosition.value;
 
   /// Starts a composition media generation for the media about to be loaded.
   ///
@@ -845,7 +899,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   /// Flutter overlay never both draw the same lines.
   void _pushNativeSubtitleSnapshot() {
     final bridge = _overlayBridge;
-    if (bridge == null || !_isNativeCompositionActive) return;
+    if (bridge == null || _compositionController == null) return;
     final subtitleSettings = ref.read(subtitleSettingsProvider);
     final fontFamily = AppFonts.primaryFor(
       ref.read(settingsProvider.select((s) => s.language)),
@@ -853,7 +907,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final screenHeight = mounted ? MediaQuery.sizeOf(context).height : 720.0;
     final owner = resolveNativeSubtitleOwner(
       useHlsSubtitleOverlay: _useHlsSubtitleOverlay,
-      isNativeHost: true,
+      isNativeHost: _isNativeOverlayActive,
       visible: _isInitialized,
     );
     final lines = _hlsSubtitleTexts.value;
@@ -869,17 +923,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   /// Pushes overlay options and the current danmaku window to the host.
   void _pushNativeDanmakuProgress(Duration position) {
     final bridge = _overlayBridge;
-    if (bridge == null || !_isNativeCompositionActive) return;
+    if (bridge == null || !_isNativeOverlayActive) return;
     final state = ref.read(danmakuControllerProvider);
     final fontFamily = AppFonts.primaryFor(
       ref.read(settingsProvider.select((s) => s.language)),
+    );
+    final overlayVisible = state.isVisible && _isInitialized;
+    bridge.handleDanmakuVisibilityChanged(
+      visible: overlayVisible,
+      position: position,
     );
     _syncNativeDanmakuListIfChanged(bridge, state.danmakuList, position);
     final options = overlayOptionsForDanmakuSettings(
       settings: state.settings,
       fontFamily: fontFamily,
       playbackRate: _speed,
-      visible: state.isVisible,
+      visible: overlayVisible,
     );
     if (options != _lastPushedOverlayOptions) {
       _lastPushedOverlayOptions = options;
@@ -887,13 +946,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         settings: state.settings,
         fontFamily: fontFamily,
         playbackRate: _speed,
-        visible: state.isVisible,
+        visible: overlayVisible,
       );
     }
-    bridge.pushNextDanmakuBatch(
-      position: position,
-      visible: state.isVisible && _isInitialized,
-    );
+    bridge.pushNextDanmakuBatch(position: position, visible: overlayVisible);
   }
 
   List<Danmaku>? _lastNativeDanmakuList;
@@ -911,6 +967,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
     _lastNativeDanmakuList = list;
     bridge.setDanmakuList(list, positionUs: position.inMicroseconds);
+    if (_isNativeOverlayActive) {
+      // Unified timeline reset: clear on-screen/queued items and replay the
+      // last 500 ms window, matching setDanmakuList on the Flutter path.
+      _resetNativeTimeline(
+        targetUs: position.inMicroseconds,
+        reason: 'danmakuListChanged',
+      );
+    }
   }
 
   void _invalidateNativeDanmakuListCache() {
@@ -920,7 +984,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   /// Pushes the current clock anchor to the native overlay timeline.
   void _pushNativeClock(Duration position, {bool force = false}) {
     final bridge = _overlayBridge;
-    if (bridge == null || !_isNativeCompositionActive) return;
+    if (bridge == null || _compositionController == null) return;
     final now = DateTime.now();
     if (!force &&
         _lastNativeClockPushAt != null &&
@@ -933,7 +997,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     bridge.pushClock(
       position: position,
       rate: _speed,
-      playing: player?.state.playing ?? _isPlaying,
+      playing:
+          (player?.state.playing ?? _isPlaying) &&
+          _isInitialized &&
+          !_isLoading,
       buffering: player?.state.buffering ?? false,
     );
   }
@@ -942,14 +1009,165 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   ///
   /// The native plugin drops stale scheduled cues and restarts its overlay
   /// timeline at [targetUs] (or the current position when null), without
-  /// rebuilding the renderer.
+  /// rebuilding the renderer. The danmaku list itself is NOT re-fed here.
   void _resetNativeTimeline({required int? targetUs, String reason = 'seek'}) {
     final bridge = _overlayBridge;
-    if (bridge == null || !_isNativeCompositionActive) return;
-    final target = targetUs ?? _danmakuPosition.value.inMicroseconds;
+    if (bridge == null || !_isNativeOverlayActive) return;
+    final target = targetUs ?? _currentClockPosition().inMicroseconds;
     bridge.onTimelineReset(targetUs: target, reason: reason);
-    _invalidateNativeDanmakuListCache();
-    _pushNativeClock(Duration(microseconds: target), force: true);
+    final position = Duration(microseconds: target);
+    _pushNativeClock(position, force: true);
+    _pushNativeDanmakuProgress(position);
+  }
+
+  void _setupPlayerOverlaySyncListeners() {
+    _bufferingSubscription?.cancel();
+    _rateSubscription?.cancel();
+    final player = _player;
+    if (player == null) return;
+    _bufferingSubscription = player.stream.buffering.listen((buffering) {
+      _pushNativeClock(_currentClockPosition(), force: true);
+    });
+    _rateSubscription = player.stream.rate.listen((rate) {
+      if (!mounted || (_speed - rate).abs() < 0.0001) return;
+      _handlePlaybackRateChanged(rate);
+    });
+  }
+
+  void _handlePlaybackRateChanged(double rate) {
+    if ((_speed - rate).abs() < 0.0001) return;
+    if (mounted) {
+      setState(() => _speed = rate);
+    } else {
+      _speed = rate;
+    }
+    _lastPushedOverlayOptions = null;
+    final position = _currentClockPosition();
+    _pushNativeClock(position, force: true);
+    _pushNativeDanmakuProgress(position);
+  }
+
+  /// Test-only probe (`kDriverTestMode`) for overlay A/B and performance tests.
+  Future<Object?> _handleNativeOverlayProbe(
+    String command,
+    Map<String, Object?> args,
+  ) async {
+    final controller = _compositionController;
+    switch (command) {
+      case 'diagnostics':
+        final diag = await controller?.overlayDiagnostics(
+          resetPerf: args['resetPerf'] == true,
+        );
+        final bridge = _overlayBridge;
+        final state = ref.read(danmakuControllerProvider);
+        return <String, Object?>{
+          'nativeOverlayActive': _isNativeOverlayActive,
+          'positionUs': _currentClockPosition().inMicroseconds,
+          'danmakuPositionUs': _danmakuPosition.value.inMicroseconds,
+          'speed': _speed,
+          'playing': _player?.state.playing ?? _isPlaying,
+          'buffering': _player?.state.buffering ?? false,
+          'isInitialized': _isInitialized,
+          'isLoading': _isLoading,
+          'danmakuListLength': state.danmakuList.length,
+          'danmakuVisible': state.isVisible,
+          'source': <String, Object?>{
+            'scanIndex': bridge?.danmakuSource.debugScannedIndex,
+            'readyQueueLength': bridge?.danmakuSource.debugReadyQueueLength,
+            'lastBatchId': bridge?.danmakuSource.debugLastBatchId,
+            'lastPositionUs': bridge?.danmakuSource.lastPositionUs,
+            'lastGatedPositionUs': bridge?.debugLastGatedPositionUs,
+          },
+          'seenDanmakuIds': controller?.danmakuSeenIdCountForDiagnostics,
+          'settings': <String, Object?>{
+            'area': state.settings.area,
+            'opacity': state.settings.opacity,
+            'fontSizeScale': state.settings.fontSizeScale,
+            'speed': state.settings.speed,
+            'syncPlaybackSpeed': state.settings.syncPlaybackSpeed,
+            'debugEnabled': state.settings.debugEnabled,
+          },
+          'diagnostics': diag,
+        };
+      case 'setSettings':
+        final notifier = ref.read(danmakuControllerProvider.notifier);
+        if (args['visible'] is bool) {
+          notifier.setUserVisibility(args['visible'] as bool);
+        }
+        if (args['area'] is num) {
+          notifier.updateArea((args['area'] as num).toDouble());
+        }
+        if (args['opacity'] is num) {
+          notifier.updateOpacity((args['opacity'] as num).toDouble());
+        }
+        if (args['fontSizeScale'] is num) {
+          notifier.updateFontSizeScale(
+            (args['fontSizeScale'] as num).toDouble(),
+          );
+        }
+        if (args['speed'] is num) {
+          notifier.updateSpeed((args['speed'] as num).toDouble());
+        }
+        if (args['syncPlaybackSpeed'] is bool) {
+          notifier.updateSyncPlaybackSpeed(args['syncPlaybackSpeed'] as bool);
+        }
+        if (args['debugEnabled'] is bool) {
+          notifier.updateDebugEnabled(args['debugEnabled'] as bool);
+        }
+        _pushNativeDanmakuProgress(_currentClockPosition());
+        return <String, Object?>{'applied': true};
+      case 'setRate':
+        final rate = (args['rate'] as num).toDouble();
+        await _player?.setRate(rate);
+        _handlePlaybackRateChanged(rate);
+        return <String, Object?>{'rate': _speed};
+      case 'seek':
+        final positionMs = (args['positionMs'] as num).toInt();
+        await _player?.seek(Duration(milliseconds: positionMs));
+        _danmakuPosition.value = Duration(milliseconds: positionMs);
+        _resetNativeTimeline(targetUs: positionMs * 1000, reason: 'probeSeek');
+        setState(() => _danmakuResetGeneration++);
+        return <String, Object?>{'positionMs': positionMs};
+      case 'loadDanmakuJson':
+        final rawItems = args['items'] is List
+            ? args['items'] as List
+            : jsonDecode(await File(args['path'] as String).readAsString())
+                  as List;
+        final list = rawItems.map((raw) {
+          final map = Map<String, Object?>.from(raw as Map);
+          final timeSec = map['timeMs'] is num
+              ? (map['timeMs'] as num).toDouble() / 1000.0
+              : (map['time'] as num).toDouble();
+          return Danmaku(
+            text: map['text'].toString(),
+            time: timeSec,
+            color: (map['color'] as String?) ?? '#FFFFFF',
+            mode: (map['mode'] as num?)?.toInt() ?? 1,
+          );
+        }).toList();
+        ref.read(danmakuControllerProvider.notifier).loadLocalDanmaku(list);
+        _pushNativeDanmakuProgress(_currentClockPosition());
+        return <String, Object?>{'loaded': list.length};
+      case 'play':
+        await _player?.play();
+        return <String, Object?>{'playing': true};
+      case 'pause':
+        await _player?.pause();
+        _pushNativeClock(_currentClockPosition(), force: true);
+        return <String, Object?>{'playing': false};
+      case 'frameTimings':
+        final action = args['action'] as String? ?? 'summary';
+        final flutterTimings = jsonDecode(driverFrameTimingsJson(action));
+        final overlayPerf = await controller?.overlayDiagnostics(
+          resetPerf: action == 'stop',
+        );
+        return <String, Object?>{
+          'flutter': flutterTimings,
+          'overlay': overlayPerf,
+        };
+      default:
+        return <String, Object?>{'error': 'unknown command $command'};
+    }
   }
 
   // Keep the settings menu and persisted decode mode aligned with the current
@@ -1644,6 +1862,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         buffered: _bufferedPosition,
       );
       _hlsSubtitleRepository?.onPlaybackPosition(positionMilliseconds);
+      final overlayBridge = _overlayBridge;
+      if (_isNativeOverlayActive &&
+          overlayBridge != null &&
+          overlayBridge.shouldAutoResetForPositionJump(position)) {
+        _resetNativeTimeline(
+          targetUs: position.inMicroseconds,
+          reason: 'positionJump',
+        );
+      }
       _danmakuPosition.value = position;
       _pushNativeClock(position);
       _pushNativeDanmakuProgress(position);
@@ -5937,7 +6164,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
     if (wasPlaying != isPlaying) {
       // State changes must reach the native timeline immediately (no throttle).
-      _pushNativeClock(_danmakuPosition.value, force: true);
+      _pushNativeClock(_currentClockPosition(), force: true);
     }
 
     // In PiP, keep controls pinned while paused; resume the idle timer on play.
@@ -6082,6 +6309,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (_player == null) return;
     setState(() => _speed = speed);
     _player!.setRate(speed);
+    _handlePlaybackRateChanged(speed);
     ref.read(playerSettingsManagerProvider).setSpeed(speed);
   }
 
@@ -8057,6 +8285,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     unawaited(_closePlaybackSource());
     final compositionSession = _compositionSession;
     final compositionController = _compositionController;
+    compositionController?.status.removeListener(
+      _onNativeCompositionStatusChanged,
+    );
+    if (kDriverTestMode) {
+      driverProbeHandlers.remove('nativeOverlay');
+    }
     _compositionSession = null;
     _compositionController = null;
     _overlayBridge = null;
@@ -8089,6 +8323,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _keySeekDebounceTimer?.cancel();
     _positionSubscription?.cancel();
     _bufferSubscription?.cancel();
+    _bufferingSubscription?.cancel();
+    _rateSubscription?.cancel();
     _durationSubscription?.cancel();
     _playingSubscription?.cancel();
     _completedSubscription?.cancel();
@@ -8122,27 +8358,33 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     // driven by position ticks. Push on state changes too so toggling the
     // switch or editing settings applies immediately while paused.
     ref.listen<DanmakuState>(danmakuControllerProvider, (_, _) {
-      if (!_isNativeCompositionActive) return;
-      _pushNativeDanmakuProgress(_danmakuPosition.value);
+      if (!_isNativeOverlayActive) return;
+      _pushNativeDanmakuProgress(_currentClockPosition());
     });
-    // Watch only visibility at the root so hover-zone/flyout transitions do
-    // not rebuild the video surface subtree (and platform view layer).
-    final isOverlayUiVisible = ref.watch(
-      playerOverlayControllerProvider.select((s) => s.isUiVisible),
-    );
     // 字幕与弹幕跟界面语言使用同一字体族（繁体需要 TC 字形）。
     final playerFontFamily = AppFonts.primaryFor(
       ref.watch(settingsProvider.select((s) => s.language)),
     );
-    _scheduleMacOSWindowButtonsSync(visible: isOverlayUiVisible);
-    final playerCursor =
-        _isInitialized && !_isPipMode && !isOverlayUiVisible
-        ? SystemMouseCursors.none
-        : SystemMouseCursors.click;
 
-    final playerStack = MouseRegion(
-      cursor: playerCursor,
-      onHover: (_) => _showUi(),
+    // Watch visibility only inside small Consumers and pass the heavy Stack
+    // subtrees via `child` so showing/hiding the transport UI on mouse idle or
+    // movement does not rebuild the whole player screen or the control bars.
+    final playerStack = Consumer(
+      builder: (context, ref, child) {
+        final isOverlayUiVisible = ref.watch(
+          playerOverlayControllerProvider.select((s) => s.isUiVisible),
+        );
+        _scheduleMacOSWindowButtonsSync(visible: isOverlayUiVisible);
+        final playerCursor =
+            _isInitialized && !_isPipMode && !isOverlayUiVisible
+            ? SystemMouseCursors.none
+            : SystemMouseCursors.click;
+        return MouseRegion(
+          cursor: playerCursor,
+          onHover: (_) => _showUi(),
+          child: child!,
+        );
+      },
       child: Stack(
         children: [
           GestureDetector(
@@ -8175,10 +8417,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           !_isLocalMode)) {
                     return const SizedBox.shrink();
                   }
-                  // When native composition is active the host draws danmaku
-                  // itself; the Flutter overlay would double-render, so it
-                  // stays out of the tree until native is turned off.
-                  if (_isNativeCompositionActive) {
+                  // When native host is active it draws danmaku itself; the
+                  // Flutter overlay would double-render, so it stays out of
+                  // the tree until native falls back to texture.
+                  if (_isNativeOverlayActive) {
                     return const SizedBox.shrink();
                   }
                   return PlayerDanmakuOverlay(
@@ -8200,6 +8442,47 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               ),
             ),
           ),
+          if (_isNativeOverlayActive &&
+              _isInitialized &&
+              danmakuState.settings.debugEnabled)
+            Positioned(
+              top: 16,
+              right: 16,
+              child: IgnorePointer(
+                child: ValueListenableBuilder<Duration>(
+                  valueListenable: _danmakuPosition,
+                  builder: (context, position, _) {
+                    final options = overlayOptionsForDanmakuSettings(
+                      settings: danmakuState.settings,
+                      fontFamily: playerFontFamily,
+                      playbackRate: _speed,
+                      visible: danmakuState.isVisible,
+                    );
+                    return DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text(
+                          'Danmaku native ${danmakuState.loadStatus.name}\n'
+                          'position ${position.inMilliseconds} ms\n'
+                          'playing ${_isPlaying && _isInitialized && !_isLoading} · rate ${_speed.toStringAsFixed(2)}\n'
+                          'visible ${danmakuState.isVisible} · area ${options.area}\n'
+                          'duration ${(options.durationUs / 1e6).toStringAsFixed(2)}s · static ${(options.staticDurationUs / 1e6).toStringAsFixed(2)}s',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
           Positioned.fill(
             child: ValueListenableBuilder<List<String>>(
               valueListenable: _hlsSubtitleTexts,
@@ -8207,7 +8490,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 // Native composition owns HLS subtitle text when it is
                 // active; hide the Flutter layer so text never draws twice.
                 final nativeSubtitleVisible =
-                    _isNativeCompositionActive &&
+                    _isNativeOverlayActive &&
                     _useHlsSubtitleOverlay &&
                     lines.isNotEmpty;
                 return PlayerSubtitleOverlay(
@@ -8257,9 +8540,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             // morph can compute the button's position via localToGlobal from
             // inside the top bar.
             Positioned.fill(
-              child: AnimatedOpacity(
-                opacity: isOverlayUiVisible ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 200),
+              child: Consumer(
+                builder: (context, ref, child) {
+                  final isOverlayUiVisible = ref.watch(
+                    playerOverlayControllerProvider.select(
+                      (s) => s.isUiVisible,
+                    ),
+                  );
+                  return AnimatedOpacity(
+                    opacity: isOverlayUiVisible ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 200),
+                    child: child!,
+                  );
+                },
                 child: Stack(
                   children: [
                     Positioned(

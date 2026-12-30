@@ -166,7 +166,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final prefs = ref.watch(preferencesManagerProvider);
   ref.watch(authRefreshProvider);
 
-  return GoRouter(
+  final router = GoRouter(
     navigatorKey: rootNavigatorKey,
     observers: [
       _PlayerExitPlayListRefreshObserver(ref),
@@ -331,6 +331,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  if (kDriverTestMode) {
+    driverProbeHandlers['appRouter'] = (command, arguments) {
+      if (command == 'go') {
+        final location = arguments['location'] as String;
+        router.go(location);
+        return <String, Object?>{'location': location};
+      }
+      return <String, Object?>{'error': 'unknown command $command'};
+    };
+  }
+  return router;
 });
 
 GoRoute _settingsPageRoute(SettingsPage page) => GoRoute(

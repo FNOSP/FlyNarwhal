@@ -3,13 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../data/models/fly_narwhal/index.dart';
 import '../../../../providers/danmaku_controller.dart';
+import '../../../../tooling/driver_test_mode.dart';
 import '../../../shared/g2_corner.dart';
 
-enum PlayerDanmakuType {
-  scroll,
-  top,
-  bottom,
-}
+enum PlayerDanmakuType { scroll, top, bottom }
 
 class PlayerDanmakuRenderItem {
   final String text;
@@ -51,8 +48,8 @@ abstract interface class PlayerDanmakuRenderController {
   void dispose();
 }
 
-typedef PlayerDanmakuRenderControllerFactory = PlayerDanmakuRenderController
-    Function();
+typedef PlayerDanmakuRenderControllerFactory =
+    PlayerDanmakuRenderController Function();
 
 class PlayerDanmakuOverlay extends StatefulWidget {
   final List<Danmaku> danmakuList;
@@ -99,11 +96,20 @@ class _PlayerDanmakuOverlayState extends State<PlayerDanmakuOverlay> {
   @override
   void initState() {
     super.initState();
-    _renderController = widget.renderControllerFactory?.call() ??
+    _renderController =
+        widget.renderControllerFactory?.call() ??
         CanvasPlayerDanmakuRenderController();
     _replaceDanmakuList();
     _renderController.updateOptions(_buildOptions());
     _synchronizePlaybackState(force: true);
+    if (kDriverTestMode) {
+      driverProbeHandlers['flutterTextureDanmaku'] = (command, arguments) {
+        if (command == 'snapshot') {
+          return _debugSnapshot();
+        }
+        return <String, Object?>{'error': 'unknown command $command'};
+      };
+    }
   }
 
   @override
@@ -137,8 +143,30 @@ class _PlayerDanmakuOverlayState extends State<PlayerDanmakuOverlay> {
 
   @override
   void dispose() {
+    if (kDriverTestMode) {
+      driverProbeHandlers.remove('flutterTextureDanmaku');
+    }
     _renderController.dispose();
     super.dispose();
+  }
+
+  Map<String, Object?> _debugSnapshot() {
+    final controller = _renderController;
+    final base = <String, Object?>{
+      'mounted': mounted,
+      'widgetVisible': widget.isVisible,
+      'widgetPlaying': widget.isPlaying,
+      'playbackRate': widget.playbackRate,
+      'nextDanmakuIndex': _nextDanmakuIndex,
+      'preparedCount': _preparedDanmaku.length,
+      'lastPositionMs': _lastPositionMs,
+      'resetGeneration': widget.resetGeneration,
+      'fontFamily': widget.fontFamily,
+    };
+    if (controller is CanvasPlayerDanmakuRenderController) {
+      base.addAll(controller.debugState());
+    }
+    return base;
   }
 
   @override
@@ -253,8 +281,9 @@ class _PlayerDanmakuOverlayState extends State<PlayerDanmakuOverlay> {
         ? widget.settings.speed * effectivePlaybackRate
         : widget.settings.speed;
     final durationSeconds = (10.0 / effectiveSpeed).clamp(2.5, 20.0);
-    final staticDurationSeconds =
-        widget.settings.syncPlaybackSpeed ? 5.0 / effectivePlaybackRate : 5.0;
+    final staticDurationSeconds = widget.settings.syncPlaybackSpeed
+        ? 5.0 / effectivePlaybackRate
+        : 5.0;
     return PlayerDanmakuRenderOptions(
       fontSize: 20.0 * widget.settings.fontSizeScale,
       fontFamily: widget.fontFamily,
@@ -384,9 +413,58 @@ class CanvasPlayerDanmakuRenderController
     _controller = null;
   }
 
-  canvas.DanmakuOption _toCanvasOptions(
-    PlayerDanmakuRenderOptions options,
-  ) {
+  Map<String, Object?> debugState() {
+    final controller = _controller;
+    if (controller == null) {
+      return const <String, Object?>{'controllerAttached': false};
+    }
+    final options = _latestOptions;
+    Map<String, Object?> encode(canvas.DanmakuItem item, String kind) {
+      final drawY = item.content.type == canvas.DanmakuItemType.bottom
+          ? controller.viewHeight - item.yPosition - item.height
+          : item.yPosition;
+      return <String, Object?>{
+        'text': item.content.text,
+        'type': kind,
+        'x': item.xPosition,
+        'y': drawY,
+        'trackY': item.yPosition,
+        'width': item.width,
+        'height': item.height,
+        'drawTick': item.drawTick,
+      };
+    }
+
+    return <String, Object?>{
+      'controllerAttached': true,
+      'running': controller.running,
+      'viewWidth': controller.viewWidth,
+      'viewHeight': controller.viewHeight,
+      'options': options == null
+          ? null
+          : <String, Object?>{
+              'fontSize': options.fontSize,
+              'fontFamily': options.fontFamily,
+              'area': options.area,
+              'durationSeconds': options.durationSeconds,
+              'staticDurationSeconds': options.staticDurationSeconds,
+              'opacity': options.opacity,
+            },
+      'items': <Map<String, Object?>>[
+        for (final item in controller.scrollDanmaku)
+          if (!item.expired) encode(item, 'scroll'),
+        for (final item in controller.staticDanmaku)
+          encode(
+            item,
+            item.content.type == canvas.DanmakuItemType.bottom
+                ? 'bottom'
+                : 'top',
+          ),
+      ],
+    };
+  }
+
+  canvas.DanmakuOption _toCanvasOptions(PlayerDanmakuRenderOptions options) {
     return canvas.DanmakuOption(
       fontSize: options.fontSize,
       fontWeight: 5,
