@@ -22,6 +22,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+## [2.6.2] - 2026-12-30
+
+> 💡 **如遇自动更新失败，请访问 [https://github.com/FNOSP/FlyNarwhal/releases](https://github.com/FNOSP/FlyNarwhal/releases) 下载最新安装包后手动更新。**
+
+### Added
+
+- **智能跳片头片尾**：新增支持跳过多个片尾段落。
+- **侧边栏**：新增记住侧边栏宽度，并按登录用户分别保存。
+
+### Changed
+
+- **设置页（Windows）**：优化了 Windows 上设置页液态玻璃控件的显示性能。
+- **播放器设置面板**：统一了各设置面板标题的间距与对齐。
+
+### Fixed
+
+- **配置恢复（Windows）**：修复了配置文件损坏时应用无法启动或卡在后台的问题，现在会自动用备份恢复或改用临时配置并给出提示。
+- **GitHub 下载加速**：修复了自定义下载加速地址无法保存的问题。
+- **影片详情页**：修复了部分主题下音频、字幕选择项被拉宽、占满整行的问题。
+
 ## [2.6.1] - 2026-12-27
 
 > 💡 **如遇自动更新失败，请访问 [https://github.com/FNOSP/FlyNarwhal/releases](https://github.com/FNOSP/FlyNarwhal/releases) 下载最新安装包后手动更新。**
