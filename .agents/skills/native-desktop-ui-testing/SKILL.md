@@ -3,7 +3,7 @@ name: native-desktop-ui-testing
 description: Run and verify Flutter desktop behavior on Windows/macOS/Linux native clients. Invoke when developing, fixing, or testing PC features, user flows, interaction results, Dart MCP scenarios, or testability anchors like ValueKey.
 metadata:
   author: SOLO
-  version: "1.0.0"
+  version: "1.1.0"
   domain: desktop-ui-testing
   role: specialist
   scope: execution
@@ -265,3 +265,14 @@ When using this skill, provide:
 - [ ] Runtime errors checked
 - [ ] Evidence captured with screenshots or visible state changes
 - [ ] Temporary test screenshots deleted immediately after verification
+
+## Remote Windows HDR / Native Underlay Composition (yoga14s)
+
+When the task involves **Windows HDR (PQ/BT.2020), native underlay composition, `target-peak` / `tone-mapping`, window rounded corners, or cross-monitor drag nesting**, and testing must run on the remote dual-monitor Windows machine **yoga14s**, use the dedicated skill **`windows-hdr-playback-testing`** (`.agents/skills/windows-hdr-playback-testing/`, also synced in `.claude/skills/windows-hdr-playback-testing/`).
+
+Non-negotiable lessons from real-machine testing on yoga14s (details and working helper scripts are in `windows-hdr-playback-testing`):
+
+- **Run and test the right build on the right machine**: Windows native composition lives in the worktree branch `feat/windows-native-composition` (e.g. `fly-narwhal-win-native`), and on yoga14s the runnable source is `D:\work\win-native-src\client` — never `D:\workspace\flutter\fly-narwhal-flutter` (`dev-2.x`).
+- **Session 0 vs Session 1**: SSH lands in Session 0 (no real desktop; DXGI Duplication and real window hit-testing fail). GUI input (`SendInput`) and DXGI capture must run in interactive Session 1 (`29385` scheduled task or persistent `desk_helper` on `127.0.0.1:47920`); VM Service WebSocket probes (`ext.fly.probe` via `probe.js`) work over loopback from SSH and bypass flaky DTD/`mcp-server` bridges.
+- **Do not judge HDR pixels with `BitBlt` (`/snap`)**: on the HDR external monitor GDI `BitBlt` produced shifted/half-height false screenshots. Capture ground truth with DXGI Desktop Duplication (`wb_cap.exe`, float32 scRGB where `1.0 = 80 nits`) and measure nits numerically against the display's real EDID peak.
+- **Real cross-screen drags need in-process input**: one Session-1 Python process calling `SendInput` with PerMonitorV2, verifying `WindowFromPoint` hits the target window, and running without Dart probes mid-drag (Win32 modal `SC_MOVE` loop starves the Dart isolate). Always check for and dismiss the playback-end overlay (`重播` exact rect click) before UI tests.
