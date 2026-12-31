@@ -907,7 +907,7 @@ packages:
     description:
       path: media_kit_video
       ref: "fix/linux-egl-render"
-      resolved-ref: "11ec150f7978fb3421858a3af737ea6f6f98f26e"
+      resolved-ref: a2690ab1335102c13b274a7f8fb09192d5a72995
       url: "https://github.com/Jankin-Wu/media-kit.git"
     source: git
     version: "2.0.1"
