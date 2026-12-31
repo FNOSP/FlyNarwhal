@@ -74,19 +74,36 @@ function(ENSURE_VERIFIED_WINDOWS_ARCHIVE ARCHIVE_NAME ARCHIVE_URL ARCHIVE_MD5)
     endif()
   endif()
 
-  # Pre-download large third-party archives with PowerShell because CMake's
-  # file(DOWNLOAD) has intermittently produced zero-byte files in this setup.
+  # Pre-seed from persistent cache (survives `flutter clean`) or download with
+  # PowerShell (mirror fallback) and populate the persistent cache.
+  set(CACHE_DIR "")
+  if (DEFINED ENV{FLY_NARWHAL_ARCHIVE_CACHE})
+    set(CACHE_DIR "$ENV{FLY_NARWHAL_ARCHIVE_CACHE}")
+  elseif (EXISTS "D:/.cache/fly-narwhal-archives")
+    set(CACHE_DIR "D:/.cache/fly-narwhal-archives")
+  else()
+    set(CACHE_DIR "$ENV{LOCALAPPDATA}/fly-narwhal-archives")
+  endif()
+  if (ARCHIVE_NEEDS_DOWNLOAD AND EXISTS "${CACHE_DIR}/${ARCHIVE_NAME}")
+    file(MD5 "${CACHE_DIR}/${ARCHIVE_NAME}" CACHED_MD5)
+    if (CACHED_MD5 STREQUAL ARCHIVE_MD5)
+      file(COPY "${CACHE_DIR}/${ARCHIVE_NAME}" DESTINATION "${CMAKE_BINARY_DIR}")
+      set(ARCHIVE_NEEDS_DOWNLOAD FALSE)
+    endif()
+  endif()
   if (ARCHIVE_NEEDS_DOWNLOAD)
+    file(MAKE_DIRECTORY "${CACHE_DIR}")
     file(TO_NATIVE_PATH "${ARCHIVE_PATH}" ARCHIVE_PATH_NATIVE)
     execute_process(
       COMMAND powershell -NoProfile -ExecutionPolicy Bypass -Command
-        "$ProgressPreference = 'SilentlyContinue'; $url = '${ARCHIVE_URL}'; $out = '${ARCHIVE_PATH_NATIVE}'; for ($i = 1; $i -le 3; $i++) { try { Invoke-WebRequest -Uri $url -OutFile $out -MaximumRedirection 10 -UseBasicParsing; if ((Test-Path $out) -and ((Get-Item $out).Length -gt 0)) { exit 0 } } catch { if (Test-Path $out) { Remove-Item $out -Force }; if ($i -eq 3) { throw }; Start-Sleep -Seconds 1 }; if (Test-Path $out) { Remove-Item $out -Force }; Start-Sleep -Seconds 1 }; exit 1"
+        "$ProgressPreference = 'SilentlyContinue'; $orig = '${ARCHIVE_URL}'; $urls = @($orig, \"https://ghfast.top/$orig\", \"https://gh-proxy.com/$orig\"); $out = '${ARCHIVE_PATH_NATIVE}'; foreach ($u in $urls) { for ($i = 1; $i -le 2; $i++) { try { Invoke-WebRequest -Uri $u -OutFile $out -MaximumRedirection 10 -UseBasicParsing -TimeoutSec 60; if ((Test-Path $out) -and ((Get-Item $out).Length -gt 0)) { exit 0 } } catch { if (Test-Path $out) { Remove-Item $out -Force } } } }; exit 1"
       RESULT_VARIABLE ARCHIVE_DOWNLOAD_RESULT
       ERROR_VARIABLE ARCHIVE_DOWNLOAD_ERROR
     )
     if (NOT ARCHIVE_DOWNLOAD_RESULT EQUAL 0)
       message(FATAL_ERROR "Failed to pre-download ${ARCHIVE_NAME}: ${ARCHIVE_DOWNLOAD_ERROR}")
     endif()
+    file(COPY "${ARCHIVE_PATH}" DESTINATION "${CACHE_DIR}")
   endif()
 
   if (NOT EXISTS "${ARCHIVE_PATH}")
@@ -120,14 +137,10 @@ if (WIN32)
   # -------------------------------------------------------------------------
   ensure_full_libmpv_windows()
 
-  # media_kit_libs_windows_video is overridden locally and downloads its own
-  # arm64 archives, so the x86_64 helper pre-downloads are only useful on x64.
+  # libmpv headers, import library and runtime DLL are staged together from
+  # one pinned, SHA256-verified gpu-next archive by ensure_full_libmpv_windows().
+  # Only ANGLE still needs its separate pre-download on x64.
   if(NOT FLUTTER_TARGET_PLATFORM STREQUAL "windows-arm64")
-    ensure_verified_windows_archive(
-      "mpv-dev-x86_64-20230924-git-652a1dd.7z"
-      "https://github.com/media-kit/libmpv-win32-video-build/releases/download/2023-09-24/mpv-dev-x86_64-20230924-git-652a1dd.7z"
-      "a832ef24b3a6ff97cd2560b5b9d04cd8"
-    )
     ensure_verified_windows_archive(
       "ANGLE.7z"
       "https://github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES/releases/download/v1.0.1/ANGLE.7z"

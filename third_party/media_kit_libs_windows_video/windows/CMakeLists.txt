@@ -92,73 +92,49 @@ endfunction()
 # ------------------------------------------------------------------------------
 # Architecture-specific prebuilt libraries.
 # Flutter passes FLUTTER_TARGET_PLATFORM=windows-arm64 for Windows ARM64.
+# Both x64 and arm64 reuse the unified, pinned libmpv staged by
+# windows/cmake/full_libmpv.cmake before plugins are configured. Never fall
+# back to the 2023-09 archive here: that would give media_kit_video stale
+# headers/import library against a different runtime DLL.
+set(LIBMPV_SRC "${CMAKE_BINARY_DIR}/libmpv")
+set(LIBMPV_SRC_VALID TRUE)
+
+if(NOT EXISTS "${LIBMPV_SRC}/include/client.h" OR NOT EXISTS "${LIBMPV_SRC}/libmpv.dll.a" OR NOT EXISTS "${LIBMPV_SRC}/libmpv-2.dll")
+  message(FATAL_ERROR
+    "media_kit_libs_windows_video: unified libmpv staging incomplete at ${LIBMPV_SRC}; "
+    "ensure ensure_full_libmpv_windows() ran before plugins.")
+endif()
+
 if(FLUTTER_TARGET_PLATFORM STREQUAL "windows-arm64")
-  message(STATUS "media_kit_libs_windows_video: using ARM64 prebuilt libraries")
-
-  # full_libmpv.cmake (called from the project's windows/CMakeLists.txt before
-  # plugins are configured) already downloads and stages libmpv for arm64, so
-  # reuse it here instead of fetching it a second time.
-  set(LIBMPV_SRC "${CMAKE_BINARY_DIR}/libmpv")
-  set(LIBMPV_SRC_VALID TRUE)
-
-  # ANGLE archive assembled from MSYS2 clangarm64 packages and bundled inside
-  # this local override. Use a local copy instead of file(DOWNLOAD), which can
-  # produce an empty file for file:// URLs. The assets/ directory lives next to
-  # this windows/ directory, so reference it through the parent of
-  # CMAKE_CURRENT_SOURCE_DIR.
+  message(STATUS "media_kit_libs_windows_video: using ARM64 ANGLE and staged libmpv")
   set(ANGLE "ANGLE-arm64.tar.gz")
   set(ANGLE_LOCAL "${CMAKE_CURRENT_SOURCE_DIR}/../assets/${ANGLE}")
   set(ANGLE_MD5 "818fff0d96a8f3625e1e8758c5c61a17")
 else()
-  message(STATUS "media_kit_libs_windows_video: using x86_64 prebuilt libraries")
-
-  # libmpv archive containing the pre-built shared libraries & headers.
-  set(LIBMPV "mpv-dev-x86_64-20230924-git-652a1dd.7z")
-  set(LIBMPV_URL "https://github.com/media-kit/libmpv-win32-video-build/releases/download/2023-09-24/${LIBMPV}")
-  set(LIBMPV_MD5 "a832ef24b3a6ff97cd2560b5b9d04cd8")
-
-  # ANGLE archive containing the pre-built shared libraries & headers.
+  message(STATUS "media_kit_libs_windows_video: using x86_64 ANGLE and staged libmpv")
   set(ANGLE "ANGLE.7z")
   set(ANGLE_URL "https://github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES/releases/download/v1.0.1/${ANGLE}")
   set(ANGLE_MD5 "e866f13e8d552348058afaafe869b1ed")
 endif()
 
-# Download location of the libmpv archive.
-set(LIBMPV_ARCHIVE "${CMAKE_BINARY_DIR}/${LIBMPV}")
-if(NOT DEFINED LIBMPV_SRC)
-  set(LIBMPV_SRC "${CMAKE_BINARY_DIR}/libmpv")
-endif()
-
-if(NOT DEFINED LIBMPV_SRC_VALID)
-  download_and_verify(
-    ${LIBMPV_URL}
-    ${LIBMPV_MD5}
-    ${LIBMPV_ARCHIVE}
-  )
-
-  check_directory_exists_and_not_empty(${LIBMPV_SRC} LIBMPV_SRC_VALID)
-
-  # Extract the libmpv archive.
-  if(NOT LIBMPV_SRC_VALID)
-    message(STATUS "Extracting ${LIBMPV}...")
-    make_directory("${LIBMPV_SRC}")
-    add_custom_target("${PROJECT_NAME}_LIBMPV_EXTRACT" ALL)
-    add_custom_command(
-      TARGET "${PROJECT_NAME}_LIBMPV_EXTRACT"
-      COMMAND "${CMAKE_COMMAND}" -E tar xzf "\"${LIBMPV_ARCHIVE}\""
-      COMMAND xcopy "\"${LIBMPV_SRC}/include/mpv\"" "\"${LIBMPV_SRC}/mpv\"" /E /H /C /I
-      COMMAND rmdir "\"${LIBMPV_SRC}/include\"" /S /Q
-      COMMAND ren "\"${LIBMPV_SRC}/mpv\"" "\"include\""
-      WORKING_DIRECTORY "${LIBMPV_SRC}"
-    )
-  endif()
-endif()
-
 # ------------------------------------------------------------------------------
 
-# Download location of the ANGLE archive.
+# Download location of the ANGLE archive. Prefer the verified copy already
+# pre-seeded by windows/CMakeLists.txt, then persistent cache, then download.
 set(ANGLE_ARCHIVE "${CMAKE_BINARY_DIR}/${ANGLE}")
 set(ANGLE_SRC "${CMAKE_BINARY_DIR}/ANGLE")
+
+if(NOT EXISTS "${ANGLE_ARCHIVE}")
+  foreach(_angle_cache_dir "$ENV{FLY_NARWHAL_ARCHIVE_CACHE}" "D:/.cache/fly-narwhal-archives")
+    if(EXISTS "${_angle_cache_dir}/${ANGLE}")
+      file(MD5 "${_angle_cache_dir}/${ANGLE}" _angle_cache_md5)
+      if(_angle_cache_md5 STREQUAL ANGLE_MD5)
+        file(COPY "${_angle_cache_dir}/${ANGLE}" DESTINATION "${CMAKE_BINARY_DIR}")
+        break()
+      endif()
+    endif()
+  endforeach()
+endif()
 
 if(FLUTTER_TARGET_PLATFORM STREQUAL "windows-arm64")
   copy_local_archive_and_verify(
@@ -173,18 +149,21 @@ else()
     ${ANGLE_ARCHIVE}
   )
 endif()
-check_directory_exists_and_not_empty(${ANGLE_SRC} ANGLE_SRC_VALID)
 
-# Extract the ANGLE archive.
-if(NOT ANGLE_SRC_VALID)
-  message(STATUS "Extracting ${ANGLE}...")
-  make_directory("${ANGLE_SRC}")
-  add_custom_target("${PROJECT_NAME}_ANGLE_EXTRACT" ALL)
-  add_custom_command(
-    TARGET "${PROJECT_NAME}_ANGLE_EXTRACT"
-    COMMAND "${CMAKE_COMMAND}" -E tar xzf "\"${ANGLE_ARCHIVE}\""
+# Extract ANGLE at configure time so ANGLE headers and import libraries exist
+# before media_kit_video_plugin compiles (no build-order race).
+if(NOT EXISTS "${ANGLE_SRC}/include/EGL/egl.h" OR NOT EXISTS "${ANGLE_SRC}/libEGL.dll")
+  message(STATUS "Extracting ${ANGLE} at configure time...")
+  file(REMOVE_RECURSE "${ANGLE_SRC}")
+  file(MAKE_DIRECTORY "${ANGLE_SRC}")
+  execute_process(
+    COMMAND "${CMAKE_COMMAND}" -E tar xf "${ANGLE_ARCHIVE}"
     WORKING_DIRECTORY "${ANGLE_SRC}"
+    RESULT_VARIABLE ANGLE_EXTRACT_RESULT
   )
+  if(NOT ANGLE_EXTRACT_RESULT EQUAL 0 OR NOT EXISTS "${ANGLE_SRC}/include/EGL/egl.h")
+    message(FATAL_ERROR "Failed to extract verified ${ANGLE} archive")
+  endif()
 endif()
 
 # ------------------------------------------------------------------------------

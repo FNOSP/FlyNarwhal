@@ -103,6 +103,8 @@ import 'widgets/playback_details_morph.dart';
 import 'widgets/playback_details_overlay.dart';
 import 'widgets/playback_details_glass_warm_up.dart';
 import 'widgets/frosted_playback_details.dart';
+import 'widgets/native_blur_preview_backdrop.dart';
+import 'widgets/native_underlay_background.dart';
 import 'widgets/subtitle_control_flyout.dart';
 import 'widgets/subtitle_search_dialog.dart';
 import '../../shared/local_subtitle_upload.dart';
@@ -351,6 +353,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   final PlaybackDetailsMorphController _playbackDetailsMorphController =
       PlaybackDetailsMorphController();
   final GlobalKey _playbackDetailsButtonKey = GlobalKey();
+  final GlobalKey _playerVideoSurfaceKey = GlobalKey();
   bool _playbackDetailsAnimClosing = false;
   int _playbackDetailsMorphGeneration = 0;
   List<AudioTrack> _embeddedAudioTracks = const <AudioTrack>[];
@@ -1060,8 +1063,45 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         );
         final bridge = _overlayBridge;
         final state = ref.read(danmakuControllerProvider);
+        final status = controller?.status.value;
+        final windowsDiag = Platform.isWindows
+            ? await WindowsOverlayBridge.instance.getDiagnostics(
+                hostId: controller?.hostId,
+              )
+            : const <String, Object?>{};
         return <String, Object?>{
           'nativeOverlayActive': _isNativeOverlayActive,
+          'nativeCompositionActive': _isNativeCompositionActive,
+          'textureFallback': controller?.isTextureFallback ?? false,
+          'activeHost': controller?.activeHost.name,
+          'nativeFirstFrameReady': _nativeFirstFrameReady,
+          'overlayUiVisible': ref.read(playerOverlayControllerProvider).isUiVisible,
+          'isPlaybackEndVisible': _introSkipState.isPlaybackEndVisible,
+          'status': status == null
+              ? null
+              : <String, Object?>{
+                  'state': status.state.name,
+                  'nativeReady': status.nativeReady,
+                  'activeRenderer': status.activeRenderer,
+                  'requestedRenderer': status.requestedRenderer,
+                  'activeHost': status.activeHost,
+                  'graphics': status.graphics,
+                  'surfaceFormat': status.surfaceFormat,
+                  'outputTransfer': status.outputTransfer,
+                  'inputTransfer': status.inputTransfer,
+                  'primaries': status.primaries,
+                  'colorRevision': status.colorRevision,
+                  'overlayOwner': status.overlayOwner,
+                  'fallbackReason': status.fallbackReason,
+                  'mediaGen': status.mediaGen,
+                  'timelineGen': status.timelineGen,
+                  'outputEpoch': status.outputEpoch,
+                  'lastEventSeq': status.lastEventSeq,
+                  'capabilitiesGpuNext': status.capabilities.gpuNext,
+                  'capabilitiesPq': status.capabilities.pq,
+                  'capabilitiesEvidence': status.capabilities.evidence.name,
+                },
+          'windowsOverlay': windowsDiag,
           'positionUs': _currentClockPosition().inMicroseconds,
           'danmakuPositionUs': _danmakuPosition.value.inMicroseconds,
           'speed': _speed,
@@ -1089,6 +1129,53 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           },
           'diagnostics': diag,
         };
+      case 'getMpvProps':
+        final platform = _player?.platform;
+        final keys = (args['keys'] is List)
+            ? (args['keys'] as List).map((e) => e.toString()).toList()
+            : const <String>[];
+        final values = <String, Object?>{};
+        if (platform is NativePlayer) {
+          for (final key in keys) {
+            try {
+              values[key] = await platform.getProperty(key);
+            } catch (e) {
+              values[key] = 'ERR:$e';
+            }
+          }
+        }
+        return <String, Object?>{
+          'hasNativePlayer': platform is NativePlayer,
+          'values': values,
+          'textureVideoControllerId':
+              controller?.textureFallbackVideoController.value?.id.value,
+        };
+      case 'setMpvProps':
+        final platform = _player?.platform;
+        final props = args['props'] is Map
+            ? Map<String, String>.from((args['props'] as Map).map(
+                (k, v) => MapEntry(k.toString(), v.toString()),
+              ))
+            : <String, String>{};
+        final results = <String, Object?>{};
+        if (platform is NativePlayer) {
+          for (final entry in props.entries) {
+            try {
+              await platform.setProperty(entry.key, entry.value);
+              results[entry.key] = 'ok';
+            } catch (e) {
+              results[entry.key] = 'ERR:$e';
+            }
+          }
+        }
+        return <String, Object?>{'results': results};
+      case 'openMedia':
+        final path = args['path'] as String?;
+        if (_player == null || path == null) {
+          return <String, Object?>{'opened': false};
+        }
+        await _player!.open(Media(path), play: true);
+        return <String, Object?>{'opened': true, 'path': path};
       case 'setSettings':
         final notifier = ref.read(danmakuControllerProvider.notifier);
         if (args['visible'] is bool) {
@@ -1121,6 +1208,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         await _player?.setRate(rate);
         _handlePlaybackRateChanged(rate);
         return <String, Object?>{'rate': _speed};
+      case 'replay':
+        _replayCurrentEpisode();
+        if (args['positionMs'] is num) {
+          final positionMs = (args['positionMs'] as num).toInt();
+          await _player?.seek(Duration(milliseconds: positionMs));
+          _danmakuPosition.value = Duration(milliseconds: positionMs);
+          _resetNativeTimeline(targetUs: positionMs * 1000, reason: 'probeReplay');
+        }
+        return <String, Object?>{'replayed': true};
       case 'seek':
         final positionMs = (args['positionMs'] as num).toInt();
         await _player?.seek(Duration(milliseconds: positionMs));
@@ -1148,6 +1244,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         ref.read(danmakuControllerProvider.notifier).loadLocalDanmaku(list);
         _pushNativeDanmakuProgress(_currentClockPosition());
         return <String, Object?>{'loaded': list.length};
+      case 'showUi':
+        _overlayController.showUi(isPlaying: false);
+        return <String, Object?>{'applied': true};
+      case 'fallbackToTexture':
+        controller?.debugFallbackToTexture(
+          args['reason'] as String? ?? 'probe',
+        );
+        return <String, Object?>{'applied': true};
+      case 'beginMedia':
+        final gen = controller?.beginMedia((args['token'] as num?)?.toInt() ?? 0);
+        return <String, Object?>{'mediaGen': gen};
       case 'play':
         await _player?.play();
         return <String, Object?>{'playing': true};
@@ -1164,6 +1271,116 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         return <String, Object?>{
           'flutter': flutterTimings,
           'overlay': overlayPerf,
+        };
+      case 'windowsDiagnostics':
+        if (!Platform.isWindows) {
+          return <String, Object?>{'supported': false};
+        }
+        if (controller == null) {
+          return <String, Object?>{'supported': false};
+        }
+        return <String, Object?>{
+          'supported': true,
+          'windowsOverlay': await WindowsOverlayBridge.instance.getDiagnostics(
+            hostId: controller.hostId,
+          ),
+          'status': <String, Object?>{
+            'state': controller.status.value.state.name,
+            'nativeReady': controller.status.value.nativeReady,
+            'activeRenderer': controller.status.value.activeRenderer,
+            'outputTransfer': controller.status.value.outputTransfer,
+            'surfaceFormat': controller.status.value.surfaceFormat,
+            'colorRevision': controller.status.value.colorRevision,
+          },
+        };
+      case 'setBlurPreview':
+        if (controller == null || !Platform.isWindows) {
+          return <String, Object?>{'enabled': false};
+        }
+        final enabled = args['enabled'] == true;
+        final textureId = await WindowsOverlayBridge.instance
+            .setBlurPreviewEnabled(hostId: controller.hostId, enabled: enabled);
+        return <String, Object?>{
+          'enabled': enabled,
+          'textureId': textureId,
+          'diagnostics': await WindowsOverlayBridge.instance.getDiagnostics(
+            hostId: controller.hostId,
+          ),
+        };
+      case 'setColor':
+        if (controller == null) return <String, Object?>{'applied': false};
+        final rangeRaw = args['range'] as String? ?? 'auto';
+        final range = switch (rangeRaw) {
+          'forceSdr' => NativeCompositionColorRange.forceSdr,
+          'preferHdr' => NativeCompositionColorRange.preferHdr,
+          _ => NativeCompositionColorRange.auto,
+        };
+        final revision = controller.setColorIntent(
+          ColorIntent(
+            range: range,
+            forceSdr: args['forceSdr'] as bool? ?? false,
+            sourceTransfer: args['sourceTransfer'] as String?,
+            sourcePrimaries: args['sourcePrimaries'] as String?,
+          ),
+        );
+        return <String, Object?>{'applied': true, 'revision': revision};
+      case 'setViewport':
+        if (controller == null) return <String, Object?>{'applied': false};
+        final fitRaw = args['fit'] as String? ?? 'contain';
+        final fit = switch (fitRaw) {
+          'cover' => NativeCompositionFit.cover,
+          'fill' => NativeCompositionFit.fill,
+          _ => NativeCompositionFit.contain,
+        };
+        final revision = controller.setViewport(
+          CompositionViewport(
+            width: (args['width'] as num?)?.toDouble() ?? 0,
+            height: (args['height'] as num?)?.toDouble() ?? 0,
+            fit: fit,
+            aspectOverride: (args['aspectOverride'] as num?)?.toDouble(),
+            safeTop: (args['safeTop'] as num?)?.toDouble() ?? 0,
+            safeRight: (args['safeRight'] as num?)?.toDouble() ?? 0,
+            safeBottom: (args['safeBottom'] as num?)?.toDouble() ?? 0,
+            safeLeft: (args['safeLeft'] as num?)?.toDouble() ?? 0,
+          ),
+        );
+        return <String, Object?>{'applied': true, 'revision': revision};
+      case 'pushSubtitle':
+        if (controller == null) return <String, Object?>{'applied': false};
+        final rawLines = args['lines'] is List
+            ? (args['lines'] as List).map((e) => e.toString()).toList()
+            : const <String>[];
+        final ack = controller.setSubtitle(
+          SubtitleSnapshot(
+            owner: SubtitleOwner.nativeText,
+            trackId: (args['trackId'] as num?)?.toInt() ?? 999,
+            fontFamily: args['fontFamily'] as String? ?? 'Microsoft YaHei',
+            fontSize: (args['fontSize'] as num?)?.toDouble() ?? 28,
+            lineHeight: (args['lineHeight'] as num?)?.toDouble() ?? 1.35,
+            bottomInset: (args['bottomInset'] as num?)?.toDouble() ?? 90,
+            horizontalInset:
+                (args['horizontalInset'] as num?)?.toDouble() ?? 48,
+            textColorArgb: (args['colorArgb'] as num?)?.toInt() ?? 0xFFFFFFFF,
+            visible: args['visible'] as bool? ?? true,
+            lines: rawLines,
+          ),
+        );
+        return <String, Object?>{'applied': true, 'ack': ack.name};
+      case 'openDetails':
+        if (!mounted) return <String, Object?>{'open': false};
+        setState(() => _isPlaybackDetailsVisible = true);
+        return <String, Object?>{'open': true};
+      case 'closeDetails':
+        if (!mounted) return <String, Object?>{'open': false};
+        _closePlaybackDetails();
+        return <String, Object?>{'open': _isPlaybackDetailsVisible};
+      case 'setLiquidGlass':
+        final value = args['enabled'] == true;
+        await ref
+            .read(settingsProvider.notifier)
+            .setPlayerDetailsLiquidGlass(value);
+        return <String, Object?>{
+          'liquidGlass': ref.read(settingsProvider).playerDetailsLiquidGlass,
         };
       default:
         return <String, Object?>{'error': 'unknown command $command'};
@@ -6992,12 +7209,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     // session so the platform view (native host or texture fallback) never
     // tears down mid-session. The placeholder is drawn over it until a valid
     // first frame arrives.
-    final surface = PlayerVideoSurface(
-      key: const ValueKey('player-video-surface'),
-      controller: compositionController,
-      fillRatio: ratio,
-      isPipMode: _isPipMode,
-      onSurfaceReady: _pushNativeColorIntent,
+    final surface = KeyedSubtree(
+      key: _playerVideoSurfaceKey,
+      child: PlayerVideoSurface(
+        key: const ValueKey('player-video-surface'),
+        controller: compositionController,
+        fillRatio: ratio,
+        isPipMode: _isPipMode,
+        onSurfaceReady: _pushNativeColorIntent,
+      ),
     );
     return Stack(
       fit: StackFit.expand,
@@ -8387,6 +8607,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       },
       child: Stack(
         children: [
+          // Windows native underlay is a top-level WS_POPUP below the host
+          // window: punch a genuine alpha=0 hole in the background at the
+          // exact video rect. Controls/dialogs are painted above this layer
+          // and remain fully visible and interactive.
+          Positioned.fill(
+            child: NativeUnderlayBackground(
+              controller: _compositionController,
+            ),
+          ),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () {
@@ -8395,7 +8624,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             },
             onDoubleTap: _handleVideoDoubleTap,
             child: Container(
-              color: Colors.black,
+              // On Windows the native underlay popup sits beneath the host
+              // top-level HWND, so the wrapper must not paint opaque black
+              // over the hole once native output owns the surface.
+              color:
+                  Platform.isWindows &&
+                      _compositionController != null &&
+                      !_compositionController!.isTextureFallback
+                  ? Colors.transparent
+                  : Colors.black,
               // Native composition mounts its stable host as soon as the
               // controller exists (the surface is covered by the placeholder
               // until a valid first frame) so it never waits on _isInitialized.
@@ -8674,6 +8911,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                             : null,
                         onClose: _closePlaybackDetails,
                         closeTooltip: _l10n.playerClose,
+                        blurPreviewBackdrop:
+                            Platform.isWindows && _isNativeOverlayActive
+                            ? NativeBlurPreviewBackdrop(
+                                hostId: _compositionController!.hostId,
+                                videoSurfaceKey: _playerVideoSurfaceKey,
+                              )
+                            : null,
                       ),
                     );
                   }

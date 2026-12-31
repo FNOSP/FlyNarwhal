@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 /// [PlayerSettingsManager], so one vocabulary describes both:
 ///
 /// * [off] - always use the existing texture output path.
-/// * [probe] - explicitly request the native macOS composition host and
+/// * [probe] - explicitly request the native composition host and
 ///   report failures instead of silently masking them.
 /// * [auto] - request the native host but allow the controlled fallback to
 ///   the texture path (and the gpu renderer retry) when the host is
@@ -60,12 +60,15 @@ NativeCompositionMode resolveNativeCompositionBuildMode({
   );
 }
 
-/// Whether the runtime supports the macOS native composition host.
+/// Whether the runtime supports a native composition host.
 ///
-/// Only macOS ships a native backend in the first version; every other
-/// platform forces the texture path regardless of the configured mode.
+/// macOS uses the AppKit composition backend and Windows uses a top-level
+/// D3D11 underlay popup beneath the host window; every other platform forces
+/// the texture path regardless of the configured mode.
 bool get isNativeCompositionPlatformSupported =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.windows);
 
 /// Resolves the effective mode: a per-user runtime preference overrides the
 /// build-time default, and unsupported platforms always resolve to [off].

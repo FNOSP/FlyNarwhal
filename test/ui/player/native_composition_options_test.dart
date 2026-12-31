@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -48,6 +49,42 @@ void main() {
       expect(wire['range'], 'auto');
       expect(wire['allowTextureFallback'], isTrue);
       expect(wire['allowGpuRendererRetry'], isTrue);
+    });
+
+    group('windows', () {
+      setUp(() {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      });
+
+      tearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      test('platform is supported and probe requests d3d11', () {
+        expect(isNativeCompositionPlatformSupported, isTrue);
+        final options = optionsForNativeCompositionMode(
+          NativeCompositionMode.probe,
+        );
+        expect(options.graphics, NativeCompositionGraphics.d3d11);
+        expect(options.toWire()['graphics'], 'd3d11');
+        expect(options.allowTextureFallback, isFalse);
+      });
+
+      test('auto requests d3d11 with fallback enabled', () {
+        final options = optionsForNativeCompositionMode(
+          NativeCompositionMode.auto,
+        );
+        expect(options.graphics, NativeCompositionGraphics.d3d11);
+        expect(options.allowTextureFallback, isTrue);
+        expect(options.allowGpuRendererRetry, isTrue);
+      });
+
+      test('off remains textureOnly', () {
+        final options = optionsForNativeCompositionMode(
+          NativeCompositionMode.off,
+        );
+        expect(options.presentation, NativeCompositionPresentation.textureOnly);
+      });
     });
   });
 }

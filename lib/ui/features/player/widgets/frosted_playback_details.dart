@@ -20,6 +20,10 @@ class FrostedPlaybackDetails extends StatelessWidget {
   final VoidCallback onClose;
   final String closeTooltip;
 
+  /// Optional video-fed frosted backdrop used when native composition draws
+  /// below Flutter's view (where `BackdropFilter` cannot sample the video).
+  final Widget? blurPreviewBackdrop;
+
   const FrostedPlaybackDetails({
     super.key,
     required this.cache,
@@ -27,6 +31,7 @@ class FrostedPlaybackDetails extends StatelessWidget {
     required this.bufferedSeconds,
     required this.onClose,
     required this.closeTooltip,
+    this.blurPreviewBackdrop,
   });
 
   static const Color _background = Color(0x99000000);
@@ -56,56 +61,65 @@ class FrostedPlaybackDetails extends StatelessWidget {
           ),
           child: G2ClipRRect(
             borderRadius: radius,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-              child: Container(
-                decoration: g2Decoration(
-                  color: _background,
-                  borderRadius: radius,
-                  side: BorderSide(color: _border),
-                ),
-                padding: const EdgeInsets.all(_contentPadding),
-                child: Stack(
-                  children: [
-                    SingleChildScrollView(
-                      child: IntrinsicWidth(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            PlaybackDetailsPanel(
-                              key: const ValueKey(
-                                'player-playback-details-panel',
-                              ),
-                              cache: cache,
-                              transcodeStatus: transcodeStatus,
-                              bufferedSeconds: bufferedSeconds,
-                            ),
-                            // Keeps the content clear of the absolutely
-                            // positioned close button's column.
-                            const SizedBox(height: 30),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      child: PlayerActionButton.icon(
-                        key: const ValueKey('player-playback-details-close'),
-                        iconData: FluentIcons.chrome_close,
-                        onPressed: onClose,
-                        tooltip: closeTooltip,
-                        size: 30,
-                        iconSize: 14,
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
-                  ],
-                ),
+            child: blurPreviewBackdrop != null
+                ? Stack(
+                    children: [
+                      Positioned.fill(child: blurPreviewBackdrop!),
+                      _buildPanelSurface(radius),
+                    ],
+                  )
+                : BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
+                    child: _buildPanelSurface(radius),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPanelSurface(BorderRadius radius) {
+    return Container(
+      decoration: g2Decoration(
+        color: _background,
+        borderRadius: radius,
+        side: const BorderSide(color: _border),
+      ),
+      padding: const EdgeInsets.all(_contentPadding),
+      child: Stack(
+        children: [
+          SingleChildScrollView(
+            child: IntrinsicWidth(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PlaybackDetailsPanel(
+                    key: const ValueKey('player-playback-details-panel'),
+                    cache: cache,
+                    transcodeStatus: transcodeStatus,
+                    bufferedSeconds: bufferedSeconds,
+                  ),
+                  // Keeps the content clear of the absolutely
+                  // positioned close button's column.
+                  const SizedBox(height: 30),
+                ],
               ),
             ),
           ),
-        ),
+          Positioned(
+            top: 0,
+            right: 0,
+            child: PlayerActionButton.icon(
+              key: const ValueKey('player-playback-details-close'),
+              iconData: FluentIcons.chrome_close,
+              onPressed: onClose,
+              tooltip: closeTooltip,
+              size: 30,
+              iconSize: 14,
+              borderRadius: BorderRadius.circular(15),
+            ),
+          ),
+        ],
       ),
     );
   }
