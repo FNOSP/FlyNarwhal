@@ -1,30 +1,44 @@
 function(ensure_full_libmpv_windows)
-  # Pinned libmpv gpu-next (D3D11 render API, Client API 2.8) package.
+  # Pinned libmpv gpu-next (D3D11 render API, Client API >= 2.8) package built
+  # and published by Jankin-Wu/fly-narwhal-libmpv CI.
   #
-  # Headers, import library and runtime DLL all come from ONE immutable
-  # release asset verified by a hardcoded SHA256. Never fetch "latest" or
-  # checksums from a mutable branch: a mismatched header/DLL pair breaks
-  # MPV_RENDER_PARAM_RENDERER / MPV_RENDER_PARAM_D3D11_* silently.
-  #
-  # Archive source: zhongfly/mpv-winbuild tag 2026-12-30-26d96d4092
-  # (mpv commit 26d96d4092fd89037b14eb8cf6d873bda23e0a05, Client API 2.8),
-  # mirrored byte-identically on Jankin-Wu/fly-narwhal-libmpv.
+  # Single source of truth: scripts/libmpv/libmpv.lock.json. Both the CI
+  # prefetch script (scripts/libmpv/fetch_libmpv.dart) and this CMake staging
+  # function read the same tag/asset/archiveSha256, and CI additionally checks
+  # the bundled libmpv-2.dll against dllSha256 from the same lock file.
 
-  set(MPV_PIN_TAG "libmpv-gpunext-2026.12.30-26d96d4092")
-
-  if(FLUTTER_TARGET_PLATFORM STREQUAL "windows-arm64")
-    set(ARCHIVE_NAME "mpv-dev-aarch64-20261230-git-26d96d4092.7z")
-    set(ARCHIVE_SHA256 "77f5b27f1d8a8726beea84f932af57941d55cff12f8fb9728188755b6d9def5b")
-  else()
-    set(ARCHIVE_NAME "mpv-dev-x86_64-20261230-git-26d96d4092.7z")
-    set(ARCHIVE_SHA256 "1f418492202c4b0887e27ed0aa1c9416071d4c8632a89ae81067781b2bc7515f")
+  if(CMAKE_VERSION VERSION_LESS "3.19")
+    message(FATAL_ERROR "[libmpv] CMake >= 3.19 is required to read libmpv.lock.json (found ${CMAKE_VERSION})")
   endif()
 
-  set(MIRROR_BASE "https://github.com/Jankin-Wu/fly-narwhal-libmpv/releases/download/${MPV_PIN_TAG}")
+  set(MPV_LOCK_FILE "${CMAKE_CURRENT_LIST_DIR}/../../scripts/libmpv/libmpv.lock.json")
+  if(NOT EXISTS "${MPV_LOCK_FILE}")
+    message(FATAL_ERROR "[libmpv] Lock file missing: ${MPV_LOCK_FILE}")
+  endif()
+  file(READ "${MPV_LOCK_FILE}" MPV_LOCK_JSON)
+
+  if(FLUTTER_TARGET_PLATFORM STREQUAL "windows-arm64")
+    set(MPV_ARCH "arm64")
+  else()
+    set(MPV_ARCH "x64")
+  endif()
+
+  string(JSON MPV_REPO GET "${MPV_LOCK_JSON}" windows repo)
+  string(JSON MPV_PIN_TAG GET "${MPV_LOCK_JSON}" windows tag)
+  string(JSON ARCHIVE_NAME GET "${MPV_LOCK_JSON}" windows targets "${MPV_ARCH}" asset)
+  string(JSON ARCHIVE_SHA256_RAW GET "${MPV_LOCK_JSON}" windows targets "${MPV_ARCH}" archiveSha256)
+  string(TOLOWER "${ARCHIVE_SHA256_RAW}" ARCHIVE_SHA256)
+
+  string(LENGTH "${ARCHIVE_SHA256}" ARCHIVE_SHA_LEN)
+  if(NOT ARCHIVE_SHA_LEN EQUAL 64 OR NOT ARCHIVE_SHA256 MATCHES "^[0-9a-f]+$")
+    message(FATAL_ERROR "[libmpv] Invalid archiveSha256 in libmpv.lock.json for ${MPV_ARCH}: ${ARCHIVE_SHA256}")
+  endif()
+
+  set(MIRROR_BASE "https://github.com/${MPV_REPO}/releases/download/${MPV_PIN_TAG}")
   set(ARCHIVE_URL "${MIRROR_BASE}/${ARCHIVE_NAME}")
 
   set(LIBMPV_DIR     "${CMAKE_BINARY_DIR}/full_libmpv")
-  set(LIBMPV_EXTRACT "${LIBMPV_DIR}/extracted-${MPV_PIN_TAG}")
+  set(LIBMPV_EXTRACT "${LIBMPV_DIR}/extracted-${MPV_PIN_TAG}-${MPV_ARCH}")
   set(LIBMPV_ARCHIVE "${LIBMPV_DIR}/${ARCHIVE_NAME}")
   set(LIBMPV_STAGE   "${CMAKE_BINARY_DIR}/libmpv")
   file(MAKE_DIRECTORY "${LIBMPV_DIR}")
@@ -32,8 +46,9 @@ function(ensure_full_libmpv_windows)
   # -- 1. Obtain the archive (local cache pre-seed, build cache, or network) --
   set(NEEDS_DOWNLOAD TRUE)
   if(EXISTS "${LIBMPV_ARCHIVE}")
-    file(SHA256 "${LIBMPV_ARCHIVE}" HASH_OUT)
-    if(HASH_OUT STREQUAL ARCHIVE_SHA256)
+    file(SHA256 "${LIBMPV_ARCHIVE}" CURRENT_ARCHIVE_SHA)
+    string(TOLOWER "${CURRENT_ARCHIVE_SHA}" CURRENT_ARCHIVE_SHA)
+    if(CURRENT_ARCHIVE_SHA STREQUAL ARCHIVE_SHA256)
       message(STATUS "[libmpv] Using verified build-cache archive")
       set(NEEDS_DOWNLOAD FALSE)
     else()
@@ -43,9 +58,8 @@ function(ensure_full_libmpv_windows)
   endif()
 
   if(NEEDS_DOWNLOAD)
-    # Optional pre-seeded cache directory (env FLY_NARWHAL_LIBMPV_CACHE or
-    # -DFLY_NARWHAL_LIBMPV_CACHE=<dir>) so offline/LAN hosts can supply the
-    # exact archive without contacting GitHub. Still verified by SHA256.
+    # Pre-seeded by CI `fetch_libmpv.dart windows <arch>` (FLY_NARWHAL_LIBMPV_CACHE)
+    # or supplied manually. Always verified against libmpv.lock.json SHA256.
     set(PRESEED_DIRS "")
     if(DEFINED FLY_NARWHAL_LIBMPV_CACHE)
       list(APPEND PRESEED_DIRS "${FLY_NARWHAL_LIBMPV_CACHE}")
@@ -59,6 +73,7 @@ function(ensure_full_libmpv_windows)
     foreach(_dir IN LISTS PRESEED_DIRS)
       if(EXISTS "${_dir}/${ARCHIVE_NAME}")
         file(SHA256 "${_dir}/${ARCHIVE_NAME}" _pre_hash)
+        string(TOLOWER "${_pre_hash}" _pre_hash)
         if(_pre_hash STREQUAL ARCHIVE_SHA256)
           file(COPY "${_dir}/${ARCHIVE_NAME}" DESTINATION "${LIBMPV_DIR}")
           message(STATUS "[libmpv] Used pre-seeded archive from ${_dir}")
@@ -73,7 +88,7 @@ function(ensure_full_libmpv_windows)
     file(TO_NATIVE_PATH "${LIBMPV_ARCHIVE}" OUT_NATIVE)
     execute_process(
       COMMAND powershell -NoProfile -ExecutionPolicy Bypass -Command
-        "Write-Host '[libmpv] Downloading pinned libmpv (~34 MB)...'; $orig = '${ARCHIVE_URL}'; $out = '${OUT_NATIVE}'; $urls = @($orig, \"https://ghfast.top/$orig\", \"https://gh-proxy.com/$orig\"); $ok = $false; foreach ($url in $urls) { Write-Host \"[libmpv] trying: $url\"; if (Test-Path $out) { Remove-Item $out -Force }; try { $job = Start-Job -ScriptBlock { param($u, $o) $ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest -Uri $u -OutFile $o -MaximumRedirection 10 -UseBasicParsing -TimeoutSec 45 } -ArgumentList $url, $out; if (Wait-Job $job -Timeout 120) { Receive-Job $job -ErrorAction SilentlyContinue | Out-Null; Remove-Job $job -Force -ErrorAction SilentlyContinue; if ((Test-Path $out) -and ((Get-Item $out).Length -gt 0)) { $ok = $true; break } } else { Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue } } catch {} }; if ($ok) { exit 0 } else { exit 1 }"
+        "Write-Host '[libmpv] Downloading pinned libmpv (~34 MB)...'; $orig = '${ARCHIVE_URL}'; $out = '${OUT_NATIVE}'; $urls = @($orig, \"https://gh-proxy.com/$orig\"); $ok = $false; foreach ($url in $urls) { Write-Host \"[libmpv] trying: $url\"; if (Test-Path $out) { Remove-Item $out -Force }; try { $job = Start-Job -ScriptBlock { param($u, $o) $ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest -Uri $u -OutFile $o -MaximumRedirection 10 -UseBasicParsing -TimeoutSec 45 } -ArgumentList $url, $out; if (Wait-Job $job -Timeout 120) { Receive-Job $job -ErrorAction SilentlyContinue | Out-Null; Remove-Job $job -Force -ErrorAction SilentlyContinue; if ((Test-Path $out) -and ((Get-Item $out).Length -gt 0)) { $ok = $true; break } } else { Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue } } catch {} }; if ($ok) { exit 0 } else { exit 1 }"
       RESULT_VARIABLE DL_RESULT
       ERROR_VARIABLE DL_ERROR
     )
@@ -83,13 +98,14 @@ function(ensure_full_libmpv_windows)
   endif()
 
   file(SHA256 "${LIBMPV_ARCHIVE}" ARCHIVE_HASH_CHECK)
+  string(TOLOWER "${ARCHIVE_HASH_CHECK}" ARCHIVE_HASH_CHECK)
   if(NOT ARCHIVE_HASH_CHECK STREQUAL ARCHIVE_SHA256)
     message(FATAL_ERROR
       "[libmpv] SHA256 mismatch for ${ARCHIVE_NAME}: expected ${ARCHIVE_SHA256}, got ${ARCHIVE_HASH_CHECK}")
   endif()
 
   # -- 2. Extract and stage a single canonical libmpv directory --------------
-  set(EXPECTED_STAMP "${MPV_PIN_TAG}|${ARCHIVE_SHA256}")
+  set(EXPECTED_STAMP "${MPV_PIN_TAG}|${ARCHIVE_SHA256}|${MPV_ARCH}")
   set(STAGE_STAMP "${LIBMPV_STAGE}/.full-libmpv-stamp")
   set(NEEDS_EXTRACT TRUE)
   if(EXISTS "${STAGE_STAMP}" AND EXISTS "${LIBMPV_STAGE}/libmpv-2.dll" AND EXISTS "${LIBMPV_STAGE}/libmpv.dll.a" AND EXISTS "${LIBMPV_STAGE}/include/client.h" AND EXISTS "${LIBMPV_STAGE}/include/render.h")
@@ -139,6 +155,15 @@ function(ensure_full_libmpv_windows)
       message(FATAL_ERROR "[libmpv] Extracted archive is missing include/mpv/client.h, libmpv.dll.a or libmpv-2.dll")
     endif()
 
+    # Guard against accidentally pointing an arch build at the other arch's bundle.
+    if(EXISTS "${LIBMPV_EXTRACT}/manifest.json")
+      file(READ "${LIBMPV_EXTRACT}/manifest.json" MPV_BUNDLE_MANIFEST)
+      string(JSON BUNDLE_ARCH ERROR_VARIABLE BUNDLE_ARCH_ERR GET "${MPV_BUNDLE_MANIFEST}" arch)
+      if(NOT BUNDLE_ARCH_ERR AND NOT BUNDLE_ARCH STREQUAL MPV_ARCH)
+        message(FATAL_ERROR "[libmpv] Archive manifest arch ${BUNDLE_ARCH} does not match target ${MPV_ARCH}")
+      endif()
+    endif()
+
     file(MAKE_DIRECTORY "${LIBMPV_STAGE}/include")
     file(GLOB _mpv_headers "${LIBMPV_EXTRACT}/include/mpv/*.h")
     foreach(_h IN LISTS _mpv_headers)
@@ -150,7 +175,7 @@ function(ensure_full_libmpv_windows)
     file(WRITE "${STAGE_STAMP}" "${EXPECTED_STAMP}\n")
   endif()
 
-  message(STATUS "[libmpv] Staged unified libmpv at ${LIBMPV_STAGE}")
+  message(STATUS "[libmpv] Staged unified libmpv at ${LIBMPV_STAGE} (from ${MPV_PIN_TAG}, ${MPV_ARCH})")
   # Single source of truth for media_kit_video includes/link and bundling.
   set(FULL_LIBMPV_DLL "${LIBMPV_STAGE}/libmpv-2.dll" PARENT_SCOPE)
   set(LIBMPV_SRC "${LIBMPV_STAGE}" PARENT_SCOPE)
