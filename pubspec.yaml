@@ -140,3 +140,5 @@ flutter:
     - family: SourceHanSansSC
       fonts:
         - asset: assets/fonts/SourceHanSansSC-VF.otf
+  config:
+    enable-swift-package-manager: false
