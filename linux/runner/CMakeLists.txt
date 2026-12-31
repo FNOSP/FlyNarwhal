@@ -21,6 +21,17 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
+
+# Flutter 3.50's libflutter_linux_gtk.so exports its LLVM libunwind's
+# _Unwind_* symbols (upstream flutter/flutter#196402, #197043). When media_kit
+# dlopens the system libmpv — which links LuaJIT — LuaJIT's exception unwinding
+# resolves _Unwind_RaiseException to Flutter's unwinder instead of libgcc_s's
+# GNU unwinder. A routine JIT trace abort inside mpv's Lua scripts (lua/stats,
+# lua/osc) then SIGSEGVs in lj_err_unwind_dwarf. Link libgcc_s before the
+# engine and force it to survive --as-needed so the GNU unwinder wins the
+# global symbol lookup again.
+target_link_options(${BINARY_NAME} PRIVATE "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
+
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 
 # XShape rounds the native window's corners on X11 (see my_application.cc).

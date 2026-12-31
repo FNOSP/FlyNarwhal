@@ -939,10 +939,12 @@ class PlayerSessionCoordinator {
     required String playUri,
     required SubtitleStream? currentSubtitleStream,
   }) async {
-    // External STRM playlists must not be prefetched with NAS credentials.
-    final externalStrm = isStrm &&
-        !isNasPlaybackOrigin(_preferencesManager.getBaseUrl(), playUri);
-    if (externalStrm || !looksLikeM3u8(playUri)) {
+    // External playlists (STRM, direct cloud CDNs, external IPTV) must not be
+    // prefetched through the NAS-authenticated Dio client, whose
+    // AuthInterceptor attaches NAS Cookie / Authorization / Authx headers.
+    final isNasOrigin =
+        isNasPlaybackOrigin(_preferencesManager.getBaseUrl(), playUri);
+    if (!isNasOrigin || !looksLikeM3u8(playUri)) {
       return PreparedPlaySource(
         playUri: playUri,
         useHlsSubtitleOverlay: false,

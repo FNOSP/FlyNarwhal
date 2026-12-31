@@ -28,6 +28,7 @@ import 'controllers/pip_window_mode_controller.dart';
 import 'controllers/player_overlay_controller.dart';
 import 'controllers/player_session_coordinator.dart';
 import 'controllers/player_window_aspect_ratio_controller.dart';
+import 'controllers/strm_playback.dart';
 import 'services/player_service.dart';
 import 'utils/player_volume_helper.dart';
 import 'widgets/channel_select_flyout.dart';
@@ -292,19 +293,22 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
     if (player == null) return;
 
     try {
-      // Resolve master playlists the same way the VOD player does; fall back
-      // to the raw URL when the resolver cannot reach the external host.
+      // Only resolve master playlists through the NAS Dio client when the URL
+      // is served by the NAS itself; direct external IPTV streams must not be
+      // prefetched with NAS credentials (Cookie / Authorization / Authx).
       String playUri = channel.path;
-      try {
-        final prepared = await ref
-            .read(playerSessionCoordinatorProvider)
-            .preparePlaySourceForMediaKit(
-              playUri: channel.path,
-              currentSubtitleStream: null,
-            );
-        playUri = prepared.playUri;
-      } catch (_) {
-        playUri = channel.path;
+      if (_isNasHostedUrl(channel.path)) {
+        try {
+          final prepared = await ref
+              .read(playerSessionCoordinatorProvider)
+              .preparePlaySourceForMediaKit(
+                playUri: channel.path,
+                currentSubtitleStream: null,
+              );
+          playUri = prepared.playUri;
+        } catch (_) {
+          playUri = channel.path;
+        }
       }
       if (!mounted || token != _loadToken) return;
 
@@ -341,33 +345,24 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   }
 
   /// Builds the HTTP headers for opening a live channel. NAS credentials
-  /// (Cookie / Authorization) are only attached when the URL is served by the
-  /// NAS itself; direct external IPTV URLs live on other hosts and must not
-  /// receive NAS credentials.
+  /// (Cookie / Authorization) are only attached when the URL shares the NAS
+  /// origin (`scheme + host + port`); external IPTV URLs must not receive NAS
+  /// credentials even if their path resembles a NAS API endpoint.
   Map<String, String> _buildPlaybackHttpHeaders(String playUri) {
-    final isNasProxy = playUri.contains('/v/api/v1/media/range') ||
-        playUri.contains('/v/api/v1/wp/m3u8') ||
-        _isNasHostedUrl(playUri);
-    if (isNasProxy) {
-      return ref.read(playerSessionCoordinatorProvider).buildPlayerHeaders();
-    }
-    return const <String, String>{};
+    return buildLivePlaybackHttpHeaders(
+      baseUrl: ref.read(preferencesManagerProvider).getBaseUrl(),
+      playUri: playUri,
+      buildNasHeaders:
+          ref.read(playerSessionCoordinatorProvider).buildPlayerHeaders,
+    );
   }
 
   /// Whether [playUri] is served by the NAS itself and therefore needs NAS
-  /// auth. Covers links that live on the same host:port as the configured
-  /// base URL. The browser-based web player gets this for free via
-  /// same-origin cookies; mpv needs the headers attached explicitly. External
-  /// IPTV hosts must not receive NAS credentials.
+  /// auth. Reuses [isNasPlaybackOrigin] so scheme, host, and port matching
+  /// stays consistent with [PlayerScreen] and [PlayerSessionCoordinator].
   bool _isNasHostedUrl(String playUri) {
     final baseUrl = ref.read(preferencesManagerProvider).getBaseUrl();
-    if (baseUrl == null || baseUrl.isEmpty) return false;
-    final baseUri = Uri.tryParse(baseUrl);
-    final targetUri = Uri.tryParse(playUri);
-    if (baseUri == null || targetUri == null) return false;
-    final baseHost = baseUri.host;
-    if (baseHost.isEmpty) return false;
-    return targetUri.host == baseHost && targetUri.port == baseUri.port;
+    return isNasPlaybackOrigin(baseUrl, playUri);
   }
 
   // ---------------------------------------------------------------- records
@@ -654,7 +649,7 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
                         controls: NoVideoControls,
                         fit: _isPipMode ? BoxFit.cover : BoxFit.contain,
                       )
-                    : const SizedBox.shrink(),
+                    : const SizedBox.expand(),
               ),
             ),
             if ((_isLoading || (_isInitialized && _isBuffering)) &&
@@ -706,85 +701,93 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
               ),
             if (!_isInitialized && !_isPipMode)
               Positioned(
-                top: _needsTrafficLightInset ? 12.0 : 6.0,
-                left: 16 + (_needsTrafficLightInset ? 72.0 : 0.0),
-                child: _buildBackButton(),
+                top: 0,
+                left: 0,
+                right: 0,
+                child: _buildTopBar(showLiveMeta: false),
               ),
             if (_isInitialized && !_isPipMode)
-              AnimatedOpacity(
-                opacity: overlayState.isUiVisible ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 200),
-                child: IgnorePointer(
-                  ignoring: !overlayState.isUiVisible,
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: Container(
-                          height: 112,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.black.withValues(alpha: 0.7),
-                                Colors.transparent,
-                              ],
+              Positioned.fill(
+                child: AnimatedOpacity(
+                  opacity: overlayState.isUiVisible ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 200),
+                  child: IgnorePointer(
+                    ignoring: !overlayState.isUiVisible,
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: Container(
+                            height: 112,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.black.withValues(alpha: 0.7),
+                                  Colors.transparent,
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: _buildTopBar(),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        child: Container(
-                          height: 96,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                Colors.black.withValues(alpha: 0.7),
-                              ],
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: _buildTopBar(),
+                        ),
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: Container(
+                            height: 96,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.black.withValues(alpha: 0.7),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        child: MouseRegion(
-                          onEnter: (_) {
-                            _overlayController.setHovered(
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: MouseRegion(
+                            onEnter: (_) {
+                              _overlayController.setHovered(
+                                PlayerHoverZone.bottomControls,
+                                true,
+                              );
+                              _showUi();
+                            },
+                            onExit: (_) => _overlayController.setHovered(
                               PlayerHoverZone.bottomControls,
-                              true,
-                            );
-                            _showUi();
-                          },
-                          onExit: (_) => _overlayController.setHovered(
-                            PlayerHoverZone.bottomControls,
-                            false,
-                          ),
-                          child: SafeArea(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                              child: _buildBottomBar(overlayState),
+                              false,
+                            ),
+                            child: SafeArea(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  0,
+                                  16,
+                                  16,
+                                ),
+                                child: _buildBottomBar(overlayState),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -803,70 +806,14 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   /// was already fullscreen).
   bool get _needsTrafficLightInset => _isMacOS && !_isFullscreen;
 
-  Widget _buildTopBar() {
-    final leftInset = _needsTrafficLightInset ? 72.0 : 0.0;
-    final topPadding = _needsTrafficLightInset ? 12.0 : 6.0;
-    final topBarContentHeight = _isMacOS ? 30.0 : 36.0;
-    // Size the strip for the taller windowed layout so the back button is
-    // never clipped while [_needsTrafficLightInset] swaps.
-    final topBarDragHeight = (_isMacOS ? 12.0 : 6.0) + topBarContentHeight;
-    final title = _playInfo?.item.title ?? '';
-
-    return SafeArea(
-      child: SizedBox(
-        height: topBarDragHeight,
-        child: Stack(
-          children: [
-            const Positioned.fill(
-              child: DragToMoveArea(child: SizedBox.expand()),
-            ),
-            Positioned(
-              top: topPadding,
-              left: 16,
-              right: 16,
-              height: topBarContentHeight,
-              child: Row(
-                children: [
-                  SizedBox(width: leftInset),
-                  _buildBackButton(),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: g2Decoration(
-                      color: const Color(0xFF3B82F6),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      _l10n.playerLive,
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const PlayerWindowCaptionControls(
-                    keyPrefix: 'live-window',
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+  Widget _buildTopBar({bool showLiveMeta = true}) {
+    return LivePlayerTopBar(
+      title: _playInfo?.item.title ?? '',
+      liveBadgeText: _l10n.playerLive,
+      showLiveMeta: showLiveMeta,
+      isMacOS: _isMacOS,
+      needsTrafficLightInset: _needsTrafficLightInset,
+      backButton: _buildBackButton(),
     );
   }
 
@@ -1566,5 +1513,135 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
       ref.read(playerSettingsManagerProvider).setPlayerWindowMaximized(false),
     );
     unawaited(_applyWindowAspectRatio());
+  }
+}
+
+/// Builds HTTP headers for opening a live channel URL.
+///
+/// Only attaches NAS credentials when [playUri] matches the configured NAS
+/// [baseUrl] origin (`scheme + host + port`) via [isNasPlaybackOrigin].
+@visibleForTesting
+Map<String, String> buildLivePlaybackHttpHeaders({
+  required String? baseUrl,
+  required String playUri,
+  required Map<String, String> Function() buildNasHeaders,
+}) {
+  if (isNasPlaybackOrigin(baseUrl, playUri)) {
+    return buildNasHeaders();
+  }
+  return const <String, String>{};
+}
+
+/// Top overlay bar for [LivePlayerScreen], keeping the back button, title, and
+/// live badge on the left while anchoring pin and window caption controls
+/// (minimize / maximize / close) to the top-right corner.
+@visibleForTesting
+class LivePlayerTopBar extends StatelessWidget {
+  final String title;
+  final String liveBadgeText;
+  final bool showLiveMeta;
+  final bool isMacOS;
+  final bool needsTrafficLightInset;
+  final Widget backButton;
+
+  const LivePlayerTopBar({
+    super.key,
+    required this.title,
+    required this.liveBadgeText,
+    required this.showLiveMeta,
+    required this.isMacOS,
+    required this.needsTrafficLightInset,
+    required this.backButton,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final leftInset = needsTrafficLightInset ? 72.0 : 0.0;
+    final topPadding = needsTrafficLightInset ? 12.0 : 6.0;
+    final topBarContentHeight = isMacOS ? 30.0 : 36.0;
+    // Size the strip for the taller windowed layout so the back button is
+    // never clipped while [needsTrafficLightInset] swaps.
+    final topBarDragHeight = (isMacOS ? 12.0 : 6.0) + topBarContentHeight;
+    final isWindowsStyle = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux);
+
+    return SafeArea(
+      child: SizedBox(
+        height: topBarDragHeight,
+        child: Stack(
+          children: [
+            const Positioned.fill(
+              child: DragToMoveArea(child: SizedBox.expand()),
+            ),
+            Positioned(
+              top: topPadding,
+              left: 16,
+              right: 16,
+              height: topBarContentHeight,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        SizedBox(width: leftInset),
+                        backButton,
+                        if (showLiveMeta) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            key: const ValueKey('live-status-badge'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: g2Decoration(
+                              color: const Color(0xFF3B82F6),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              liveBadgeText,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  WindowCaptionPinButton(
+                    key: const ValueKey('live-window-caption-pin-button'),
+                    brightness: Brightness.dark,
+                    compact: isWindowsStyle,
+                    buttonSize: isMacOS ? 30 : 34,
+                    iconSize: isWindowsStyle || isMacOS ? 16 : 18,
+                    borderRadius: playerTopBarActionBorderRadius,
+                  ),
+                  const SizedBox(width: 8),
+                  const PlayerWindowCaptionControls(
+                    keyPrefix: 'live-window',
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

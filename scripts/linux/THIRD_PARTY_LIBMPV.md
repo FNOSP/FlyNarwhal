@@ -10,6 +10,7 @@ Linux 发布包通过 `scripts/linux/bundle_full_libmpv.dart` 把系统安装的
 | 组件 | 系统包 | 许可证 |
 | --- | --- | --- |
 | libmpv (libmpv.so.2) | `libmpv2` | LGPL-2.1-or-later (mpv 按 lgpl 构建) |
+| Lua 5.2 (liblua5.2.so.0) | `liblua5.2-0` | MIT |
 | FFmpeg (libavcodec/libavformat/libavfilter/libavutil/libswscale/libswresample) | `libavcodec*` / `libavformat*` 等 | LGPL-2.1-or-later |
 | libass (Ass) | `libass9` | ISC |
 | FreeType | `libfreetype6` | FreeType License (BSD-style) |
@@ -34,7 +35,7 @@ Debug / Profile / `flutter run` 等场景下,`linux/CMakeLists.txt` 的 POST_BUI
 会调用 `linux/cmake/ensure_full_libmpv.cmake`,后者运行
 `scripts/linux/fetch_full_libmpv.dart` 从 Ubuntu 24.04 apt pool 拉取与 CI runner
 相同的包集合(含 `libmpv2 0.37.0-1ubuntu4` + FFmpeg 6.1 + libass + libplacebo 等共
-20 个 .deb),抽取到 `build/linux/libmpv_cache/<arch>/root/`,再由
+21 个 .deb),抽取到 `build/linux/libmpv_cache/<arch>/root/`,再由
 `bundle_full_libmpv.dart` 通过 `LIBMPV_EXTRA_SEARCH_ROOTS` 环境变量把它当作
 额外的依赖查找根。
 
