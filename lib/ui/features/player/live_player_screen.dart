@@ -24,6 +24,7 @@ import '../../shared/common/app_loading_progress_ring.dart';
 import '../../shared/toast.dart';
 import '../../shared/window_caption.dart';
 import 'controllers/desktop_pseudo_fullscreen_controller.dart';
+import 'controllers/live_playback_error_policy.dart';
 import 'controllers/pip_window_mode_controller.dart';
 import 'controllers/player_overlay_controller.dart';
 import 'controllers/player_session_coordinator.dart';
@@ -44,8 +45,16 @@ import '../../shared/g2_corner.dart';
 /// No progress bar / seek controls — live streams are not seekable.
 class LivePlayerScreen extends ConsumerStatefulWidget {
   final String guid;
+  final Player? Function()? playerFactory;
+  final Widget Function(VideoController? controller, BoxFit fit)?
+      videoViewBuilder;
 
-  const LivePlayerScreen({super.key, required this.guid});
+  const LivePlayerScreen({
+    super.key,
+    required this.guid,
+    @visibleForTesting this.playerFactory,
+    @visibleForTesting this.videoViewBuilder,
+  });
 
   @override
   ConsumerState<LivePlayerScreen> createState() => _LivePlayerScreenState();
@@ -56,6 +65,7 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   AppLocalizations get _l10n => AppLocalizations.of(context);
 
   static const Duration _sessionRequestTimeout = Duration(seconds: 15);
+  static const Duration _nonFatalErrorGraceTimeout = Duration(seconds: 5);
   static const double _trailingControlSpacing = 12;
   static const Duration _pipIdleHideDuration = Duration(seconds: 3);
 
@@ -66,6 +76,7 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   bool _isLoading = true;
   bool _isInitialized = false;
   bool _isPlaying = false;
+  bool _hasVideoOutput = false;
   // Cached at init so dispose() can flush the watch session without touching
   // `ref` — Riverpod forbids ref access once unmount has started.
   late final WatchTimeTracker _watchTimeTracker;
@@ -81,13 +92,16 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   double _volume = 1.0;
 
   int _loadToken = 0;
+  int? _activeChannelToken;
   Timer? _playRecordTimer;
+  Timer? _pendingErrorTimer;
   Timer? _pipIdleTimer;
   Timer? _pipBoundsSaveTimer;
   Timer? _playerWindowSizeSaveTimer;
 
   StreamSubscription<bool>? _playingSubscription;
   StreamSubscription<bool>? _bufferingSubscription;
+  StreamSubscription<bool>? _completedSubscription;
   StreamSubscription<String>? _errorSubscription;
   StreamSubscription<VideoParams>? _videoParamsSubscription;
 
@@ -157,11 +171,13 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   void dispose() {
     _watchTimeTracker.stopSession();
     _playRecordTimer?.cancel();
+    _pendingErrorTimer?.cancel();
     _pipIdleTimer?.cancel();
     _pipBoundsSaveTimer?.cancel();
     _playerWindowSizeSaveTimer?.cancel();
     _playingSubscription?.cancel();
     _bufferingSubscription?.cancel();
+    _completedSubscription?.cancel();
     _errorSubscription?.cancel();
     _videoParamsSubscription?.cancel();
     if (_isDesktop) {
@@ -181,11 +197,57 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
     super.dispose();
   }
 
+  bool get _isCurrentChannelReady =>
+      _isInitialized &&
+      !_isLoading &&
+      _activeChannelToken != null &&
+      _activeChannelToken == _loadToken;
+
+  void _handlePlayerError(String error) {
+    if (!mounted || error.isEmpty) return;
+    AppTalker.warning('LivePlayer', 'mpv error: $error');
+    if (!_isCurrentChannelReady) return;
+    final token = _activeChannelToken!;
+
+    final kind = classifyLivePlaybackError(error);
+    if (kind == LivePlaybackErrorKind.fatal) {
+      _pendingErrorTimer?.cancel();
+      setState(() => _errorMessage = _l10n.playerPlayErrorRetrySwitch);
+      return;
+    }
+
+    // Non-fatal decoder/codec errors (e.g. `Could not open codec.` on an
+    // auxiliary IPTV elementary stream or during hwdec fallback) must not
+    // cover an already-decoding stream. If video output has not appeared yet,
+    // wait briefly before surfacing an error so genuine codec failures still
+    // notify the user.
+    if (_hasVideoOutput) {
+      return;
+    }
+    if (_pendingErrorTimer?.isActive == true) {
+      return;
+    }
+    _pendingErrorTimer = Timer(_nonFatalErrorGraceTimeout, () {
+      if (!mounted ||
+          token != _loadToken ||
+          token != _activeChannelToken ||
+          _hasVideoOutput ||
+          _isLoading) {
+        return;
+      }
+      setState(() => _errorMessage = _l10n.playerPlayErrorRetrySwitch);
+    });
+  }
+
   Future<void> _initializePlayer() async {
-    final player = PlayerShutdown.create(const PlayerConfiguration(libass: true));
+    final player = widget.playerFactory != null
+        ? widget.playerFactory!()
+        : PlayerShutdown.create(const PlayerConfiguration(libass: true));
     if (player == null) return;
     _player = player;
-    _videoController = VideoController(player);
+    if (widget.videoViewBuilder == null) {
+      _videoController = VideoController(player);
+    }
 
     _playingSubscription = player.stream.playing.listen((isPlaying) {
       _watchTimeTracker.onPlaybackChanged(
@@ -208,21 +270,30 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
       if (!mounted) return;
       setState(() => _isBuffering = buffering);
     });
-    _errorSubscription = player.stream.error.listen((error) {
-      if (!mounted || error.isEmpty) return;
-      AppTalker.warning('LivePlayer', 'mpv error: $error');
-      if (_isInitialized) {
-        setState(() => _errorMessage = _l10n.playerPlayErrorRetrySwitch);
+    _completedSubscription = player.stream.completed.listen((completed) {
+      if (!mounted ||
+          !completed ||
+          !_isCurrentChannelReady ||
+          _hasVideoOutput) {
+        return;
       }
+      _pendingErrorTimer?.cancel();
+      setState(() => _errorMessage = _l10n.playerPlayErrorRetrySwitch);
     });
+    _errorSubscription = player.stream.error.listen(_handlePlayerError);
     // Tracks live decode-size changes so the AUTO window ratio keeps the
     // window locked to the actual video aspect ratio, the same way PiP mode
     // keeps its window matched to the video.
     _videoParamsSubscription = player.stream.videoParams.listen((params) {
-      if (!mounted) return;
+      if (!mounted || !_isCurrentChannelReady) return;
       final width = params.w ?? 0;
       final height = params.h ?? 0;
       if (width <= 0 || height <= 0) return;
+      _hasVideoOutput = true;
+      _pendingErrorTimer?.cancel();
+      if (_errorMessage != null) {
+        setState(() => _errorMessage = null);
+      }
       if (_windowAspectRatio != PlayerWindowAspectRatioController.autoSetting) {
         return;
       }
@@ -238,6 +309,9 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
 
   Future<void> _loadPlayInfo() async {
     final token = ++_loadToken;
+    _activeChannelToken = null;
+    _pendingErrorTimer?.cancel();
+    _hasVideoOutput = false;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -283,6 +357,9 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
     if (index < 0 || index >= _channels.length) return;
     final token = ++_loadToken;
     final channel = _channels[index];
+    _activeChannelToken = null;
+    _pendingErrorTimer?.cancel();
+    _hasVideoOutput = false;
     setState(() {
       _selectedChannelIndex = index;
       _isLoading = true;
@@ -319,6 +396,7 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
       );
       if (!mounted || token != _loadToken) return;
 
+      _activeChannelToken = token;
       setState(() {
         _isLoading = false;
         _isInitialized = true;
@@ -643,12 +721,19 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
               child: Container(
                 key: const ValueKey('live-video'),
                 color: Colors.black,
-                child: _isInitialized && _videoController != null
-                    ? Video(
-                        controller: _videoController!,
-                        controls: NoVideoControls,
-                        fit: _isPipMode ? BoxFit.cover : BoxFit.contain,
-                      )
+                child: _isInitialized &&
+                        (widget.videoViewBuilder != null ||
+                            _videoController != null)
+                    ? (widget.videoViewBuilder != null
+                        ? widget.videoViewBuilder!(
+                            _videoController,
+                            _isPipMode ? BoxFit.cover : BoxFit.contain,
+                          )
+                        : Video(
+                            controller: _videoController!,
+                            controls: NoVideoControls,
+                            fit: _isPipMode ? BoxFit.cover : BoxFit.contain,
+                          ))
                     : const SizedBox.expand(),
               ),
             ),
