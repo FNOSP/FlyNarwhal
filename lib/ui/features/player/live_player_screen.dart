@@ -28,6 +28,7 @@ import 'controllers/pip_window_mode_controller.dart';
 import 'controllers/player_overlay_controller.dart';
 import 'controllers/player_session_coordinator.dart';
 import 'controllers/player_window_aspect_ratio_controller.dart';
+import 'controllers/strm_playback.dart';
 import 'services/player_service.dart';
 import 'utils/player_volume_helper.dart';
 import 'widgets/channel_select_flyout.dart';
@@ -292,19 +293,22 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
     if (player == null) return;
 
     try {
-      // Resolve master playlists the same way the VOD player does; fall back
-      // to the raw URL when the resolver cannot reach the external host.
+      // Only resolve master playlists through the NAS Dio client when the URL
+      // is served by the NAS itself; direct external IPTV streams must not be
+      // prefetched with NAS credentials (Cookie / Authorization / Authx).
       String playUri = channel.path;
-      try {
-        final prepared = await ref
-            .read(playerSessionCoordinatorProvider)
-            .preparePlaySourceForMediaKit(
-              playUri: channel.path,
-              currentSubtitleStream: null,
-            );
-        playUri = prepared.playUri;
-      } catch (_) {
-        playUri = channel.path;
+      if (_isNasHostedUrl(channel.path)) {
+        try {
+          final prepared = await ref
+              .read(playerSessionCoordinatorProvider)
+              .preparePlaySourceForMediaKit(
+                playUri: channel.path,
+                currentSubtitleStream: null,
+              );
+          playUri = prepared.playUri;
+        } catch (_) {
+          playUri = channel.path;
+        }
       }
       if (!mounted || token != _loadToken) return;
 
@@ -341,33 +345,24 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   }
 
   /// Builds the HTTP headers for opening a live channel. NAS credentials
-  /// (Cookie / Authorization) are only attached when the URL is served by the
-  /// NAS itself; direct external IPTV URLs live on other hosts and must not
-  /// receive NAS credentials.
+  /// (Cookie / Authorization) are only attached when the URL shares the NAS
+  /// origin (`scheme + host + port`); external IPTV URLs must not receive NAS
+  /// credentials even if their path resembles a NAS API endpoint.
   Map<String, String> _buildPlaybackHttpHeaders(String playUri) {
-    final isNasProxy = playUri.contains('/v/api/v1/media/range') ||
-        playUri.contains('/v/api/v1/wp/m3u8') ||
-        _isNasHostedUrl(playUri);
-    if (isNasProxy) {
-      return ref.read(playerSessionCoordinatorProvider).buildPlayerHeaders();
-    }
-    return const <String, String>{};
+    return buildLivePlaybackHttpHeaders(
+      baseUrl: ref.read(preferencesManagerProvider).getBaseUrl(),
+      playUri: playUri,
+      buildNasHeaders:
+          ref.read(playerSessionCoordinatorProvider).buildPlayerHeaders,
+    );
   }
 
   /// Whether [playUri] is served by the NAS itself and therefore needs NAS
-  /// auth. Covers links that live on the same host:port as the configured
-  /// base URL. The browser-based web player gets this for free via
-  /// same-origin cookies; mpv needs the headers attached explicitly. External
-  /// IPTV hosts must not receive NAS credentials.
+  /// auth. Reuses [isNasPlaybackOrigin] so scheme, host, and port matching
+  /// stays consistent with [PlayerScreen] and [PlayerSessionCoordinator].
   bool _isNasHostedUrl(String playUri) {
     final baseUrl = ref.read(preferencesManagerProvider).getBaseUrl();
-    if (baseUrl == null || baseUrl.isEmpty) return false;
-    final baseUri = Uri.tryParse(baseUrl);
-    final targetUri = Uri.tryParse(playUri);
-    if (baseUri == null || targetUri == null) return false;
-    final baseHost = baseUri.host;
-    if (baseHost.isEmpty) return false;
-    return targetUri.host == baseHost && targetUri.port == baseUri.port;
+    return isNasPlaybackOrigin(baseUrl, playUri);
   }
 
   // ---------------------------------------------------------------- records
@@ -1519,6 +1514,22 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
     );
     unawaited(_applyWindowAspectRatio());
   }
+}
+
+/// Builds HTTP headers for opening a live channel URL.
+///
+/// Only attaches NAS credentials when [playUri] matches the configured NAS
+/// [baseUrl] origin (`scheme + host + port`) via [isNasPlaybackOrigin].
+@visibleForTesting
+Map<String, String> buildLivePlaybackHttpHeaders({
+  required String? baseUrl,
+  required String playUri,
+  required Map<String, String> Function() buildNasHeaders,
+}) {
+  if (isNasPlaybackOrigin(baseUrl, playUri)) {
+    return buildNasHeaders();
+  }
+  return const <String, String>{};
 }
 
 /// Top overlay bar for [LivePlayerScreen], keeping the back button, title, and
