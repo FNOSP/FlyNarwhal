@@ -55,6 +55,12 @@ const _kPackages = <String, _Package>{
     poolPath: 'pool/universe/m/mpv/libmpv2_0.37.0-1ubuntu4_amd64.deb',
     sha256: '12ea9d67e291a90cea5b7497f3f9d196643bf2e85ad17cb683e9c7ad18981c00',
   ),
+  // Lua runtime for mpv's built-in scripts. Ubuntu's libmpv2 links
+  // liblua5.2.so.0; LuaJIT is only used by Arch's system libmpv.
+  'liblua5.2-0': _Package(
+    poolPath: 'pool/universe/l/lua5.2/liblua5.2-0_5.2.4-3build2_amd64.deb',
+    sha256: 'b030bc0bea32fe27dfb70a31e14491b6ab767379811877e6497af28338eab5d8',
+  ),
   'libavcodec60': _Package(
     poolPath: 'pool/universe/f/ffmpeg/libavcodec60_6.1.1-3ubuntu5_amd64.deb',
     sha256: '970d92c1697f762235af439d72df8c6cb492be45050a1a00bbe0d0842a137f93',
@@ -140,6 +146,12 @@ const _kArm64Packages = <String, _Package>{
   'libmpv2': _Package(
     poolPath: 'pool/universe/m/mpv/libmpv2_0.37.0-1ubuntu4_arm64.deb',
     sha256: 'e1ef60f012966ce5ecb5747181176a85e9c26fd5c8f4a715fe8384fe65f1ed05',
+  ),
+  // Lua runtime for mpv's built-in scripts. Ubuntu's libmpv2 links
+  // liblua5.2.so.0; LuaJIT is only used by Arch's system libmpv.
+  'liblua5.2-0': _Package(
+    poolPath: 'pool/universe/l/lua5.2/liblua5.2-0_5.2.4-3build2_arm64.deb',
+    sha256: '0b813a3869bb39f65e9cdbf8c59bfd48ec2a872df7776b176d7641a27d0abb76',
   ),
   'libavcodec60': _Package(
     poolPath: 'pool/universe/f/ffmpeg/libavcodec60_6.1.1-3ubuntu5_arm64.deb',
