@@ -20,6 +20,15 @@ apply_standard_settings(${BINARY_NAME})
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
 # Add dependency libraries. Add any application-specific dependencies here.
+# Force libgcc_s.so.1 ahead of libflutter_linux_gtk.so in DT_NEEDED: Flutter's
+# Linux engine exports LLVM's _Unwind_RaiseException globally, which crashes
+# libluajit (pulled in by system libmpv's lua/stats & lua/console threads) with
+# SIGSEGV whenever Lua unwinds an internal pcall error.
+target_link_options(${BINARY_NAME} BEFORE PRIVATE
+  "LINKER:--no-as-needed"
+  "-lgcc_s"
+  "LINKER:--as-needed"
+)
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
 
