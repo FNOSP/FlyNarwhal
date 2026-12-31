@@ -292,6 +292,20 @@ jobs:
             cygpath -w "$llvm_bin" >> "$GITHUB_PATH"
           fi
 
+      - name: Select Xcode 26.2 (macOS SDK 26)
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -d /Applications/Xcode_26.2.app ]; then
+            XCODE_APP=/Applications/Xcode_26.2.app
+          else
+            XCODE_APP="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)"
+          fi
+          echo "Selecting $XCODE_APP"
+          sudo xcode-select --switch "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+
       - name: Build protected release bundle
         env:
           MACOSX_DEPLOYMENT_TARGET: ${{ matrix.platform == 'macos' && '14.0' || '' }}
