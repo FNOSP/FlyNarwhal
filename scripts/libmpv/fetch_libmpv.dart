@@ -207,10 +207,6 @@ Future<void> fetchMacos(Map<String, dynamic> lock) async {
   infoLibmpv('Staged pinned macOS libmpv ($tag) into ${frameworksDir.path}');
 }
 
-void failLibmpvArch(List<String> got, List<String> expected) {
-  failLibmpv('Bundle architectures $got != expected $expected');
-}
-
 void ensureSymlinks(String macosDir) {
   final xcfDir = Directory('$macosDir/Frameworks/Mpv.xcframework');
   if (!xcfDir.existsSync()) {
