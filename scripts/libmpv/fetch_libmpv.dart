@@ -158,8 +158,13 @@ Future<void> fetchMacos(Map<String, dynamic> lock) async {
       'Bundle clientApiVersion $apiVersion < required ${cfg['minClientApiVersion']}',
     );
   }
-  if ((manifest['minOS'] ?? '').toString() != (cfg['minOS'] as String)) {
-    failLibmpv('Bundle minOS ${manifest['minOS']} != expected ${cfg['minOS']}');
+  final bundleMinOs = (manifest['minOS'] ?? '').toString();
+  if (bundleMinOs.isEmpty ||
+      compareVersionStrings(bundleMinOs, cfg['minOS'] as String) > 0) {
+    failLibmpv(
+      'Bundle minOS $bundleMinOs exceeds required ${cfg['minOS']} '
+      '(bundle would not run on macOS ${cfg['minOS']})',
+    );
   }
   final features = (manifest['features'] as Map?) ?? const {};
   if (features['gpuNext'] != true || features['openglRenderAPI'] != true) {
