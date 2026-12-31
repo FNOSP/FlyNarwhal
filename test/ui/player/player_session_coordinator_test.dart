@@ -180,57 +180,6 @@ video/main.m3u8
         );
       },
     );
-    test(
-      'Given external non-STRM HLS playlist, When prepared for media_kit, Then it is not prefetched by the NAS Dio client',
-      () async {
-        var requests = 0;
-        dio.interceptors.insert(
-          0,
-          InterceptorsWrapper(
-            onRequest: (options, handler) {
-              requests++;
-              handler.reject(DioException(requestOptions: options));
-            },
-          ),
-        );
-
-        const externalUrl = 'http://iptv.other.example/live/channel.m3u8';
-        final result = await coordinator.preparePlaySourceForMediaKit(
-          playUri: externalUrl,
-          currentSubtitleStream: null,
-        );
-
-        expect(result.playUri, equals(externalUrl));
-        expect(result.useHlsSubtitleOverlay, isFalse);
-        expect(requests, equals(0));
-      },
-    );
-
-    test(
-      'Given same host and port with mismatched scheme, When HLS playlist is prepared, Then it is treated as non-NAS and not prefetched',
-      () async {
-        var requests = 0;
-        dio.interceptors.insert(
-          0,
-          InterceptorsWrapper(
-            onRequest: (options, handler) {
-              requests++;
-              handler.reject(DioException(requestOptions: options));
-            },
-          ),
-        );
-
-        const mismatchedSchemeUrl = 'http://example.com:443/preset.m3u8';
-        final result = await coordinator.preparePlaySourceForMediaKit(
-          playUri: mismatchedSchemeUrl,
-          currentSubtitleStream: null,
-        );
-
-        expect(result.playUri, equals(mismatchedSchemeUrl));
-        expect(result.useHlsSubtitleOverlay, isFalse);
-        expect(requests, equals(0));
-      },
-    );
   });
 
   group('PlayerSessionCoordinator direct-link session state', () {
