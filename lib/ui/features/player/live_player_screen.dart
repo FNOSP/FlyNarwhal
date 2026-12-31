@@ -34,6 +34,7 @@ import 'services/player_service.dart';
 import 'utils/player_volume_helper.dart';
 import 'widgets/channel_select_flyout.dart';
 import 'widgets/fullscreen_control.dart';
+import 'widgets/playback_debug_overlay.dart';
 import 'widgets/player_action_button.dart';
 import 'widgets/volume_control.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
@@ -84,6 +85,7 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   bool _isFullscreen = false;
   bool _isPipMode = false;
   bool _isPipHovered = false;
+  bool _isDebugOverlayVisible = false;
   String? _errorMessage;
 
   PlayInfoResponse? _playInfo;
@@ -643,6 +645,13 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.f3) {
+      if (ref.read(settingsProvider).videoDebugEnabled) {
+        _toggleDebugOverlay();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
     if (event.logicalKey == LogicalKeyboardKey.space) {
       _togglePlayPause();
       return KeyEventResult.handled;
@@ -655,6 +664,11 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   }
 
   // ---------------------------------------------------------------- overlay
+
+  void _toggleDebugOverlay() {
+    if (!ref.read(settingsProvider).videoDebugEnabled) return;
+    setState(() => _isDebugOverlayVisible = !_isDebugOverlayVisible);
+  }
 
   void _showUi() {
     _overlayController.showUi(isPlaying: _isPlaying);
@@ -692,6 +706,9 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   @override
   Widget build(BuildContext context) {
     final overlayState = ref.watch(playerOverlayControllerProvider);
+    final isVideoDebugEnabled = ref.watch(
+      settingsProvider.select((s) => s.videoDebugEnabled),
+    );
     _scheduleMacOSWindowButtonsSync(visible: overlayState.isUiVisible);
     final playerCursor =
         _isInitialized && !_isPipMode && !overlayState.isUiVisible
@@ -822,7 +839,9 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
                           top: 0,
                           left: 0,
                           right: 0,
-                          child: _buildTopBar(),
+                          child: _buildTopBar(
+                            isVideoDebugEnabled: isVideoDebugEnabled,
+                          ),
                         ),
                         Positioned(
                           bottom: 0,
@@ -876,6 +895,21 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
                   ),
                 ),
               ),
+            if (isVideoDebugEnabled &&
+                _isInitialized &&
+                !_isPipMode &&
+                _isDebugOverlayVisible)
+              Positioned(
+                top: 64,
+                left: 16,
+                child: PlaybackDebugOverlay(
+                  player: _player,
+                  videoController: _videoController,
+                  visible: _isDebugOverlayVisible,
+                  requestedDecodeMode:
+                      ref.read(playerSettingsManagerProvider).getDecodeMode(),
+                ),
+              ),
             if (_isInitialized && _isPipMode) _buildPipOverlay(),
           ],
         ),
@@ -891,7 +925,13 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   /// was already fullscreen).
   bool get _needsTrafficLightInset => _isMacOS && !_isFullscreen;
 
-  Widget _buildTopBar({bool showLiveMeta = true}) {
+  Widget _buildTopBar({
+    bool showLiveMeta = true,
+    bool isVideoDebugEnabled = false,
+  }) {
+    final isWindowsStyle = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux);
     return LivePlayerTopBar(
       title: _playInfo?.item.title ?? '',
       liveBadgeText: _l10n.playerLive,
@@ -899,6 +939,20 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
       isMacOS: _isMacOS,
       needsTrafficLightInset: _needsTrafficLightInset,
       backButton: _buildBackButton(),
+      debugButton: showLiveMeta && isVideoDebugEnabled
+          ? PlayerActionButton.icon(
+              key: const ValueKey('live-debug-overlay-button'),
+              iconData: FluentIcons.bug,
+              onPressed: _toggleDebugOverlay,
+              tooltip: _l10n.playerDebugOverlayTooltip,
+              size: _isMacOS ? 30 : 34,
+              iconSize: isWindowsStyle || _isMacOS ? 16 : 18,
+              color: _isDebugOverlayVisible
+                  ? const Color(0xFF4ADE80)
+                  : Colors.white,
+              borderRadius: playerTopBarActionBorderRadius,
+            )
+          : null,
     );
   }
 
@@ -1628,6 +1682,7 @@ class LivePlayerTopBar extends StatelessWidget {
   final bool isMacOS;
   final bool needsTrafficLightInset;
   final Widget backButton;
+  final Widget? debugButton;
 
   const LivePlayerTopBar({
     super.key,
@@ -1637,6 +1692,7 @@ class LivePlayerTopBar extends StatelessWidget {
     required this.isMacOS,
     required this.needsTrafficLightInset,
     required this.backButton,
+    this.debugButton,
   });
 
   @override
@@ -1717,6 +1773,10 @@ class LivePlayerTopBar extends StatelessWidget {
                     iconSize: isWindowsStyle || isMacOS ? 16 : 18,
                     borderRadius: playerTopBarActionBorderRadius,
                   ),
+                  if (debugButton != null) ...[
+                    const SizedBox(width: 4),
+                    debugButton!,
+                  ],
                   const SizedBox(width: 8),
                   const PlayerWindowCaptionControls(
                     keyPrefix: 'live-window',

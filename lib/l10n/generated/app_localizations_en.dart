@@ -4413,4 +4413,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsPrivacyProxyInvalidUrl =>
       'Enter a valid HTTPS proxy address';
+
+  @override
+  String get settingsGeneralVideoDebug => 'Video debug';
+
+  @override
+  String get settingsGeneralVideoDebugCaption =>
+      'Show a debug button in the player top bar to view live FPS, hardware decoding, and playback stats';
+
+  @override
+  String get playerDebugOverlayTooltip => 'Video debug info (F3)';
 }

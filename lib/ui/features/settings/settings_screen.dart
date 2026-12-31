@@ -1158,6 +1158,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                           ),
                                         ),
                                       ),
+                                      CardExpanderItem(
+                                        key: const ValueKey(
+                                          'settings-general-video-debug',
+                                        ),
+                                        icon: const Icon(FluentIcons.bug),
+                                        heading: Text(
+                                          l10n.settingsGeneralVideoDebug,
+                                        ),
+                                        caption: Text(
+                                          l10n.settingsGeneralVideoDebugCaption,
+                                        ),
+                                        trailing: SettingsGlassSwitch(
+                                          key: const ValueKey(
+                                            'settings-general-video-debug-switch',
+                                          ),
+                                          semanticLabel:
+                                              l10n.settingsGeneralVideoDebug,
+                                          value: settings.videoDebugEnabled,
+                                          onChanged: settingsNotifier
+                                              .setVideoDebugEnabled,
+                                          content: Text(
+                                            settings.videoDebugEnabled
+                                                ? l10n.settingsAboutOpen
+                                                : l10n.settingsAboutClose,
+                                          ),
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ],

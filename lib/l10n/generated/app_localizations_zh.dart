@@ -4259,6 +4259,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsPrivacyProxyInvalidUrl => '请输入有效的 HTTPS 代理地址';
+
+  @override
+  String get settingsGeneralVideoDebug => '视频调试';
+
+  @override
+  String get settingsGeneralVideoDebugCaption =>
+      '开启后在播放器顶部栏显示调试按钮，点击可查看帧率、硬解等实时信息';
+
+  @override
+  String get playerDebugOverlayTooltip => '视频调试信息 (F3)';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -8514,4 +8524,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsPrivacyProxyInvalidUrl => '請輸入有效的 HTTPS 代理位址';
+
+  @override
+  String get settingsGeneralVideoDebug => '視訊除錯';
+
+  @override
+  String get settingsGeneralVideoDebugCaption =>
+      '開啟後在播放器頂部列顯示除錯按鈕，點擊可檢視幀率、硬解等即時資訊';
+
+  @override
+  String get playerDebugOverlayTooltip => '視訊除錯資訊 (F3)';
 }

@@ -735,6 +735,7 @@ class SettingsState {
   final String flyNarwhalServerBaseUrl;
   final bool hasFlyNarwhalAuthCode;
   final bool playerDetailsLiquidGlass;
+  final bool videoDebugEnabled;
   final bool shellFrostedGlass;
   final AppearanceTheme appearanceTheme;
   final List<CustomAppearance> customThemes;
@@ -777,6 +778,7 @@ class SettingsState {
     required this.flyNarwhalServerBaseUrl,
     required this.hasFlyNarwhalAuthCode,
     this.playerDetailsLiquidGlass = true,
+    this.videoDebugEnabled = false,
     this.shellFrostedGlass = true,
     this.appearanceTheme = AppearanceTheme.carbon,
     this.customThemes = const [],
@@ -805,6 +807,7 @@ class SettingsState {
     String? flyNarwhalServerBaseUrl,
     bool? hasFlyNarwhalAuthCode,
     bool? playerDetailsLiquidGlass,
+    bool? videoDebugEnabled,
     bool? shellFrostedGlass,
     AppearanceTheme? appearanceTheme,
     List<CustomAppearance>? customThemes,
@@ -831,6 +834,7 @@ class SettingsState {
           hasFlyNarwhalAuthCode ?? this.hasFlyNarwhalAuthCode,
       playerDetailsLiquidGlass:
           playerDetailsLiquidGlass ?? this.playerDetailsLiquidGlass,
+      videoDebugEnabled: videoDebugEnabled ?? this.videoDebugEnabled,
       shellFrostedGlass: shellFrostedGlass ?? this.shellFrostedGlass,
       appearanceTheme: appearanceTheme ?? this.appearanceTheme,
       customThemes: customThemes ?? this.customThemes,
@@ -865,6 +869,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
           playerDetailsLiquidGlass: _prefs.getPlayerDetailsLiquidGlass(
             userGuid: userGuid,
           ),
+          videoDebugEnabled: _prefs.getVideoDebugEnabled(userGuid: userGuid),
           shellFrostedGlass: _prefs.getShellFrostedGlass(userGuid: userGuid),
           appearanceTheme: _initialAppearance(_prefs, userGuid),
           customThemes: CustomAppearance.decode(
@@ -1123,6 +1128,11 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     if (userGuid == null) return;
     await _prefs.saveShellFrostedGlass(value, userGuid: userGuid);
     if (mounted) state = state.copyWith(shellFrostedGlass: value);
+  }
+
+  Future<void> setVideoDebugEnabled(bool value) async {
+    await _prefs.saveVideoDebugEnabled(value, userGuid: _userGuid);
+    if (mounted) state = state.copyWith(videoDebugEnabled: value);
   }
 
   Future<void> setUiFontScale(String value) async {
