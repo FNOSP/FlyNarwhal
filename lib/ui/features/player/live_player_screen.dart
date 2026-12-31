@@ -654,7 +654,7 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
                         controls: NoVideoControls,
                         fit: _isPipMode ? BoxFit.cover : BoxFit.contain,
                       )
-                    : const SizedBox.shrink(),
+                    : const SizedBox.expand(),
               ),
             ),
             if ((_isLoading || (_isInitialized && _isBuffering)) &&
@@ -706,85 +706,93 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
               ),
             if (!_isInitialized && !_isPipMode)
               Positioned(
-                top: _needsTrafficLightInset ? 12.0 : 6.0,
-                left: 16 + (_needsTrafficLightInset ? 72.0 : 0.0),
-                child: _buildBackButton(),
+                top: 0,
+                left: 0,
+                right: 0,
+                child: _buildTopBar(showLiveMeta: false),
               ),
             if (_isInitialized && !_isPipMode)
-              AnimatedOpacity(
-                opacity: overlayState.isUiVisible ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 200),
-                child: IgnorePointer(
-                  ignoring: !overlayState.isUiVisible,
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: Container(
-                          height: 112,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.black.withValues(alpha: 0.7),
-                                Colors.transparent,
-                              ],
+              Positioned.fill(
+                child: AnimatedOpacity(
+                  opacity: overlayState.isUiVisible ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 200),
+                  child: IgnorePointer(
+                    ignoring: !overlayState.isUiVisible,
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: Container(
+                            height: 112,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.black.withValues(alpha: 0.7),
+                                  Colors.transparent,
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: _buildTopBar(),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        child: Container(
-                          height: 96,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                Colors.black.withValues(alpha: 0.7),
-                              ],
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: _buildTopBar(),
+                        ),
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: Container(
+                            height: 96,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.black.withValues(alpha: 0.7),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        child: MouseRegion(
-                          onEnter: (_) {
-                            _overlayController.setHovered(
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: MouseRegion(
+                            onEnter: (_) {
+                              _overlayController.setHovered(
+                                PlayerHoverZone.bottomControls,
+                                true,
+                              );
+                              _showUi();
+                            },
+                            onExit: (_) => _overlayController.setHovered(
                               PlayerHoverZone.bottomControls,
-                              true,
-                            );
-                            _showUi();
-                          },
-                          onExit: (_) => _overlayController.setHovered(
-                            PlayerHoverZone.bottomControls,
-                            false,
-                          ),
-                          child: SafeArea(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                              child: _buildBottomBar(overlayState),
+                              false,
+                            ),
+                            child: SafeArea(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  0,
+                                  16,
+                                  16,
+                                ),
+                                child: _buildBottomBar(overlayState),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -803,70 +811,14 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   /// was already fullscreen).
   bool get _needsTrafficLightInset => _isMacOS && !_isFullscreen;
 
-  Widget _buildTopBar() {
-    final leftInset = _needsTrafficLightInset ? 72.0 : 0.0;
-    final topPadding = _needsTrafficLightInset ? 12.0 : 6.0;
-    final topBarContentHeight = _isMacOS ? 30.0 : 36.0;
-    // Size the strip for the taller windowed layout so the back button is
-    // never clipped while [_needsTrafficLightInset] swaps.
-    final topBarDragHeight = (_isMacOS ? 12.0 : 6.0) + topBarContentHeight;
-    final title = _playInfo?.item.title ?? '';
-
-    return SafeArea(
-      child: SizedBox(
-        height: topBarDragHeight,
-        child: Stack(
-          children: [
-            const Positioned.fill(
-              child: DragToMoveArea(child: SizedBox.expand()),
-            ),
-            Positioned(
-              top: topPadding,
-              left: 16,
-              right: 16,
-              height: topBarContentHeight,
-              child: Row(
-                children: [
-                  SizedBox(width: leftInset),
-                  _buildBackButton(),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: g2Decoration(
-                      color: const Color(0xFF3B82F6),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      _l10n.playerLive,
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const PlayerWindowCaptionControls(
-                    keyPrefix: 'live-window',
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+  Widget _buildTopBar({bool showLiveMeta = true}) {
+    return LivePlayerTopBar(
+      title: _playInfo?.item.title ?? '',
+      liveBadgeText: _l10n.playerLive,
+      showLiveMeta: showLiveMeta,
+      isMacOS: _isMacOS,
+      needsTrafficLightInset: _needsTrafficLightInset,
+      backButton: _buildBackButton(),
     );
   }
 
@@ -1566,5 +1518,119 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
       ref.read(playerSettingsManagerProvider).setPlayerWindowMaximized(false),
     );
     unawaited(_applyWindowAspectRatio());
+  }
+}
+
+/// Top overlay bar for [LivePlayerScreen], keeping the back button, title, and
+/// live badge on the left while anchoring pin and window caption controls
+/// (minimize / maximize / close) to the top-right corner.
+@visibleForTesting
+class LivePlayerTopBar extends StatelessWidget {
+  final String title;
+  final String liveBadgeText;
+  final bool showLiveMeta;
+  final bool isMacOS;
+  final bool needsTrafficLightInset;
+  final Widget backButton;
+
+  const LivePlayerTopBar({
+    super.key,
+    required this.title,
+    required this.liveBadgeText,
+    required this.showLiveMeta,
+    required this.isMacOS,
+    required this.needsTrafficLightInset,
+    required this.backButton,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final leftInset = needsTrafficLightInset ? 72.0 : 0.0;
+    final topPadding = needsTrafficLightInset ? 12.0 : 6.0;
+    final topBarContentHeight = isMacOS ? 30.0 : 36.0;
+    // Size the strip for the taller windowed layout so the back button is
+    // never clipped while [needsTrafficLightInset] swaps.
+    final topBarDragHeight = (isMacOS ? 12.0 : 6.0) + topBarContentHeight;
+    final isWindowsStyle = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux);
+
+    return SafeArea(
+      child: SizedBox(
+        height: topBarDragHeight,
+        child: Stack(
+          children: [
+            const Positioned.fill(
+              child: DragToMoveArea(child: SizedBox.expand()),
+            ),
+            Positioned(
+              top: topPadding,
+              left: 16,
+              right: 16,
+              height: topBarContentHeight,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        SizedBox(width: leftInset),
+                        backButton,
+                        if (showLiveMeta) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            key: const ValueKey('live-status-badge'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: g2Decoration(
+                              color: const Color(0xFF3B82F6),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              liveBadgeText,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  WindowCaptionPinButton(
+                    key: const ValueKey('live-window-caption-pin-button'),
+                    brightness: Brightness.dark,
+                    compact: isWindowsStyle,
+                    buttonSize: isMacOS ? 30 : 34,
+                    iconSize: isWindowsStyle || isMacOS ? 16 : 18,
+                    borderRadius: playerTopBarActionBorderRadius,
+                  ),
+                  const SizedBox(width: 8),
+                  const PlayerWindowCaptionControls(
+                    keyPrefix: 'live-window',
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
