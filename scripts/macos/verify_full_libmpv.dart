@@ -155,13 +155,12 @@ Future<bool> _probeRuntimeClientApi(String mpvBinary, String minApi) async {
   // run it with DYLD_FRAMEWORK_PATH pointing at Contents/Frameworks so dyld
   // resolves Mpv.framework and all sibling frameworks from the bundle.
   final frameworksDir = Directory(mpvBinary).parent.parent.parent.parent.path;
-  final headersDir = '$frameworksDir/Mpv.framework/Versions/A/Headers/mpv';
   final tmp = await Directory.systemTemp.createTemp('fly_narwhal_mpv_probe');
   try {
     final src = File('${tmp.path}/probe.c');
     await src.writeAsString('''
 #include <stdio.h>
-#include <mpv/client.h>
+extern unsigned long mpv_client_api_version(void);
 int main(void) {
   unsigned long v = mpv_client_api_version();
   printf("%lu.%lu\\n", v >> 16, v & 0xFFFF);
@@ -171,7 +170,6 @@ int main(void) {
     final exe = '${tmp.path}/probe';
     final compile = await Process.run('clang', [
       '-mmacosx-version-min=14.0',
-      '-I$headersDir',
       src.path,
       '-F$frameworksDir',
       '-framework',
