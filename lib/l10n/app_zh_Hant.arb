@@ -4268,5 +4268,17 @@
   "settingsPrivacyProxyInvalidUrl": "請輸入有效的 HTTPS 代理位址",
   "@settingsPrivacyProxyInvalidUrl": {
     "description": "Inline validation message shown for an invalid proxy URL."
+  },
+  "settingsGeneralVideoDebug": "視訊除錯",
+  "@settingsGeneralVideoDebug": {
+    "description": "Label for the video debug toggle in General settings."
+  },
+  "settingsGeneralVideoDebugCaption": "開啟後在播放器頂部列顯示除錯按鈕，點擊可檢視幀率、硬解等即時資訊",
+  "@settingsGeneralVideoDebugCaption": {
+    "description": "Caption explaining the video debug toggle in General settings."
+  },
+  "playerDebugOverlayTooltip": "視訊除錯資訊 (F3)",
+  "@playerDebugOverlayTooltip": {
+    "description": "Tooltip for the player top bar video debug overlay toggle button."
   }
 }

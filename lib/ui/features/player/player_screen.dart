@@ -91,6 +91,7 @@ import 'widgets/player_settings_menu.dart';
 import 'widgets/skip_intro_prompt.dart';
 import 'widgets/skip_outro_prompt.dart';
 import 'widgets/playback_end_overlay.dart';
+import 'widgets/playback_debug_overlay.dart';
 import 'widgets/playback_details_morph.dart';
 import 'widgets/playback_details_overlay.dart';
 import 'widgets/playback_details_glass_warm_up.dart';
@@ -301,6 +302,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   bool _showAddNasSubtitleDialog = false;
   bool _isUploadingLocalSubtitle = false;
   bool _isSubtitleSwitching = false;
+  bool _isDebugOverlayVisible = false;
   bool _isPlaybackDetailsVisible = false;
   MediaTranscodeResponse? _playbackDetailsTranscodeStatus;
   Timer? _playbackDetailsRefreshTimer;
@@ -5512,6 +5514,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.f3) {
+      if (ref.read(settingsProvider).videoDebugEnabled) {
+        _toggleDebugOverlay();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
     if (_isSystemVolumeShortcut(event)) {
       return KeyEventResult.ignored;
     }
@@ -7392,6 +7401,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final subtitleSettings = ref.watch(subtitleSettingsProvider);
     final danmakuState = ref.watch(danmakuControllerProvider);
     final overlayState = ref.watch(playerOverlayControllerProvider);
+    final isVideoDebugEnabled = ref.watch(
+      settingsProvider.select((s) => s.videoDebugEnabled),
+    );
     // 字幕与弹幕跟界面语言使用同一字体族（繁体需要 TC 字形）。
     final playerFontFamily = AppFonts.primaryFor(
       ref.watch(settingsProvider.select((s) => s.language)),
@@ -7530,7 +7542,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       top: 0,
                       left: 0,
                       right: 0,
-                      child: _buildTopBar(),
+                      child: _buildTopBar(
+                        isVideoDebugEnabled: isVideoDebugEnabled,
+                      ),
                     ),
                     Positioned(
                       bottom: 0,
@@ -7673,6 +7687,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     ),
                   );
                 },
+              ),
+            ),
+          if (isVideoDebugEnabled &&
+              _isInitialized &&
+              !_isPipMode &&
+              _isDebugOverlayVisible)
+            Positioned(
+              top: 64,
+              left: 16,
+              child: PlaybackDebugOverlay(
+                player: _player,
+                videoController: _videoController,
+                visible: _isDebugOverlayVisible,
+                requestedDecodeMode: _decodeMode,
               ),
             ),
           if (_isInitialized && _isPipMode) _buildPipOverlay(),
@@ -8578,6 +8606,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
+  void _toggleDebugOverlay() {
+    if (!ref.read(settingsProvider).videoDebugEnabled) return;
+    setState(() => _isDebugOverlayVisible = !_isDebugOverlayVisible);
+  }
+
   void _togglePlaybackDetails() {
     if (_isPlaybackDetailsVisible) {
       _closePlaybackDetails();
@@ -8714,7 +8747,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   /// while the traffic lights sat at the true corner.
   bool get _needsTrafficLightInset => _isMacOS && !_isFullscreen;
 
-  Widget _buildTopBar() {
+  Widget _buildTopBar({required bool isVideoDebugEnabled}) {
     final leftInset = _needsTrafficLightInset ? 72.0 : 0.0;
     final topPadding = _needsTrafficLightInset ? 12.0 : 6.0;
     final topBarContentHeight = _isMacOS ? 30.0 : 36.0;
@@ -8783,6 +8816,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           iconSize: isWindowsStyle || _isMacOS ? 16 : 18,
                           borderRadius: playerTopBarActionBorderRadius,
                         ),
+                        if (isVideoDebugEnabled) ...[
+                          const SizedBox(width: 4),
+                          PlayerActionButton.icon(
+                            key: const ValueKey('player-debug-overlay-button'),
+                            iconData: FluentIcons.bug,
+                            onPressed: _toggleDebugOverlay,
+                            tooltip: _l10n.playerDebugOverlayTooltip,
+                            size: _isMacOS ? 30 : 34,
+                            iconSize: isWindowsStyle || _isMacOS ? 16 : 18,
+                            color: _isDebugOverlayVisible
+                                ? const Color(0xFF4ADE80)
+                                : Colors.white,
+                            borderRadius: playerTopBarActionBorderRadius,
+                          ),
+                        ],
                         if (!_isLocalMode) ...[
                           const SizedBox(width: 4),
                           // The GlobalKey lets the playback details morph

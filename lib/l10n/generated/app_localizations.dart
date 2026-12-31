@@ -7867,6 +7867,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'请输入有效的 HTTPS 代理地址'**
   String get settingsPrivacyProxyInvalidUrl;
+
+  /// Label for the video debug toggle in General settings.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频调试'**
+  String get settingsGeneralVideoDebug;
+
+  /// Caption explaining the video debug toggle in General settings.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后在播放器顶部栏显示调试按钮，点击可查看帧率、硬解等实时信息'**
+  String get settingsGeneralVideoDebugCaption;
+
+  /// Tooltip for the player top bar video debug overlay toggle button.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频调试信息 (F3)'**
+  String get playerDebugOverlayTooltip;
 }
 
 class _AppLocalizationsDelegate

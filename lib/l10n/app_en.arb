@@ -4306,5 +4306,17 @@
   "settingsPrivacyProxyInvalidUrl": "Enter a valid HTTPS proxy address",
   "@settingsPrivacyProxyInvalidUrl": {
     "description": "Inline validation message shown for an invalid proxy URL."
+  },
+  "settingsGeneralVideoDebug": "Video debug",
+  "@settingsGeneralVideoDebug": {
+    "description": "Label for the video debug toggle in General settings."
+  },
+  "settingsGeneralVideoDebugCaption": "Show a debug button in the player top bar to view live FPS, hardware decoding, and playback stats",
+  "@settingsGeneralVideoDebugCaption": {
+    "description": "Caption explaining the video debug toggle in General settings."
+  },
+  "playerDebugOverlayTooltip": "Video debug info (F3)",
+  "@playerDebugOverlayTooltip": {
+    "description": "Tooltip for the player top bar video debug overlay toggle button."
   }
 }

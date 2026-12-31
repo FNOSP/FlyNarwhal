@@ -9,6 +9,7 @@ void main() {
     Widget buildHarness({
       required String title,
       bool showLiveMeta = true,
+      Widget? debugButton,
     }) {
       return FluentApp(
         localizationsDelegates: const [
@@ -34,6 +35,7 @@ void main() {
                   width: 34,
                   height: 34,
                 ),
+                debugButton: debugButton,
               ),
             ),
           ],
@@ -131,6 +133,48 @@ void main() {
           find.byKey(const ValueKey('live-window-close-button')),
         );
         expect(closeRect.right, closeTo(1000 - 16, 1.0));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'keeps debug button between pin and window caption controls anchored at top-right',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        await tester.binding.setSurfaceSize(const Size(1280, 720));
+        addTearDown(() async {
+          debugDefaultTargetPlatformOverride = null;
+          await tester.binding.setSurfaceSize(null);
+        });
+
+        await tester.pumpWidget(
+          buildHarness(
+            title: 'CCTV-1',
+            debugButton: const SizedBox(
+              key: ValueKey('live-debug-overlay-button'),
+              width: 34,
+              height: 34,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final pinRect = tester.getRect(
+          find.byKey(const ValueKey('live-window-caption-pin-button')),
+        );
+        final debugRect = tester.getRect(
+          find.byKey(const ValueKey('live-debug-overlay-button')),
+        );
+        final minimizeRect = tester.getRect(
+          find.byKey(const ValueKey('live-window-minimize-button')),
+        );
+        final closeRect = tester.getRect(
+          find.byKey(const ValueKey('live-window-close-button')),
+        );
+
+        expect(pinRect.right, lessThan(debugRect.left));
+        expect(debugRect.right, lessThan(minimizeRect.left));
+        expect(closeRect.right, closeTo(1280 - 16, 1.0));
         expect(tester.takeException(), isNull);
       },
     );
