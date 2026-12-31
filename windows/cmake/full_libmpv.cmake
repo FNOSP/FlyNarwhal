@@ -1,3 +1,7 @@
+# Capture this module's directory at file scope: inside a function CMake's
+# CMAKE_CURRENT_LIST_DIR points to the caller's directory, not this file.
+set(_FULL_LIBMPV_MODULE_DIR "${CMAKE_CURRENT_LIST_DIR}")
+
 function(ensure_full_libmpv_windows)
   # Pinned libmpv gpu-next (D3D11 render API, Client API >= 2.8) package built
   # and published by Jankin-Wu/fly-narwhal-libmpv CI.
@@ -11,7 +15,7 @@ function(ensure_full_libmpv_windows)
     message(FATAL_ERROR "[libmpv] CMake >= 3.19 is required to read libmpv.lock.json (found ${CMAKE_VERSION})")
   endif()
 
-  set(MPV_LOCK_FILE "${CMAKE_CURRENT_LIST_DIR}/../../scripts/libmpv/libmpv.lock.json")
+  set(MPV_LOCK_FILE "${_FULL_LIBMPV_MODULE_DIR}/../../scripts/libmpv/libmpv.lock.json")
   if(NOT EXISTS "${MPV_LOCK_FILE}")
     message(FATAL_ERROR "[libmpv] Lock file missing: ${MPV_LOCK_FILE}")
   endif()
