@@ -28,6 +28,7 @@ import 'controllers/pip_window_mode_controller.dart';
 import 'controllers/player_overlay_controller.dart';
 import 'controllers/player_session_coordinator.dart';
 import 'controllers/player_window_aspect_ratio_controller.dart';
+import 'services/player_instance_context_service.dart';
 import 'services/player_service.dart';
 import 'utils/player_volume_helper.dart';
 import 'widgets/channel_select_flyout.dart';
@@ -180,11 +181,34 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
     super.dispose();
   }
 
+  Future<String> _resolveDecodeMode() async {
+    final savedDecodeMode =
+        ref.read(playerSettingsManagerProvider).getDecodeMode();
+    try {
+      final supportedApis = await ref
+          .read(playerInstanceContextServiceProvider)
+          .loadSupportedHwdecApis();
+      return sanitizePlayerDecodeMode(savedDecodeMode, supportedApis);
+    } catch (_) {
+      return sanitizePlayerDecodeMode(savedDecodeMode, const []);
+    }
+  }
+
   Future<void> _initializePlayer() async {
+    final decodeMode = await _resolveDecodeMode();
+    if (!mounted) return;
     final player = PlayerShutdown.create(const PlayerConfiguration(libass: true));
     if (player == null) return;
     _player = player;
-    _videoController = VideoController(player);
+    final platform = player.platform;
+    if (platform is NativePlayer) {
+      await platform.setProperty('hwdec', decodeMode);
+    }
+    if (!mounted || !identical(_player, player)) return;
+    _videoController = VideoController(
+      player,
+      configuration: VideoControllerConfiguration(hwdec: decodeMode),
+    );
 
     _playingSubscription = player.stream.playing.listen((isPlaying) {
       _watchTimeTracker.onPlaybackChanged(

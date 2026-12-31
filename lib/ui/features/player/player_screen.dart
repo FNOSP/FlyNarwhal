@@ -557,7 +557,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (!mounted || !identical(_player, player)) return;
     await _applyAudioOutputDevice(player);
     if (!mounted || !identical(_player, player)) return;
-    _videoController = VideoController(player);
+    // Pass the resolved decode mode into VideoControllerConfiguration; the
+    // default constructor leaves `hwdec` null and NativeVideoController later
+    // overwrites mpv's `hwdec` property back to `'auto'` on the next frame.
+    _videoController = VideoController(
+      player,
+      configuration: VideoControllerConfiguration(hwdec: _decodeMode),
+    );
     if (useBlendedPlaybackDetailsGlass) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !identical(_player, player)) return;
