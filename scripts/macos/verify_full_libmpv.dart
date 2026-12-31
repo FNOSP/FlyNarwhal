@@ -10,6 +10,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../libmpv/libmpv_common.dart';
+
 Future<int> main(List<String> arguments) async {
   final positional = arguments.where((a) => !a.startsWith('--')).toList();
   final allowSingleArch = arguments.contains('--allow-single-arch');
@@ -60,7 +62,7 @@ Future<int> main(List<String> arguments) async {
 
     final minOs = await _minimumMacosVersion(mpv.path);
     stdout.writeln('Mpv minOS: $minOs (expected $expectedMinOs)');
-    if (minOs != expectedMinOs) {
+    if (minOs == null || compareVersionStrings(minOs, expectedMinOs) > 0) {
       fail('Mpv minimum macOS version is $minOs, expected $expectedMinOs');
     }
   }
