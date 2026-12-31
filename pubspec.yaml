@@ -108,7 +108,7 @@ dependency_overrides:
     git:
       url: https://github.com/Jankin-Wu/media-kit.git
       path: media_kit_video
-      ref: 9f90a5ea4c8227adbb428f2cf96e5659b6a477df
+      ref: 00339eeaa1a4c979798204cd18f49c6e1de1bb36
   media_kit_libs_macos_video:
     path: third_party/media_kit_libs_macos_video_full
   media_kit_libs_windows_video:

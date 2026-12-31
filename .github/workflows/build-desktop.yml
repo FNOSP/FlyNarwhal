@@ -259,6 +259,27 @@ jobs:
           # path here rather than relying on PATH within the same step.
           /tmp/create-dmg-1.3.0/create-dmg --version
 
+      - name: Prefetch pinned libmpv (macOS)
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get
+          dart run scripts/libmpv/fetch_libmpv.dart macos
+
+      - name: Prefetch pinned libmpv (Windows)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cacheDir = Join-Path $env:RUNNER_TEMP 'libmpv-cache'
+          New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
+          Add-Content -Path $env:GITHUB_ENV -Value "FLY_NARWHAL_LIBMPV_CACHE=$cacheDir"
+          $env:FLY_NARWHAL_LIBMPV_CACHE = $cacheDir
+          flutter pub get
+          dart run scripts/libmpv/fetch_libmpv.dart windows ${{ matrix.architecture }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Resolve Git Bash and PE export tools (Windows)
         if: matrix.platform == 'windows'
         shell: bash
@@ -273,7 +294,7 @@ jobs:
 
       - name: Build protected release bundle
         env:
-          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.platform == 'macos' && '12.0' || '' }}
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.platform == 'macos' && '14.0' || '' }}
           FLY_NARWHAL_API_SECRET: ${{ secrets.FLY_NARWHAL_API_SECRET }}
           FLY_NARWHAL_API_SECRET_V2: ${{ secrets.FLY_NARWHAL_API_SECRET_V2 }}
           FLY_NARWHAL_SECRET: ${{ secrets.FLY_NARWHAL_SECRET }}

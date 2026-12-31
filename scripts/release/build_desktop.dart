@@ -78,11 +78,11 @@ Future<void> _runProtectedBuild({
     environment: <String, String>{
       ...Platform.environment,
       if (platform == 'macos') ...{
-        'MACOSX_DEPLOYMENT_TARGET': '12.0',
+        'MACOSX_DEPLOYMENT_TARGET': '14.0',
         'CGO_CFLAGS':
-            '${Platform.environment['CGO_CFLAGS'] ?? '-O2 -g'} -mmacosx-version-min=12.0',
+            '${Platform.environment['CGO_CFLAGS'] ?? '-O2 -g'} -mmacosx-version-min=14.0',
         'CGO_LDFLAGS':
-            '${Platform.environment['CGO_LDFLAGS'] ?? '-O2 -g'} -mmacosx-version-min=12.0',
+            '${Platform.environment['CGO_LDFLAGS'] ?? '-O2 -g'} -mmacosx-version-min=14.0',
       },
     },
     dryRun: dryRun,
@@ -108,7 +108,7 @@ Future<void> _runProtectedBuild({
     arguments: flutterArguments,
     environment: <String, String>{
       ...Platform.environment,
-      if (platform == 'macos') 'MACOSX_DEPLOYMENT_TARGET': '12.0',
+      if (platform == 'macos') 'MACOSX_DEPLOYMENT_TARGET': '14.0',
     },
     dryRun: dryRun,
   );
@@ -194,6 +194,16 @@ Future<void> _runProtectedBuild({
     );
   }
   if (platform == 'windows') {
+    await _runProcess(
+      executable: 'dart',
+      arguments: <String>[
+        'run',
+        'scripts/windows/verify_libmpv_bundle.dart',
+        bundleDirectory,
+        architecture,
+      ],
+      dryRun: false,
+    );
     await _runWindowsIdentityCheck(
       architecture: architecture,
       bundleDirectory: bundleDirectory,
@@ -463,8 +473,9 @@ Categories=AudioVideo;Player;
   // /usr/share/icons/hicolor/.../apps/fly-narwhal.png (from the Linux runner)
   final iconSource = File('linux/runner/resources/app_icon.png');
   if (await iconSource.exists()) {
-    final iconDir =
-        Directory('${stagingRoot.path}/usr/share/icons/hicolor/512x512/apps');
+    final iconDir = Directory(
+      '${stagingRoot.path}/usr/share/icons/hicolor/512x512/apps',
+    );
     await iconDir.create(recursive: true);
     await iconSource.copy('${iconDir.path}/fly-narwhal.png');
     desktopFile.writeAsStringSync(
@@ -736,10 +747,7 @@ Future<void> _validatePacmanPackage(File package) async {
     stdout.writeln('Skipping pacman validation on non-Linux host');
     return;
   }
-  final result = await Process.run(
-    'tar',
-    <String>['-tf', package.path],
-  );
+  final result = await Process.run('tar', <String>['-tf', package.path]);
   if (result.exitCode != 0) {
     _fail('tar validation failed for ${package.path}: ${result.stderr}');
   }
@@ -773,10 +781,7 @@ Future<void> _validateDebPackage(File deb) async {
     stdout.writeln('Skipping dpkg-deb validation on non-Linux host');
     return;
   }
-  final result = await Process.run(
-    'dpkg-deb',
-    <String>['--info', deb.path],
-  );
+  final result = await Process.run('dpkg-deb', <String>['--info', deb.path]);
   if (result.exitCode != 0) {
     _fail('dpkg-deb validation failed for ${deb.path}: ${result.stderr}');
   }
@@ -789,15 +794,13 @@ Future<void> _validateRpmPackage(File rpm, String architecture) async {
     stdout.writeln('Skipping rpm validation on non-Linux host');
     return;
   }
-  final result = await Process.run(
-    'rpm',
-    <String>['-qpi', rpm.path],
-  );
+  final result = await Process.run('rpm', <String>['-qpi', rpm.path]);
   if (result.exitCode != 0) {
     _fail('rpm validation failed for ${rpm.path}: ${result.stderr}');
   }
-  final expectedArch =
-      _updateArch(architecture) == 'aarch64' ? 'aarch64' : 'x86_64';
+  final expectedArch = _updateArch(architecture) == 'aarch64'
+      ? 'aarch64'
+      : 'x86_64';
   final output = result.stdout.toString();
   if (!output.contains('Architecture: $expectedArch')) {
     _fail(
@@ -874,13 +877,7 @@ Future<void> _runMacosAdHocSign(String bundleDirectory) async {
   stdout.writeln('Ad-hoc signing $appRoot...');
   await _runProcess(
     executable: 'codesign',
-    arguments: <String>[
-      '--force',
-      '--deep',
-      '--sign',
-      '-',
-      appRoot,
-    ],
+    arguments: <String>['--force', '--deep', '--sign', '-', appRoot],
     dryRun: false,
   );
 }
@@ -977,9 +974,9 @@ String _packageVersion() {
     // stopping before +build metadata. Asset filenames must embed the same
     // version the in-app updater parses from the release tag, so a prerelease
     // tag like v2.0.2-Alpha must produce _2.0.2-Alpha.dmg, not _2.0.2.dmg.
-    final match =
-        RegExp(r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)')
-            .firstMatch(line.trim());
+    final match = RegExp(
+      r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)',
+    ).firstMatch(line.trim());
     if (match != null) {
       return match.group(1)!;
     }

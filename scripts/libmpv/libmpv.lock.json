@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "macos": {
+    "repo": "Jankin-Wu/fly-narwhal-libmpv",
+    "tag": "libmpv-gpunext-macos-0.8.5",
+    "asset": "libmpv-gpu-next-macos-universal-0.8.5-gpu-next.tar.gz",
+    "archiveSha256": "PENDING_LIBMPV_RELEASE_SHA256",
+    "architectures": ["arm64", "x86_64"],
+    "minOS": "14.0",
+    "minClientApiVersion": "2.7",
+    "requirePgs": true,
+    "destinationSubdir": "third_party/media_kit_libs_macos_video_full/macos"
+  },
+  "windows": {
+    "repo": "Jankin-Wu/fly-narwhal-libmpv",
+    "tag": "libmpv-gpunext-2026.12.30-26d96d4092",
+    "targets": {
+      "x64": {
+        "asset": "mpv-dev-x86_64-20261230-git-26d96d4092.7z",
+        "archiveSha256": "1f418492202c4b0887e27ed0aa1c9416071d4c8632a89ae81067781b2bc7515f",
+        "dllSha256": "ed2047558e9f75a59da00f5f372e8e1e60f1473965fa5bff394cb392b8b053e6",
+        "clientApiVersion": "2.8"
+      },
+      "arm64": {
+        "asset": "mpv-dev-aarch64-20261230-git-26d96d4092.7z",
+        "archiveSha256": "77f5b27f1d8a8726beea84f932af57941d55cff12f8fb9728188755b6d9def5b",
+        "dllSha256": "b9e78f1913577091733d94d846743e7fd112d28f2d0b6a341a533b4d72560bbc",
+        "clientApiVersion": "2.8"
+      }
+    }
+  }
+}

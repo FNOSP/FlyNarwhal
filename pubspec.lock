@@ -906,8 +906,8 @@ packages:
     dependency: "direct main"
     description:
       path: media_kit_video
-      ref: "9f90a5ea4c8227adbb428f2cf96e5659b6a477df"
-      resolved-ref: "9f90a5ea4c8227adbb428f2cf96e5659b6a477df"
+      ref: "00339eeaa1a4c979798204cd18f49c6e1de1bb36"
+      resolved-ref: "00339eeaa1a4c979798204cd18f49c6e1de1bb36"
       url: "https://github.com/Jankin-Wu/media-kit.git"
     source: git
     version: "2.0.1"
