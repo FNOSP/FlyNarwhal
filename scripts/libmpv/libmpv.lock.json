@@ -4,7 +4,7 @@
     "repo": "Jankin-Wu/fly-narwhal-libmpv",
     "tag": "libmpv-gpunext-macos-0.8.5",
     "asset": "libmpv-gpu-next-macos-universal-0.8.5-gpu-next.tar.gz",
-    "archiveSha256": "0fd20ccdd55452bb1b79c0235aabcbeb6a25b0b82475eec6968da792827a7995",
+    "archiveSha256": "2849e6fedadcfca5aa4127314a3e529a69396e7f72ca91639f97f6a88a3d2485",
     "architectures": [
       "arm64",
       "x86_64"
