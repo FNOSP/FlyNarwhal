@@ -791,10 +791,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   ///
   /// No-op for the texture path: the legacy overlays and first-frame
   /// behavior stay exactly as they were.
-  void _beginCompositionMedia({
+  Future<void> _beginCompositionMedia({
     required int requestToken,
     bool openPaused = false,
-  }) {
+  }) async {
     final session = _compositionSession;
     if (session == null || !_isNativeCompositionActive) return;
     final generation = session.beginMedia(
@@ -807,10 +807,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _invalidateNativeDanmakuListCache();
     _lastPushedOverlayOptions = null;
     if (mounted) setState(() {});
-    // Reveal the surface as soon as this generation's first frame is
-    // submitted. The initial-load flow also awaits this same one-shot result
-    // to decide when to resume playback; other flows (quality switches,
-    // reopens) rely on this watcher alone.
+    // A paused open can produce its only frame before the host attaches.
+    final ready = await session.waitForReady();
+    if (!mounted ||
+        !identical(session, _compositionSession) ||
+        !session.isCurrentGeneration(generation)) {
+      throw const PlaybackSourceSuperseded();
+    }
+    if (!ready.isNativeReady) {
+      setState(() => _nativeFirstFrameReady = true);
+      return;
+    }
+    // Quality switches and reopens do not run the initial resume flow.
     unawaited(_revealNativeFirstFrame(session, generation));
   }
 
@@ -818,30 +826,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     PlaybackCompositionSession session,
     int generation,
   ) async {
-    // If the host is not native-ready (texture fallback / unavailable), the
-    // legacy texture path takes over: never cover it with the placeholder.
-    final ready = await session.waitForReady();
-    if (!mounted || !identical(session, _compositionSession)) return;
-    if (!ready.isNativeReady) {
-      if (!session.isCurrentGeneration(generation)) return;
-      if (_nativeFirstFrameReady) return;
-      setState(() => _nativeFirstFrameReady = true);
-      return;
-    }
     final result = await session.waitForFirstFrame(generation);
     if (!mounted || !identical(session, _compositionSession)) return;
     if (!session.isCurrentGeneration(generation)) return;
-    if (result.firstFrame.outcome !=
-        NativeCompositionFirstFrameOutcome.submitted) {
-      return;
-    }
+    if (!result.canRevealSurface) return;
     if (_nativeFirstFrameReady) return;
     setState(() => _nativeFirstFrameReady = true);
     _pushNativeSubtitleSnapshot();
   }
 
   /// Waits for one first frame of the current native media generation and
-  /// reveals the surface only on a submitted frame from the current request.
+  /// reports non-submission separately from the surface watcher.
   ///
   /// Returns null when the host is not native-ready (texture fallback,
   /// unavailable, or a readiness timeout); the legacy texture path then runs
@@ -3412,14 +3407,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         // Tell the composition host a new media generation starts before mpv
         // is actually asked to load, so stale frames from the previous
         // generation cannot be mistaken for this one's first frame.
-        open: () {
-          _beginCompositionMedia(
+        open: () async {
+          await _beginCompositionMedia(
             requestToken: _loadRequestToken,
             // The initial load opens paused and resumes after the surface
-            // mounts; the native path resumes only after a submitted frame
-            // for the current generation (see PlaybackCompositionSession).
+            // mounts and the native first-frame wait settles.
             openPaused: !resumeWhenReady,
           );
+          source.ensureCurrent(isConsumerCurrent: isCurrent);
           return player.open(
             Media(
               source.playUri,
@@ -5787,7 +5782,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         } catch (_) {}
       }
       _attachLocalTrackTracking(player);
-      _beginCompositionMedia(requestToken: requestToken, openPaused: true);
+      await _beginCompositionMedia(requestToken: requestToken, openPaused: true);
+      if (!mounted || !isCurrent() || !identical(player, _player)) return;
       await player.open(Media(localPath), play: false);
       if (!mounted || !isCurrent() || !identical(player, _player)) return;
       await _captureInitialLocalTracks(player);

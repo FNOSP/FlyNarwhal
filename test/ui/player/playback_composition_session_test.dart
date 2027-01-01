@@ -184,6 +184,16 @@ void main() {
         NativeCompositionFirstFrameOutcome.cancelled,
       );
       expect(result.firstFrame.reason, 'firstFrameTimeout');
+      expect(result.canRevealSurface, isTrue);
+      expect(session.shouldResumeAfterFirstFrame(result), isTrue);
+      await emitFirstFrame(gen);
+      expect(
+        (await session.waitForFirstFrame(gen)).firstFrame.outcome,
+        NativeCompositionFirstFrameOutcome.submitted,
+      );
+      session.beginMedia(
+        const PlaybackCompositionMediaRequest(requestToken: 2),
+      );
       expect(session.shouldResumeAfterFirstFrame(result), isFalse);
     });
 
