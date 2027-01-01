@@ -1,9 +1,11 @@
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fly_narwhal/data/storage/player_settings_store.dart';
+import 'package:fly_narwhal/data/storage/preferences_manager.dart';
 import 'package:fly_narwhal/l10n/generated/app_localizations.dart';
 import 'package:fly_narwhal/providers/providers.dart';
 import 'package:fly_narwhal/ui/features/settings/widgets/playback_settings.dart';
@@ -119,5 +121,72 @@ void main() {
       await pumpPlaybackSettings(tester, prefs);
       expect(hdrSwitch(tester).value, isTrue, reason: 'stored $mode');
     }
+  });
+
+  testWidgets('video debug switch sits in playback settings without a label', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await pumpPlaybackSettings(tester, prefs);
+
+    final debugSwitchFinder = find.byKey(
+      const ValueKey('settings-playback-video-debug-switch'),
+    );
+    final debugSwitch = tester.widget<SettingsGlassSwitch>(debugSwitchFinder);
+    expect(find.text('Video debug'), findsOneWidget);
+    expect(debugSwitch.value, isFalse);
+    // No explicit On/Off text rendered beside the switch.
+    expect(debugSwitch.content, isNull);
+    expect(find.text('On'), findsNothing);
+    expect(find.text('Off'), findsNothing);
+
+    debugSwitch.onChanged!(true);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<SettingsGlassSwitch>(debugSwitchFinder).value, isTrue);
+    expect(
+      PreferencesManager(prefs).getVideoDebugEnabled(userGuid: _guid),
+      isTrue,
+    );
+  });
+
+  testWidgets('HDR lives in the experimental group below video debug', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await pumpPlaybackSettings(tester, prefs);
+
+    expect(find.text('Experimental'), findsOneWidget);
+    final debugTop = tester
+        .getTopLeft(
+          find.byKey(const ValueKey('settings-playback-video-debug-row')),
+        )
+        .dy;
+    final groupTitleTop = tester.getTopLeft(find.text('Experimental')).dy;
+    final hdrTop = tester
+        .getTopLeft(find.byKey(const ValueKey('settings-playback-hdr-row')))
+        .dy;
+    expect(debugTop, lessThan(groupTitleTop));
+    expect(groupTitleTop, lessThan(hdrTop));
+  });
+
+  testWidgets('Linux hides the HDR row and its experimental group title', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await pumpPlaybackSettings(tester, prefs);
+
+    expect(find.text('Video debug'), findsOneWidget);
+    expect(find.text('HDR rendering'), findsNothing);
+    expect(find.text('Experimental'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('settings-playback-hdr-switch')),
+      findsNothing,
+    );
   });
 }

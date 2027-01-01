@@ -4622,6 +4622,10 @@
   "@settingsPlaybackHdrCaption": {
     "description": "Caption for the HDR rendering switch."
   },
+  "settingsGroupExperimental": "实验功能",
+  "@settingsGroupExperimental": {
+    "description": "Title of the experimental features group in Playback settings."
+  },
   "settingsGeneralVideoDebug": "视频调试",
   "@settingsGeneralVideoDebug": {
     "description": "Label for the video debug toggle in General settings."

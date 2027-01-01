@@ -4271,6 +4271,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '开启后启用 HDR 渲染，画面更明亮清晰。更改将在下次打开视频时生效。';
 
   @override
+  String get settingsGroupExperimental => '实验功能';
+
+  @override
   String get settingsGeneralVideoDebug => '视频调试';
 
   @override
@@ -8544,6 +8547,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get settingsPlaybackHdrCaption =>
       '開啟後啟用 HDR 渲染，畫面更明亮清晰。更改將在下次開啟影片時生效。';
+
+  @override
+  String get settingsGroupExperimental => '實驗功能';
 
   @override
   String get settingsGeneralVideoDebug => '視訊除錯';

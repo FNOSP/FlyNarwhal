@@ -4319,6 +4319,10 @@
   "@settingsPlaybackHdrCaption": {
     "description": "Caption for the HDR rendering switch."
   },
+  "settingsGroupExperimental": "Experimental",
+  "@settingsGroupExperimental": {
+    "description": "Title of the experimental features group in Playback settings."
+  },
   "settingsGeneralVideoDebug": "Video debug",
   "@settingsGeneralVideoDebug": {
     "description": "Label for the video debug toggle in General settings."

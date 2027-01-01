@@ -4425,6 +4425,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Turn on to render in HDR for brighter, clearer picture. Changes apply the next time a video is opened.';
 
   @override
+  String get settingsGroupExperimental => 'Experimental';
+
+  @override
   String get settingsGeneralVideoDebug => 'Video debug';
 
   @override

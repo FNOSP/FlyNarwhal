@@ -7886,6 +7886,12 @@ abstract class AppLocalizations {
   /// **'开启后启用 HDR 渲染，画面更明亮清晰。更改将在下次打开视频时生效。'**
   String get settingsPlaybackHdrCaption;
 
+  /// Title of the experimental features group in Playback settings.
+  ///
+  /// In zh, this message translates to:
+  /// **'实验功能'**
+  String get settingsGroupExperimental;
+
   /// Label for the video debug toggle in General settings.
   ///
   /// In zh, this message translates to:
