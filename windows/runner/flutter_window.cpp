@@ -3,6 +3,7 @@
 
 #include <windows.h>
 
+#include <dwmapi.h>
 #include <imm.h>
 
 #include <algorithm>
@@ -364,6 +365,52 @@ flutter::EncodableList BuildAllDisplaysResponse() {
   return context.displays;
 }
 
+// Native HDR uses a separate top-level video window behind Flutter. Both
+// windows need undecorated DWM surfaces while pseudo fullscreen is active.
+struct FullscreenDecorationContext {
+  HWND root;
+  bool enabled;
+};
+
+void SetFullscreenDecoration(HWND hwnd, DWORD attribute, DWORD value,
+                             const wchar_t* saved_property, bool enabled) {
+  if (enabled) {
+    if (!GetPropW(hwnd, saved_property)) {
+      DWORD previous = 0;
+      if (FAILED(DwmGetWindowAttribute(hwnd, attribute, &previous,
+                                      sizeof(previous)))) {
+        return;  // Unsupported on older Windows; leave its policy untouched.
+      }
+      SetPropW(hwnd, saved_property,
+               reinterpret_cast<HANDLE>(static_cast<uintptr_t>(previous) + 1));
+    }
+  } else {
+    const HANDLE saved = RemovePropW(hwnd, saved_property);
+    if (!saved) return;
+    value = static_cast<DWORD>(reinterpret_cast<uintptr_t>(saved) - 1);
+  }
+  DwmSetWindowAttribute(hwnd, attribute, &value, sizeof(value));
+}
+
+BOOL CALLBACK ApplyFullscreenDecorations(HWND hwnd, LPARAM param) {
+  const auto& context =
+      *reinterpret_cast<const FullscreenDecorationContext*>(param);
+  DWORD pid = 0;
+  GetWindowThreadProcessId(hwnd, &pid);
+  if (pid != GetCurrentProcessId()) return TRUE;
+  wchar_t class_name[128] = {};
+  GetClassNameW(hwnd, class_name, 128);
+  if (hwnd != context.root &&
+      std::wstring(class_name) != L"MediaKitNativeUnderlayWindow") return TRUE;
+  SetFullscreenDecoration(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */,
+                          1 /* DWMWCP_DONOTROUND */,
+                          L"FlyNarwhal.FullscreenCorner", context.enabled);
+  SetFullscreenDecoration(hwnd, 34 /* DWMWA_BORDER_COLOR */,
+                          0xfffffffe /* DWMWA_COLOR_NONE */,
+                          L"FlyNarwhal.FullscreenBorder", context.enabled);
+  return TRUE;
+}
+
 bool IsWindowBorderless(HWND hwnd) {
   const LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE);
   const LONG_PTR framed_style =
@@ -634,6 +681,19 @@ bool FlutterWindow::OnCreate() {
           } catch (const std::exception& exception) {
             result->Error("display-enumeration-error", exception.what());
           }
+          return;
+        }
+
+        if (call.method_name() == "setPseudoFullscreenDecorations") {
+          const auto* enabled = std::get_if<bool>(call.arguments());
+          if (!enabled) {
+            result->Error("INVALID_ARGS", "Expected a bool argument.");
+            return;
+          }
+          FullscreenDecorationContext context{GetHandle(), *enabled};
+          EnumWindows(ApplyFullscreenDecorations,
+                      reinterpret_cast<LPARAM>(&context));
+          result->Success();
           return;
         }
 

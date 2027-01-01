@@ -129,6 +129,7 @@ class DesktopPseudoFullscreenController {
       await _setWindowBorderless(true);
       final targetFrame = await _getCurrentDisplayFrame();
       await windowManager.setBounds(targetFrame);
+      await _setFullscreenDecorations(true);
       _isPseudoFullscreen = true;
     } catch (_) {
       MainWindowPersistenceGuard.resume();
@@ -151,6 +152,7 @@ class DesktopPseudoFullscreenController {
     _isTransitioning = true;
     try {
       await _setWindowBorderless(false);
+      await _setFullscreenDecorations(false);
       final displays = await _tryGetDisplays();
       final restoredBounds = WindowGeometry.normalizeMainWindowBounds(
         snapshot.bounds,
@@ -197,6 +199,14 @@ class DesktopPseudoFullscreenController {
     return false;
   }
 
+  Future<void> _setFullscreenDecorations(bool enabled) async {
+    if (defaultTargetPlatform != TargetPlatform.windows) return;
+    await _displayFrameChannel.invokeMethod<void>(
+      'setPseudoFullscreenDecorations',
+      enabled,
+    );
+  }
+
   Future<void> _setWindowBorderless(bool borderless) async {
     // Borderless toggling is only meaningful on Windows/Linux pseudo-fullscreen
     // paths; macOS uses the system fullscreen API which already hides borders.
@@ -214,6 +224,15 @@ class DesktopPseudoFullscreenController {
           // Restore the custom hidden title bar used by the normal window.
           await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
         }
+        // setAsFrameless only changes window_manager's WM_NCCALCSIZE
+        // handling; WS_CAPTION/WS_THICKFRAME remain on the HWND. Native HDR
+        // composition enables DWM glass, which can expose that frame even
+        // when the client area fills the monitor. Remove the actual styles
+        // too, and restore them when returning to the hidden-titlebar window.
+        await _displayFrameChannel.invokeMethod<void>(
+          'setWindowBorderless',
+          <String, dynamic>{'borderless': borderless},
+        );
       } catch (error, stackTrace) {
         AppTalker.error(
           'Fullscreen',
