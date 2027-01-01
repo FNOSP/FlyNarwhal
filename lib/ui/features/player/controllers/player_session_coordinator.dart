@@ -826,17 +826,6 @@ class PlayerSessionCoordinator {
     QualityResponse? quality,
     List<QualityResponse> qualities,
   ) {
-    if (_requiresHlsPlayback(videoStream)) {
-      AppTalker.info(
-        'Player',
-        'direct-link decision: HLS required (DolbyVision profile '
-            '${videoStream.dvProfile}) codec=${videoStream.codecName} '
-            'colorRangeType=${videoStream.colorRangeType} '
-            'resolutionType=${videoStream.resolutionType} '
-            'bps=${videoStream.bps} -> transcode',
-      );
-      return false;
-    }
     final originalQuality = qualities.firstOrNull;
     final isOriginalQuality = quality != null &&
         originalQuality != null &&
@@ -888,11 +877,6 @@ class PlayerSessionCoordinator {
       }
     }
     return result ?? qualities.firstOrNull;
-  }
-
-  bool _requiresHlsPlayback(VideoStream videoStream) {
-    return videoStream.colorRangeType == 'DolbyVision' &&
-        videoStream.dvProfile == 5;
   }
 
   String ensureDirectPlayRecordLink(String? currentLink) {

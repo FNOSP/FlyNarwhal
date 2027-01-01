@@ -7067,9 +7067,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           !cache.isUseDirectLink &&
           currentPlayLink != null &&
           currentPlayLink.isNotEmpty;
-      // Direct link is only available for the original quality (and never
-      // for Dolby Vision profile 5, which must stay on HLS), so restoring it
-      // must not silently change a quality the user picked while forcing.
+      // Direct link is only available for the original quality, so restoring
+      // it must not silently change a quality the user picked while forcing.
       final restoreDirectLink =
           !_sessionCoordinator.transcodeForced &&
           hasTranscodeSession &&

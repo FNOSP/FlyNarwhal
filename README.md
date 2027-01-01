@@ -307,7 +307,7 @@ docs(readme): add contributing guidelines
 
 #### 4. 此客户端是否支持直链播放？
 
-除 `DolbyVision Profile 5` 之外格式的视频原画质下，默认使用直链播放，并支持在部分播放失败场景下回退到 HLS 。
+原画质下默认使用直链播放，并支持在部分播放失败场景下回退到 HLS。
 
 ## 🙏 特别感谢
 

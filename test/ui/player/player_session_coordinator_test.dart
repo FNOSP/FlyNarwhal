@@ -295,6 +295,29 @@ video/main.m3u8
     );
 
     test(
+      'Given Dolby Vision profile 5 original quality, When supportsDirectLink is evaluated, Then it stays on direct link',
+      () {
+        final stream = _buildVideoStream(
+          colorRangeType: 'DolbyVision',
+          dvProfile: 5,
+        );
+        final qualities = <QualityResponse>[
+          QualityResponse(bitrate: 24000000, resolution: '4k'),
+          QualityResponse(bitrate: 8000000, resolution: '1080p'),
+        ];
+
+        expect(
+          coordinator.supportsDirectLink(stream, qualities.first, qualities),
+          isTrue,
+        );
+        expect(
+          coordinator.supportsDirectLink(stream, qualities.last, qualities),
+          isFalse,
+        );
+      },
+    );
+
+    test(
       'Given saved quality, When session loads, Then it restores the saved quality and starts transcode with that selection',
       () async {
         await playerSettingsManager.setQuality(
@@ -645,13 +668,16 @@ FileInfo _buildFileInfo() {
   );
 }
 
-VideoStream _buildVideoStream() {
+VideoStream _buildVideoStream({
+  String colorRangeType = 'hdr',
+  int dvProfile = 0,
+}) {
   return VideoStream(
     mediaGuid: 'media-guid',
     title: 'Main Video',
     guid: 'video-guid',
     resolutionType: '4k',
-    colorRangeType: 'hdr',
+    colorRangeType: colorRangeType,
     codecName: 'hevc',
     codecType: 'video',
     colorRange: 'tv',
@@ -668,7 +694,7 @@ VideoStream _buildVideoStream() {
     colorTransfer: 'smpte2084',
     colorPrimaries: 'bt2020',
     duration: 7200,
-    dvProfile: 0,
+    dvProfile: dvProfile,
     refs: 1,
     rFrameRate: '24/1',
     avgFrameRate: '24/1',
