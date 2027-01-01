@@ -150,6 +150,8 @@ class VideoDownloadRemoteDataSource {
           'item_guid': itemGuid,
           'media_guid': mediaGuid,
           'resolution': quality,
+          // 1 = serve the original file; omitting it makes the server transcode.
+          'type': 1,
         },
         converter: _taskId,
       )).getOrThrow();
