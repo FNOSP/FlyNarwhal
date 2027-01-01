@@ -68,6 +68,9 @@ class _DownloadsButtonState extends State<DownloadsButton> {
                         padding: const EdgeInsets.only(top: 8),
                         child: _DownloadTransition(
                           animation: animation,
+                          alignment: widget.compact
+                              ? Alignment.topLeft
+                              : Alignment.topRight,
                           child: child,
                         ),
                       ),
@@ -94,9 +97,14 @@ class _DownloadsButtonState extends State<DownloadsButton> {
 }
 
 class _DownloadTransition extends StatefulWidget {
-  const _DownloadTransition({required this.animation, required this.child});
+  const _DownloadTransition({
+    required this.animation,
+    required this.alignment,
+    required this.child,
+  });
 
   final Animation<double> animation;
+  final Alignment alignment;
   final Widget child;
 
   @override
@@ -125,7 +133,7 @@ class _DownloadTransitionState extends State<_DownloadTransition> {
         }
         return Transform.scale(
           key: const ValueKey('downloads-popover-scale'),
-          alignment: Alignment.topLeft,
+          alignment: widget.alignment,
           scale: _lastScale,
           child: child,
         );

@@ -153,6 +153,7 @@ void main() {
     bool flyNarwhalServer = false,
     String? baseDirectory,
     String title = 'Title',
+    bool compact = true,
   }) async {
     SharedPreferences.setMockInitialValues({
       if (agreed) 'video_download_disclaimer_accepted_v1': true,
@@ -185,7 +186,7 @@ void main() {
           home: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const DownloadsButton(compact: true),
+              DownloadsButton(compact: compact),
               Consumer(
                 builder: (context, ref, _) => Button(
                   onPressed: () => showVideoDownloadDialog(
@@ -274,6 +275,22 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'title-bar popover scales from top right toward bottom left',
+    (tester) async {
+      await pump(tester, compact: false);
+      await tester.tap(find.byType(DownloadsButton));
+      await tester.pump();
+      await tester.pump();
+      final panel = find.byKey(const ValueKey('downloads-popover-scale'));
+      expect(tester.widget<Transform>(panel).alignment, Alignment.topRight);
+      final anchor = tester.getTopRight(find.byType(FlyoutContent));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(tester.getTopRight(find.byType(FlyoutContent)), anchor);
+      await tester.pumpAndSettle();
+    },
+  );
 
   testWidgets(
     'directory picker fills the glass editor, cancel keeps its value and accounts stay isolated',
