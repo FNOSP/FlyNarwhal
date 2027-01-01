@@ -209,8 +209,6 @@ class PlaybackDebugSnapshot {
       safeRead('video-out-params/min-luma'),
       safeRead('video-params/gamma'),
       safeRead('video-params/primaries'),
-      safeRead('video-params/sig-peak'),
-      safeRead('video-out-params/sig-peak'),
       safeRead('video-params/scene-max-r'),
       safeRead('video-out-params/scene-max-r'),
       safeRead('video-params/scene-max-g'),
@@ -273,41 +271,40 @@ class PlaybackDebugSnapshot {
     ]);
     final colorTransfer = values[40];
     final colorPrimaries = values[41];
-    final sigPeak = _firstPositive([
-      _parseDouble(values[42]),
-      _parseDouble(values[43]),
-    ]);
 
+    // mpv's sig-peak is max_luma / MP_REF_WHITE (203 nit), not nits. Only use
+    // static HDR10 metadata as the peak fallback; it is absolute luminance.
     double? picturePeakNits = _pqToNits(maxPqY);
     if (picturePeakNits == null) {
       final scenePeaks = [
+        _firstPositive([_parseDouble(values[42]), _parseDouble(values[43])]),
         _firstPositive([_parseDouble(values[44]), _parseDouble(values[45])]),
         _firstPositive([_parseDouble(values[46]), _parseDouble(values[47])]),
-        _firstPositive([_parseDouble(values[48]), _parseDouble(values[49])]),
       ].whereType<double>().toList(growable: false);
       if (scenePeaks.isNotEmpty) {
         picturePeakNits = scenePeaks.reduce(math.max);
       }
     }
-    picturePeakNits ??= sigPeak;
+    picturePeakNits ??= maxContentLight ?? masteringMax;
 
     double? pictureAverageNits = _pqToNits(avgPqY);
     pictureAverageNits ??= _firstPositive([
-      _parseDouble(values[50]),
-      _parseDouble(values[51]),
+      _parseDouble(values[48]),
+      _parseDouble(values[49]),
     ]);
+    pictureAverageNits ??= maxFrameAverageLight;
 
     final dolbyVisionProfile = _firstPositiveInt([
+      _parseInt(values[50]),
       _parseInt(values[52]),
       _parseInt(values[54]),
       _parseInt(values[56]),
-      _parseInt(values[58]),
     ]);
     final dolbyVisionLevel = _firstPositiveInt([
+      _parseInt(values[51]),
       _parseInt(values[53]),
       _parseInt(values[55]),
       _parseInt(values[57]),
-      _parseInt(values[59]),
     ]);
 
     return PlaybackDebugSnapshot(

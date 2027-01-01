@@ -139,6 +139,32 @@ void main() {
     );
 
     test(
+      'falls back to static HDR10 peak metadata when mpv has no peak PQ',
+      () async {
+        final props = <String, String>{
+          'video-params/sig-peak': '4.926108',
+          'video-out-params/sig-peak': '4.926108',
+          'video-params/max-cll': '1100.000000',
+          'video-params/max-fall': '180.000000',
+          'video-params/max-luma': '1000.000000',
+          'video-params/min-luma': '0.000001',
+          'video-params/gamma': 'pq',
+          'video-params/primaries': 'bt.2020',
+        };
+
+        final snapshot = await PlaybackDebugSnapshot.collect(
+          (name) async => props[name],
+        );
+
+        expect(snapshot.picturePeakNits, closeTo(1100, 0.001));
+        expect(snapshot.pictureAverageNits, closeTo(180, 0.001));
+        expect(snapshot.maxContentLightNits, 1100);
+        expect(snapshot.maxFrameAverageLightNits, 180);
+        expect(snapshot.masteringMaxNits, 1000);
+      },
+    );
+
+    test(
       'falls back to server Dolby Vision profile when track metadata is absent',
       () async {
         final snapshot = await PlaybackDebugSnapshot.collect(
