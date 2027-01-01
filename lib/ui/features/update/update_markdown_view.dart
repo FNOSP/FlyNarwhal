@@ -90,8 +90,29 @@ class UpdateMarkdownView extends StatelessWidget {
     final quoteSurface = theme.brightness == Brightness.dark
         ? theme.resources.cardBackgroundFillColorSecondary
         : theme.resources.cardBackgroundFillColorDefault;
+    // Headings omitted from MarkdownStyleSheet fall back to Material's
+    // textTheme, whose dark heading colors are unreadable on dark surfaces.
+    final headingColor =
+        bodyStyle?.color ?? theme.resources.textFillColorPrimary;
+    final headingStyle = bodyStyle?.copyWith(
+      color: headingColor,
+      fontWeight: FontWeight.w600,
+    );
+    const headingPadding = EdgeInsets.only(top: 12, bottom: 4);
     return MarkdownStyleSheet(
       p: bodyStyle,
+      h1: headingStyle?.copyWith(fontSize: 22),
+      h1Padding: headingPadding,
+      h2: headingStyle?.copyWith(fontSize: 20),
+      h2Padding: headingPadding,
+      h3: headingStyle?.copyWith(fontSize: 16),
+      h3Padding: headingPadding,
+      h4: headingStyle,
+      h4Padding: headingPadding,
+      h5: headingStyle,
+      h5Padding: headingPadding,
+      h6: headingStyle,
+      h6Padding: headingPadding,
       a: bodyStyle?.copyWith(
         color: theme.accentColor,
         decoration: TextDecoration.underline,
