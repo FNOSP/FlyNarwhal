@@ -134,14 +134,11 @@ class PlaybackCompositionSession {
 
   /// Whether playback should be resumed after [outcome].
   ///
-  /// Resume only when the frame was actually submitted, the generation is
-  /// still the current request, and the media was opened paused.
+  /// A paused decoder may need playback to advance before it submits a frame.
   bool shouldResumeAfterFirstFrame(PlaybackCompositionSessionResult outcome) {
-    return !_disposed &&
-        outcome.wasOpenedPaused &&
-        outcome.isCurrentGeneration &&
-        outcome.firstFrame.outcome ==
-            NativeCompositionFirstFrameOutcome.submitted;
+    return outcome.wasOpenedPaused &&
+        isCurrentGeneration(outcome.generation) &&
+        outcome.canRevealSurface;
   }
 
   /// Whether the current wait is still active for [generation].
@@ -198,6 +195,14 @@ class PlaybackCompositionSessionResult {
   final FirstFrameResult firstFrame;
   final bool isCurrentGeneration;
   final bool wasOpenedPaused;
+
+  // The native host keeps its own cover until submission. A Dart deadline
+  // must not leave a second, permanent cover over a late native frame.
+  bool get canRevealSurface =>
+      isCurrentGeneration &&
+      (firstFrame.outcome == NativeCompositionFirstFrameOutcome.submitted ||
+          (firstFrame.outcome == NativeCompositionFirstFrameOutcome.cancelled &&
+              firstFrame.reason == 'firstFrameTimeout'));
 
   const PlaybackCompositionSessionResult({
     required this.generation,
