@@ -372,7 +372,8 @@ class _TrackPainter extends CustomPainter {
       oldDelegate.lift != lift;
 }
 
-/// A glass switch that can retain the settings row's visible status label.
+/// A glass switch with an optional trailing label. Prefer leaving status text
+/// off beside switches that already have a settings row heading.
 class SettingsGlassSwitch extends StatelessWidget {
   /// Creates a controlled switch. A null [onChanged] disables it.
   const SettingsGlassSwitch({

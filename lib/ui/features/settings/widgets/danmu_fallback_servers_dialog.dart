@@ -204,9 +204,6 @@ class _DanmuFallbackServersDialogState
             onChanged: isSaving || id == null
                 ? null
                 : (checked) => _toggle(server, checked),
-            content: Text(
-              server.enabled ? l10n.settingsAboutOpen : l10n.settingsAboutClose,
-            ),
           ),
           const SizedBox(width: 4),
           MouseRegion(

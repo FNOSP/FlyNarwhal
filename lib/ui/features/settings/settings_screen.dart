@@ -1192,11 +1192,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                               settings.flyNarwhalServerEnabled,
                                           onChanged: settingsNotifier
                                               .setFlyNarwhalServerEnabled,
-                                          content: Text(
-                                            settings.flyNarwhalServerEnabled
-                                                ? l10n.settingsAboutOpen
-                                                : l10n.settingsAboutClose,
-                                          ),
                                         ),
                                       ),
                                       if (settings.flyNarwhalServerEnabled) ...[
@@ -2078,13 +2073,6 @@ class _SettingsUpdateControlsState extends State<SettingsUpdateControls> {
                 onChanged: currentSettings == null
                     ? null
                     : widget.onIncludePrereleaseChanged,
-                content: Text(
-                  _toggleLabel(
-                    l10n,
-                    isLoading: currentSettings == null,
-                    value: currentSettings?.includePrerelease ?? false,
-                  ),
-                ),
               ),
             ),
             CardExpanderItem(
@@ -2099,13 +2087,6 @@ class _SettingsUpdateControlsState extends State<SettingsUpdateControls> {
                 onChanged: currentSettings == null
                     ? null
                     : widget.onAutoDownloadChanged,
-                content: Text(
-                  _toggleLabel(
-                    l10n,
-                    isLoading: currentSettings == null,
-                    value: currentSettings?.autoDownload ?? false,
-                  ),
-                ),
               ),
             ),
           ],
@@ -2128,13 +2109,6 @@ class _SettingsUpdateControlsState extends State<SettingsUpdateControls> {
                     onChanged: currentSettings == null
                         ? null
                         : widget.onProxyEnabledChanged,
-                    content: Text(
-                      _toggleLabel(
-                        l10n,
-                        isLoading: currentSettings == null,
-                        value: currentSettings?.isProxyEnabled ?? false,
-                      ),
-                    ),
                   ),
                 ),
                 _AnimatedVisibility(
@@ -2263,15 +2237,6 @@ class _SettingsUpdateControlsState extends State<SettingsUpdateControls> {
       return l10n.settingsPrivacyProxyPresetCustom;
     }
     return _proxySelection;
-  }
-
-  String _toggleLabel(
-    AppLocalizations l10n, {
-    required bool isLoading,
-    required bool value,
-  }) {
-    if (isLoading) return l10n.commonLoading;
-    return value ? l10n.settingsAboutOpen : l10n.settingsAboutClose;
   }
 }
 
