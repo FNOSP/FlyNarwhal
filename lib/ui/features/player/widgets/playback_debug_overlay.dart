@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/scheduler.dart';
@@ -47,6 +48,16 @@ class PlaybackDebugSnapshot {
   final double? uiFps;
   final double? uiBuildMs;
   final double? uiRasterMs;
+  final double? picturePeakNits;
+  final double? pictureAverageNits;
+  final double? masteringMinNits;
+  final double? masteringMaxNits;
+  final double? maxContentLightNits;
+  final double? maxFrameAverageLightNits;
+  final int? dolbyVisionProfile;
+  final int? dolbyVisionLevel;
+  final String? colorTransfer;
+  final String? colorPrimaries;
 
   const PlaybackDebugSnapshot({
     this.estimatedVfFps,
@@ -84,6 +95,16 @@ class PlaybackDebugSnapshot {
     this.uiFps,
     this.uiBuildMs,
     this.uiRasterMs,
+    this.picturePeakNits,
+    this.pictureAverageNits,
+    this.masteringMinNits,
+    this.masteringMaxNits,
+    this.maxContentLightNits,
+    this.maxFrameAverageLightNits,
+    this.dolbyVisionProfile,
+    this.dolbyVisionLevel,
+    this.colorTransfer,
+    this.colorPrimaries,
   });
 
   /// Whether hardware decoding is actively engaged (not software `'no'`).
@@ -113,6 +134,10 @@ class PlaybackDebugSnapshot {
     return actual < target * 0.85;
   }
 
+  /// Whether the current video track is Dolby Vision.
+  bool get isDolbyVision =>
+      dolbyVisionProfile != null && dolbyVisionProfile! > 0;
+
   /// Total dropped frames reported by mpv VO and decoder.
   int get totalDroppedFrames =>
       (voDroppedFrames ?? 0) + (decoderDroppedFrames ?? 0);
@@ -128,6 +153,7 @@ class PlaybackDebugSnapshot {
     double? uiFps,
     double? uiBuildMs,
     double? uiRasterMs,
+    int? dolbyVisionProfileFallback,
   }) async {
     Future<String?> safeRead(String name) async {
       try {
@@ -169,6 +195,38 @@ class PlaybackDebugSnapshot {
       safeRead('audio-params/channel-count'),
       safeRead('demuxer-cache-duration'),
       safeRead('paused-for-cache'),
+      safeRead('video-params/max-pq-y'),
+      safeRead('video-out-params/max-pq-y'),
+      safeRead('video-params/avg-pq-y'),
+      safeRead('video-out-params/avg-pq-y'),
+      safeRead('video-params/max-cll'),
+      safeRead('video-out-params/max-cll'),
+      safeRead('video-params/max-fall'),
+      safeRead('video-out-params/max-fall'),
+      safeRead('video-params/max-luma'),
+      safeRead('video-out-params/max-luma'),
+      safeRead('video-params/min-luma'),
+      safeRead('video-out-params/min-luma'),
+      safeRead('video-params/gamma'),
+      safeRead('video-params/primaries'),
+      safeRead('video-params/sig-peak'),
+      safeRead('video-out-params/sig-peak'),
+      safeRead('video-params/scene-max-r'),
+      safeRead('video-out-params/scene-max-r'),
+      safeRead('video-params/scene-max-g'),
+      safeRead('video-out-params/scene-max-g'),
+      safeRead('video-params/scene-max-b'),
+      safeRead('video-out-params/scene-max-b'),
+      safeRead('video-params/scene-avg'),
+      safeRead('video-out-params/scene-avg'),
+      safeRead('current-tracks/video/dolby-vision-profile'),
+      safeRead('current-tracks/video/dolby-vision-level'),
+      safeRead('track-list/0/dolby-vision-profile'),
+      safeRead('track-list/0/dolby-vision-level'),
+      safeRead('track-list/1/dolby-vision-profile'),
+      safeRead('track-list/1/dolby-vision-level'),
+      safeRead('track-list/2/dolby-vision-profile'),
+      safeRead('track-list/2/dolby-vision-level'),
     ]);
 
     final estimatedVfFps = _parseDouble(values[0]);
@@ -184,8 +242,73 @@ class PlaybackDebugSnapshot {
     }
     final double? effectiveRenderFps = estimatedVfFps == null
         ? null
-        : (estimatedVfFps - (voDropRatePerSec ?? 0.0))
-            .clamp(0.0, estimatedVfFps);
+        : (estimatedVfFps - (voDropRatePerSec ?? 0.0)).clamp(
+            0.0,
+            estimatedVfFps,
+          );
+
+    final maxPqY = _firstPositive([
+      _parseDouble(values[28]),
+      _parseDouble(values[29]),
+    ]);
+    final avgPqY = _firstPositive([
+      _parseDouble(values[30]),
+      _parseDouble(values[31]),
+    ]);
+    final maxContentLight = _firstPositive([
+      _parseDouble(values[32]),
+      _parseDouble(values[33]),
+    ]);
+    final maxFrameAverageLight = _firstPositive([
+      _parseDouble(values[34]),
+      _parseDouble(values[35]),
+    ]);
+    final masteringMax = _firstPositive([
+      _parseDouble(values[36]),
+      _parseDouble(values[37]),
+    ]);
+    final masteringMin = _firstPositive([
+      _parseDouble(values[38]),
+      _parseDouble(values[39]),
+    ]);
+    final colorTransfer = values[40];
+    final colorPrimaries = values[41];
+    final sigPeak = _firstPositive([
+      _parseDouble(values[42]),
+      _parseDouble(values[43]),
+    ]);
+
+    double? picturePeakNits = _pqToNits(maxPqY);
+    if (picturePeakNits == null) {
+      final scenePeaks = [
+        _firstPositive([_parseDouble(values[44]), _parseDouble(values[45])]),
+        _firstPositive([_parseDouble(values[46]), _parseDouble(values[47])]),
+        _firstPositive([_parseDouble(values[48]), _parseDouble(values[49])]),
+      ].whereType<double>().toList(growable: false);
+      if (scenePeaks.isNotEmpty) {
+        picturePeakNits = scenePeaks.reduce(math.max);
+      }
+    }
+    picturePeakNits ??= sigPeak;
+
+    double? pictureAverageNits = _pqToNits(avgPqY);
+    pictureAverageNits ??= _firstPositive([
+      _parseDouble(values[50]),
+      _parseDouble(values[51]),
+    ]);
+
+    final dolbyVisionProfile = _firstPositiveInt([
+      _parseInt(values[52]),
+      _parseInt(values[54]),
+      _parseInt(values[56]),
+      _parseInt(values[58]),
+    ]);
+    final dolbyVisionLevel = _firstPositiveInt([
+      _parseInt(values[53]),
+      _parseInt(values[55]),
+      _parseInt(values[57]),
+      _parseInt(values[59]),
+    ]);
 
     return PlaybackDebugSnapshot(
       estimatedVfFps: estimatedVfFps,
@@ -223,6 +346,16 @@ class PlaybackDebugSnapshot {
       uiFps: uiFps,
       uiBuildMs: uiBuildMs,
       uiRasterMs: uiRasterMs,
+      picturePeakNits: picturePeakNits,
+      pictureAverageNits: pictureAverageNits,
+      masteringMinNits: masteringMin,
+      masteringMaxNits: masteringMax,
+      maxContentLightNits: maxContentLight,
+      maxFrameAverageLightNits: maxFrameAverageLight,
+      dolbyVisionProfile: dolbyVisionProfile ?? dolbyVisionProfileFallback,
+      dolbyVisionLevel: dolbyVisionLevel,
+      colorTransfer: colorTransfer,
+      colorPrimaries: colorPrimaries,
     );
   }
 
@@ -245,6 +378,41 @@ class PlaybackDebugSnapshot {
     if (lower == 'no' || lower == 'false' || lower == '0') return false;
     return null;
   }
+
+  static double? _firstPositive(List<double?> values) {
+    for (final value in values) {
+      if (value != null && value.isFinite && value > 0) {
+        return value;
+      }
+    }
+    return null;
+  }
+
+  static int? _firstPositiveInt(List<int?> values) {
+    for (final value in values) {
+      if (value != null && value > 0) {
+        return value;
+      }
+    }
+    return null;
+  }
+
+  static double? _pqToNits(double? pq) {
+    if (pq == null || !pq.isFinite || pq <= 0) return null;
+    const m1 = 2610 / 16384;
+    const m2 = 2523 / 4096 * 128;
+    const c1 = 3424 / 4096;
+    const c2 = 2413 / 4096 * 32;
+    const c3 = 2392 / 4096 * 32;
+    final p = pq.clamp(0.0, 1.0);
+    final pPow = math.pow(p, 1 / m2);
+    final numerator = math.max(pPow - c1, 0.0);
+    final denominator = c2 - c3 * pPow;
+    if (denominator <= 0) return null;
+    final linear = math.pow(numerator / denominator, 1 / m1);
+    final nits = linear * 10000;
+    return nits.isFinite && nits > 0 ? nits.toDouble() : null;
+  }
 }
 
 /// Real-time video playback diagnostics overlay (FPS, dropped frames, hwdec,
@@ -259,6 +427,7 @@ class PlaybackDebugOverlay extends StatefulWidget {
   final String? requestedDecodeMode;
   final Duration pollInterval;
   final PlaybackDebugSnapshot? debugSnapshotOverride;
+  final int? dolbyVisionProfileFallback;
 
   const PlaybackDebugOverlay({
     super.key,
@@ -268,6 +437,7 @@ class PlaybackDebugOverlay extends StatefulWidget {
     this.requestedDecodeMode,
     this.pollInterval = const Duration(milliseconds: 500),
     this.debugSnapshotOverride,
+    this.dolbyVisionProfileFallback,
   });
 
   @override
@@ -280,8 +450,7 @@ class _PlaybackDebugOverlayState extends State<PlaybackDebugOverlay> {
   final ValueNotifier<PlaybackDebugSnapshot> _snapshot =
       ValueNotifier<PlaybackDebugSnapshot>(const PlaybackDebugSnapshot());
   final Queue<({int timestampUs, double buildMs, double rasterMs})>
-      _recentFrames =
-      Queue<({int timestampUs, double buildMs, double rasterMs})>();
+  _recentFrames = Queue<({int timestampUs, double buildMs, double rasterMs})>();
 
   Timer? _pollTimer;
   bool _isPolling = false;
@@ -301,7 +470,9 @@ class _PlaybackDebugOverlayState extends State<PlaybackDebugOverlay> {
     if (oldWidget.visible != widget.visible ||
         oldWidget.player != widget.player ||
         oldWidget.debugSnapshotOverride != widget.debugSnapshotOverride ||
-        oldWidget.pollInterval != widget.pollInterval) {
+        oldWidget.pollInterval != widget.pollInterval ||
+        oldWidget.dolbyVisionProfileFallback !=
+            widget.dolbyVisionProfileFallback) {
       _syncMonitoring();
     }
   }
@@ -405,9 +576,12 @@ class _PlaybackDebugOverlayState extends State<PlaybackDebugOverlay> {
           : (nowUs - _lastPollTimestampUs!) / 1000000.0;
       final uiStats = _computeUiStats();
       final rect = widget.videoController?.rect.value;
-      final texWidth = rect != null && rect.width > 0 ? rect.width.round() : null;
-      final texHeight =
-          rect != null && rect.height > 0 ? rect.height.round() : null;
+      final texWidth = rect != null && rect.width > 0
+          ? rect.width.round()
+          : null;
+      final texHeight = rect != null && rect.height > 0
+          ? rect.height.round()
+          : null;
       final platform = widget.player?.platform;
       if (platform is NativePlayer) {
         final next = await PlaybackDebugSnapshot.collect(
@@ -420,6 +594,7 @@ class _PlaybackDebugOverlayState extends State<PlaybackDebugOverlay> {
           uiFps: uiStats.fps,
           uiBuildMs: uiStats.buildMs,
           uiRasterMs: uiStats.rasterMs,
+          dolbyVisionProfileFallback: widget.dolbyVisionProfileFallback,
         );
         _lastVoDroppedFrames = next.voDroppedFrames;
         _lastPollTimestampUs = nowUs;
@@ -436,6 +611,7 @@ class _PlaybackDebugOverlayState extends State<PlaybackDebugOverlay> {
             uiFps: uiStats.fps,
             uiBuildMs: uiStats.buildMs,
             uiRasterMs: uiStats.rasterMs,
+            dolbyVisionProfile: widget.dolbyVisionProfileFallback,
           );
         }
       }
@@ -461,9 +637,7 @@ class _PlaybackDebugOverlayState extends State<PlaybackDebugOverlay> {
             decoration: BoxDecoration(
               color: const Color(0xC2000000),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.16),
-              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
             ),
             child: DefaultTextStyle(
               style: const TextStyle(
@@ -504,18 +678,15 @@ class _PlaybackDebugOverlayState extends State<PlaybackDebugOverlay> {
                         ? const Color(0xFFF87171)
                         : const Color(0xFF4ADE80),
                   ),
-                  _buildRow(
-                    'UI Refresh',
-                    _formatUiFps(data),
-                  ),
+                  _buildRow('UI Refresh', _formatUiFps(data)),
                   _buildRow(
                     'Dropped',
                     _formatDrops(data),
                     valueColor: (data.voDropRatePerSec ?? 0) >= 0.5
                         ? const Color(0xFFF87171)
                         : data.totalDroppedFrames > 0
-                            ? const Color(0xFFFBBF24)
-                            : null,
+                        ? const Color(0xFFFBBF24)
+                        : null,
                   ),
                   _buildRow(
                     'HWDec',
@@ -523,46 +694,31 @@ class _PlaybackDebugOverlayState extends State<PlaybackDebugOverlay> {
                     valueColor: !data.isHardwareDecodingActive
                         ? const Color(0xFFF87171)
                         : data.isCopyBackHwdec
-                            ? const Color(0xFFFBBF24)
-                            : const Color(0xFF4ADE80),
+                        ? const Color(0xFFFBBF24)
+                        : const Color(0xFF4ADE80),
                   ),
-                  _buildRow(
-                    'VO',
-                    _formatVo(data),
-                  ),
-                  _buildRow(
-                    'Codec',
-                    _formatCodec(data),
-                  ),
-                  _buildRow(
-                    'PixelFmt',
-                    _formatPixelFormat(data),
-                  ),
-                  _buildRow(
-                    'Resolution',
-                    _formatResolution(data),
-                  ),
+                  _buildRow('VO', _formatVo(data)),
+                  _buildRow('Codec', _formatCodec(data)),
+                  _buildRow('PixelFmt', _formatPixelFormat(data)),
+                  _buildRow('Resolution', _formatResolution(data)),
+                  _buildRow('Brightness', _formatBrightness(data)),
+                  _buildRow('HDRMeta', _formatHdrMetadata(data)),
+                  _buildRow('HDR', _formatHdr(data)),
+                  if (data.isDolbyVision)
+                    _buildRow('DolbyVision', _formatDolbyVision(data)),
                   _buildRow(
                     'Texture',
                     _formatTexture(data),
-                    valueColor: data.videoWidth != null &&
+                    valueColor:
+                        data.videoWidth != null &&
                             data.textureWidth != null &&
                             data.textureWidth! < data.videoWidth!
                         ? const Color(0xFFFBBF24)
                         : null,
                   ),
-                  _buildRow(
-                    'Bitrate',
-                    _formatBitrates(data),
-                  ),
-                  _buildRow(
-                    'A/V Sync',
-                    _formatAvSync(data),
-                  ),
-                  _buildRow(
-                    'Cache',
-                    _formatCache(data),
-                  ),
+                  _buildRow('Bitrate', _formatBitrates(data)),
+                  _buildRow('A/V Sync', _formatAvSync(data)),
+                  _buildRow('Cache', _formatCache(data)),
                 ],
               ),
             ),
@@ -583,9 +739,7 @@ class _PlaybackDebugOverlayState extends State<PlaybackDebugOverlay> {
             width: 82,
             child: Text(
               '$label:',
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.65),
-              ),
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.65)),
             ),
           ),
           Flexible(
@@ -646,8 +800,9 @@ class _PlaybackDebugOverlayState extends State<PlaybackDebugOverlay> {
     final active = data.hwdecCurrent ?? 'no';
     final req = data.hwdecRequested ?? '--';
     final interop = data.hwdecInterop;
-    final interopSuffix =
-        interop != null && interop.isNotEmpty ? ', interop: $interop' : '';
+    final interopSuffix = interop != null && interop.isNotEmpty
+        ? ', interop: $interop'
+        : '';
     return '$active (cfg: $req$interopSuffix)';
   }
 
@@ -699,6 +854,56 @@ class _PlaybackDebugOverlayState extends State<PlaybackDebugOverlay> {
       return '$src -> $out';
     }
     return src;
+  }
+
+  static String _formatBrightness(PlaybackDebugSnapshot data) {
+    final peak = data.picturePeakNits != null
+        ? _formatNits(data.picturePeakNits!)
+        : '--';
+    final average = data.pictureAverageNits != null
+        ? _formatNits(data.pictureAverageNits!)
+        : '--';
+    return 'peak $peak  avg $average';
+  }
+
+  static String _formatHdrMetadata(PlaybackDebugSnapshot data) {
+    final parts = <String>[];
+    if (data.maxContentLightNits != null) {
+      parts.add('CLL ${_formatNits(data.maxContentLightNits!)}');
+    }
+    if (data.maxFrameAverageLightNits != null) {
+      parts.add('FALL ${_formatNits(data.maxFrameAverageLightNits!)}');
+    }
+    if (data.masteringMaxNits != null) {
+      parts.add('master ${_formatNits(data.masteringMaxNits!)}');
+    }
+    if (data.masteringMinNits != null) {
+      parts.add('min ${_formatNits(data.masteringMinNits!)}');
+    }
+    return parts.isEmpty ? '--' : parts.join('  ');
+  }
+
+  static String _formatHdr(PlaybackDebugSnapshot data) {
+    final transfer = data.colorTransfer;
+    final primaries = data.colorPrimaries;
+    if (transfer == null && primaries == null) return '--';
+    return '${transfer ?? '--'} / ${primaries ?? '--'}';
+  }
+
+  static String _formatDolbyVision(PlaybackDebugSnapshot data) {
+    final profile = data.dolbyVisionProfile;
+    if (profile == null) return '--';
+    final level = data.dolbyVisionLevel;
+    return level != null
+        ? 'Profile $profile / Level $level'
+        : 'Profile $profile';
+  }
+
+  static String _formatNits(double nits) {
+    if (nits >= 10) {
+      return '${nits.toStringAsFixed(0)} nit';
+    }
+    return '${nits.toStringAsFixed(1)} nit';
   }
 
   static String _formatBitrates(PlaybackDebugSnapshot data) {

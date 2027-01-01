@@ -9011,6 +9011,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 videoController: _videoController,
                 visible: _isDebugOverlayVisible,
                 requestedDecodeMode: _decodeMode,
+                dolbyVisionProfileFallback:
+                    _playingInfoCache?.currentVideoStream?.dvProfile,
               ),
             ),
           if (_isInitialized && _isPipMode) _buildPipOverlay(),
