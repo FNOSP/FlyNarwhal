@@ -87,7 +87,7 @@ SPEC CHECKSUMS:
   FlutterMacOS: c232990155153907050900a2e175c7773903ba4e
   macos_window_utils: 23f54331a0fd51eea9e0ed347253bf48fd379d1d
   media_kit_libs_macos_video: 3ed085ce093bb2ef7777f2398a042eaa67075ea8
-  media_kit_video: 25bd16810cf98597444b348c5388ca7714757674
+  media_kit_video: 1b1acfc921e203346cede70435c24bbea49c7767
   OrderedSet: e539b66b644ff081c73a262d24ad552a69be3a94
   package_info_plus: f0052d280d17aa382b932f399edf32507174e870
   screen_retriever_macos: c5508cc3c66ff0d4db650480cf0ab691e220d933

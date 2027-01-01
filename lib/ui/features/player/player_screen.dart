@@ -614,15 +614,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (!mounted || !identical(_player, player)) return;
     await _applyAudioOutputDevice(player);
     if (!mounted || !identical(_player, player)) return;
-    // Pass the resolved decode mode into VideoControllerConfiguration; the
-    // default constructor leaves `hwdec` null and NativeVideoController later
-    // overwrites mpv's `hwdec` property back to `'auto'` on the next frame.
-    final videoController = VideoController(
+    // Let the composition controller create the only VideoController for this
+    // Player. Constructing a plain VideoController first would schedule a
+    // legacy TextureHW render context on the post-frame callback and race the
+    // native composition host for the mpv core's single render context.
+    _prepareNativeComposition(
       player,
-      configuration: VideoControllerConfiguration(hwdec: _decodeMode),
+      videoControllerConfiguration: VideoControllerConfiguration(
+        hwdec: _decodeMode,
+      ),
     );
-    _prepareNativeComposition(player, videoController: videoController);
-    _videoController = _compositionController?.videoController ?? videoController;
+    _videoController =
+        _compositionController?.videoController ??
+        VideoController(
+          player,
+          configuration: VideoControllerConfiguration(hwdec: _decodeMode),
+        );
     if (useBlendedPlaybackDetailsGlass) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !identical(_player, player)) return;
@@ -672,7 +679,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   /// the composition fields null and keep the existing texture path untouched.
   void _prepareNativeComposition(
     Player player, {
-    VideoController? videoController,
+    required VideoControllerConfiguration videoControllerConfiguration,
   }) {
     final rawPref = ref
         .read(playerSettingsManagerProvider)
@@ -692,7 +699,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       controller = NativeCompositionController.create(
         player,
         options: optionsForNativeCompositionMode(mode),
-        videoController: videoController,
+        videoControllerConfiguration: videoControllerConfiguration,
       );
     } catch (error, stackTrace) {
       AppTalker.warning(
