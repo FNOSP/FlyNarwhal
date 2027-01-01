@@ -1,10 +1,10 @@
 // Bundle a full libmpv (and its runtime dependencies) into the Flutter Linux
 // release bundle.
 //
-// The default media_kit Linux package loads libmpv.so.2 from the system,
-// which usually lacks the PGS/HDMV SUP bitmap subtitle decoder. This script
-// resolves a complete libmpv installation (provided by the CI environment or
-// by `apt install mpv libmpv-dev`) into the bundle's `lib/` directory. The
+// The pinned CI release supplies libmpv.so.2 together with its FFmpeg,
+// libass and libplacebo runtime closure. This script verifies the selected
+// SDK entry point, resolves its NEEDED libraries within that SDK and the
+// system driver ABI, and copies the bundle's `lib/` directory. The
 // Flutter Linux runner already links itself with `$ORIGIN/lib` (see
 // linux/CMakeLists.txt), so the bundled libmpv and its FFmpeg/libass
 // dependency closure are loaded directly from the bundle.
@@ -21,10 +21,7 @@ import 'dart:io';
 // the full libmpv + FFmpeg closure lives under /usr/lib/<arch>-linux-gnu and
 // must be copied into the bundle. True low-level system loaders (ld-linux,
 // libc, libm, ...) are excluded via the soname allowlist below instead.
-const _kSystemLibPrefixes = <String>[
-  '/lib64',
-  '/usr/lib64',
-];
+const _kSystemLibPrefixes = <String>['/lib64', '/usr/lib64'];
 
 const _kSystemLoaderPaths = <String>{
   'ld-linux.so.2',
@@ -129,13 +126,13 @@ Future<int> main(List<String> arguments) async {
     return 1;
   }
   if (!await libmpvSource.exists()) {
-    stderr.writeln('libmpv source directory does not exist: ${libmpvSource.path}');
+    stderr.writeln(
+      'libmpv source directory does not exist: ${libmpvSource.path}',
+    );
     return 1;
   }
   if (extraRoots.isNotEmpty) {
-    stdout.writeln(
-      '[bundle] extra search roots: ${extraRoots.join(', ')}',
-    );
+    stdout.writeln('[bundle] extra search roots: ${extraRoots.join(', ')}');
   }
   final libOut = Directory('${bundleDir.path}/lib');
   await libOut.create(recursive: true);
@@ -145,8 +142,7 @@ Future<int> main(List<String> arguments) async {
   if (libmpvFile == null) {
     stderr.writeln(
       'Could not find libmpv.so.2 inside ${libmpvSource.path}. '
-      'Install mpv/libmpv-dev (e.g. `apt-get install -y mpv libmpv-dev`) '
-      'or provide a directory that contains it.',
+      'Run `dart run scripts/libmpv/fetch_libmpv.dart linux <arch>` and pass its lib directory.',
     );
     return 1;
   }
@@ -172,9 +168,18 @@ Future<int> main(List<String> arguments) async {
     }
     final deps = await _readNeededLibs(next);
     for (final dep in deps) {
-      final resolvedDep = await _resolveDep(dep, extraRoots: extraRoots);
-      if (resolvedDep == null) continue;
-      if (await _isSystemLoader(resolvedDep, extraRoots: extraRoots)) continue;
+      final resolvedDep = await _resolveDep(
+        dep,
+        extraRoots: extraRoots,
+        libmpvSource: libmpvSource.path,
+      );
+      if (resolvedDep == null) {
+        stderr.writeln('Missing NEEDED library $dep for ${next.path}');
+        return 1;
+      }
+      if (await _isSystemLoader(resolvedDep, extraRoots: extraRoots)) {
+        continue;
+      }
       final depFile = File(resolvedDep);
       if (await depFile.exists()) {
         queued.add(depFile);
@@ -217,7 +222,9 @@ Future<int> main(List<String> arguments) async {
   //    lib/, so $ORIGIN is enough for them.
   final exe = _pickBundleExecutable(bundleDir);
   if (exe == null) {
-    stderr.writeln('Could not locate bundle executable under ${bundleDir.path}');
+    stderr.writeln(
+      'Could not locate bundle executable under ${bundleDir.path}',
+    );
     return 1;
   }
   final normalized = await _normalizeRunpaths(
@@ -250,12 +257,11 @@ Future<bool> _normalizeRunpaths({
     return false;
   }
 
-  final targets = <File>[
-    executable,
-    ...await _collectSharedObjects(bundleDir),
-  ];
+  final targets = <File>[executable, ...await _collectSharedObjects(bundleDir)];
   for (final target in targets) {
-    final desired = target.path == executable.path ? r'$ORIGIN/lib' : r'$ORIGIN';
+    final desired = target.path == executable.path
+        ? r'$ORIGIN/lib'
+        : r'$ORIGIN';
     final current = await _readRunpath(target);
     if (current == desired) continue;
     final result = await Process.run('patchelf', [
@@ -293,7 +299,10 @@ Future<bool> _hasPatchelf() async {
 /// that is an ELF shared object.
 Future<List<File>> _collectSharedObjects(Directory bundleDir) async {
   final objects = <File>[];
-  await for (final entity in bundleDir.list(recursive: true, followLinks: false)) {
+  await for (final entity in bundleDir.list(
+    recursive: true,
+    followLinks: false,
+  )) {
     if (entity is! File) continue;
     final name = entity.uri.pathSegments.last;
     if (!name.contains('.so')) continue;
@@ -351,7 +360,7 @@ Future<bool> _isSystemLoader(
   List<String> extraRoots = const [],
 }) async {
   // A path that lives under one of the extra roots (e.g. a downloaded scratch
-  // directory populated by fetch_full_libmpv.dart) is bundle-internal even
+  // directory populated by the pinned SDK fetcher) is bundle-internal even
   // though its components live under `…/usr/lib/…`. Skip the system-loader
   // early-out for those paths so they get copied into the bundle.
   for (final root in extraRoots) {
@@ -385,6 +394,7 @@ Future<List<String>> _readNeededLibs(File file) async {
 Future<String?> _resolveDep(
   String soname, {
   List<String> extraRoots = const [],
+  String? libmpvSource,
 }) async {
   // 1. Try the cache. We cannot use ldconfig without invoking a binary; use
   //    the obvious multiarch paths instead, which is what CI runners expose.
@@ -392,6 +402,7 @@ Future<String?> _resolveDep(
   //    NEEDED entries from a freshly-fetched libmpv resolve before falling
   //    through to the system paths.
   final archDirs = <String>[
+    if (libmpvSource != null) libmpvSource,
     ...extraRoots,
     '/usr/lib/x86_64-linux-gnu',
     '/usr/lib/aarch64-linux-gnu',

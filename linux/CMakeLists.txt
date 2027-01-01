@@ -34,16 +34,13 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     "Debug" "Profile" "Release")
 endif()
 
-# Bundle a full libmpv (with PGS/HDMV SUP bitmap subtitle support) into the
-# Linux app on every build type, not just release. When the build host does
-# not have `libmpv.so.2` installed (or the system copy lacks the PGS decoder),
-# the Dart scripts download a self-contained closure from the Ubuntu 24.04
-# apt pool into <project>/build/linux/libmpv_cache/ and use that as the
-# bundler source. Set `-DFLY_NARWHAL_FETCH_FULL_LIBMPV=OFF` to skip the
-# download attempt (system libmpv is still used when present).
+# Bundle the pinned full libmpv SDK and runtime closure into every Linux
+# build type. The source archive is fetched and verified by
+# scripts/libmpv/fetch_libmpv.dart from one immutable libmpv release. Set
+# FLY_NARWHAL_FETCH_FULL_LIBMPV=OFF only for an intentional unbundled local
+# experiment; release builds keep the default ON.
 option(FLY_NARWHAL_FETCH_FULL_LIBMPV
-  "Bundle full libmpv into every Linux build (downloads when host has none)"
-  ON)
+  "Bundle the pinned full libmpv SDK into the Linux application" ON)
 
 # Compilation settings that should be applied to most targets.
 #
@@ -60,6 +57,47 @@ endfunction()
 # Flutter library and tool build rules.
 set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
+
+# The pinned full libmpv SDK is the sole source of mpv headers and runtime;
+# fetch it before media_kit_video's pkg-config check in generated_plugins.cmake.
+if(FLY_NARWHAL_FETCH_FULL_LIBMPV)
+  if(CMAKE_SYSTEM_PROCESSOR MATCHES "(aarch64|arm64)")
+    set(_libmpv_arch "arm64")
+    set(_libmpv_arch_dir "aarch64")
+  else()
+    set(_libmpv_arch "x64")
+    set(_libmpv_arch_dir "x86_64")
+  endif()
+  set(_libmpv_sdk "${PROJECT_BINARY_DIR}/libmpv-sdk")
+  if(NOT DEFINED ENV{FLY_NARWHAL_LIBMPV_CACHE})
+    set(ENV{FLY_NARWHAL_LIBMPV_CACHE} "${PROJECT_SOURCE_DIR}/build/linux/libmpv_cache/${_libmpv_arch_dir}")
+  endif()
+  execute_process(
+    COMMAND dart run "${PROJECT_SOURCE_DIR}/scripts/libmpv/fetch_libmpv.dart" linux "${_libmpv_arch}"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    RESULT_VARIABLE _libmpv_fetch
+  )
+  if(NOT _libmpv_fetch EQUAL 0)
+    message(FATAL_ERROR "Pinned libmpv SDK fetch failed before plugin configuration")
+  endif()
+  set(_libmpv_current "$ENV{FLY_NARWHAL_LIBMPV_CACHE}/current-linux-${_libmpv_arch}")
+  set(_libmpv_selected "")
+  if(EXISTS "${_libmpv_current}")
+    file(STRINGS "${_libmpv_current}" _libmpv_candidate LIMIT_COUNT 1)
+    if(EXISTS "${_libmpv_candidate}/.verified")
+      set(_libmpv_selected "${_libmpv_candidate}")
+    endif()
+  endif()
+  if(_libmpv_selected STREQUAL "")
+    message(FATAL_ERROR "No verified pinned libmpv SDK found")
+  endif()
+  file(REMOVE_RECURSE "${_libmpv_sdk}")
+  file(COPY "${_libmpv_selected}/include" DESTINATION "${_libmpv_sdk}")
+  file(COPY "${_libmpv_selected}/lib" DESTINATION "${_libmpv_sdk}")
+  file(WRITE "${_libmpv_sdk}/mpv.pc"
+    "Name: mpv\nDescription: pinned libmpv\nVersion: 2.8\nCflags: -I\${pcfiledir}\nLibs: -L\${pcfiledir}/lib -l:libmpv.so.2\n")
+  set(ENV{PKG_CONFIG_PATH} "${_libmpv_sdk}${CMAKE_HOST_SYSTEM_PATH_SEPARATOR}$ENV{PKG_CONFIG_PATH}")
+endif()
 
 # System-level dependencies.
 find_package(PkgConfig REQUIRED)

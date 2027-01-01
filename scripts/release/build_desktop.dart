@@ -131,7 +131,7 @@ Future<void> _runProtectedBuild({
     if (platform == 'linux') {
       stdout.writeln(
         'Bundle full libmpv into $bundleDirectory/lib '
-        '(sources: /usr/lib/<arch>-linux-gnu via scripts/linux/bundle_full_libmpv.dart).',
+        '(source: pinned libmpv.lock.json archive via scripts/libmpv/fetch_libmpv.dart).',
       );
       stdout.writeln(
         'Package the bundle into a .deb via dpkg-deb, a .rpm via fpm, a '
@@ -179,7 +179,7 @@ Future<void> _runProtectedBuild({
       bundleDirectory: bundleDirectory,
       architecture: architecture,
     );
-    await _runLinuxFullLibmpvBundle(bundleDirectory);
+    await _runLinuxFullLibmpvBundle(bundleDirectory, architecture);
     await _runLinuxPackaging(
       bundleDirectory: bundleDirectory,
       architecture: architecture,
@@ -356,34 +356,40 @@ Future<String> _flutterFrameworkVersion() async {
   return version;
 }
 
-Future<void> _runLinuxFullLibmpvBundle(String bundleDirectory) async {
-  // The Ubuntu Noble runners (x64 + arm64) expose libmpv.so.2 under
-  // /usr/lib/<arch>-linux-gnu. We deliberately point the script at that root
-  // so it can resolve the full dependency closure (libass, libavcodec, ...).
-  const sourceRoots = <String>[
-    '/usr/lib/x86_64-linux-gnu',
-    '/usr/lib/aarch64-linux-gnu',
-    '/usr/lib64',
-    '/usr/lib',
-  ];
-  for (final root in sourceRoots) {
-    if (Directory(root).existsSync()) {
-      await _runProcess(
-        executable: 'dart',
-        arguments: <String>[
-          'run',
-          'scripts/linux/bundle_full_libmpv.dart',
-          bundleDirectory,
-          root,
-        ],
-        dryRun: false,
-      );
-      return;
-    }
+Future<void> _runLinuxFullLibmpvBundle(
+  String bundleDirectory,
+  String arch,
+) async {
+  await _runProcess(
+    executable: 'dart',
+    arguments: <String>[
+      'run',
+      'scripts/libmpv/fetch_libmpv.dart',
+      'linux',
+      arch,
+    ],
+    dryRun: false,
+  );
+  final cacheRoot =
+      Platform.environment['FLY_NARWHAL_LIBMPV_CACHE'] ??
+      '${Platform.environment['HOME']}/.cache/fly-narwhal-libmpv';
+  final current = File('$cacheRoot/current-linux-$arch');
+  if (!current.existsSync()) {
+    _fail('No verified Linux libmpv SDK pointer under $cacheRoot');
   }
-  _fail(
-    'Could not find a libmpv source directory under '
-    '${sourceRoots.join(', ')}. Install mpv/libmpv-dev before building Linux.',
+  final sdkRoot = current.readAsStringSync().trim();
+  if (sdkRoot.isEmpty || !File('$sdkRoot/.verified').existsSync()) {
+    _fail('Verified Linux libmpv SDK pointer is invalid: $sdkRoot');
+  }
+  await _runProcess(
+    executable: 'dart',
+    arguments: <String>[
+      'run',
+      'scripts/linux/bundle_full_libmpv.dart',
+      bundleDirectory,
+      '$sdkRoot/lib',
+    ],
+    dryRun: false,
   );
 }
 
