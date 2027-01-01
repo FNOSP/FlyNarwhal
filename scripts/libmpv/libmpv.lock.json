@@ -2,9 +2,9 @@
   "version": 1,
   "macos": {
     "repo": "Jankin-Wu/fly-narwhal-libmpv",
-    "tag": "libmpv-gpunext-macos-0.8.5",
-    "asset": "libmpv-gpu-next-macos-universal-0.8.5-gpu-next.tar.gz",
-    "archiveSha256": "2849e6fedadcfca5aa4127314a3e529a69396e7f72ca91639f97f6a88a3d2485",
+    "tag": "libmpv-gpunext-0.8.6",
+    "asset": "libmpv-gpu-next-macos-universal-0.8.6-gpu-next.tar.gz",
+    "archiveSha256": "69153cdaf6ccfd39e577f1089f42a9c973e8018f2b3637fd4abbf0c0b4b134c3",
     "architectures": [
       "arm64",
       "x86_64"
@@ -16,7 +16,7 @@
   },
   "windows": {
     "repo": "Jankin-Wu/fly-narwhal-libmpv",
-    "tag": "libmpv-gpunext-windows-0.1.0",
+    "tag": "libmpv-gpunext-0.8.6",
     "targets": {
       "x64": {
         "asset": "libmpv-gpu-next-windows-x64-0.1.0.7z",

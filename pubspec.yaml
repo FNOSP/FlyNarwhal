@@ -86,10 +86,9 @@ dev_dependencies:
   flutter_driver:
     sdk: flutter
 
-# Override media_kit_libs_macos_video with a vendored copy that downloads
-# the *full* FFmpeg/mpv XCFramework (PGS/HDMV SUP bitmap subtitle support).
-# See third_party/media_kit_libs_macos_video_full/macos/Makefile for the
-# pinned upstream archive (libmpv-xcframeworks_v0.6.0_macos-universal-video-full).
+# Override desktop libmpv plugins with full gpu-next bundles (including PGS).
+# Both platforms pin the same CI release in scripts/libmpv/libmpv.lock.json.
+# media_kit_video uses the unified macOS/Windows native HDR composition tag.
 #
 # Override fluent_ui with a fork carrying three fixes (still absent from
 # upstream master after 4.18.1), reapplied on fix/tooltip-interactive-4.18.1:
@@ -108,7 +107,7 @@ dependency_overrides:
     git:
       url: https://github.com/Jankin-Wu/media-kit.git
       path: media_kit_video
-      ref: 00339eeaa1a4c979798204cd18f49c6e1de1bb36
+      ref: native-hdr-composition-v1.0.0
   media_kit_libs_macos_video:
     path: third_party/media_kit_libs_macos_video_full
   media_kit_libs_windows_video:
