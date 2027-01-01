@@ -4269,6 +4269,16 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get settingsPlaybackHdrCaption =>
       '开启后启用 HDR 渲染，画面更明亮清晰。更改将在下次打开视频时生效。';
+
+  @override
+  String get settingsGeneralVideoDebug => '视频调试';
+
+  @override
+  String get settingsGeneralVideoDebugCaption =>
+      '开启后在播放器顶部栏显示调试按钮，点击可查看帧率、硬解等实时信息';
+
+  @override
+  String get playerDebugOverlayTooltip => '视频调试信息 (F3)';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -8534,4 +8544,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get settingsPlaybackHdrCaption =>
       '開啟後啟用 HDR 渲染，畫面更明亮清晰。更改將在下次開啟影片時生效。';
+
+  @override
+  String get settingsGeneralVideoDebug => '視訊除錯';
+
+  @override
+  String get settingsGeneralVideoDebugCaption =>
+      '開啟後在播放器頂部列顯示除錯按鈕，點擊可檢視幀率、硬解等即時資訊';
+
+  @override
+  String get playerDebugOverlayTooltip => '視訊除錯資訊 (F3)';
 }

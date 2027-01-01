@@ -106,7 +106,7 @@ int main(int argc, char** argv) {
     else dupl->ReleaseFrame();
   }
   ComPtr<ID3D11Texture2D> tex;
-  hr = res->QueryInterface(IID_PPV_ARGS(&tex)); printf("QITex hr=0x%lx\n", hr); if(FAILED(hr)) return 14;
+  hr = res->QueryInterface(IID_PPV_ARGS(&tex)); if(FAILED(hr)) return 14;
   D3D11_TEXTURE2D_DESC td{}; tex->GetDesc(&td);
   int W = td.Width, H = td.Height;
   int ox = od.DesktopCoordinates.left, oy = od.DesktopCoordinates.top;
@@ -117,33 +117,33 @@ int main(int argc, char** argv) {
   rd.Format = DXGI_FORMAT_R32G32B32A32_FLOAT; rd.SampleDesc = {1, 0};
   rd.Usage = D3D11_USAGE_DEFAULT; rd.BindFlags = D3D11_BIND_RENDER_TARGET;
   ComPtr<ID3D11Texture2D> rt;
-  hr = device->CreateTexture2D(&rd, nullptr, &rt); printf("Create rt hr=0x%lx\n", hr); if(FAILED(hr)) return 10;
+  hr = device->CreateTexture2D(&rd, nullptr, &rt); if(FAILED(hr)) return 10;
   ComPtr<ID3D11RenderTargetView> rtv;
-  hr = device->CreateRenderTargetView(rt.Get(), nullptr, &rtv); printf("Create rtv hr=0x%lx\n", hr); if(FAILED(hr)) return 11;
+  hr = device->CreateRenderTargetView(rt.Get(), nullptr, &rtv); if(FAILED(hr)) return 11;
   rd.Usage = D3D11_USAGE_STAGING; rd.BindFlags = 0; rd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
   ComPtr<ID3D11Texture2D> staging;
-  hr = device->CreateTexture2D(&rd, nullptr, &staging); printf("Create staging hr=0x%lx\n", hr); if(FAILED(hr)) return 12;
+  hr = device->CreateTexture2D(&rd, nullptr, &staging); if(FAILED(hr)) return 12;
 
   ComPtr<ID3DBlob> vsB, psB;
   ComPtr<ID3DBlob> e1,e2; HRESULT ch1 = D3DCompile(kVS, strlen(kVS), nullptr, nullptr, nullptr, "VSMain", "vs_4_0", 0, 0, &vsB, &e1); printf("compile VS hr=0x%lx %s\n", ch1, e1?(char*)e1->GetBufferPointer():"");
   HRESULT ch2 = D3DCompile(kPS, strlen(kPS), nullptr, nullptr, nullptr, "PSMain", "ps_4_0", 0, 0, &psB, &e2); printf("compile PS hr=0x%lx %s\n", ch2, e2?(char*)e2->GetBufferPointer():""); if(FAILED(ch1)||FAILED(ch2)) return 15;
-  printf("before VS create\n"); ComPtr<ID3D11VertexShader> vs; device->CreateVertexShader(vsB->GetBufferPointer(), vsB->GetBufferSize(), nullptr, &vs);
+  ComPtr<ID3D11VertexShader> vs; device->CreateVertexShader(vsB->GetBufferPointer(), vsB->GetBufferSize(), nullptr, &vs);
   ComPtr<ID3D11PixelShader> ps; device->CreatePixelShader(psB->GetBufferPointer(), psB->GetBufferSize(), nullptr, &ps);
-  printf("after VS/PS create\n"); ComPtr<ID3D11SamplerState> samp;
+  ComPtr<ID3D11SamplerState> samp;
   D3D11_SAMPLER_DESC sd{}; sd.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT; sd.AddressU = sd.AddressV = sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
   device->CreateSamplerState(&sd, &samp);
   ComPtr<ID3D11RasterizerState> rs;
   D3D11_RASTERIZER_DESC rast{}; rast.FillMode = D3D11_FILL_SOLID; rast.CullMode = D3D11_CULL_NONE;
   device->CreateRasterizerState(&rast, &rs);
 
-  printf("after rs create\n"); struct { float off[4]; } cbv = {{0, 0, 0, 0}};
+  struct { float off[4]; } cbv = {{0, 0, 0, 0}};
   D3D11_BUFFER_DESC cbd{}; cbd.ByteWidth = 16; cbd.Usage = D3D11_USAGE_DEFAULT; cbd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
   D3D11_SUBRESOURCE_DATA cbdat{}; cbdat.pSysMem = &cbv;
   ComPtr<ID3D11Buffer> cb; device->CreateBuffer(&cbd, &cbdat, &cb);
 
   ComPtr<ID3D11ShaderResourceView> srv;
   D3D11_SHADER_RESOURCE_VIEW_DESC srvd{}; srvd.Format = td.Format; srvd.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D; srvd.Texture2D.MipLevels = 1;
-  hr = device->CreateShaderResourceView(tex.Get(), &srvd, &srv); printf("Create srv hr=0x%lx fmt=%d W=%u H=%u\n", hr, (int)td.Format, td.Width, td.Height); if(FAILED(hr)) return 13;
+  hr = device->CreateShaderResourceView(tex.Get(), &srvd, &srv); if(FAILED(hr)) return 13;
 
   ctx->OMSetRenderTargets(1, rtv.GetAddressOf(), nullptr);
   D3D11_VIEWPORT vp{0, 0, (float)W, (float)H, 0, 1}; ctx->RSSetViewports(1, &vp);
@@ -204,6 +204,6 @@ int main(int argc, char** argv) {
 
   ctx->Unmap(staging.Get(), 0);
   dupl->ReleaseFrame();
-  fflush(stdout); printf("OK %dx%d crop %d,%d %dx%d\n", W, H, cropX, cropY, cropW, cropH);
+  printf("OK %dx%d crop %d,%d %dx%d\n", W, H, cropX, cropY, cropW, cropH);
   return 0;
 }

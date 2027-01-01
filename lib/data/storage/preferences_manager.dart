@@ -36,6 +36,8 @@ class PreferencesManager {
   // 播放详细信息面板样式：true = 带动画的液态玻璃面板，false = 静态毛玻璃面板。
   static const String _keyPlayerDetailsLiquidGlass =
       'player_details_liquid_glass';
+  // 播放器视频调试模式：开启后显示顶部调试按钮，点击后弹出实时调试 Overlay。
+  static const String _keyVideoDebugEnabled = 'video_debug_enabled';
   // 「支持作者」弹框的自动触发状态位：是否已经自动弹出过（首次满阈值那次）。
   static const String _keyDonationSupportPrompted = 'donation_support_prompted';
   // 用户最近一次对「支持作者」弹框的回应是否为「我已赞赏」：
@@ -160,6 +162,18 @@ class PreferencesManager {
 
   Future<void> savePlayerDetailsLiquidGlass(bool value, {String? userGuid}) {
     return _writeBoolScoped(_keyPlayerDetailsLiquidGlass, userGuid, value);
+  }
+
+  bool getVideoDebugEnabled({String? userGuid}) {
+    return _readBoolScoped(
+      _keyVideoDebugEnabled,
+      userGuid,
+      defaultValue: false,
+    );
+  }
+
+  Future<void> saveVideoDebugEnabled(bool value, {String? userGuid}) {
+    return _writeBoolScoped(_keyVideoDebugEnabled, userGuid, value);
   }
 
   /// Sidebar width is account-scoped; never read the legacy/global namespace.

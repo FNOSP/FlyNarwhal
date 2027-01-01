@@ -4423,4 +4423,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsPlaybackHdrCaption =>
       'Turn on to render in HDR for brighter, clearer picture. Changes apply the next time a video is opened.';
+
+  @override
+  String get settingsGeneralVideoDebug => 'Video debug';
+
+  @override
+  String get settingsGeneralVideoDebugCaption =>
+      'Show a debug button in the player top bar to view live FPS, hardware decoding, and playback stats';
+
+  @override
+  String get playerDebugOverlayTooltip => 'Video debug info (F3)';
 }

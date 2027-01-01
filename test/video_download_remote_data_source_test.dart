@@ -59,6 +59,7 @@ void main() {
         if (path == 'task') {
           final body = jsonDecode(await utf8.decoder.bind(request).join());
           expect(body['resolution'], '720p');
+          expect(body['type'], 1);
           data = 'test-guid';
         } else if (path == 'taskProgress') {
           polls++;

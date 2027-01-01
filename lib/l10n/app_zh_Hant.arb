@@ -4280,5 +4280,17 @@
   "settingsPlaybackHdrCaption": "開啟後啟用 HDR 渲染，畫面更明亮清晰。更改將在下次開啟影片時生效。",
   "@settingsPlaybackHdrCaption": {
     "description": "Caption for the HDR rendering switch."
+  },
+  "settingsGeneralVideoDebug": "視訊除錯",
+  "@settingsGeneralVideoDebug": {
+    "description": "Label for the video debug toggle in General settings."
+  },
+  "settingsGeneralVideoDebugCaption": "開啟後在播放器頂部列顯示除錯按鈕，點擊可檢視幀率、硬解等即時資訊",
+  "@settingsGeneralVideoDebugCaption": {
+    "description": "Caption explaining the video debug toggle in General settings."
+  },
+  "playerDebugOverlayTooltip": "視訊除錯資訊 (F3)",
+  "@playerDebugOverlayTooltip": {
+    "description": "Tooltip for the player top bar video debug overlay toggle button."
   }
 }

@@ -7885,6 +7885,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'开启后启用 HDR 渲染，画面更明亮清晰。更改将在下次打开视频时生效。'**
   String get settingsPlaybackHdrCaption;
+
+  /// Label for the video debug toggle in General settings.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频调试'**
+  String get settingsGeneralVideoDebug;
+
+  /// Caption explaining the video debug toggle in General settings.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启后在播放器顶部栏显示调试按钮，点击可查看帧率、硬解等实时信息'**
+  String get settingsGeneralVideoDebugCaption;
+
+  /// Tooltip for the player top bar video debug overlay toggle button.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频调试信息 (F3)'**
+  String get playerDebugOverlayTooltip;
 }
 
 class _AppLocalizationsDelegate

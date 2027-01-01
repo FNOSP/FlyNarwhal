@@ -906,8 +906,8 @@ packages:
     dependency: "direct main"
     description:
       path: media_kit_video
-      ref: "native-hdr-composition-v1.0.0"
-      resolved-ref: "54af56c1b0820c40acd2fec5f2020a2bbe3fdabd"
+      ref: "native-hdr-composition-v1.1.0"
+      resolved-ref: a99b50bed2df55051d7e9a5b7bf05aabb254105f
       url: "https://github.com/Jankin-Wu/media-kit.git"
     source: git
     version: "2.0.1"

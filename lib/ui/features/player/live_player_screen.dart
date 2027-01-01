@@ -24,14 +24,18 @@ import '../../shared/common/app_loading_progress_ring.dart';
 import '../../shared/toast.dart';
 import '../../shared/window_caption.dart';
 import 'controllers/desktop_pseudo_fullscreen_controller.dart';
+import 'controllers/live_playback_error_policy.dart';
 import 'controllers/pip_window_mode_controller.dart';
 import 'controllers/player_overlay_controller.dart';
 import 'controllers/player_session_coordinator.dart';
 import 'controllers/player_window_aspect_ratio_controller.dart';
+import 'controllers/strm_playback.dart';
+import 'services/player_instance_context_service.dart';
 import 'services/player_service.dart';
 import 'utils/player_volume_helper.dart';
 import 'widgets/channel_select_flyout.dart';
 import 'widgets/fullscreen_control.dart';
+import 'widgets/playback_debug_overlay.dart';
 import 'widgets/player_action_button.dart';
 import 'widgets/volume_control.dart';
 import 'package:fly_narwhal/ui/shared/app_button.dart';
@@ -43,8 +47,16 @@ import '../../shared/g2_corner.dart';
 /// No progress bar / seek controls — live streams are not seekable.
 class LivePlayerScreen extends ConsumerStatefulWidget {
   final String guid;
+  final Player? Function()? playerFactory;
+  final Widget Function(VideoController? controller, BoxFit fit)?
+      videoViewBuilder;
 
-  const LivePlayerScreen({super.key, required this.guid});
+  const LivePlayerScreen({
+    super.key,
+    required this.guid,
+    @visibleForTesting this.playerFactory,
+    @visibleForTesting this.videoViewBuilder,
+  });
 
   @override
   ConsumerState<LivePlayerScreen> createState() => _LivePlayerScreenState();
@@ -55,6 +67,7 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   AppLocalizations get _l10n => AppLocalizations.of(context);
 
   static const Duration _sessionRequestTimeout = Duration(seconds: 15);
+  static const Duration _nonFatalErrorGraceTimeout = Duration(seconds: 5);
   static const double _trailingControlSpacing = 12;
   static const Duration _pipIdleHideDuration = Duration(seconds: 3);
 
@@ -65,6 +78,7 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   bool _isLoading = true;
   bool _isInitialized = false;
   bool _isPlaying = false;
+  bool _hasVideoOutput = false;
   // Cached at init so dispose() can flush the watch session without touching
   // `ref` — Riverpod forbids ref access once unmount has started.
   late final WatchTimeTracker _watchTimeTracker;
@@ -72,6 +86,7 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   bool _isFullscreen = false;
   bool _isPipMode = false;
   bool _isPipHovered = false;
+  bool _isDebugOverlayVisible = false;
   String? _errorMessage;
 
   PlayInfoResponse? _playInfo;
@@ -80,13 +95,16 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   double _volume = 1.0;
 
   int _loadToken = 0;
+  int? _activeChannelToken;
   Timer? _playRecordTimer;
+  Timer? _pendingErrorTimer;
   Timer? _pipIdleTimer;
   Timer? _pipBoundsSaveTimer;
   Timer? _playerWindowSizeSaveTimer;
 
   StreamSubscription<bool>? _playingSubscription;
   StreamSubscription<bool>? _bufferingSubscription;
+  StreamSubscription<bool>? _completedSubscription;
   StreamSubscription<String>? _errorSubscription;
   StreamSubscription<VideoParams>? _videoParamsSubscription;
 
@@ -156,11 +174,13 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   void dispose() {
     _watchTimeTracker.stopSession();
     _playRecordTimer?.cancel();
+    _pendingErrorTimer?.cancel();
     _pipIdleTimer?.cancel();
     _pipBoundsSaveTimer?.cancel();
     _playerWindowSizeSaveTimer?.cancel();
     _playingSubscription?.cancel();
     _bufferingSubscription?.cancel();
+    _completedSubscription?.cancel();
     _errorSubscription?.cancel();
     _videoParamsSubscription?.cancel();
     if (_isDesktop) {
@@ -180,11 +200,80 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
     super.dispose();
   }
 
+  bool get _isCurrentChannelReady =>
+      _isInitialized &&
+      !_isLoading &&
+      _activeChannelToken != null &&
+      _activeChannelToken == _loadToken;
+
+  void _handlePlayerError(String error) {
+    if (!mounted || error.isEmpty) return;
+    AppTalker.warning('LivePlayer', 'mpv error: $error');
+    if (!_isCurrentChannelReady) return;
+    final token = _activeChannelToken!;
+
+    final kind = classifyLivePlaybackError(error);
+    if (kind == LivePlaybackErrorKind.fatal) {
+      _pendingErrorTimer?.cancel();
+      setState(() => _errorMessage = _l10n.playerPlayErrorRetrySwitch);
+      return;
+    }
+
+    // Non-fatal decoder/codec errors (e.g. `Could not open codec.` on an
+    // auxiliary IPTV elementary stream or during hwdec fallback) must not
+    // cover an already-decoding stream. If video output has not appeared yet,
+    // wait briefly before surfacing an error so genuine codec failures still
+    // notify the user.
+    if (_hasVideoOutput) {
+      return;
+    }
+    if (_pendingErrorTimer?.isActive == true) {
+      return;
+    }
+    _pendingErrorTimer = Timer(_nonFatalErrorGraceTimeout, () {
+      if (!mounted ||
+          token != _loadToken ||
+          token != _activeChannelToken ||
+          _hasVideoOutput ||
+          _isLoading) {
+        return;
+      }
+      setState(() => _errorMessage = _l10n.playerPlayErrorRetrySwitch);
+    });
+  }
+
+  Future<String> _resolveDecodeMode() async {
+    final savedDecodeMode =
+        ref.read(playerSettingsManagerProvider).getDecodeMode();
+    try {
+      final supportedApis = await ref
+          .read(playerInstanceContextServiceProvider)
+          .loadSupportedHwdecApis();
+      return sanitizePlayerDecodeMode(savedDecodeMode, supportedApis);
+    } catch (_) {
+      return sanitizePlayerDecodeMode(savedDecodeMode, const []);
+    }
+  }
+
   Future<void> _initializePlayer() async {
-    final player = PlayerShutdown.create(const PlayerConfiguration(libass: true));
+    final decodeMode = await _resolveDecodeMode();
+    if (!mounted) return;
+    final player = widget.playerFactory != null
+        ? widget.playerFactory!()
+        : PlayerShutdown.create(const PlayerConfiguration(libass: true));
     if (player == null) return;
     _player = player;
-    _videoController = VideoController(player);
+    final platform = player.platform;
+    if (platform is NativePlayer) {
+      await platform.setProperty('hwdec', decodeMode);
+    }
+    if (!mounted || !identical(_player, player)) return;
+    if (widget.videoViewBuilder == null) {
+      _videoController = VideoController(
+        player,
+        configuration: VideoControllerConfiguration(hwdec: decodeMode),
+      );
+    }
 
     _playingSubscription = player.stream.playing.listen((isPlaying) {
       _watchTimeTracker.onPlaybackChanged(
@@ -207,21 +296,30 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
       if (!mounted) return;
       setState(() => _isBuffering = buffering);
     });
-    _errorSubscription = player.stream.error.listen((error) {
-      if (!mounted || error.isEmpty) return;
-      AppTalker.warning('LivePlayer', 'mpv error: $error');
-      if (_isInitialized) {
-        setState(() => _errorMessage = _l10n.playerPlayErrorRetrySwitch);
+    _completedSubscription = player.stream.completed.listen((completed) {
+      if (!mounted ||
+          !completed ||
+          !_isCurrentChannelReady ||
+          _hasVideoOutput) {
+        return;
       }
+      _pendingErrorTimer?.cancel();
+      setState(() => _errorMessage = _l10n.playerPlayErrorRetrySwitch);
     });
+    _errorSubscription = player.stream.error.listen(_handlePlayerError);
     // Tracks live decode-size changes so the AUTO window ratio keeps the
     // window locked to the actual video aspect ratio, the same way PiP mode
     // keeps its window matched to the video.
     _videoParamsSubscription = player.stream.videoParams.listen((params) {
-      if (!mounted) return;
+      if (!mounted || !_isCurrentChannelReady) return;
       final width = params.w ?? 0;
       final height = params.h ?? 0;
       if (width <= 0 || height <= 0) return;
+      _hasVideoOutput = true;
+      _pendingErrorTimer?.cancel();
+      if (_errorMessage != null) {
+        setState(() => _errorMessage = null);
+      }
       if (_windowAspectRatio != PlayerWindowAspectRatioController.autoSetting) {
         return;
       }
@@ -237,6 +335,9 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
 
   Future<void> _loadPlayInfo() async {
     final token = ++_loadToken;
+    _activeChannelToken = null;
+    _pendingErrorTimer?.cancel();
+    _hasVideoOutput = false;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -282,6 +383,9 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
     if (index < 0 || index >= _channels.length) return;
     final token = ++_loadToken;
     final channel = _channels[index];
+    _activeChannelToken = null;
+    _pendingErrorTimer?.cancel();
+    _hasVideoOutput = false;
     setState(() {
       _selectedChannelIndex = index;
       _isLoading = true;
@@ -292,19 +396,22 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
     if (player == null) return;
 
     try {
-      // Resolve master playlists the same way the VOD player does; fall back
-      // to the raw URL when the resolver cannot reach the external host.
+      // Only resolve master playlists through the NAS Dio client when the URL
+      // is served by the NAS itself; direct external IPTV streams must not be
+      // prefetched with NAS credentials (Cookie / Authorization / Authx).
       String playUri = channel.path;
-      try {
-        final prepared = await ref
-            .read(playerSessionCoordinatorProvider)
-            .preparePlaySourceForMediaKit(
-              playUri: channel.path,
-              currentSubtitleStream: null,
-            );
-        playUri = prepared.playUri;
-      } catch (_) {
-        playUri = channel.path;
+      if (_isNasHostedUrl(channel.path)) {
+        try {
+          final prepared = await ref
+              .read(playerSessionCoordinatorProvider)
+              .preparePlaySourceForMediaKit(
+                playUri: channel.path,
+                currentSubtitleStream: null,
+              );
+          playUri = prepared.playUri;
+        } catch (_) {
+          playUri = channel.path;
+        }
       }
       if (!mounted || token != _loadToken) return;
 
@@ -315,6 +422,7 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
       );
       if (!mounted || token != _loadToken) return;
 
+      _activeChannelToken = token;
       setState(() {
         _isLoading = false;
         _isInitialized = true;
@@ -341,33 +449,24 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   }
 
   /// Builds the HTTP headers for opening a live channel. NAS credentials
-  /// (Cookie / Authorization) are only attached when the URL is served by the
-  /// NAS itself; direct external IPTV URLs live on other hosts and must not
-  /// receive NAS credentials.
+  /// (Cookie / Authorization) are only attached when the URL shares the NAS
+  /// origin (`scheme + host + port`); external IPTV URLs must not receive NAS
+  /// credentials even if their path resembles a NAS API endpoint.
   Map<String, String> _buildPlaybackHttpHeaders(String playUri) {
-    final isNasProxy = playUri.contains('/v/api/v1/media/range') ||
-        playUri.contains('/v/api/v1/wp/m3u8') ||
-        _isNasHostedUrl(playUri);
-    if (isNasProxy) {
-      return ref.read(playerSessionCoordinatorProvider).buildPlayerHeaders();
-    }
-    return const <String, String>{};
+    return buildLivePlaybackHttpHeaders(
+      baseUrl: ref.read(preferencesManagerProvider).getBaseUrl(),
+      playUri: playUri,
+      buildNasHeaders:
+          ref.read(playerSessionCoordinatorProvider).buildPlayerHeaders,
+    );
   }
 
   /// Whether [playUri] is served by the NAS itself and therefore needs NAS
-  /// auth. Covers links that live on the same host:port as the configured
-  /// base URL. The browser-based web player gets this for free via
-  /// same-origin cookies; mpv needs the headers attached explicitly. External
-  /// IPTV hosts must not receive NAS credentials.
+  /// auth. Reuses [isNasPlaybackOrigin] so scheme, host, and port matching
+  /// stays consistent with [PlayerScreen] and [PlayerSessionCoordinator].
   bool _isNasHostedUrl(String playUri) {
     final baseUrl = ref.read(preferencesManagerProvider).getBaseUrl();
-    if (baseUrl == null || baseUrl.isEmpty) return false;
-    final baseUri = Uri.tryParse(baseUrl);
-    final targetUri = Uri.tryParse(playUri);
-    if (baseUri == null || targetUri == null) return false;
-    final baseHost = baseUri.host;
-    if (baseHost.isEmpty) return false;
-    return targetUri.host == baseHost && targetUri.port == baseUri.port;
+    return isNasPlaybackOrigin(baseUrl, playUri);
   }
 
   // ---------------------------------------------------------------- records
@@ -570,6 +669,13 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.f3) {
+      if (ref.read(settingsProvider).videoDebugEnabled) {
+        _toggleDebugOverlay();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
     if (event.logicalKey == LogicalKeyboardKey.space) {
       _togglePlayPause();
       return KeyEventResult.handled;
@@ -582,6 +688,11 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   }
 
   // ---------------------------------------------------------------- overlay
+
+  void _toggleDebugOverlay() {
+    if (!ref.read(settingsProvider).videoDebugEnabled) return;
+    setState(() => _isDebugOverlayVisible = !_isDebugOverlayVisible);
+  }
 
   void _showUi() {
     _overlayController.showUi(isPlaying: _isPlaying);
@@ -619,6 +730,9 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   @override
   Widget build(BuildContext context) {
     final overlayState = ref.watch(playerOverlayControllerProvider);
+    final isVideoDebugEnabled = ref.watch(
+      settingsProvider.select((s) => s.videoDebugEnabled),
+    );
     _scheduleMacOSWindowButtonsSync(visible: overlayState.isUiVisible);
     final playerCursor =
         _isInitialized && !_isPipMode && !overlayState.isUiVisible
@@ -648,13 +762,20 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
               child: Container(
                 key: const ValueKey('live-video'),
                 color: Colors.black,
-                child: _isInitialized && _videoController != null
-                    ? Video(
-                        controller: _videoController!,
-                        controls: NoVideoControls,
-                        fit: _isPipMode ? BoxFit.cover : BoxFit.contain,
-                      )
-                    : const SizedBox.shrink(),
+                child: _isInitialized &&
+                        (widget.videoViewBuilder != null ||
+                            _videoController != null)
+                    ? (widget.videoViewBuilder != null
+                        ? widget.videoViewBuilder!(
+                            _videoController,
+                            _isPipMode ? BoxFit.cover : BoxFit.contain,
+                          )
+                        : Video(
+                            controller: _videoController!,
+                            controls: NoVideoControls,
+                            fit: _isPipMode ? BoxFit.cover : BoxFit.contain,
+                          ))
+                    : const SizedBox.expand(),
               ),
             ),
             if ((_isLoading || (_isInitialized && _isBuffering)) &&
@@ -706,86 +827,111 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
               ),
             if (!_isInitialized && !_isPipMode)
               Positioned(
-                top: _needsTrafficLightInset ? 12.0 : 6.0,
-                left: 16 + (_needsTrafficLightInset ? 72.0 : 0.0),
-                child: _buildBackButton(),
+                top: 0,
+                left: 0,
+                right: 0,
+                child: _buildTopBar(showLiveMeta: false),
               ),
             if (_isInitialized && !_isPipMode)
-              AnimatedOpacity(
-                opacity: overlayState.isUiVisible ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 200),
-                child: IgnorePointer(
-                  ignoring: !overlayState.isUiVisible,
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: Container(
-                          height: 112,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.black.withValues(alpha: 0.7),
-                                Colors.transparent,
-                              ],
+              Positioned.fill(
+                child: AnimatedOpacity(
+                  opacity: overlayState.isUiVisible ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 200),
+                  child: IgnorePointer(
+                    ignoring: !overlayState.isUiVisible,
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: Container(
+                            height: 112,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.black.withValues(alpha: 0.7),
+                                  Colors.transparent,
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: _buildTopBar(),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        child: Container(
-                          height: 96,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                Colors.black.withValues(alpha: 0.7),
-                              ],
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: _buildTopBar(
+                            isVideoDebugEnabled: isVideoDebugEnabled,
+                          ),
+                        ),
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: Container(
+                            height: 96,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.black.withValues(alpha: 0.7),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        child: MouseRegion(
-                          onEnter: (_) {
-                            _overlayController.setHovered(
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          child: MouseRegion(
+                            onEnter: (_) {
+                              _overlayController.setHovered(
+                                PlayerHoverZone.bottomControls,
+                                true,
+                              );
+                              _showUi();
+                            },
+                            onExit: (_) => _overlayController.setHovered(
                               PlayerHoverZone.bottomControls,
-                              true,
-                            );
-                            _showUi();
-                          },
-                          onExit: (_) => _overlayController.setHovered(
-                            PlayerHoverZone.bottomControls,
-                            false,
-                          ),
-                          child: SafeArea(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                              child: _buildBottomBar(overlayState),
+                              false,
+                            ),
+                            child: SafeArea(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  0,
+                                  16,
+                                  16,
+                                ),
+                                child: _buildBottomBar(overlayState),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                ),
+              ),
+            if (isVideoDebugEnabled &&
+                _isInitialized &&
+                !_isPipMode &&
+                _isDebugOverlayVisible)
+              Positioned(
+                top: 64,
+                left: 16,
+                child: PlaybackDebugOverlay(
+                  player: _player,
+                  videoController: _videoController,
+                  visible: _isDebugOverlayVisible,
+                  requestedDecodeMode:
+                      ref.read(playerSettingsManagerProvider).getDecodeMode(),
                 ),
               ),
             if (_isInitialized && _isPipMode) _buildPipOverlay(),
@@ -803,70 +949,34 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
   /// was already fullscreen).
   bool get _needsTrafficLightInset => _isMacOS && !_isFullscreen;
 
-  Widget _buildTopBar() {
-    final leftInset = _needsTrafficLightInset ? 72.0 : 0.0;
-    final topPadding = _needsTrafficLightInset ? 12.0 : 6.0;
-    final topBarContentHeight = _isMacOS ? 30.0 : 36.0;
-    // Size the strip for the taller windowed layout so the back button is
-    // never clipped while [_needsTrafficLightInset] swaps.
-    final topBarDragHeight = (_isMacOS ? 12.0 : 6.0) + topBarContentHeight;
-    final title = _playInfo?.item.title ?? '';
-
-    return SafeArea(
-      child: SizedBox(
-        height: topBarDragHeight,
-        child: Stack(
-          children: [
-            const Positioned.fill(
-              child: DragToMoveArea(child: SizedBox.expand()),
-            ),
-            Positioned(
-              top: topPadding,
-              left: 16,
-              right: 16,
-              height: topBarContentHeight,
-              child: Row(
-                children: [
-                  SizedBox(width: leftInset),
-                  _buildBackButton(),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: g2Decoration(
-                      color: const Color(0xFF3B82F6),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      _l10n.playerLive,
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const PlayerWindowCaptionControls(
-                    keyPrefix: 'live-window',
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+  Widget _buildTopBar({
+    bool showLiveMeta = true,
+    bool isVideoDebugEnabled = false,
+  }) {
+    final isWindowsStyle = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux);
+    return LivePlayerTopBar(
+      title: _playInfo?.item.title ?? '',
+      liveBadgeText: _l10n.playerLive,
+      showLiveMeta: showLiveMeta,
+      isMacOS: _isMacOS,
+      needsTrafficLightInset: _needsTrafficLightInset,
+      backButton: _buildBackButton(),
+      debugButton: showLiveMeta && isVideoDebugEnabled
+          ? PlayerActionButton.icon(
+              key: const ValueKey('live-debug-overlay-button'),
+              iconData: FluentIcons.bug,
+              onPressed: _toggleDebugOverlay,
+              tooltip: _l10n.playerDebugOverlayTooltip,
+              size: _isMacOS ? 30 : 34,
+              iconSize: isWindowsStyle || _isMacOS ? 16 : 18,
+              color: _isDebugOverlayVisible
+                  ? const Color(0xFF4ADE80)
+                  : Colors.white,
+              borderRadius: playerTopBarActionBorderRadius,
+            )
+          : null,
     );
   }
 
@@ -1566,5 +1676,141 @@ class _LivePlayerScreenState extends ConsumerState<LivePlayerScreen>
       ref.read(playerSettingsManagerProvider).setPlayerWindowMaximized(false),
     );
     unawaited(_applyWindowAspectRatio());
+  }
+}
+
+/// Builds HTTP headers for opening a live channel URL.
+///
+/// Only attaches NAS credentials when [playUri] matches the configured NAS
+/// [baseUrl] origin (`scheme + host + port`) via [isNasPlaybackOrigin].
+@visibleForTesting
+Map<String, String> buildLivePlaybackHttpHeaders({
+  required String? baseUrl,
+  required String playUri,
+  required Map<String, String> Function() buildNasHeaders,
+}) {
+  if (isNasPlaybackOrigin(baseUrl, playUri)) {
+    return buildNasHeaders();
+  }
+  return const <String, String>{};
+}
+
+/// Top overlay bar for [LivePlayerScreen], keeping the back button, title, and
+/// live badge on the left while anchoring pin and window caption controls
+/// (minimize / maximize / close) to the top-right corner.
+@visibleForTesting
+class LivePlayerTopBar extends StatelessWidget {
+  final String title;
+  final String liveBadgeText;
+  final bool showLiveMeta;
+  final bool isMacOS;
+  final bool needsTrafficLightInset;
+  final Widget backButton;
+  final Widget? debugButton;
+
+  const LivePlayerTopBar({
+    super.key,
+    required this.title,
+    required this.liveBadgeText,
+    required this.showLiveMeta,
+    required this.isMacOS,
+    required this.needsTrafficLightInset,
+    required this.backButton,
+    this.debugButton,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final leftInset = needsTrafficLightInset ? 72.0 : 0.0;
+    final topPadding = needsTrafficLightInset ? 12.0 : 6.0;
+    final topBarContentHeight = isMacOS ? 30.0 : 36.0;
+    // Size the strip for the taller windowed layout so the back button is
+    // never clipped while [needsTrafficLightInset] swaps.
+    final topBarDragHeight = (isMacOS ? 12.0 : 6.0) + topBarContentHeight;
+    final isWindowsStyle = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux);
+
+    return SafeArea(
+      child: SizedBox(
+        height: topBarDragHeight,
+        child: Stack(
+          children: [
+            const Positioned.fill(
+              child: DragToMoveArea(child: SizedBox.expand()),
+            ),
+            Positioned(
+              top: topPadding,
+              left: 16,
+              right: 16,
+              height: topBarContentHeight,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        SizedBox(width: leftInset),
+                        backButton,
+                        if (showLiveMeta) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            key: const ValueKey('live-status-badge'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: g2Decoration(
+                              color: const Color(0xFF3B82F6),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              liveBadgeText,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  WindowCaptionPinButton(
+                    key: const ValueKey('live-window-caption-pin-button'),
+                    brightness: Brightness.dark,
+                    compact: isWindowsStyle,
+                    buttonSize: isMacOS ? 30 : 34,
+                    iconSize: isWindowsStyle || isMacOS ? 16 : 18,
+                    borderRadius: playerTopBarActionBorderRadius,
+                  ),
+                  if (debugButton != null) ...[
+                    const SizedBox(width: 4),
+                    debugButton!,
+                  ],
+                  const SizedBox(width: 8),
+                  const PlayerWindowCaptionControls(
+                    keyPrefix: 'live-window',
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
