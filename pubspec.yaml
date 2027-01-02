@@ -107,7 +107,7 @@ dependency_overrides:
     git:
       url: https://github.com/Jankin-Wu/media-kit.git
       path: media_kit_video
-      ref: native-hdr-composition-v1.1.0
+      ref: native-hdr-composition-v1.1.1
   media_kit_libs_macos_video:
     path: third_party/media_kit_libs_macos_video_full
   media_kit_libs_windows_video:
