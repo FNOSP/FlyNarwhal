@@ -158,58 +158,6 @@ void main() {
     );
   });
 
-  group('resolveSupportedWindowsHwdecApis', () {
-    test(
-      'Given AMD adapter and only D3D11 runtime, When resolving Windows hwdec APIs, Then it only returns D3D11',
-      () {
-        // Given
-        const adapters = [
-          WindowsVideoAdapterInfo(
-            name: 'AMD Radeon 780M Graphics',
-            vendor: 'Advanced Micro Devices, Inc.',
-            pnpDeviceId: 'PCI\\VEN_1002&DEV_15BF',
-          ),
-        ];
-
-        // When
-        final result = resolveSupportedWindowsHwdecApis(
-          adapters: adapters,
-          hasD3d11Runtime: true,
-          hasCudaRuntime: false,
-          hasNvdecRuntime: false,
-        );
-
-        // Then
-        expect(result, equals(['d3d11va']));
-      },
-    );
-
-    test(
-      'Given NVIDIA adapter and all runtimes, When resolving Windows hwdec APIs, Then it returns D3D11 NVDEC and CUDA',
-      () {
-        // Given
-        const adapters = [
-          WindowsVideoAdapterInfo(
-            name: 'NVIDIA GeForce RTX 4060 Laptop GPU',
-            vendor: 'NVIDIA',
-            pnpDeviceId: 'PCI\\VEN_10DE&DEV_28A0',
-          ),
-        ];
-
-        // When
-        final result = resolveSupportedWindowsHwdecApis(
-          adapters: adapters,
-          hasD3d11Runtime: true,
-          hasCudaRuntime: true,
-          hasNvdecRuntime: true,
-        );
-
-        // Then
-        expect(result, equals(['d3d11va', 'nvdec', 'cuda']));
-      },
-    );
-  });
-
   group('sanitizePlayerDecodeMode', () {
     test(
       'Given unsupported concrete hwdec mode, When sanitizing decode mode, Then it falls back to auto',

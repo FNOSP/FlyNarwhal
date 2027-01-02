@@ -105,15 +105,9 @@ class _SourceLifetime {
 
 /// Owns routing snapshots, proxy resources and serialized source transitions.
 class PlaybackSourceController {
-  PlaybackSourceController({
-    required this._createProxy,
-    this._onInvalidate,
-    this._releaseConsumers,
-  });
+  PlaybackSourceController({required this._createProxy});
 
   final PlaybackProxyFactory _createProxy;
-  final void Function()? _onInvalidate;
-  final Future<void> Function()? _releaseConsumers;
   Future<void> _transitions = Future<void>.value();
   _SourceLifetime? _current;
   int _generation = 0;
@@ -129,11 +123,7 @@ class PlaybackSourceController {
   }
 
   Future<void> _release(Future<void>? closing) async {
-    try {
-      await closing;
-    } finally {
-      await _releaseConsumers?.call();
-    }
+    await closing;
   }
 
   Future<PlaybackSourceLease> prepare({
@@ -158,7 +148,6 @@ class PlaybackSourceController {
     previous?.cancel();
     final lifetime = _SourceLifetime(() => generation == _generation);
     _current = lifetime;
-    _onInvalidate?.call();
     final closing = previous?.closeProxy();
     closing?.ignore();
 
@@ -212,7 +201,6 @@ class PlaybackSourceController {
     ++_generation;
     _current = null;
     previous?.cancel();
-    _onInvalidate?.call();
     final closing = previous?.closeProxy();
     closing?.ignore();
     return _enqueue(() => _release(closing));

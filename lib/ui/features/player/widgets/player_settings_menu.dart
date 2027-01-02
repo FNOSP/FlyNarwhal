@@ -54,7 +54,7 @@ const double _skipSliderHeight = 20;
 const double _skipTimeInputWidth = 50;
 const double _skipTimeInputHeight = 28;
 
-// A hardware decoder API that mpv probed as usable for the current file,
+// A hardware decoder API reported by the machine's native capability probe,
 // shown in the 指定硬件解码器 sub-menu. [api] is the value passed to
 // `hwdec=...`; [label] is its human-readable name.
 class HwdecOption {

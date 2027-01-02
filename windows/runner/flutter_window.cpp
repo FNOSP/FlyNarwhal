@@ -1,4 +1,5 @@
 #include "flutter_window.h"
+#include "hwdec_capability_probe.h"
 #include "startup_coordinator.h"
 
 #include <windows.h>
@@ -48,7 +49,11 @@ constexpr const char kLocalSubtitlePickerChannelName[] =
 constexpr const char kOpenLocalSubtitlesMethod[] = "openLocalSubtitles";
 constexpr const char kImeChannelName[] = "fly_narwhal/ime";
 constexpr const char kSetImeEnglishOnlyMethod[] = "setEnglishOnly";
+constexpr const char kHwdecCapabilityChannelName[] =
+    "fly_narwhal/hwdec_capability";
+constexpr const char kProbeHwdecCapabilitiesMethod[] = "probeCapabilities";
 constexpr const UINT kLocalSubtitlePickerResultMessage = WM_APP + 1;
+constexpr const UINT kHwdecCapabilityResultMessage = WM_APP + 2;
 constexpr const wchar_t kJavaPreferencesRegistryPath[] =
     L"Software\\JavaSoft\\Prefs";
 
@@ -617,6 +622,44 @@ void SetImeEnglishOnly(bool enabled, HWND top_level, HWND view) {
   g_ime_english_only = false;
 }
 
+struct HwdecCapabilityProbeResult {
+  std::unique_ptr<flutter::MethodResult<>> method_result;
+  hwdec_capability::HwdecCapabilitySnapshot snapshot;
+};
+
+flutter::EncodableMap BuildHwdecCapabilityResponse(
+    const hwdec_capability::HwdecCapabilitySnapshot& snapshot) {
+  flutter::EncodableMap apis;
+  for (const auto& api : snapshot.apis) {
+    flutter::EncodableMap api_entry;
+    flutter::EncodableList codecs;
+    for (const auto& codec : api.codecs) {
+      codecs.emplace_back(codec);
+    }
+    api_entry[flutter::EncodableValue("codecs")] =
+        flutter::EncodableValue(codecs);
+    apis[flutter::EncodableValue(api.api)] =
+        flutter::EncodableValue(api_entry);
+  }
+
+  flutter::EncodableList adapter_names;
+  for (const auto& adapter : snapshot.adapters) {
+    if (!adapter.name.empty()) {
+      adapter_names.emplace_back(adapter.name);
+    }
+  }
+
+  flutter::EncodableMap response;
+  response[flutter::EncodableValue("apis")] = flutter::EncodableValue(apis);
+  response[flutter::EncodableValue("adapters")] =
+      flutter::EncodableValue(adapter_names);
+  response[flutter::EncodableValue("cudaDriverInitialized")] =
+      flutter::EncodableValue(snapshot.cuda_driver_initialized);
+  response[flutter::EncodableValue("nvcuvidAvailable")] =
+      flutter::EncodableValue(snapshot.nvcuvid_available);
+  return response;
+}
+
 }  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -830,6 +873,41 @@ bool FlutterWindow::OnCreate() {
         result->Success();
       });
 
+  flutter::MethodChannel<> hwdec_capability_channel(
+      flutter_controller_->engine()->messenger(), kHwdecCapabilityChannelName,
+      &flutter::StandardMethodCodec::GetInstance());
+  hwdec_capability_channel.SetMethodCallHandler(
+      [this](const flutter::MethodCall<>& call,
+             std::unique_ptr<flutter::MethodResult<>> result) {
+        if (call.method_name() != kProbeHwdecCapabilitiesMethod) {
+          result->NotImplemented();
+          return;
+        }
+        const HWND owner_window = GetHandle();
+        std::thread(
+            [owner_window,
+             method_result = std::move(result)]() mutable {
+          auto payload = std::make_unique<HwdecCapabilityProbeResult>();
+          payload->method_result = std::move(method_result);
+          const HRESULT com_init = CoInitializeEx(
+              nullptr, COINIT_MULTITHREADED | COINIT_DISABLE_OLE1DDE);
+          try {
+            payload->snapshot = hwdec_capability::ProbeHwdecCapabilities();
+          } catch (...) {
+            // Leave the snapshot empty on unexpected native failure so Dart
+            // falls back to `auto` hwdec rather than failing playback.
+          }
+          if (SUCCEEDED(com_init)) {
+            CoUninitialize();
+          }
+          auto* message_payload = payload.release();
+          if (!PostMessage(owner_window, kHwdecCapabilityResultMessage, 0,
+                           reinterpret_cast<LPARAM>(message_payload))) {
+            delete message_payload;
+          }
+        }).detach();
+      });
+
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   const HWND startup_window = GetHandle();
@@ -889,6 +967,13 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         encoded_paths.emplace_back(path);
       }
       picker_result->method_result->Success(encoded_paths);
+      return 0;
+    }
+    case kHwdecCapabilityResultMessage: {
+      std::unique_ptr<HwdecCapabilityProbeResult> probe_result(
+          reinterpret_cast<HwdecCapabilityProbeResult*>(lparam));
+      probe_result->method_result->Success(
+          BuildHwdecCapabilityResponse(probe_result->snapshot));
       return 0;
     }
     case WM_FONTCHANGE:

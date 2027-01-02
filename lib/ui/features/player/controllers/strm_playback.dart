@@ -1,18 +1,9 @@
 import 'dart:collection';
 
-import '../../../../data/models/player_models.dart';
-
 /// A short opening offset can cost a remote index fetch and a second range
 /// request. Replay at most ten seconds rather than seeking past the first GOP.
 int strmResumePosition(int milliseconds) =>
     milliseconds <= 10000 ? 0 : milliseconds;
-
-/// Decoder probing opens the same remote file once per backend.
-/// A failed probe retains the candidate list, so a single option cannot change.
-bool allowsDecoderProbe(
-  StreamResponse? stream, {
-  required int candidateCount,
-}) => candidateCount > 1 && stream?.cloudStorageInfo?.isStrm != true;
 
 /// Converts provider header lists without forwarding NAS session headers.
 Map<String, String> strmPlaybackHeaders(Map<String, dynamic>? raw) {

@@ -63,6 +63,7 @@ import 'services/direct_link_subtitle_track_resolver.dart';
 import 'services/local_playback_track_service.dart';
 import 'services/hls_subtitle_repository.dart';
 import 'services/player_instance_context_service.dart';
+import 'services/windows_hwdec_capability_service.dart';
 import 'services/play_record_request_builder.dart';
 import 'controllers/desktop_pseudo_fullscreen_controller.dart';
 import 'controllers/pip_window_mode_controller.dart';
@@ -234,15 +235,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   final FocusNode _playerFocusNode = FocusNode(debugLabel: 'player-shortcuts');
   Player? _player;
-  Player? _hwdecProbePlayer;
-  Future<void>? _hwdecProbeTask;
-  int _hwdecProbeGeneration = 0;
   late final PlaybackSourceController _playbackSources =
       PlaybackSourceController(
         createProxy: ({onError}) =>
             ref.read(quarkCdnRangeServiceFactoryProvider)(onError: onError),
-        onInvalidate: () => ++_hwdecProbeGeneration,
-        releaseConsumers: _releaseHwdecProbe,
       );
   VideoController? _videoController;
   bool _isInitialized = false;
@@ -321,6 +317,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   StreamSubscription<Tracks>? _tracksSubscription;
   StreamSubscription<PlayerSkipAction>? _skipActionSubscription;
   StreamSubscription<VideoParams>? _videoParamsSubscription;
+  StreamSubscription<Track>? _hwdecTrackSubscription;
   StreamSubscription<List<AudioDevice>>? _audioDeviceSubscription;
   StreamSubscription<PlayerLog>? _audioPassthroughGuardSubscription;
 
@@ -433,11 +430,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   // Audio output devices enumerated by mpv, and the selected device name.
   List<AudioDevice> _audioDevices = const [];
   String _audioOutputDeviceName = 'auto';
-  // Hardware decoders shown in the 指定硬件解码器 menu. Initialized with the
-  // platform's known candidates so the menu is never empty, then refined by
-  // the background probe once a file is loaded.
+  // Machine-wide hardware decoders from the per-launch native capability
+  // probe, and the subset filtered by the current stream's video codec that
+  // is shown in the 指定硬件解码器 menu.
+  List<HwdecOption> _machineHwdecOptions = const [];
   late List<HwdecOption> _availableHwdec;
-  bool _hwdecProbeDone = false;
+  // Actual video codec reported by mpv's selected video track (e.g. hevc).
+  String? _decodedVideoCodec;
   late final EpisodeAnalysisController _episodeAnalysisController;
   bool _isPipMode = false;
   bool _isPipHovered = false;
@@ -650,14 +649,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _prepareNativeComposition(
       player,
       videoControllerConfiguration: VideoControllerConfiguration(
-        hwdec: _decodeMode,
+        hwdec: _effectiveDecodeMode,
       ),
     );
     _videoController =
         _compositionController?.videoController ??
         VideoController(
           player,
-          configuration: VideoControllerConfiguration(hwdec: _decodeMode),
+          configuration: VideoControllerConfiguration(
+            hwdec: _effectiveDecodeMode,
+          ),
         );
     if (useBlendedPlaybackDetailsGlass) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -675,6 +676,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _setupPlayerDurationListener();
     _setupPlayerCompletedListener();
     _setupVideoParamsListener();
+    _setupHwdecCodecListener();
     _setupPlayerAudioDeviceListener();
     _setupProviderListeners();
     _setupAudioPassthroughGuard();
@@ -1439,8 +1441,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
   }
 
-  // Keep the settings menu and persisted decode mode aligned with the current
-  // machine's confirmed hardware/runtime support.
+  // Keep the settings menu and persisted decode mode aligned with the
+  // machine's native-probed decoder support (cached in memory per launch).
+  // Machine-level support governs persisted preference sanitization; the menu
+  // itself is further filtered by the current stream's video codec.
   Future<void> _restoreSupportedHwdecState() async {
     final settingsManager = ref.read(playerSettingsManagerProvider);
     final savedDecodeMode = _decodeMode;
@@ -1459,14 +1463,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         savedDecodeMode,
         supportedApis,
       );
+      _machineHwdecOptions = supportedOptions;
+      final filteredOptions = _filterHwdecOptionsForCurrentCodec(
+        supportedOptions,
+      );
 
       if (mounted) {
         setState(() {
-          _availableHwdec = supportedOptions;
+          _availableHwdec = filteredOptions;
           _decodeMode = sanitizedDecodeMode;
         });
       } else {
-        _availableHwdec = supportedOptions;
+        _availableHwdec = filteredOptions;
         _decodeMode = sanitizedDecodeMode;
       }
 
@@ -1477,6 +1485,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       if (!mounted) return;
       AppTalker.warning('Player', 'Failed to resolve hwdec support: $error');
       AppTalker.instance.handle(error, stackTrace);
+      _machineHwdecOptions = const [];
       _availableHwdec = const [];
       _decodeMode = sanitizePlayerDecodeMode(savedDecodeMode, const []);
       if (_decodeMode != savedDecodeMode) {
@@ -1562,7 +1571,84 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     return percent.round().clamp(0, max).toString();
   }
 
-  /// Applies the user's decode mode to mpv via the [hwdec] property. mpv
+  /// hwdec value actually passed to mpv: `_decodeMode` is the user's saved
+  /// preference; when that concrete API cannot decode the current stream's
+  /// video codec, fall back to `auto` for this stream without overwriting the
+  /// saved preference.
+  String get _effectiveDecodeMode => resolveEffectiveHwdecMode(
+    preferredMode: _decodeMode,
+    codecSupportedApis: [for (final option in _availableHwdec) option.api],
+  );
+
+  String? get _currentVideoCodecForHwdec => resolveHwdecFilterCodec(
+    playerCodec: _decodedVideoCodec ?? _player?.state.track.video.codec,
+    metadataCodec: _playingInfoCache?.currentVideoStream?.codecName,
+  );
+
+  List<HwdecOption> _filterHwdecOptionsForCurrentCodec(
+    List<HwdecOption> machineOptions,
+  ) {
+    if (!Platform.isWindows) return machineOptions;
+    final snapshot = ref
+        .read(windowsHwdecCapabilityServiceProvider)
+        .cachedSnapshot;
+    if (snapshot == null || snapshot.codecsByApi.isEmpty) {
+      return machineOptions;
+    }
+    final apis = filterSupportedHwdecApisByCodec(
+      apis: machineOptions.map((option) => option.api),
+      codecsByApi: snapshot.codecsByApi,
+      codec: _currentVideoCodecForHwdec,
+    ).toSet();
+    return List<HwdecOption>.unmodifiable(
+      machineOptions.where((option) => apis.contains(option.api)),
+    );
+  }
+
+  /// Recomputes the codec-filtered decoder menu and re-applies `hwdec` to the
+  /// player if the effective decode mode changed (e.g. switched from a codec
+  /// supported by the preferred API to one that is not, or back again).
+  void _refreshHwdecForCurrentCodec() {
+    final filtered = _filterHwdecOptionsForCurrentCodec(_machineHwdecOptions);
+    final previousEffective = _effectiveDecodeMode;
+    final currentApis = filtered.map((option) => option.api).toSet();
+    final nextEffective = resolveEffectiveHwdecMode(
+      preferredMode: _decodeMode,
+      codecSupportedApis: currentApis,
+    );
+    final previousApis = [for (final option in _availableHwdec) option.api];
+    final nextApis = [for (final option in filtered) option.api];
+    if (mounted && !listEquals(previousApis, nextApis)) {
+      setState(() => _availableHwdec = filtered);
+    } else {
+      _availableHwdec = filtered;
+    }
+    if (previousEffective != nextEffective) {
+      final player = _player;
+      if (player != null) {
+        unawaited(_applyDecodeMode(player));
+      }
+    }
+  }
+
+  /// Tracks the actually decoded video track codec from mpv so the hardware
+  /// decoder menu stays accurate across episodes, quality switches and STRM /
+  /// direct-link streams where server codec metadata may be missing.
+  void _setupHwdecCodecListener() {
+    _hwdecTrackSubscription?.cancel();
+    final player = _player;
+    if (player == null) return;
+    _decodedVideoCodec = player.state.track.video.codec;
+    _hwdecTrackSubscription = player.stream.track.listen((track) {
+      if (!mounted || !identical(player, _player)) return;
+      final codec = track.video.codec;
+      if (codec == _decodedVideoCodec) return;
+      _decodedVideoCodec = codec;
+      _refreshHwdecForCurrentCodec();
+    });
+  }
+
+  /// Applies the effective decode mode to mpv via the [hwdec] property. mpv
   /// re-initializes the video decoder on change, so this takes effect for the
   /// currently playing stream without reopening.
   Future<void> _applyDecodeMode(Player player) async {
@@ -1570,7 +1656,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (platform is! NativePlayer) {
       return;
     }
-    await platform.setProperty('hwdec', _decodeMode);
+    await platform.setProperty('hwdec', _effectiveDecodeMode);
   }
 
   /// Codecs handed to mpv's [audio-spdif]. mpv only passes a track through when
@@ -1693,191 +1779,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
-  /// Probes which hardware decoders (hwdec APIs) actually work for the current
-  /// file on this machine, without disturbing the active player. Because mpv's
-  /// `hwdec-current` does not reliably update when `hwdec` is changed live on
-  /// a playing instance (mpv issue #4289), each candidate is tried by opening
-  /// the same playback source on a short-lived, picture-less dedicated [Player] and
-  /// reading back `hwdec-current`. Runs once, in the background, with a
-  /// timeout. The candidate list is already filtered by device/runtime support;
-  /// this probe only narrows it down further for the current stream when mpv
-  /// can confirm a concrete API.
-  Future<void> _probeAvailableHwdec({required PlaybackSourceLease source}) {
-    final pending = _hwdecProbeTask;
-    if (pending != null) return pending;
-    final task = _runHwdecProbe(
-      source: source,
-      generation: _hwdecProbeGeneration,
-    );
-    _hwdecProbeTask = task;
-    return task;
-  }
-
-  Future<void> _runHwdecProbe({
-    required PlaybackSourceLease source,
-    required int generation,
-  }) async {
-    if (!mounted || !source.isCurrent || generation != _hwdecProbeGeneration) {
-      return;
-    }
-    final playUri = source.playUri;
-    if (_hwdecProbeDone || playUri.isEmpty) {
-      return;
-    }
-    _hwdecProbeDone = true;
-
-    final fallbackOptions = List<HwdecOption>.from(_availableHwdec);
-    final candidates = fallbackOptions.map((option) => option.api).toList();
-    if (candidates.isEmpty) {
-      return;
-    }
-
-    final found = <HwdecOption>[];
-
-    // Share the same referrer/origin headers as the real playback so the
-    // source is reachable during the probe.
-    final headers = source.playerHeaders;
-    Player? probePlayer;
-    try {
-      // The probe only inspects `hwdec-current`; it must never produce sound.
-      // Without `muted`, this second player audibly replays the start of the
-      // stream while probing (the bug where resume playback was briefly
-      // followed by ~1-2s of the opening audio).
-      probePlayer = PlayerShutdown.create(
-        const PlayerConfiguration(
-          libass: false,
-          muted: true,
-          bufferSize: 4 * 1024 * 1024,
-        ),
-      );
-      if (probePlayer == null) return;
-      _hwdecProbePlayer = probePlayer;
-      final platform = probePlayer.platform;
-      for (final api in candidates) {
-        if (platform is! NativePlayer ||
-            !mounted ||
-            !source.isCurrent ||
-            generation != _hwdecProbeGeneration) {
-          break;
-        }
-        try {
-          if (probePlayer.state.playing) {
-            await probePlayer.stop();
-          }
-          // Apply hwdec before opening so the decoder initializes with it
-          // from the start. Setting `hwdec` on an already-playing instance
-          // doesn't reliably update `hwdec-current` (mpv issue #4289), which
-          // is exactly the path the old open-then-set ordering exercised.
-          await platform.setProperty('hwdec', api);
-          if (!mounted || generation != _hwdecProbeGeneration) break;
-          await openPlaybackSource(
-            source: source,
-            configureSsl: (uri) => applySslTrustToPlayer(probePlayer!, uri),
-            isConsumerCurrent: () =>
-                mounted && generation == _hwdecProbeGeneration,
-            open: () => probePlayer!.open(Media(playUri, httpHeaders: headers)),
-          );
-          // A non-empty result means the api engaged for this stream.
-          final current = await _waitForHwdecCurrent(platform, api, generation);
-          if (current.isNotEmpty && !found.any((option) => option.api == api)) {
-            found.add(HwdecOption(api: api, label: _hwdecApiLabel(api)));
-          }
-        } catch (_) {
-          // A candidate needs its own decoder and file support (e.g. HEVC
-          // vs. AVC); fallthrough to the next one.
-        }
-      }
-
-      // Also read the active player's chosen hwdec so current-stream success
-      // can still narrow the list even if the probe player times out.
-      final activePlayer = _player;
-      final activePlatform = activePlayer?.platform;
-      if (activePlatform is NativePlayer) {
-        try {
-          final activeCurrent = await activePlatform.getProperty(
-            'hwdec-current',
-          );
-          if (activeCurrent.isNotEmpty &&
-              activeCurrent != 'no' &&
-              activeCurrent != 'auto' &&
-              !found.any(
-                (o) =>
-                    o.api == activeCurrent || activeCurrent == '${o.api}-copy',
-              )) {
-            final normalizedApi = activeCurrent.endsWith('-copy')
-                ? activeCurrent.substring(0, activeCurrent.length - 5)
-                : activeCurrent;
-            if (candidates.contains(normalizedApi)) {
-              found.add(
-                HwdecOption(
-                  api: normalizedApi,
-                  label: _hwdecApiLabel(normalizedApi),
-                ),
-              );
-            }
-          }
-        } catch (_) {
-          // The active player may have been disposed mid-probe; ignore.
-        }
-      }
-
-      if (mounted &&
-          source.isCurrent &&
-          generation == _hwdecProbeGeneration &&
-          found.isNotEmpty) {
-        setState(() => _availableHwdec = List.unmodifiable(found));
-      }
-    } catch (e, st) {
-      if (e is PlaybackSourceSuperseded || !source.isCurrent) return;
-      AppTalker.error(
-        'Player',
-        error: e,
-        stackTrace: st,
-        message: 'hwdec probe failed',
-      );
-    } finally {
-      if (identical(_hwdecProbePlayer, probePlayer)) {
-        _hwdecProbePlayer = null;
-      }
-      try {
-        await PlayerShutdown.release(probePlayer);
-      } catch (_) {}
-    }
-  }
-
-  /// Polls mpv's `hwdec-current` after switching [api] on a probe player. The
-  /// value only becomes non-empty/reflecting the api once the decoder for the
-  /// current stream has been re-initialized; a decoupled read would falsely
-  /// report the fallback. Returns empty if it never converges within the
-  /// timeout.
-  ///
-  /// MediaKit renders via libmpv's OpenGL render API (`mpv_render_context`),
-  /// where hardware frames cannot be handed to the renderer zero-copy; mpv
-  /// falls back to copy-back and reports `hwdec-current` with a `-copy`
-  /// suffix (e.g. `videotoolbox-copy`). So an api both exact- and `-copy`-
-  /// matched counts as usable. `hwdec` is still stored/returned as the plain
-  /// api (mpv accepts it and just uses the copy variant).
-  Future<String> _waitForHwdecCurrent(
-    NativePlayer platform,
-    String api,
-    int generation,
-  ) async {
-    const attempts = 40;
-    const step = Duration(milliseconds: 100);
-    for (var i = 0; i < attempts; i++) {
-      if (!mounted || generation != _hwdecProbeGeneration) {
-        return '';
-      }
-      final current = await platform.getProperty('hwdec-current');
-      if (current == api || current == '$api-copy') {
-        return current;
-      }
-      await Future<void>.delayed(step);
-    }
-    return '';
-  }
-
-  /// Human-readable label for a hwdec API probe candidate.
+  /// Human-readable label for a hwdec API option.
   String _hwdecApiLabel(String api) {
     return switch (api) {
       'videotoolbox' => 'VideoToolbox',
@@ -3244,6 +3146,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _playInfo = null;
     _streamInfo = null;
     _playingInfoCache = null;
+    _decodedVideoCodec = null;
     _isPlaybackDetailsVisible = false;
     _playbackDetailsAnimClosing = false;
     _playbackDetailsMorphGeneration++;
@@ -3347,30 +3250,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   bool _isNasHostedUrl(String playUri) {
     final baseUrl = ref.read(preferencesManagerProvider).getBaseUrl();
     return isNasPlaybackOrigin(baseUrl, playUri);
-  }
-
-  Future<void> _stopHwdecProbe() async {
-    final probe = _hwdecProbePlayer;
-    _hwdecProbePlayer = null;
-    if (probe != null) {
-      try {
-        await probe.stop();
-      } catch (_) {
-        // The probe's finally block may already have disposed it.
-      }
-    }
-  }
-
-  Future<void> _releaseHwdecProbe() async {
-    final probeTask = _hwdecProbeTask;
-    await _stopHwdecProbe();
-    if (probeTask != null) {
-      try {
-        await probeTask;
-      } catch (_) {}
-    }
-    _hwdecProbeTask = null;
-    _hwdecProbeDone = false;
   }
 
   Future<void> _closePlaybackSource() async {
@@ -3627,7 +3506,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final platform = player.platform;
     final sourceScheme = Uri.tryParse(source.playUri)?.scheme.toLowerCase();
     final isNetworkSource = sourceScheme == 'http' || sourceScheme == 'https';
-    var hrSeekDisabledForResume = false;
     try {
       source.ensureCurrent(isConsumerCurrent: isCurrent);
       // A new source starts with no decoded frame; keep the previous video's
@@ -3646,25 +3524,25 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           ? Duration(milliseconds: startPositionMs)
           : null;
       if (platform is NativePlayer) {
-        // media_kit defaults to hr-seek=yes, which makes mpv download and
-        // decode-discard every packet from the preceding keyframe up to the
-        // exact resume timestamp. On high-bitrate remote files with sparse Cues
-        // (and a slow link) that pre-read can take minutes of black screen.
-        // Land on the nearest keyframe first; restore hr-seek in `finally` so
-        // later user-initiated seeks keep exact positioning.
+        // hr-seek=yes makes mpv download and decode-discard every packet from
+        // the preceding keyframe up to the exact timestamp. On high-bitrate
+        // remote files with sparse Cues and a weak link, BOTH startup resume
+        // and mid-playback user seeks then pre-read minutes of video and never
+        // buffer out. Keep hr-seek=no for the whole network session so manual
+        // seeks also land on keyframes; restore hr-seek=yes for local files
+        // (the same Player instance is reused across opens).
+        await source.guard(
+          () => platform.setProperty(
+            'hr-seek',
+            isNetworkSource ? 'no' : 'yes',
+            waitForInitialization: false,
+          ),
+          isConsumerCurrent: isCurrent,
+        );
         if (isNetworkSource) {
-          await source.guard(
-            () => platform.setProperty(
-              'hr-seek',
-              'no',
-              waitForInitialization: false,
-            ),
-            isConsumerCurrent: isCurrent,
-          );
-          hrSeekDisabledForResume = true;
           AppTalker.info(
             'Player',
-            'network resume uses keyframe seek (hr-seek=no) '
+            'network session keeps hr-seek=no for startup and mid-playback seeks '
                 'startMs=$startPositionMs playUri=${source.playUri}',
           );
         }
@@ -3789,18 +3667,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     } catch (_) {
       await _closeFailedPlaybackSource(source);
       rethrow;
-    } finally {
-      if (hrSeekDisabledForResume && platform is NativePlayer) {
-        try {
-          await platform.setProperty(
-            'hr-seek',
-            'yes',
-            waitForInitialization: false,
-          );
-        } catch (_) {
-          // Player may have been disposed if this open was superseded.
-        }
-      }
     }
   }
 
@@ -4206,6 +4072,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
   }
 
+  /// Whether seeks on the current session must land on keyframes to avoid
+  /// huge exact-seek pre-rolls on slow remote links. Local files stay exact.
+  bool _isNetworkSeekSession(PlaybackSourceLease? source) {
+    if (_isLocalMode) return false;
+    if (source != null) {
+      final scheme = Uri.tryParse(source.playUri)?.scheme.toLowerCase();
+      return scheme == 'http' || scheme == 'https';
+    }
+    return _playingInfoCache != null;
+  }
+
   PlayerSeekExecutor _createSeekExecutor({
     PlaybackSourceLease? source,
     bool keyframeOnly = false,
@@ -4217,7 +4094,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         if (player == null) return;
         final nativePlatform = player.platform;
         Future<void> issueSeek() async {
-          if (keyframeOnly && nativePlatform is NativePlayer) {
+          final useKeyframeSeek = keyframeOnly || _isNetworkSeekSession(source);
+          if (useKeyframeSeek && nativePlatform is NativePlayer) {
+            AppTalker.info(
+              'Player',
+              'keyframe seek issued targetMs=$targetMilliseconds '
+                  '(mid-playback network keyframe seek)',
+            );
             await nativePlatform.command([
               'seek',
               (targetMilliseconds / 1000).toStringAsFixed(4),
@@ -6299,6 +6182,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _playInfo = result.playInfo;
       _streamInfo = result.streamInfo;
       _playingInfoCache = result.playingInfoCache;
+      _decodedVideoCodec = null;
       final flyNarwhalSettings = ref.read(settingsProvider);
       // A legacy FN1 code on a new-authorization server keeps basic playback
       // but loses danmaku / smart-skip / thumbnail generation until the user
@@ -6501,18 +6385,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       // Start the initial idle countdown after playback state is finalized.
       _showUi();
 
-      // Probe which hardware decoders actually work for this file (in the
-      // background, without touching the active player) so the
-      // 指定硬件解码器 menu can list them.
-      if (source != null &&
-          source.isCurrent &&
-          !_cloudPlaybackErrorVisible &&
-          allowsDecoderProbe(
-            result.playingInfoCache.streamInfo,
-            candidateCount: _availableHwdec.length,
-          )) {
-        unawaited(_probeAvailableHwdec(source: source));
-      }
+      // Filter 指定硬件解码器 by the newly loaded stream's codec before mpv's
+      // track-list event arrives; _setupHwdecCodecListener refines it next.
+      _refreshHwdecForCurrentCodec();
 
       _fetchEpisodeContextAsync(requestToken);
 
@@ -8893,11 +8768,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Future<void> _leavePlayerRoute(VoidCallback onLeave) async {
     _dismissTransientPlayerUiBeforeExit();
     _episodeAnalysisController.stopAndClear();
-    // Keep the main surface alive for the reverse poster transition, but the
-    // secondary decoder no longer has a consumer during window restoration.
-    ++_hwdecProbeGeneration;
-    unawaited(_stopHwdecProbe());
-
     // Restore the host window before leaving the fullscreen player route.
     await _restoreWindowModeBeforeLeave();
     unawaited(_syncMacOSWindowButtonsVisibility(visible: true, force: true));
@@ -8959,6 +8829,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _completedSubscription?.cancel();
     _tracksSubscription?.cancel();
     _videoParamsSubscription?.cancel();
+    _hwdecTrackSubscription?.cancel();
     _audioDeviceSubscription?.cancel();
     _audioPassthroughGuardSubscription?.cancel();
     _skipActionSubscription?.cancel();
@@ -9397,7 +9268,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 player: _player,
                 videoController: _videoController,
                 visible: _isDebugOverlayVisible,
-                requestedDecodeMode: _decodeMode,
+                requestedDecodeMode: _effectiveDecodeMode,
                 dolbyVisionProfileFallback:
                     _playingInfoCache?.currentVideoStream?.dvProfile,
               ),
@@ -10299,7 +10170,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 onDirectLinkCdnRangeChanged: _onDirectLinkCdnRangeChanged,
                 directLinkCdnRangeVisible:
                     !_isLocalMode && _showDirectLinkCdnRange,
-                decodeMode: _decodeMode,
+                decodeMode: _effectiveDecodeMode,
                 onDecodeModeChanged: _onDecodeModeChanged,
                 audioPassthrough: _isAudioPassthrough,
                 onAudioPassthroughChanged: _onAudioPassthroughChanged,

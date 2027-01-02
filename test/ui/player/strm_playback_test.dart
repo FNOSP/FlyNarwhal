@@ -1,5 +1,4 @@
 import 'package:fluent_ui/fluent_ui.dart';
-import 'package:fly_narwhal/data/models/player_models.dart';
 import 'package:fly_narwhal/ui/features/player/widgets/strm_stall_indicator.dart';
 import 'package:fly_narwhal/ui/shared/common/app_loading_progress_ring.dart';
 import 'package:fly_narwhal/ui/features/player/controllers/strm_playback.dart';
@@ -40,20 +39,6 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     expect(tester.takeException(), isNull);
   });
-
-  test(
-    'secondary decoder opens require multiple candidates and non-STRM media',
-    () {
-      StreamResponse stream(int type) => StreamResponse(
-        cloudStorageInfo: CloudStorageInfo(cloudStorageType: type),
-      );
-      expect(allowsDecoderProbe(stream(4), candidateCount: 0), isFalse);
-      expect(allowsDecoderProbe(stream(4), candidateCount: 1), isFalse);
-      expect(allowsDecoderProbe(stream(9001), candidateCount: 2), isFalse);
-      expect(allowsDecoderProbe(stream(4), candidateCount: 2), isTrue);
-      expect(allowsDecoderProbe(StreamResponse(), candidateCount: 2), isTrue);
-    },
-  );
 
   test(
     'provider arrays preserve header semantics and case-insensitive keys',

@@ -64,6 +64,7 @@ import 'ui/shared/painting_glass.dart';
 import 'ui/shared/toast.dart';
 import 'ui/shared/celebration_overlay.dart';
 import 'ui/shared/linux_window_corner_clip.dart';
+import 'ui/features/player/services/windows_hwdec_capability_service.dart';
 
 /// Windows clipboard-history (Win+V) paste workaround.
 ///
@@ -186,6 +187,19 @@ Future<void> bootstrapApp() async {
     MediaKit.ensureInitialized();
     PlayerShutdown.install();
     AppTalker.info('Bootstrap', 'MediaKit initialized');
+    if (!kIsWeb && Platform.isWindows) {
+      // Run the native D3D11/CUDA capability probe once per launch and keep the
+      // snapshot only in memory (never persisted to SharedPreferences).
+      unawaited(
+        sharedWindowsHwdecCapabilityService.probeOnce().then((snapshot) {
+          AppTalker.info(
+            'Hwdec',
+            'Startup hwdec capability probe: apis=${snapshot.supportedApis()} '
+                'adapters=${snapshot.adapters}',
+          );
+        }),
+      );
+    }
 
     // Local development builds use their own preference namespace so the
     // server URL, login session and FlyNarwhal auth code never collide with
