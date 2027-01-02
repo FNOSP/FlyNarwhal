@@ -72,6 +72,7 @@ import 'viewmodels/media_playback_view_model.dart';
 import 'controllers/player_overlay_controller.dart';
 import 'controllers/player_session_coordinator.dart';
 import 'controllers/playback_cache_budget.dart';
+import 'controllers/low_bandwidth_suggestion_policy.dart';
 import 'controllers/strm_playback.dart';
 import 'controllers/playback_source_controller.dart';
 import 'services/player_service.dart';
@@ -100,6 +101,7 @@ import 'widgets/skip_intro_prompt.dart';
 import 'widgets/skip_outro_prompt.dart';
 import 'widgets/playback_end_overlay.dart';
 import 'widgets/playback_debug_overlay.dart';
+import 'widgets/low_bandwidth_quality_toast.dart';
 import 'widgets/playback_details_morph.dart';
 import 'widgets/playback_details_overlay.dart';
 import 'widgets/playback_details_glass_warm_up.dart';
@@ -204,6 +206,31 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   static const String _defaultMpvReadAheadSeconds = '120';
   static const String _directLinkMpvReadAheadSeconds = '120';
   bool _isCachePauseActive = false;
+
+  static const Duration _lowBandwidthSampleInterval = Duration(seconds: 2);
+  static const Duration _lowBandwidthSuggestionToastDuration = Duration(
+    seconds: 20,
+  );
+  static const String _lowBandwidthSuggestionToastCategory =
+      'low-bandwidth-quality-suggestion';
+
+  Timer? _lowBandwidthMonitorTimer;
+  bool _lowBandwidthSampleInFlight = false;
+  int _lowBandwidthSampleTickCount = 0;
+  // Latched for the whole player page lifetime: once a suggestion has been
+  // shown OR the user has switched quality, never suggest again.
+  bool _lowBandwidthSuggestionConsumed = false;
+  final Stopwatch _lowBandwidthMonitorClock = Stopwatch();
+  final LowBandwidthSuggestionPolicy _lowBandwidthPolicy =
+      LowBandwidthSuggestionPolicy();
+  late final ToastManager _toastManager;
+
+  /// True when playback verification failed because the link cannot keep up
+  /// with the original bitrate while data is still arriving (no fatal mpv
+  /// error). Callers must keep the direct source open and suggest a lower
+  /// quality via toast rather than auto-switching to HLS transcode.
+  bool _verifyKeepSourceOpenForLowBandwidth = false;
+  bool _isSwitchingFromLowBandwidthToast = false;
 
   final FocusNode _playerFocusNode = FocusNode(debugLabel: 'player-shortcuts');
   Player? _player;
@@ -481,6 +508,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void initState() {
     super.initState();
     _watchTimeTracker = ref.read(watchTimeTrackerProvider);
+    // Cache the notifier now so dispose-time cleanup never touches `ref`.
+    _toastManager = ref.read(toastManagerProvider.notifier);
     // Watch time is scoped by the logged-in user's guid. The home page is the
     // usual place that loads it, but a player opened straight from a deep link
     // never mounts home, so make sure it resolves here before playback
@@ -940,7 +969,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   /// Pushes overlay options and the current danmaku window to the host.
   void _pushNativeDanmakuProgress(Duration position) {
     final bridge = _overlayBridge;
-    if (bridge == null || !_isNativeOverlayActive) return;
+    if (!mounted || bridge == null || !_isNativeOverlayActive) return;
     final state = ref.read(danmakuControllerProvider);
     final fontFamily = AppFonts.primaryFor(
       ref.read(settingsProvider.select((s) => s.language)),
@@ -1089,7 +1118,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           'textureFallback': controller?.isTextureFallback ?? false,
           'activeHost': controller?.activeHost.name,
           'nativeFirstFrameReady': _nativeFirstFrameReady,
-          'overlayUiVisible': ref.read(playerOverlayControllerProvider).isUiVisible,
+          'overlayUiVisible': ref
+              .read(playerOverlayControllerProvider)
+              .isUiVisible,
           'isPlaybackEndVisible': _introSkipState.isPlaybackEndVisible,
           'status': status == null
               ? null
@@ -1167,9 +1198,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       case 'setMpvProps':
         final platform = _player?.platform;
         final props = args['props'] is Map
-            ? Map<String, String>.from((args['props'] as Map).map(
-                (k, v) => MapEntry(k.toString(), v.toString()),
-              ))
+            ? Map<String, String>.from(
+                (args['props'] as Map).map(
+                  (k, v) => MapEntry(k.toString(), v.toString()),
+                ),
+              )
             : <String, String>{};
         final results = <String, Object?>{};
         if (platform is NativePlayer) {
@@ -1228,7 +1261,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           final positionMs = (args['positionMs'] as num).toInt();
           await _player?.seek(Duration(milliseconds: positionMs));
           _danmakuPosition.value = Duration(milliseconds: positionMs);
-          _resetNativeTimeline(targetUs: positionMs * 1000, reason: 'probeReplay');
+          _resetNativeTimeline(
+            targetUs: positionMs * 1000,
+            reason: 'probeReplay',
+          );
         }
         return <String, Object?>{'replayed': true};
       case 'seek':
@@ -1267,7 +1303,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         );
         return <String, Object?>{'applied': true};
       case 'beginMedia':
-        final gen = controller?.beginMedia((args['token'] as num?)?.toInt() ?? 0);
+        final gen = controller?.beginMedia(
+          (args['token'] as num?)?.toInt() ?? 0,
+        );
         return <String, Object?>{'mediaGen': gen};
       case 'play':
         await _player?.play();
@@ -3335,7 +3373,203 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _hwdecProbeDone = false;
   }
 
-  Future<void> _closePlaybackSource() => _playbackSources.close();
+  Future<void> _closePlaybackSource() async {
+    _resetLowBandwidthSuggestionState();
+    // PlaybackSourceController.close() only releases the proxy/lease; mpv would
+    // otherwise keep pre-buffering the old (possibly 4K) stream even while
+    // paused and starve /play/play or /play/reset API requests on a weak link.
+    final player = _player;
+    if (player != null) {
+      try {
+        await player.stop();
+      } catch (_) {
+        // Player may already be disposed during route teardown.
+      }
+    }
+    await _playbackSources.close();
+  }
+
+  void _stopLowBandwidthMonitorTimer() {
+    _lowBandwidthMonitorTimer?.cancel();
+    _lowBandwidthMonitorTimer = null;
+  }
+
+  void _resetLowBandwidthSuggestionState() {
+    _stopLowBandwidthMonitorTimer();
+    _lowBandwidthPolicy.reset();
+    // Riverpod forbids mutating providers during widget build/unmount; defer
+    // removal to a microtask so dispose() is never interrupted midway. Keep
+    // _lowBandwidthSuggestionConsumed untouched because quality switching also
+    // closes the playback source and must never re-arm suggestions.
+    Future.microtask(
+      () => _toastManager.removeCategory(_lowBandwidthSuggestionToastCategory),
+    );
+  }
+
+  void _startLowBandwidthMonitor() {
+    if (!mounted || _lowBandwidthSuggestionConsumed) return;
+    if (_lowBandwidthMonitorClock.isRunning &&
+        _lowBandwidthMonitorClock.elapsed >=
+            _lowBandwidthPolicy.startupWindow) {
+      return;
+    }
+    if (_lowBandwidthMonitorTimer != null) return;
+    _lowBandwidthMonitorTimer = Timer.periodic(
+      _lowBandwidthSampleInterval,
+      (_) => unawaited(_sampleLowBandwidth()),
+    );
+    if (!_lowBandwidthMonitorClock.isRunning) {
+      _lowBandwidthMonitorClock.start();
+    }
+  }
+
+  Future<void> _sampleLowBandwidth() async {
+    if (!mounted || _lowBandwidthSampleInFlight) return;
+    if (_lowBandwidthSuggestionConsumed) {
+      _stopLowBandwidthMonitorTimer();
+      return;
+    }
+    if (_lowBandwidthMonitorClock.elapsed >=
+        _lowBandwidthPolicy.startupWindow) {
+      _lowBandwidthSuggestionConsumed = true;
+      _stopLowBandwidthMonitorTimer();
+      return;
+    }
+    final player = _player;
+    final platform = player?.platform;
+    final cache = _playingInfoCache;
+    // Monitor both original direct-link streams and NAS transcode (HLS)
+    // streams during startup; exclude local files and netdisk direct links.
+    final isMonitoredSession =
+        cache != null &&
+        !_isLocalMode &&
+        cache.directLinkQualities.isEmpty &&
+        platform is NativePlayer;
+    if (!isMonitoredSession) {
+      _stopLowBandwidthMonitorTimer();
+      return;
+    }
+    final nativePlatform = platform;
+
+    _lowBandwidthSampleInFlight = true;
+    try {
+      final results = await Future.wait([
+        nativePlatform.getProperty('cache-speed', waitForInitialization: false),
+        nativePlatform.getProperty(
+          'demuxer-cache-duration',
+          waitForInitialization: false,
+        ),
+        nativePlatform.getProperty(
+          'paused-for-cache',
+          waitForInitialization: false,
+        ),
+      ]);
+      if (!mounted || !identical(_player, player)) return;
+      if (_lowBandwidthSuggestionConsumed) return;
+      final latestCache = _playingInfoCache;
+      if (latestCache == null || latestCache.directLinkQualities.isNotEmpty) {
+        _stopLowBandwidthMonitorTimer();
+        return;
+      }
+
+      final cacheSpeedBps = double.tryParse(results[0].trim());
+      final bufferLeadSeconds = double.tryParse(results[1].trim()) ?? 0;
+      final pausedForCache = results[2].trim() == 'yes';
+      // Bitrate of the stream currently being decoded: for transcode sessions
+      // currentVideoStream.bps still holds the original 4K bitrate, so use the
+      // selected quality's bitrate instead.
+      final currentQuality = _currentQuality ?? latestCache.currentQuality;
+      var streamBitrateBps = (currentQuality?.bitrate ?? 0).toDouble();
+      if (streamBitrateBps <= 0) {
+        streamBitrateBps = (_currentBitrate ?? 0).toDouble();
+      }
+      if (streamBitrateBps <= 0 && latestCache.isUseDirectLink) {
+        streamBitrateBps = (latestCache.currentVideoStream?.bps ?? 0)
+            .toDouble();
+      }
+
+      final suggestion = _lowBandwidthPolicy.sample(
+        elapsed: _lowBandwidthMonitorClock.elapsed,
+        isMonitoredSession: true,
+        cacheSpeedBytesPerSecond: cacheSpeedBps,
+        sourceBitrateBps: streamBitrateBps,
+        bufferLeadSeconds: bufferLeadSeconds,
+        pausedForCache: pausedForCache,
+        qualities: latestCache.currentQualities,
+        currentQuality: currentQuality,
+      );
+      _lowBandwidthSampleTickCount++;
+      if (suggestion != null || _lowBandwidthSampleTickCount % 5 == 1) {
+        AppTalker.info(
+          'Player',
+          'low-bandwidth startup sample #$_lowBandwidthSampleTickCount: '
+              'speedBps=${cacheSpeedBps?.toStringAsFixed(0)} '
+              'bufferLead=${bufferLeadSeconds.toStringAsFixed(2)}s '
+              'pausedForCache=$pausedForCache '
+              'streamBitrateBps=${streamBitrateBps.toStringAsFixed(0)} '
+              'direct=${latestCache.isUseDirectLink} '
+              'suggested=${suggestion != null}',
+        );
+      }
+      if (suggestion != null && mounted) {
+        _lowBandwidthSuggestionConsumed = true;
+        _stopLowBandwidthMonitorTimer();
+        _showLowBandwidthSuggestionToast(suggestion);
+      }
+    } catch (e) {
+      AppTalker.warning('Player', 'low-bandwidth sample failed: $e');
+    } finally {
+      _lowBandwidthSampleInFlight = false;
+    }
+  }
+
+  void _showLowBandwidthSuggestionToast(
+    LowBandwidthQualitySuggestion suggestion,
+  ) {
+    final target = suggestion.quality;
+    final speedMbps = (suggestion.measuredBytesPerSecond * 8 / 1000000)
+        .toStringAsFixed(2);
+    AppTalker.info(
+      'Player',
+      'low-bandwidth quality suggestion shown: measured=${speedMbps}Mbps '
+          'sourceBitrate=${(suggestion.sourceBitrateBps / 1000000).toStringAsFixed(2)}Mbps '
+          'suggest=${target.resolution}/${target.bitrate} '
+          'duration=${_lowBandwidthSuggestionToastDuration.inSeconds}s '
+          '(manual tap only, no auto switch)',
+    );
+    ref
+        .read(toastManagerProvider.notifier)
+        .showToast(
+          '与 NAS 的连接网速较慢，建议切换至${formatQualityResolutionLabel(target.resolution)}清晰度',
+          type: ToastType.info,
+          style: ToastStyle.liquidGlass,
+          duration: _lowBandwidthSuggestionToastDuration,
+          category: _lowBandwidthSuggestionToastCategory,
+          coalesce: true,
+          contentBuilder: (context, dismiss) => LowBandwidthQualityToastContent(
+            suggestion: suggestion,
+            onDismiss: dismiss,
+            onSelect: () => _applyLowBandwidthQualitySuggestion(target),
+          ),
+        );
+  }
+
+  Future<void> _applyLowBandwidthQualitySuggestion(
+    QualityResponse quality,
+  ) async {
+    if (_isSwitchingFromLowBandwidthToast || !mounted) return;
+    _isSwitchingFromLowBandwidthToast = true;
+    AppTalker.info(
+      'Player',
+      'user tapped low-bandwidth toast quality: '
+          '${quality.resolution}/${quality.bitrate} -> switching quality',
+    );
+    try {
+      await _onQualitySelected(quality);
+    } finally {
+      _isSwitchingFromLowBandwidthToast = false;
+    }
+  }
 
   Future<void> _closeFailedPlaybackSource(PlaybackSourceLease source) async {
     // Checking ownership and invalidating must happen without an intervening
@@ -3390,6 +3624,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       upstreamHeaders: directLinkContext?.streamInfo?.header ?? const {},
       preferCdnRange: _isDirectLinkCdnRange,
     );
+    final platform = player.platform;
+    final sourceScheme = Uri.tryParse(source.playUri)?.scheme.toLowerCase();
+    final isNetworkSource = sourceScheme == 'http' || sourceScheme == 'https';
+    var hrSeekDisabledForResume = false;
     try {
       source.ensureCurrent(isConsumerCurrent: isCurrent);
       // A new source starts with no decoded frame; keep the previous video's
@@ -3407,8 +3645,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final fileStart = _isStrmDirect && startPositionMs > 0
           ? Duration(milliseconds: startPositionMs)
           : null;
-      final platform = player.platform;
       if (platform is NativePlayer) {
+        // media_kit defaults to hr-seek=yes, which makes mpv download and
+        // decode-discard every packet from the preceding keyframe up to the
+        // exact resume timestamp. On high-bitrate remote files with sparse Cues
+        // (and a slow link) that pre-read can take minutes of black screen.
+        // Land on the nearest keyframe first; restore hr-seek in `finally` so
+        // later user-initiated seeks keep exact positioning.
+        if (isNetworkSource) {
+          await source.guard(
+            () => platform.setProperty(
+              'hr-seek',
+              'no',
+              waitForInitialization: false,
+            ),
+            isConsumerCurrent: isCurrent,
+          );
+          hrSeekDisabledForResume = true;
+          AppTalker.info(
+            'Player',
+            'network resume uses keyframe seek (hr-seek=no) '
+                'startMs=$startPositionMs playUri=${source.playUri}',
+          );
+        }
         await source.guard(
           () => platform.setProperty(
             'start',
@@ -3511,7 +3770,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       }
       if (fileStart == null) {
         await source.guard(
-          () => _verifyAndCorrectResume(startPositionMs, source),
+          () => _verifyAndCorrectResume(
+            startPositionMs,
+            source,
+            keyframeOnly: isNetworkSource,
+          ),
           isConsumerCurrent: isCurrent,
         );
       }
@@ -3526,6 +3789,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     } catch (_) {
       await _closeFailedPlaybackSource(source);
       rethrow;
+    } finally {
+      if (hrSeekDisabledForResume && platform is NativePlayer) {
+        try {
+          await platform.setProperty(
+            'hr-seek',
+            'yes',
+            waitForInitialization: false,
+          );
+        } catch (_) {
+          // Player may have been disposed if this open was superseded.
+        }
+      }
     }
   }
 
@@ -3742,7 +4017,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         label: 'quit-reopen-direct',
       );
       if (!verified && mounted) {
-        await _fallbackToHlsFromDirectLink(startPositionMs: startPositionMs);
+        if (_verifyKeepSourceOpenForLowBandwidth) {
+          _startLowBandwidthMonitor();
+        } else {
+          await _fallbackToHlsFromDirectLink(startPositionMs: startPositionMs);
+        }
       }
 
       if (mounted) {
@@ -3927,17 +4206,33 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
   }
 
-  PlayerSeekExecutor _createSeekExecutor({PlaybackSourceLease? source}) {
+  PlayerSeekExecutor _createSeekExecutor({
+    PlaybackSourceLease? source,
+    bool keyframeOnly = false,
+  }) {
     final sourceCache = source == null ? null : _playingInfoCache;
     return PlayerSeekExecutor(
       playerAdapter: CallbackPlayerSeekAdapter((targetMilliseconds) async {
         final player = _player;
         if (player == null) return;
+        final nativePlatform = player.platform;
+        Future<void> issueSeek() async {
+          if (keyframeOnly && nativePlatform is NativePlayer) {
+            await nativePlatform.command([
+              'seek',
+              (targetMilliseconds / 1000).toStringAsFixed(4),
+              'absolute+keyframes',
+            ]);
+          } else {
+            await player.seek(Duration(milliseconds: targetMilliseconds));
+          }
+        }
+
         if (source == null) {
-          await player.seek(Duration(milliseconds: targetMilliseconds));
+          await issueSeek();
         } else {
           await source.guard(
-            () => player.seek(Duration(milliseconds: targetMilliseconds)),
+            issueSeek,
             isConsumerCurrent: () => mounted && identical(_player, player),
           );
         }
@@ -3965,12 +4260,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   Future<void> _verifyAndCorrectResume(
     int startPositionMs,
-    PlaybackSourceLease source,
-  ) async {
+    PlaybackSourceLease source, {
+    bool keyframeOnly = false,
+  }) async {
     final player = _player;
     if (player == null || startPositionMs <= 0) return;
 
-    final resumeExecutor = _createSeekExecutor(source: source);
+    final resumeExecutor = _createSeekExecutor(
+      source: source,
+      keyframeOnly: keyframeOnly,
+    );
 
     // Wait until the media is actually ready before deciding whether to seek.
     // - Direct links: the mpv `start` property already applied the resume, so
@@ -4013,7 +4312,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     // that duration is known so the correction is not silently lost.
     final afterSeekPosition = player.state.position.inMilliseconds;
     final afterSeekDeviation = (afterSeekPosition - startPositionMs).abs();
-    if (afterSeekDeviation > 3000 && player.state.duration.inMilliseconds > 0) {
+    if (!keyframeOnly &&
+        afterSeekDeviation > 3000 &&
+        player.state.duration.inMilliseconds > 0) {
       source.ensureCurrent(isConsumerCurrent: () => mounted);
       await resumeExecutor.performSeek(
         targetMilliseconds: startPositionMs,
@@ -4694,6 +4995,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         }
         return source;
       }
+      if (_verifyKeepSourceOpenForLowBandwidth) {
+        AppTalker.info(
+          'Player',
+          'direct link open is limited by link bandwidth; keeping direct '
+              'source open and offering manual quality switch via toast '
+              'instead of automatic HLS transcode',
+        );
+        _startLowBandwidthMonitor();
+        return source;
+      }
     } catch (e) {
       if (e is PlaybackSourceSuperseded) rethrow;
       _ensurePlaybackOperation(isCurrent);
@@ -4738,6 +5049,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     Duration timeout = _localDirectVerifyTimeout,
     String label = 'playback',
   }) async {
+    _verifyKeepSourceOpenForLowBandwidth = false;
     try {
       final verified = await _verifyPlaybackStartedForSource(
         source: source,
@@ -4745,7 +5057,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         label: label,
       );
       source.ensureCurrent(isConsumerCurrent: () => mounted);
-      if (!verified) await _closeFailedPlaybackSource(source);
+      if (!verified && !_verifyKeepSourceOpenForLowBandwidth) {
+        await _closeFailedPlaybackSource(source);
+      }
       return verified;
     } catch (_) {
       await _closeFailedPlaybackSource(source);
@@ -4792,6 +5106,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     var lastPositionMs = -1;
     var progressAnchorMs = 0;
     const progressEpsilonMs = 100;
+    final platform = player.platform;
+    final useVoOutputProbe = platform is NativePlayer;
+    final sourceBitrateBps =
+        (_playingInfoCache?.currentVideoStream?.bps ?? _currentBitrate ?? 0)
+            .toDouble();
+    double smoothedCacheSpeedBytes = -1;
+    var probedOutputWidth = 0;
+
+    bool isLinkBelowSourceBitrate() {
+      return sourceBitrateBps > 0 &&
+          smoothedCacheSpeedBytes >= 0 &&
+          sourceBitrateBps > smoothedCacheSpeedBytes * 8 * 1.5;
+    }
+
     try {
       final attempts = (timeout.inMilliseconds / 500).ceil();
       for (int attempt = 0; attempt < attempts; attempt++) {
@@ -4813,23 +5141,45 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           );
           return false;
         }
+        if (useVoOutputProbe) {
+          final rawOutWidth = await platform.getProperty(
+            'video-out-params/dw',
+            waitForInitialization: false,
+          );
+          final rawCacheSpeed = await platform.getProperty(
+            'cache-speed',
+            waitForInitialization: false,
+          );
+          source.ensureCurrent(isConsumerCurrent: () => mounted);
+          probedOutputWidth = int.tryParse(rawOutWidth.trim()) ?? 0;
+          final speedSample = double.tryParse(rawCacheSpeed.trim()) ?? 0;
+          smoothedCacheSpeedBytes = smoothedCacheSpeedBytes < 0
+              ? speedSample
+              : smoothedCacheSpeedBytes * 0.5 + speedSample * 0.5;
+        }
+
         final state = player.state;
-        // A stream is up when the container is open *and* a frame has been
-        // decoded. `state.width` alone is unreliable for cloud direct links:
-        // media_kit can leave it null while the videoParams stream already
-        // reports the decoded size, which made verification reject a working
-        // stream and cover it with the playback-error dialog. Accept either
-        // channel, and treat advancing playback as success on its own.
-        final decodedWidth = state.width ?? _decodedVideoWidth;
-        final decodedHeight = state.height ?? _decodedVideoHeight;
+        // `video-params` / `state.width` come from the container/decoder config
+        // and are populated long before any frame is rendered (they stayed
+        // 3840 during a 4-minute black-screen stall). On NativePlayer only
+        // count `video-out-params/dw`, which mpv populates once a frame reaches
+        // the video output chain. Keep legacy signals for non-native players.
+        final decodedWidth = useVoOutputProbe
+            ? probedOutputWidth
+            : (state.width ?? _decodedVideoWidth);
+        final decodedHeight = useVoOutputProbe
+            ? (probedOutputWidth > 0 ? (state.height ?? 0) : 0)
+            : (state.height ?? _decodedVideoHeight);
         if (state.duration.inMilliseconds > 0 &&
-            (decodedWidth > 0 || state.playing)) {
+            (decodedWidth > 0 || (!useVoOutputProbe && state.playing))) {
           final status = _isStrmDirect ? 'source ready' : 'playback verified';
           AppTalker.info(
             'Player',
             '[$label] $status in ${stopwatch.elapsedMilliseconds}ms '
                 '(duration=${state.duration.inMilliseconds}ms '
                 'size=${decodedWidth}x$decodedHeight '
+                'voOutW=$probedOutputWidth '
+                'cacheSpeedBps=${smoothedCacheSpeedBytes.toStringAsFixed(0)} '
                 'playing=${state.playing})',
           );
           return true;
@@ -4842,15 +5192,28 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           progressAnchorMs = stopwatch.elapsedMilliseconds;
         }
         lastPositionMs = positionMs;
-        final isStalledOpen =
-            state.duration.inMilliseconds > 0 &&
-            decodedWidth <= 0 &&
-            !state.playing &&
-            state.buffer.inMilliseconds <= 0;
+        final isStalledOpen = useVoOutputProbe
+            ? state.duration.inMilliseconds > 0 && decodedWidth <= 0
+            : state.duration.inMilliseconds > 0 &&
+                  decodedWidth <= 0 &&
+                  !state.playing &&
+                  state.buffer.inMilliseconds <= 0;
         final msSinceProgress =
             stopwatch.elapsedMilliseconds - progressAnchorMs;
         if (isStalledOpen &&
             msSinceProgress >= stalledOpenGrace.inMilliseconds) {
+          if (isLinkBelowSourceBitrate()) {
+            _verifyKeepSourceOpenForLowBandwidth = true;
+            AppTalker.info(
+              'Player',
+              '[$label] low-bandwidth open after '
+                  '${stopwatch.elapsedMilliseconds}ms without VO frame: '
+                  'measured=${(smoothedCacheSpeedBytes * 8 / 1e6).toStringAsFixed(2)}Mbps '
+                  'vs source=${(sourceBitrateBps / 1e6).toStringAsFixed(2)}Mbps; '
+                  'keeping direct source open for manual toast switch',
+            );
+            return false;
+          }
           AppTalker.warning(
             'Player',
             '[$label] playback verification aborted early: container opened but '
@@ -4872,6 +5235,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     // network (buffer/buffering/position values).
     source.ensureCurrent(isConsumerCurrent: () => mounted);
     final state = player.state;
+    if (isLinkBelowSourceBitrate() && !errored) {
+      _verifyKeepSourceOpenForLowBandwidth = true;
+    }
     AppTalker.warning(
       'Player',
       '[$label] playback verification timed out after '
@@ -5801,7 +6167,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         } catch (_) {}
       }
       _attachLocalTrackTracking(player);
-      await _beginCompositionMedia(requestToken: requestToken, openPaused: true);
+      await _beginCompositionMedia(
+        requestToken: requestToken,
+        openPaused: true,
+      );
       if (!mounted || !isCurrent() || !identical(player, _player)) return;
       await player.open(Media(localPath), play: false);
       if (!mounted || !isCurrent() || !identical(player, _player)) return;
@@ -5981,6 +6350,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           : requestedStart;
 
       if (result.playingInfoCache.isUseDirectLink) {
+        // Start low-bandwidth monitoring before opening so the suggestion
+        // toast can appear while the original-quality direct link is still
+        // buffering, giving the user an early manual escape hatch.
+        _startLowBandwidthMonitor();
         source = await _openDirectLinkWithHlsFallback(
           result: result,
           dio: dio,
@@ -5988,6 +6361,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           requestToken: requestToken,
         );
       } else {
+        // Also monitor initial NAS transcode (HLS) startup bandwidth; still
+        // bounded by the single startup window and one-shot latch.
+        _startLowBandwidthMonitor();
         try {
           source = await _openMediaWithResume(
             playUri: result.preparedPlaySource.playUri,
@@ -6265,6 +6641,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   void _startPlayRecordTimer() {
+    _startLowBandwidthMonitor();
     _playRecordTimer?.cancel();
     var previousPosition = _player?.state.position.inMilliseconds ?? 0;
     _playRecordTimer = Timer.periodic(const Duration(seconds: 15), (_) {
@@ -7097,7 +7474,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           label: 'restart-transcode-settings',
         );
         if (!verified && mounted) {
-          if (_playingInfoCache?.directLinkQualities.isNotEmpty ?? false) {
+          if (_verifyKeepSourceOpenForLowBandwidth) {
+            _startLowBandwidthMonitor();
+          } else if (_playingInfoCache?.directLinkQualities.isNotEmpty ??
+              false) {
             setState(() {
               _isLoading = false;
               _cloudPlaybackErrorVisible = true;
@@ -7401,6 +7781,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   Future<void> _onQualitySelected(QualityResponse quality) async {
+    // Once the user switches quality (manually or via the suggestion toast),
+    // never show startup low-bandwidth suggestions again this session.
+    _lowBandwidthSuggestionConsumed = true;
+    _stopLowBandwidthMonitorTimer();
+    _toastManager.removeCategory(_lowBandwidthSuggestionToastCategory);
     final cache = _playingInfoCache;
     // Cloud-storage direct-link sessions switch quality by reopening the
     // media/range link with the new direct_link_quality_index — no server
@@ -8090,6 +8475,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             type: ToastType.failed,
           );
       setState(() => _isLoading = false);
+      if (cache.isUseDirectLink) {
+        _startLowBandwidthMonitor();
+      }
     }
   }
 
@@ -8578,6 +8966,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _introSkipController.dispose();
     _disposeHlsSubtitleSession();
     _playRecordTimer?.cancel();
+    _lowBandwidthMonitorTimer?.cancel();
     _playbackDetailsRefreshTimer?.cancel();
     _playbackIndicatorTimer?.cancel();
     _playbackIndicatorExitController.dispose();
@@ -8636,9 +9025,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           // exact video rect. Controls/dialogs are painted above this layer
           // and remain fully visible and interactive.
           Positioned.fill(
-            child: NativeUnderlayBackground(
-              controller: _compositionController,
-            ),
+            child: NativeUnderlayBackground(controller: _compositionController),
           ),
           GestureDetector(
             behavior: HitTestBehavior.opaque,

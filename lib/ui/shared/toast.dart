@@ -14,12 +14,7 @@ import 'g2_corner.dart';
 const Duration _defaultToastDuration = Duration(seconds: 2);
 const Duration _toastAnimationDuration = Duration(milliseconds: 300);
 
-enum ToastType {
-  success,
-  failed,
-  info,
-  warning,
-}
+enum ToastType { success, failed, info, warning }
 
 /// Visual style of a toast.
 ///
@@ -27,10 +22,15 @@ enum ToastType {
 /// callers. [ToastStyle.liquidGlass] renders the toast on a maximally
 /// transparent liquid glass surface so the backdrop stays visible and
 /// refracted through the glass.
-enum ToastStyle {
-  fluent,
-  liquidGlass,
-}
+enum ToastStyle { fluent, liquidGlass }
+
+/// Builds interactive custom content for a toast (for example a message with a
+/// clickable action link). [dismiss] closes the toast immediately and should be
+/// called by the action once the user taps it.
+typedef ToastContentBuilder = Widget Function(
+  BuildContext context,
+  VoidCallback dismiss,
+);
 
 /// Liquid glass settings shared by liquid glass styled toasts.
 ///
@@ -75,6 +75,7 @@ class ToastMessage {
     required this.duration,
     required this.category,
     required this.revision,
+    this.contentBuilder,
   });
 
   final String id;
@@ -82,6 +83,14 @@ class ToastMessage {
   final ToastType type;
   final ToastStyle style;
   final Duration duration;
+
+  /// Optional custom content for interactive toasts. When null the toast
+  /// renders plain [message] text and stays click-through.
+  final ToastContentBuilder? contentBuilder;
+
+  /// Whether this toast should receive pointer events. Plain text toasts stay
+  /// click-through so they never block player controls underneath.
+  bool get isInteractive => contentBuilder != null;
 
   /// Identity of a coalescing toast, or null when the toast never coalesces.
   ///
@@ -97,6 +106,8 @@ class ToastMessage {
     ToastStyle? style,
     Duration? duration,
     int? revision,
+    ToastContentBuilder? contentBuilder,
+    bool clearContentBuilder = false,
   }) {
     return ToastMessage(
       id: id,
@@ -106,16 +117,16 @@ class ToastMessage {
       duration: duration ?? this.duration,
       category: category,
       revision: revision ?? this.revision,
+      contentBuilder: clearContentBuilder
+          ? null
+          : (contentBuilder ?? this.contentBuilder),
     );
   }
 }
 
 @immutable
 class ToastPresentation {
-  const ToastPresentation({
-    required this.assetPath,
-    required this.iconColor,
-  });
+  const ToastPresentation({required this.assetPath, required this.iconColor});
 
   final String assetPath;
   final Color iconColor;
@@ -125,21 +136,21 @@ extension ToastTypePresentation on ToastType {
   ToastPresentation get presentation {
     return switch (this) {
       ToastType.success => const ToastPresentation(
-          assetPath: 'assets/images/toast_success.svg',
-          iconColor: Color(0xFF5DC264),
-        ),
+        assetPath: 'assets/images/toast_success.svg',
+        iconColor: Color(0xFF5DC264),
+      ),
       ToastType.failed => const ToastPresentation(
-          assetPath: 'assets/images/toast_error.svg',
-          iconColor: Color(0xFFFF7864),
-        ),
+        assetPath: 'assets/images/toast_error.svg',
+        iconColor: Color(0xFFFF7864),
+      ),
       ToastType.info => const ToastPresentation(
-          assetPath: 'assets/images/toast_info.svg',
-          iconColor: Color(0xFF409EFF),
-        ),
+        assetPath: 'assets/images/toast_info.svg',
+        iconColor: Color(0xFF409EFF),
+      ),
       ToastType.warning => const ToastPresentation(
-          assetPath: 'assets/images/toast_warning.svg',
-          iconColor: Color(0xFFFFAA43),
-        ),
+        assetPath: 'assets/images/toast_warning.svg',
+        iconColor: Color(0xFFFFAA43),
+      ),
     };
   }
 }
@@ -156,9 +167,7 @@ String _toastTypeLabel(AppLocalizations l10n, ToastType type) {
 }
 
 class ToastManager extends StateNotifier<List<ToastMessage>> {
-  ToastManager({Uuid? uuid})
-      : _uuid = uuid ?? const Uuid(),
-        super(const []);
+  ToastManager({Uuid? uuid}) : _uuid = uuid ?? const Uuid(), super(const []);
 
   final Uuid _uuid;
   int _nextRevision = 0;
@@ -180,14 +189,16 @@ class ToastManager extends StateNotifier<List<ToastMessage>> {
     Duration duration = _defaultToastDuration,
     String? category,
     bool coalesce = false,
+    ToastContentBuilder? contentBuilder,
   }) {
     final normalizedMessage = message.trim();
     if (normalizedMessage.isEmpty) {
       return;
     }
 
-    final normalizedDuration =
-        duration > Duration.zero ? duration : _defaultToastDuration;
+    final normalizedDuration = duration > Duration.zero
+        ? duration
+        : _defaultToastDuration;
     final coalescedCategory = coalesce ? category : null;
     final existingIndex = coalescedCategory == null
         ? -1
@@ -201,6 +212,8 @@ class ToastManager extends StateNotifier<List<ToastMessage>> {
         style: style,
         duration: normalizedDuration,
         revision: _takeNextRevision(),
+        contentBuilder: contentBuilder,
+        clearContentBuilder: contentBuilder == null,
       );
       state = List.unmodifiable(updatedToasts);
       return;
@@ -216,12 +229,23 @@ class ToastManager extends StateNotifier<List<ToastMessage>> {
         duration: normalizedDuration,
         category: coalescedCategory,
         revision: _takeNextRevision(),
+        contentBuilder: contentBuilder,
       ),
     ]);
   }
 
   void removeToast(String id) {
     final remainingToasts = state.where((toast) => toast.id != id).toList();
+    if (remainingToasts.length == state.length) {
+      return;
+    }
+    state = List.unmodifiable(remainingToasts);
+  }
+
+  void removeCategory(String category) {
+    final remainingToasts = state
+        .where((toast) => toast.category != category)
+        .toList();
     if (remainingToasts.length == state.length) {
       return;
     }
@@ -243,8 +267,8 @@ class ToastManager extends StateNotifier<List<ToastMessage>> {
 
 final toastManagerProvider =
     StateNotifierProvider<ToastManager, List<ToastMessage>>(
-  (ref) => ToastManager(),
-);
+      (ref) => ToastManager(),
+    );
 
 class ToastHost extends ConsumerWidget {
   const ToastHost({super.key});
@@ -256,31 +280,36 @@ class ToastHost extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    return IgnorePointer(
-      child: SafeArea(
-        bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              16,
-              kWindowTitleBarHeight + 16,
-              16,
-              0,
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final maximumToastWidth =
-                    constraints.maxWidth > 480 ? 480.0 : constraints.maxWidth;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final toast in toastMessages) ...[
-                      RepaintBoundary(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: maximumToastWidth,
-                          ),
+    // Do NOT wrap the whole host in IgnorePointer: interactive toasts (such as
+    // a clickable quality suggestion) need pointer events, while plain text
+    // toasts wrap only themselves in IgnorePointer to remain click-through.
+    return SafeArea(
+      bottom: false,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            16,
+            kWindowTitleBarHeight + 16,
+            16,
+            0,
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final maximumToastWidth = constraints.maxWidth > 480
+                  ? 480.0
+                  : constraints.maxWidth;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final toast in toastMessages) ...[
+                    RepaintBoundary(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: maximumToastWidth,
+                        ),
+                        child: IgnorePointer(
+                          ignoring: !toast.isInteractive,
                           child: _ToastItem(
                             key: ValueKey(toast.id),
                             toast: toast,
@@ -290,12 +319,12 @@ class ToastHost extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                    ],
+                    ),
+                    const SizedBox(height: 12),
                   ],
-                );
-              },
-            ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -304,11 +333,7 @@ class ToastHost extends ConsumerWidget {
 }
 
 class _ToastItem extends StatefulWidget {
-  const _ToastItem({
-    super.key,
-    required this.toast,
-    required this.onDismiss,
-  });
+  const _ToastItem({super.key, required this.toast, required this.onDismiss});
 
   final ToastMessage toast;
   final VoidCallback onDismiss;
@@ -335,15 +360,13 @@ class _ToastItemState extends State<_ToastItem>
       parent: _animationController,
       curve: Curves.easeOutCubic,
     );
-    _offsetAnimation = Tween<Offset>(
-      begin: const Offset(0, -0.35),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: Curves.easeOutCubic,
-      ),
-    );
+    _offsetAnimation =
+        Tween<Offset>(begin: const Offset(0, -0.35), end: Offset.zero).animate(
+          CurvedAnimation(
+            parent: _animationController,
+            curve: Curves.easeOutCubic,
+          ),
+        );
     _showToastForTheFirstTime();
   }
 
@@ -374,11 +397,19 @@ class _ToastItemState extends State<_ToastItem>
   }
 
   void _scheduleDismissal() {
+    _dismissTimer?.cancel();
     final dismissalGeneration = _dismissalGeneration;
     _dismissTimer = Timer(
       widget.toast.duration,
       () => _dismissToast(dismissalGeneration),
     );
+  }
+
+  void _dismissNow() {
+    _dismissTimer?.cancel();
+    _dismissalGeneration++;
+    final generation = _dismissalGeneration;
+    unawaited(_dismissToast(generation));
   }
 
   Future<void> _dismissToast(int dismissalGeneration) async {
@@ -410,28 +441,40 @@ class _ToastItemState extends State<_ToastItem>
         ? _buildLiquidGlassBody(presentation)
         : _buildFluentBody(presentation);
 
-    return Semantics(
+    final content = Semantics(
       liveRegion: true,
       label:
           '${_toastTypeLabel(l10n, widget.toast.type)}：${widget.toast.message}',
       child: SlideTransition(
         position: _offsetAnimation,
-        child: FadeTransition(
-          opacity: _opacityAnimation,
-          child: body,
-        ),
+        child: FadeTransition(opacity: _opacityAnimation, child: body),
       ),
+    );
+
+    if (!widget.toast.isInteractive) {
+      return content;
+    }
+
+    // Pause auto-dismiss while the pointer hovers an interactive toast so a
+    // user moving towards the action link never loses it mid-click.
+    return MouseRegion(
+      onEnter: (_) => _dismissTimer?.cancel(),
+      onExit: (_) => _scheduleDismissal(),
+      child: content,
     );
   }
 
   Widget _buildFluentBody(ToastPresentation presentation) {
     final isDarkTheme = FluentTheme.of(context).brightness == Brightness.dark;
-    final backgroundColor =
-        isDarkTheme ? const Color(0xFF414249) : const Color(0xFFFFFFFF);
-    final borderColor =
-        isDarkTheme ? const Color(0xFF565860) : const Color(0xFFE5E6EB);
-    final textColor =
-        isDarkTheme ? const Color(0xFFF5F5F6) : const Color(0xFF1D2129);
+    final backgroundColor = isDarkTheme
+        ? const Color(0xFF414249)
+        : const Color(0xFFFFFFFF);
+    final borderColor = isDarkTheme
+        ? const Color(0xFF565860)
+        : const Color(0xFFE5E6EB);
+    final textColor = isDarkTheme
+        ? const Color(0xFFF5F5F6)
+        : const Color(0xFF1D2129);
 
     return Container(
       constraints: const BoxConstraints(minHeight: 16),
@@ -494,15 +537,25 @@ class _ToastItemState extends State<_ToastItem>
         ),
         const SizedBox(width: 8),
         Flexible(
-          child: Text(
-            widget.toast.message,
-            style: TextStyle(
-              color: textColor,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              height: compactGlass ? 20 / 14 : 1,
-            ),
-          ),
+          child: widget.toast.contentBuilder != null
+              ? DefaultTextStyle.merge(
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    height: compactGlass ? 20 / 14 : 1.4,
+                  ),
+                  child: widget.toast.contentBuilder!(context, _dismissNow),
+                )
+              : Text(
+                  widget.toast.message,
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    height: compactGlass ? 20 / 14 : 1,
+                  ),
+                ),
         ),
       ],
     );
