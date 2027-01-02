@@ -60,6 +60,7 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 
 # The pinned full libmpv SDK is the sole source of mpv headers and runtime;
 # fetch it before media_kit_video's pkg-config check in generated_plugins.cmake.
+set(FLY_NARWHAL_PROJECT_ROOT "${CMAKE_CURRENT_LIST_DIR}/..")
 if(FLY_NARWHAL_FETCH_FULL_LIBMPV)
   if(CMAKE_SYSTEM_PROCESSOR MATCHES "(aarch64|arm64)")
     set(_libmpv_arch "arm64")
@@ -70,11 +71,11 @@ if(FLY_NARWHAL_FETCH_FULL_LIBMPV)
   endif()
   set(_libmpv_sdk "${PROJECT_BINARY_DIR}/libmpv-sdk")
   if(NOT DEFINED ENV{FLY_NARWHAL_LIBMPV_CACHE})
-    set(ENV{FLY_NARWHAL_LIBMPV_CACHE} "${PROJECT_SOURCE_DIR}/build/linux/libmpv_cache/${_libmpv_arch_dir}")
+    set(ENV{FLY_NARWHAL_LIBMPV_CACHE} "${FLY_NARWHAL_PROJECT_ROOT}/build/linux/libmpv_cache/${_libmpv_arch_dir}")
   endif()
   execute_process(
-    COMMAND dart run "${PROJECT_SOURCE_DIR}/scripts/libmpv/fetch_libmpv.dart" linux "${_libmpv_arch}"
-    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    COMMAND dart run "${FLY_NARWHAL_PROJECT_ROOT}/scripts/libmpv/fetch_libmpv.dart" linux "${_libmpv_arch}"
+    WORKING_DIRECTORY "${FLY_NARWHAL_PROJECT_ROOT}"
     RESULT_VARIABLE _libmpv_fetch
   )
   if(NOT _libmpv_fetch EQUAL 0)
@@ -95,7 +96,7 @@ if(FLY_NARWHAL_FETCH_FULL_LIBMPV)
   file(COPY "${_libmpv_selected}/include" DESTINATION "${_libmpv_sdk}")
   file(COPY "${_libmpv_selected}/lib" DESTINATION "${_libmpv_sdk}")
   file(WRITE "${_libmpv_sdk}/mpv.pc"
-    "Name: mpv\nDescription: pinned libmpv\nVersion: 2.8\nCflags: -I\${pcfiledir}\nLibs: -L\${pcfiledir}/lib -l:libmpv.so.2\n")
+    "Name: mpv\nDescription: pinned libmpv\nVersion: 2.8\nCflags: -I\${pcfiledir}/include\nLibs: -L\${pcfiledir}/lib -l:libmpv.so.2\n")
   set(ENV{PKG_CONFIG_PATH} "${_libmpv_sdk}${CMAKE_HOST_SYSTEM_PATH_SEPARATOR}$ENV{PKG_CONFIG_PATH}")
 endif()
 
@@ -180,4 +181,21 @@ install(DIRECTORY "${PROJECT_BUILD_DIR}/${FLUTTER_ASSET_DIR_NAME}"
 if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
   install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
+endif()
+
+# Install the libmpv runtime closure into the installed bundle after every
+# install rule. The runner's POST_BUILD hook runs before the install cleanup
+# above, so copy it again here with relocatable $ORIGIN runpaths.
+if(FLY_NARWHAL_FETCH_FULL_LIBMPV)
+  install(CODE "
+    execute_process(
+      COMMAND dart run \"${FLY_NARWHAL_PROJECT_ROOT}/scripts/linux/bundle_full_libmpv.dart\"
+        \"${CMAKE_INSTALL_PREFIX}\" \"${PROJECT_BINARY_DIR}/libmpv-sdk/lib\"
+      WORKING_DIRECTORY \"${FLY_NARWHAL_PROJECT_ROOT}\"
+      RESULT_VARIABLE libmpv_bundle_result
+    )
+    if(NOT libmpv_bundle_result EQUAL 0)
+      message(FATAL_ERROR \"libmpv runtime bundle failed for ${CMAKE_INSTALL_PREFIX}\")
+    endif()
+  " COMPONENT Runtime)
 endif()

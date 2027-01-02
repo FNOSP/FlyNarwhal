@@ -44,14 +44,17 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 # === Full libmpv bundling ===
 # The SDK comes from scripts/libmpv/libmpv.lock.json; the host's system mpv is
 # never a fallback. See linux/cmake/ensure_full_libmpv.cmake.
-add_custom_command(TARGET ... POST_BUILD) is
-# rejected otherwise. Flutter's hot reload (`r`/`R`) only pushes a new Dart
-# kernel and does not relink the ELF, so this hook only fires on actual C++
-# rebuilds.
+#
+# This must live in the same directory scope as the target (`fly_narwhal` is
+# created above), because add_custom_command(TARGET ... POST_BUILD) is rejected
+# otherwise. Flutter's hot reload (`r`/`R`) only pushes a new Dart kernel and
+# does not relink the ELF, so this hook only fires on actual C++ rebuilds.
 add_custom_command(
   TARGET ${BINARY_NAME} POST_BUILD
   COMMAND ${CMAKE_COMMAND}
     -DFLY_NARWHAL_FETCH_FULL_LIBMPV=${FLY_NARWHAL_FETCH_FULL_LIBMPV}
+    -DFLY_NARWHAL_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/../..
+    -DFLY_NARWHAL_BUILD_DIR=${CMAKE_BINARY_DIR}
     -DCMAKE_SYSTEM_PROCESSOR=${CMAKE_SYSTEM_PROCESSOR}
     -DCMAKE_SOURCE_DIR=${CMAKE_SOURCE_DIR}
     -DCMAKE_BINARY_DIR=${CMAKE_BINARY_DIR}

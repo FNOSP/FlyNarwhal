@@ -1,41 +1,85 @@
 {
   "version": 1,
   "macos": {
-    "asset": "libmpv-gpu-next-macos-universal-v0.42.0-105-g37d7b139af-gpu-next.tar.gz",
-    "archiveSha256": "69153cdaf6ccfd39e577f1089f42a9c973e8018f2b3637fd4abbf0c0b4b134c3",
+    "asset": "libmpv-gpu-next-macos-universal-v0.42.0-324-g0cc359ce9b-gpu-next.tar.gz",
+    "archiveSha256": "57e55cf3683a8f3852feb1eb2a0355ad182e17030659e1429339f7cb08905b87",
     "architectures": [
       "arm64",
       "x86_64"
     ],
     "minOS": "14.0",
-    "minClientApiVersion": "2.7",
+    "minClientApiVersion": "2.8",
     "requirePgs": true,
     "destinationSubdir": "third_party/media_kit_libs_macos_video_full/macos",
-    "mpvVersion": "v0.42.0-105-g37d7b139af",
-    "subdir": "v0.42.0-105-g37d7b139af-gpu-next"
+    "mpvVersion": "v0.42.0-324-g0cc359ce9b",
+    "subdir": "v0.42.0-324-g0cc359ce9b-gpu-next"
   },
   "windows": {
     "targets": {
       "x64": {
-        "asset": "libmpv-gpu-next-windows-x64-v0.42.0-321-g26d96d409.7z",
-        "archiveSha256": "2918314b4ae8214589a449821319337c49acd8a1409060b8b5c2b0f75b96fc71",
-        "dllSha256": "3e740f52c40f0b422b83e89f09316f0433c39c63b7a2ab356c2b24e48b8097e7",
+        "asset": "libmpv-gpu-next-windows-x64-v0.42.0-324-g0cc359ce9b.7z",
+        "archiveSha256": "d752c6147b5ddb5e846e6882fed8302cfc4fb563006035230f2d1e11f325ba80",
+        "dllSha256": "3c9b342da93ed8a1a08de7c372e005b727dddcd03bbb07e643b64d9f88708289",
         "clientApiVersion": "2.8",
-        "subdir": "v0.42.0-321-g26d96d409-x64"
+        "subdir": "v0.42.0-324-g0cc359ce9b-x64"
       },
       "arm64": {
-        "asset": "libmpv-gpu-next-windows-arm64-v0.42.0-321-g26d96d409.7z",
-        "archiveSha256": "d673ffeee85784a7f29c347f76c91f70603ee0e61564044441111172430131e9",
-        "dllSha256": "013ddc1d3060c69ca62c75ce84d013e3cb86606aee3de566e140fc80c97ac86f",
+        "asset": "libmpv-gpu-next-windows-arm64-v0.42.0-324-g0cc359ce9b.7z",
+        "archiveSha256": "a45478ad8e8ec229a33cc568485c08149ebe7e5da3ee5ab7b16043976d040bc0",
+        "dllSha256": "140b9474deb79804b648151ebcddaa837885411bd0b90b25e529109ab47cfe99",
         "clientApiVersion": "2.8",
-        "subdir": "v0.42.0-321-g26d96d409-arm64"
+        "subdir": "v0.42.0-324-g0cc359ce9b-arm64"
       }
     },
-    "mpvVersion": "v0.42.0-321-g26d96d409"
+    "mpvVersion": "v0.42.0-324-g0cc359ce9b"
   },
   "release": {
     "repo": "Jankin-Wu/fly-narwhal-libmpv",
-    "tag": "libmpv-v0.42.0",
+    "tag": "libmpv-v0.42.0-324-g0cc359ce9b",
     "mpvBaseVersion": "0.42.0"
+  },
+  "mpvVersion": "v0.42.0-324-g0cc359ce9b",
+  "mpvCommit": "0cc359ce9bb3ae78426c20fdaeb5e5788f1f381b",
+  "libplaceboVersion": "7.387.0",
+  "patches": {
+    "mpv": [
+      {
+        "file": "patches/mpv-gpu-next-sync-osd-upload.patch",
+        "sha256": "767acbffa0a294ac1b753e0427a33163254e3a05ffa02cc889992d1ca62e40d2"
+      },
+      {
+        "file": "patches/mpv-gpu-next-sync-video-upload.patch",
+        "sha256": "35beee0a2ad11a9bd359eca7b88cd69ee90cdbd33780b6edc7d4613fb9c6c4cd"
+      },
+      {
+        "file": "patches/mpv-clipboard-mac-no-swift.patch",
+        "sha256": "0d60e5f257664f461963f2e6a597339f247a4f4f63246931d0e55b98152057b7"
+      }
+    ],
+    "libplacebo": [
+      {
+        "file": "patches/libplacebo-rect-texturesize.patch",
+        "sha256": "e40868913eda5aa52ee0bfeac8d18b7110a464ff7f7f6c2476f67009ff0ff638"
+      }
+    ]
+  },
+  "linux": {
+    "targets": {
+      "x64": {
+        "asset": "libmpv-gpu-next-linux-x64-v0.42.0-324-g0cc359ce9b.tar.gz",
+        "archiveSha256": "92a636f1b10791d1f5088111edef558b21711f38f634b37a3274b45e025ecdf0",
+        "clientApiVersion": "2.8",
+        "subdir": "v0.42.0-324-g0cc359ce9b-gpu-next",
+        "mpvVersion": "v0.42.0-324-g0cc359ce9b"
+      },
+      "arm64": {
+        "asset": "libmpv-gpu-next-linux-arm64-v0.42.0-324-g0cc359ce9b.tar.gz",
+        "archiveSha256": "a5f2e7dc50c2dbbdef017adaa070f3240e43d92af0a6c818c062cf7ea2f06455",
+        "clientApiVersion": "2.8",
+        "subdir": "v0.42.0-324-g0cc359ce9b-gpu-next",
+        "mpvVersion": "v0.42.0-324-g0cc359ce9b"
+      }
+    },
+    "mpvVersion": "v0.42.0-324-g0cc359ce9b"
   }
 }

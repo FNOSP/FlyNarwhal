@@ -62,6 +62,7 @@ void main() {
       );
       expect(target['archiveSha256'], matches(RegExp(r'^[a-f0-9]{64}$')));
       expect(target['clientApiVersion'], '2.8');
+      expect(target['mpvVersion'], mpvVersion);
     }
     expect(lock['patches'], isNotEmpty);
     expect(lock['libplaceboVersion'], '7.387.0');

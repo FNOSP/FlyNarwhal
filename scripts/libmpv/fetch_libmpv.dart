@@ -324,9 +324,10 @@ Future<void> fetchLinux(Map<String, dynamic> lock, String arch) async {
   final root = Directory(
     '${cacheDir.path}/linux-$arch-${expectedSha.substring(0, 16)}',
   );
-  final manifest = File('${root.path}/manifest.json');
+  var rootDir = root;
+  var manifest = File('${rootDir.path}/manifest.json');
   if (!manifest.existsSync() ||
-      !File('${root.path}/lib/libmpv.so.2').existsSync()) {
+      !File('${rootDir.path}/lib/libmpv.so.2').existsSync()) {
     if (root.existsSync()) root.deleteSync(recursive: true);
     root.createSync(recursive: true);
     final untar = Process.runSync('tar', [
@@ -337,13 +338,13 @@ Future<void> fetchLinux(Map<String, dynamic> lock, String arch) async {
     ]);
     if (untar.exitCode != 0)
       failLibmpv('Failed to extract $archivePath: ${untar.stderr}');
-    if (!File('${root.path}/manifest.json').existsSync()) {
+    if (!manifest.existsSync()) {
       for (final entity in root.listSync()) {
         if (entity is Directory &&
+            File('${entity.path}/lib/libmpv.so.2').existsSync() &&
             File('${entity.path}/manifest.json').existsSync()) {
-          manifest.writeAsStringSync(
-            File('${entity.path}/manifest.json').readAsStringSync(),
-          );
+          rootDir = Directory(entity.path);
+          manifest = File('${rootDir.path}/manifest.json');
           break;
         }
       }
@@ -360,16 +361,16 @@ Future<void> fetchLinux(Map<String, dynamic> lock, String arch) async {
   }
   final shas = m['sha256'] as Map<String, dynamic>;
   for (final entry in shas.entries) {
-    final f = File('${root.path}/lib/${entry.key}');
+    final f = File('${rootDir.path}/lib/${entry.key}');
     if (!f.existsSync() ||
         sha256Of(f.path).toLowerCase() !=
             (entry.value as String).toLowerCase()) {
       failLibmpv('Linux manifest sha256 mismatch for ${entry.key}');
     }
   }
-  File('${root.path}/.verified').writeAsStringSync('$expectedSha\n');
+  File('${rootDir.path}/.verified').writeAsStringSync('$expectedSha\n');
   File('${cacheDir.path}/current-linux-$arch')
-      .writeAsStringSync('${root.path}\n');
+      .writeAsStringSync('${rootDir.path}\n');
   infoLibmpv('Linux $arch libmpv SDK verified at ${root.path}');
 }
 
@@ -390,7 +391,8 @@ Future<void> fetchLinuxForCmake(
   }
   final source = Directory(pointer.readAsStringSync().trim());
   final verified = File('${source.path}/.verified');
-  if (!verified.existsSync() || verified.readAsStringSync().trim() != expected) {
+  if (!verified.existsSync() ||
+      verified.readAsStringSync().trim() != expected) {
     failLibmpv('No verified Linux SDK cache for $arch');
   }
   final tmp = Directory('$cmakeDir.tmp-$pid');
