@@ -907,7 +907,7 @@ packages:
     description:
       path: media_kit_video
       ref: "native-hdr-composition-v1.1.0"
-      resolved-ref: "7ad74e62bf69fb79b14213cbec11386b3ebe0106"
+      resolved-ref: a6e1f184b9333df87b7baa63497b18bef8c65396
       url: "https://github.com/Jankin-Wu/media-kit.git"
     source: git
     version: "2.0.1"
