@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/identity/instance_id.dart';
 import '../../../../data/storage/preferences_manager.dart';
 import '../../../../providers/providers.dart';
+import 'linux_hwdec_capability_service.dart';
 import 'windows_hwdec_capability_service.dart';
 
 typedef ProcessRunner = Future<ProcessResult> Function(
@@ -50,28 +51,38 @@ class PlayerInstanceContextService {
     ProcessRunner? processRunner,
     this._random,
     WindowsHwdecCapabilityService? hwdecCapabilityService,
+    LinuxHwdecCapabilityService? linuxHwdecCapabilityService,
   }) : _processRunner = processRunner ?? Process.run,
        _hwdecCapabilityService =
-           hwdecCapabilityService ?? sharedWindowsHwdecCapabilityService;
+           hwdecCapabilityService ?? sharedWindowsHwdecCapabilityService,
+       _linuxHwdecCapabilityService =
+           linuxHwdecCapabilityService ?? sharedLinuxHwdecCapabilityService;
 
   final PreferencesManager _preferencesManager;
   final ProcessRunner _processRunner;
   final Random? _random;
   final WindowsHwdecCapabilityService _hwdecCapabilityService;
+  final LinuxHwdecCapabilityService _linuxHwdecCapabilityService;
 
   PlayerInstanceContext? _cachedContext;
   Completer<PlayerInstanceContext>? _pendingContext;
 
   /// Supported hwdec APIs from the per-launch native capability snapshot on
-  /// Windows (in memory, no PowerShell or URL probing). Pass [codec] to narrow
-  /// to APIs capable of decoding that video codec.
+  /// Windows and Linux (memory-only, probed once per launch via native VA-API /
+  /// D3D11 / CUDA). Pass [codec] to narrow to APIs capable of decoding that
+  /// video codec. Without [codec] this returns every probed API and is used by
+  /// sanitizePlayerDecodeMode to sanitize persisted preferences. If the native
+  /// channel is unavailable (e.g. runner not rebuilt, MissingPluginException),
+  /// probeOnce returns an unprobed empty snapshot: an empty result safely
+  /// falls concrete hwdec preferences back to `auto`.
   Future<List<String>> loadSupportedHwdecApis({String? codec}) async {
     if (Platform.isWindows) {
       final snapshot = await _hwdecCapabilityService.probeOnce();
       return snapshot.supportedApis(codec: codec);
     }
     if (Platform.isLinux) {
-      return const ['vaapi', 'vdpau', 'nvdec'];
+      final snapshot = await _linuxHwdecCapabilityService.probeOnce();
+      return snapshot.supportedApis(codec: codec);
     }
     if (Platform.isMacOS) {
       return const ['videotoolbox'];

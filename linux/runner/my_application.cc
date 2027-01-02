@@ -9,14 +9,19 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <mutex>
+#include <thread>
+#include <vector>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "hwdec_capability_probe.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
   FlView* view;
   FlMethodChannel* display_frame_channel;
+  FlMethodChannel* hwdec_capability_channel;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -27,6 +32,8 @@ constexpr char kWindowDisplayFrameChannelName[] =
     "fly_narwhal/window_display_frame";
 constexpr char kGetCurrentDisplayFrameMethod[] = "getCurrentDisplayFrame";
 constexpr char kGetAllDisplaysMethod[] = "getAllDisplays";
+constexpr char kHwdecCapabilityChannelName[] = "fly_narwhal/hwdec_capability";
+constexpr char kProbeHwdecCapabilitiesMethod[] = "probeCapabilities";
 
 // Keep in sync with LinuxWindowCornerClip's BorderRadius.
 constexpr int kWindowCornerRadiusPx = 8;
@@ -271,6 +278,111 @@ static void display_frame_method_call_cb(FlMethodChannel* channel,
   fl_method_call_respond(method_call, response, nullptr);
 }
 
+// Coalesces concurrent native calls onto one background probe at a time. The
+// Dart layer also probes at most once per process, but keeping a single native
+// in-flight probe guarantees VA-API is never initialized concurrently here.
+std::mutex g_hwdec_probe_mutex;
+bool g_hwdec_probe_running = false;
+std::vector<FlMethodCall*> g_hwdec_waiting_calls;
+
+FlValue* build_hwdec_capability_value(
+    const hwdec_capability::HwdecCapabilitySnapshot& snapshot) {
+  FlValue* apis = fl_value_new_map();
+  for (const auto& api : snapshot.apis) {
+    if (api.codecs.empty()) {
+      continue;
+    }
+    FlValue* codecs = fl_value_new_list();
+    for (const auto& codec : api.codecs) {
+      fl_value_append_take(codecs, fl_value_new_string(codec.c_str()));
+    }
+    FlValue* entry = fl_value_new_map();
+    fl_value_set_string_take(entry, "codecs", codecs);
+    fl_value_set_string_take(apis, api.api.c_str(), entry);
+  }
+
+  FlValue* adapters = fl_value_new_list();
+  for (const auto& adapter : snapshot.adapters) {
+    fl_value_append_take(adapters, fl_value_new_string(adapter.c_str()));
+  }
+
+  FlValue* result = fl_value_new_map();
+  fl_value_set_string_take(result, "apis", apis);
+  fl_value_set_string_take(result, "adapters", adapters);
+  fl_value_set_string_take(
+      result, "cudaDriverInitialized",
+      fl_value_new_bool(snapshot.cuda_driver_initialized));
+  fl_value_set_string_take(result, "nvcuvidAvailable",
+                           fl_value_new_bool(snapshot.nvcuvid_available));
+  return result;
+}
+
+struct HwdecProbeCompletion {
+  hwdec_capability::HwdecCapabilitySnapshot snapshot;
+  std::vector<FlMethodCall*> calls;
+};
+
+gboolean hwdec_probe_complete_on_main(gpointer user_data) {
+  auto* completion = static_cast<HwdecProbeCompletion*>(user_data);
+
+  g_autoptr(FlMethodResponse) response = FL_METHOD_RESPONSE(
+      fl_method_success_response_new(
+          build_hwdec_capability_value(completion->snapshot)));
+  for (FlMethodCall* call : completion->calls) {
+    fl_method_call_respond(call, response, nullptr);
+    g_object_unref(call);
+  }
+  delete completion;
+  return G_SOURCE_REMOVE;
+}
+
+void hwdec_capability_method_call_cb(FlMethodChannel* channel,
+                                     FlMethodCall* method_call,
+                                     gpointer user_data) {
+  const gchar* method = fl_method_call_get_name(method_call);
+  if (method == nullptr ||
+      strcmp(method, kProbeHwdecCapabilitiesMethod) != 0) {
+    g_autoptr(FlMethodResponse) response =
+        FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+    fl_method_call_respond(method_call, response, nullptr);
+    return;
+  }
+
+  bool start_worker = false;
+  {
+    std::lock_guard<std::mutex> lock(g_hwdec_probe_mutex);
+    // Hold a strong reference across the background thread; released on the
+    // main thread after fl_method_call_respond.
+    g_hwdec_waiting_calls.push_back(
+        FL_METHOD_CALL(g_object_ref(method_call)));
+    if (!g_hwdec_probe_running) {
+      g_hwdec_probe_running = true;
+      start_worker = true;
+    }
+  }
+
+  if (start_worker) {
+    std::thread([]() {
+      auto* completion = new HwdecProbeCompletion();
+      try {
+        completion->snapshot = hwdec_capability::ProbeHwdecCapabilities();
+      } catch (...) {
+        // Leave the snapshot empty on unexpected native failure so Dart
+        // falls back safely instead of failing playback.
+      }
+      {
+        std::lock_guard<std::mutex> lock(g_hwdec_probe_mutex);
+        completion->calls.swap(g_hwdec_waiting_calls);
+        // Reset under the same lock as the queue swap so calls arriving after
+        // the swap start a fresh worker instead of being stranded.
+        g_hwdec_probe_running = false;
+      }
+      g_main_context_invoke(nullptr, hwdec_probe_complete_on_main,
+                            completion);
+    }).detach();
+  }
+}
+
 }  // namespace
 
 // Called when first Flutter frame received.
@@ -364,6 +476,13 @@ static void my_application_activate(GApplication* application) {
       self->display_frame_channel, display_frame_method_call_cb,
       g_object_ref(self), g_object_unref);
 
+  self->hwdec_capability_channel =
+      fl_method_channel_new(messenger, kHwdecCapabilityChannelName,
+                            FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->hwdec_capability_channel, hwdec_capability_method_call_cb, self,
+      nullptr);
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -410,6 +529,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_object(&self->display_frame_channel);
+  g_clear_object(&self->hwdec_capability_channel);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
@@ -426,6 +546,7 @@ static void my_application_class_init(MyApplicationClass* klass) {
 static void my_application_init(MyApplication* self) {
   self->view = nullptr;
   self->display_frame_channel = nullptr;
+  self->hwdec_capability_channel = nullptr;
 }
 
 MyApplication* my_application_new() {

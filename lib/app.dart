@@ -64,6 +64,7 @@ import 'ui/shared/painting_glass.dart';
 import 'ui/shared/toast.dart';
 import 'ui/shared/celebration_overlay.dart';
 import 'ui/shared/linux_window_corner_clip.dart';
+import 'ui/features/player/services/linux_hwdec_capability_service.dart';
 import 'ui/features/player/services/windows_hwdec_capability_service.dart';
 
 /// Windows clipboard-history (Win+V) paste workaround.
@@ -196,6 +197,21 @@ Future<void> bootstrapApp() async {
             'Hwdec',
             'Startup hwdec capability probe: apis=${snapshot.supportedApis()} '
                 'adapters=${snapshot.adapters}',
+          );
+        }),
+      );
+    }
+    if (!kIsWeb && Platform.isLinux) {
+      // Probe VA-API / NVDEC / VDPAU natively once per launch, cached in memory
+      // only (never written to SharedPreferences).
+      unawaited(
+        sharedLinuxHwdecCapabilityService.probeOnce().then((snapshot) {
+          AppTalker.info(
+            'Hwdec',
+            'Startup Linux hwdec capability probe: '
+                'apis=${snapshot.supportedApis()} adapters=${snapshot.adapters} '
+                'cudaDriverInitialized=${snapshot.cudaDriverInitialized} '
+                'nvcuvidAvailable=${snapshot.nvcuvidAvailable}',
           );
         }),
       );

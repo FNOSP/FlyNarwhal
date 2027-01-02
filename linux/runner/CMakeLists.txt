@@ -9,8 +9,11 @@ project(runner LANGUAGES CXX)
 add_executable(${BINARY_NAME}
   "main.cc"
   "my_application.cc"
+  "hwdec_capability_probe.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
+
+find_package(Threads REQUIRED)
 
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
@@ -21,6 +24,7 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
+target_link_libraries(${BINARY_NAME} PRIVATE ${CMAKE_DL_LIBS} Threads::Threads)
 
 # Flutter 3.50's libflutter_linux_gtk.so exports its LLVM libunwind's
 # _Unwind_* symbols (upstream flutter/flutter#196402, #197043). When media_kit

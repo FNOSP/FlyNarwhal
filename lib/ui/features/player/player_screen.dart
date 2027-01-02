@@ -63,6 +63,7 @@ import 'services/direct_link_subtitle_track_resolver.dart';
 import 'services/local_playback_track_service.dart';
 import 'services/hls_subtitle_repository.dart';
 import 'services/player_instance_context_service.dart';
+import 'services/linux_hwdec_capability_service.dart';
 import 'services/windows_hwdec_capability_service.dart';
 import 'services/play_record_request_builder.dart';
 import 'controllers/desktop_pseudo_fullscreen_controller.dart';
@@ -1588,16 +1589,26 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   List<HwdecOption> _filterHwdecOptionsForCurrentCodec(
     List<HwdecOption> machineOptions,
   ) {
-    if (!Platform.isWindows) return machineOptions;
-    final snapshot = ref
-        .read(windowsHwdecCapabilityServiceProvider)
-        .cachedSnapshot;
-    if (snapshot == null || snapshot.codecsByApi.isEmpty) {
+    Map<String, List<String>>? codecsByApi;
+    if (Platform.isWindows) {
+      codecsByApi = ref
+          .read(windowsHwdecCapabilityServiceProvider)
+          .cachedSnapshot
+          ?.codecsByApi;
+    } else if (Platform.isLinux) {
+      codecsByApi = ref
+          .read(linuxHwdecCapabilityServiceProvider)
+          .cachedSnapshot
+          ?.codecsByApi;
+    } else {
+      return machineOptions;
+    }
+    if (codecsByApi == null || codecsByApi.isEmpty) {
       return machineOptions;
     }
     final apis = filterSupportedHwdecApisByCodec(
       apis: machineOptions.map((option) => option.api),
-      codecsByApi: snapshot.codecsByApi,
+      codecsByApi: codecsByApi,
       codec: _currentVideoCodecForHwdec,
     ).toSet();
     return List<HwdecOption>.unmodifiable(

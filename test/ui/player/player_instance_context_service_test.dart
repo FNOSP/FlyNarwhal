@@ -1,14 +1,18 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fly_narwhal/core/identity/instance_id.dart';
 import 'package:fly_narwhal/data/storage/preferences_manager.dart';
+import 'package:fly_narwhal/ui/features/player/services/linux_hwdec_capability_service.dart';
 import 'package:fly_narwhal/ui/features/player/services/player_instance_context_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('PlayerInstanceContextService', () {
     test(
       'Given a persisted instance id, When loading the instance context, Then it reuses the persisted id',
@@ -186,5 +190,86 @@ void main() {
         expect(result, equals('no'));
       },
     );
+  });
+
+  group('loadSupportedHwdecApis on Linux', () {
+    test('queries the native Linux probe once and filters by stream codec without touching SharedPreferences', () async {
+      SharedPreferences.setMockInitialValues({'decode_mode': 'vaapi'});
+      final prefs = await SharedPreferences.getInstance();
+      final initialKeys = prefs.getKeys().toSet();
+
+      const channel = MethodChannel(
+        'fly_narwhal/hwdec_capability_context_linux_test',
+      );
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      var invokeCount = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        invokeCount++;
+        return {
+          'apis': {
+            'vaapi': {
+              'codecs': ['h264', 'vp9'],
+            },
+            'nvdec': {
+              'codecs': ['h264', 'hevc'],
+            },
+          },
+          'adapters': ['mock vaapi adapter'],
+          'cudaDriverInitialized': true,
+          'nvcuvidAvailable': true,
+        };
+      });
+
+      final service = PlayerInstanceContextService(
+        PreferencesManager(prefs),
+        linuxHwdecCapabilityService: LinuxHwdecCapabilityService(
+          channel: channel,
+        ),
+      );
+
+      final hevcApis = await service.loadSupportedHwdecApis(codec: 'hevc');
+      final allApis = await service.loadSupportedHwdecApis();
+      final av1Apis = await service.loadSupportedHwdecApis(codec: 'av1');
+
+      expect(invokeCount, 1);
+      if (Platform.isLinux) {
+        expect(hevcApis, ['nvdec']);
+        expect(allApis, ['vaapi', 'nvdec']);
+        expect(av1Apis, isEmpty);
+        expect(sanitizePlayerDecodeMode('vaapi', hevcApis), 'auto');
+        expect(sanitizePlayerDecodeMode('nvdec', hevcApis), 'nvdec');
+      }
+      expect(prefs.getKeys(), equals(initialKeys));
+    });
+
+    test('returns an empty list (safe auto fallback) when the Linux channel is missing', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      const channel = MethodChannel(
+        'fly_narwhal/hwdec_capability_context_linux_missing_test',
+      );
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        throw MissingPluginException('channel not registered');
+      });
+
+      final service = PlayerInstanceContextService(
+        PreferencesManager(prefs),
+        linuxHwdecCapabilityService: LinuxHwdecCapabilityService(
+          channel: channel,
+        ),
+      );
+      final apis = await service.loadSupportedHwdecApis();
+      if (Platform.isLinux) {
+        expect(apis, isEmpty);
+        expect(sanitizePlayerDecodeMode('vaapi', apis), 'auto');
+      }
+    });
   });
 }
