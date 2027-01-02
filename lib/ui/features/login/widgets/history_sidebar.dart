@@ -74,7 +74,7 @@ class _HistorySidebarState extends State<HistorySidebar> {
         padding: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         useOwnLayer: true,
-        quality: GlassQuality.premium,
+        quality: loginGlassQuality(),
         settings: loginSidebarGlassSettings,
         child: Stack(
           children: [

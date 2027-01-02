@@ -79,7 +79,7 @@ class _LanDeviceDiscoveryDialogState
           child: Center(
             child: AdaptiveLiquidGlassLayer(
               settings: loginCardGlassSettings,
-              quality: GlassQuality.premium,
+              quality: loginGlassQuality(),
               child: Stack(
                 children: [
                   GlassContainer(
@@ -340,7 +340,7 @@ class _GlassDialogButton extends StatelessWidget {
         width: 104,
         shape: const LiquidRoundedSuperellipse(borderRadius: 12),
         useOwnLayer: true,
-        quality: GlassQuality.premium,
+        quality: loginGlassQuality(),
         settings: primary
             ? loginButtonGlassSettings
             : loginSidebarGlassSettings,

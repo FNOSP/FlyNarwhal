@@ -223,7 +223,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         width: 176,
         shape: const LiquidRoundedSuperellipse(borderRadius: 20),
         useOwnLayer: true,
-        quality: GlassQuality.premium,
+        quality: loginGlassQuality(),
         settings: loginSidebarGlassSettings,
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -621,7 +621,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       placeholderStyle: const TextStyle(color: _hintColor, fontSize: 13),
       shape: const LiquidRoundedSuperellipse(borderRadius: 10),
       useOwnLayer: true,
-      quality: GlassQuality.premium,
+      quality: loginGlassQuality(),
       settings: loginFieldGlassSettings,
     );
   }
@@ -996,7 +996,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: Center(
                 child: AdaptiveLiquidGlassLayer(
                   settings: loginCardGlassSettings,
-                  quality: GlassQuality.premium,
+                  quality: loginGlassQuality(),
                   child: Stack(
                     children: [
                       GlassContainer(
@@ -1210,7 +1210,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                             }),
                                             activeColor: _primaryBlue,
                                             useOwnLayer: true,
-                                            quality: GlassQuality.premium,
+                                            quality: loginGlassQuality(),
                                             settings: loginSwitchGlassSettings,
                                             enableHaptics: false,
                                           ),
@@ -1236,7 +1236,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                                 setState(() => _isHttps = v),
                                             activeColor: _primaryBlue,
                                             useOwnLayer: true,
-                                            quality: GlassQuality.premium,
+                                            quality: loginGlassQuality(),
                                             settings: loginSwitchGlassSettings,
                                             enableHaptics: false,
                                           ),
@@ -1255,7 +1255,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                           borderRadius: 12,
                                         ),
                                         useOwnLayer: true,
-                                        quality: GlassQuality.premium,
+                                        quality: loginGlassQuality(),
                                         settings: loginButtonGlassSettings,
                                         child: loginState.isLoading
                                             ? const SizedBox(

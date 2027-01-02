@@ -1,7 +1,24 @@
+import 'dart:io' show Platform;
 import 'dart:ui' as ui;
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+
+/// Rendering quality for the login screen's liquid glass surfaces.
+///
+/// `LiquidGlassWidgets.initialize()` in `GlassWarmUpMode.auto` deliberately
+/// skips preloading the multi-pass premium shaders on Windows. Mounting the
+/// login screen after logout (when no login page was shown at launch) then
+/// lazily loads and compiles `liquid_glass_geometry_blended.frag` /
+/// `liquid_glass_render.frag` plus their GPU pipelines, leaving only the
+/// `LoginGlassRim` outline on screen while the pipelines build. Standard is a
+/// single-pass shader already warmed at boot on Windows; other platforms keep
+/// premium.
+GlassQuality loginGlassQuality({bool? isWindows}) {
+  final windows = isWindows ?? (!kIsWeb && Platform.isWindows);
+  return windows ? GlassQuality.standard : GlassQuality.premium;
+}
 
 /// Fixed dark liquid glass optics shared by the login screen's glass surfaces.
 ///
