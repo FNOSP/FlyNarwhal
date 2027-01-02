@@ -102,6 +102,7 @@ class EpisodeAnalysisController extends StateNotifier<EpisodeAnalysisState> {
   }
 
   void stopAndClear() {
+    if (!mounted) return;
     state = EpisodeAnalysisState(
       requestGeneration: state.requestGeneration + 1,
     );
