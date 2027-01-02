@@ -51,6 +51,10 @@ class HomeMediaLibRetryPlaceholder extends ConsumerWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   static const String _globalRefreshConsumerId = 'home-screen';
+
+  /// 负 crossAxisMargin 把滚动条 thumb 往内容区右侧的留白带推，避免压住卡片。
+  static const double _scrollbarOffset = 8;
+
   late final ScrollController _scrollController = ScrollController();
 
   // Pending callbacks for favorite/watched operations
@@ -181,73 +185,88 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       header: PageHeader(title: Text(l10n.homeTitle)),
       content: Stack(
         children: [
-          Scrollbar(
-            controller: _scrollController,
-            child: CustomScrollView(
+          // macOS 下外层 ScrollBehavior 会自动给 CustomScrollView 套一层
+          // CupertinoScrollbar，其 crossAxisMargin 固定为 3，thumb 直接压在
+          // 右侧卡片上。这里先禁掉它，再用 fluent Scrollbar 的负
+          // crossAxisMargin 把 thumb 推到内容区右侧的留白带里。
+          ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(
+              scrollbars: false,
+            ),
+            child: Scrollbar(
               controller: _scrollController,
-              slivers: [
-                mediaDbListAsync.when(
-                  data: (data) => SliverToBoxAdapter(
-                    child: MediaLibCardRow(
-                      items: data,
-                      onItemClick: (item) {
-                        context.go('/library/${item.guid}');
-                      },
+              style: const ScrollbarThemeData(
+                crossAxisMargin: -_scrollbarOffset,
+                hoveringCrossAxisMargin: -_scrollbarOffset,
+              ),
+              child: CustomScrollView(
+                controller: _scrollController,
+                slivers: [
+                  mediaDbListAsync.when(
+                    data: (data) => SliverToBoxAdapter(
+                      child: MediaLibCardRow(
+                        items: data,
+                        onItemClick: (item) {
+                          context.go('/library/${item.guid}');
+                        },
+                      ),
                     ),
+                    loading: () => const SliverToBoxAdapter(
+                        child: Center(child: AppLoadingProgressRing())),
+                    error: (err, stack) => const SliverToBoxAdapter(
+                        child: HomeMediaLibRetryPlaceholder()),
                   ),
-                  loading: () => const SliverToBoxAdapter(
-                      child: Center(child: AppLoadingProgressRing())),
-                  error: (err, stack) => const SliverToBoxAdapter(
-                      child: HomeMediaLibRetryPlaceholder()),
-                ),
-                const SliverToBoxAdapter(child: SizedBox(height: 24)),
-                SliverToBoxAdapter(
-                  child: playListAsync.when(
-                    data: (data) {
-                      final filteredData = data
-                          .where(
-                              (item) => !_itemsToBeRemoved.contains(item.guid))
-                          .toList();
-                      return RecentlyWatched(
-                        title: l10n.homeContinueWatching,
-                        items: filteredData,
-                        onFavoriteToggle: _handleFavoriteToggle,
-                        onWatchedToggle: _handleWatchedToggle,
-                        onItemRemoved: _onItemRemoved,
-                        onRemove: _removeFromContinueWatching,
-                        onDelete: _confirmDeleteVideo,
-                      );
-                    },
-                    loading: () => const SizedBox.shrink(),
-                    error: (err, stack) => const SizedBox.shrink(),
-                  ),
-                ),
-                mediaDbListAsync.when(
-                  data: (data) {
-                    if (data.isEmpty) {
-                      return const SliverToBoxAdapter(child: SizedBox.shrink());
-                    }
-                    return SliverList.builder(
-                      itemCount: data.length,
-                      itemBuilder: (context, index) {
-                        final lib = data[index];
-                        return MediaLibGallery(
-                          title: lib.title,
-                          guid: lib.guid,
-                          onTitleTap: () => context.go('/library/${lib.guid}'),
+                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                  SliverToBoxAdapter(
+                    child: playListAsync.when(
+                      data: (data) {
+                        final filteredData = data
+                            .where(
+                                (item) => !_itemsToBeRemoved.contains(item.guid))
+                            .toList();
+                        return RecentlyWatched(
+                          title: l10n.homeContinueWatching,
+                          items: filteredData,
                           onFavoriteToggle: _handleFavoriteToggle,
                           onWatchedToggle: _handleWatchedToggle,
+                          onItemRemoved: _onItemRemoved,
+                          onRemove: _removeFromContinueWatching,
+                          onDelete: _confirmDeleteVideo,
                         );
                       },
-                    );
-                  },
-                  loading: () =>
-                      const SliverToBoxAdapter(child: SizedBox.shrink()),
-                  error: (err, stack) => const SliverToBoxAdapter(
-                      child: HomeMediaLibRetryPlaceholder()),
-                ),
-                const SliverToBoxAdapter(child: SizedBox(height: 24)),
-              ],
+                      loading: () => const SizedBox.shrink(),
+                      error: (err, stack) => const SizedBox.shrink(),
+                    ),
+                  ),
+                  mediaDbListAsync.when(
+                    data: (data) {
+                      if (data.isEmpty) {
+                        return const SliverToBoxAdapter(
+                            child: SizedBox.shrink());
+                      }
+                      return SliverList.builder(
+                        itemCount: data.length,
+                        itemBuilder: (context, index) {
+                          final lib = data[index];
+                          return MediaLibGallery(
+                            title: lib.title,
+                            guid: lib.guid,
+                            onTitleTap: () =>
+                                context.go('/library/${lib.guid}'),
+                            onFavoriteToggle: _handleFavoriteToggle,
+                            onWatchedToggle: _handleWatchedToggle,
+                          );
+                        },
+                      );
+                    },
+                    loading: () =>
+                        const SliverToBoxAdapter(child: SizedBox.shrink()),
+                    error: (err, stack) => const SliverToBoxAdapter(
+                        child: HomeMediaLibRetryPlaceholder()),
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                ],
+              ),
             ),
           ),
         ],
